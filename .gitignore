@@ -34,8 +34,3 @@ folder_context.md
 project_context.md
 POLYCODE.md
 report.*.json
-*.c
-*.tab.c
-*.output
-*.xml
-parser.ts
