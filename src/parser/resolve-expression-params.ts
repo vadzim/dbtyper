@@ -1,13 +1,14 @@
 import type { DialectFact } from "../core/dialect.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type {
+	IsTrackedProbe,
 	ParamProbeFound,
 	ParamUnresolved,
 	ProbeBinding,
 	ProbeKeyOf,
 	ProbeTypeFromPeer,
 } from "../core/param-probe.ts"
-import type { Nullable, SqlBoolean, SqlText, SqlTypeShape } from "../core/sql-type-shape.ts"
+import type { Nullable, SqlText, SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { Inc } from "../core/type-utils.ts"
 import type { DbtyperErrorShape } from "../dbtyper-error.ts"
 import type { CatalogRow, IsPeerTypedRow, RowArgType } from "./function-catalog.ts"
@@ -16,6 +17,12 @@ import type { ScopeMap } from "./parser-scope.ts"
 import type { CastTargetShape, SqlCastTypeNorm } from "./resolve-cast.ts"
 import type { IsSqlNumericType } from "./resolve-operators.ts"
 import type { LookupParam, LookupPositionalParam, ResolveExpressionAST } from "./resolve-expression.ts"
+import type {
+	CoalesceNullableParam,
+	PeerCallParamBindings,
+	StripLiteralOperands,
+	WithPeerColumn,
+} from "./resolve-expression-dynamic.ts"
 
 /** Operands of an operator that must have one type, and whether that type has to be numeric. */
 type SharedTypeOperands<Ast> = Ast extends {
@@ -106,7 +113,13 @@ type ProbeFromPeers<
 			? ParamUnresolved<Key>
 			: never
 		: PeerOperandType<Ops, Db, Scope, Params, Numeric> extends infer S extends SqlTypeShape
-			? ParamProbeFound<Key, ProbeTypeFromPeer<S>, SamePeerBindings<Ops, Params, Key, ProbeTypeFromPeer<S>>>
+			? (
+					IsTrackedProbe<Params, Key> extends true
+						? WithPeerColumn<ProbeTypeFromPeer<S>, Ops>
+						: ProbeTypeFromPeer<S>
+				) extends infer T extends SqlTypeShape
+				? ParamProbeFound<Key, T, SamePeerBindings<Ops, Params, Key, T>>
+				: never
 			: never
 	: never
 
@@ -207,10 +220,22 @@ export type ParamProbeAt<
 					name: infer Fn extends string
 					args: infer A extends readonly unknown[]
 			  }
-			? ProbeInFunctionArgs<Lowercase<Fn>, A, A, Db, Scope, Params>
+			? ProbeInFunctionArgs<Lowercase<Fn>, A, A, Db, Scope, Params> extends infer F
+				? [F] extends [never]
+					? StripLiteralOperands<A, Params> extends infer St
+						? [St] extends [never]
+							? CoalesceNullableParam<Lowercase<Fn>, A, Db, Scope, Params> // PARAM-25
+							: St // PARAM-24
+						: never
+					: F
+				: never
 			: never
 	: SharedTypeOperands<Ast> extends { ops: infer Ops extends readonly unknown[]; numeric: infer N extends boolean }
-		? ProbeInOperands<Ops, Ops, Db, Scope, Params, N>
+		? ProbeInOperands<Ops, Ops, Db, Scope, Params, N> extends infer F
+			? [F] extends [never]
+				? StripLiteralOperands<Ops, Params> // PARAM-24
+				: F
+			: never
 		: never
 
 type ProbeInOperands<
@@ -223,7 +248,16 @@ type ProbeInOperands<
 > = Rest extends readonly [infer H, ...infer T]
 	? ParamOperandProbeKey<H, Params> extends infer K
 		? [K] extends [never]
-			? ProbeInOperands<T, Ops, Db, Scope, Params, Numeric>
+			? (
+					H extends { kind: "function_call" }
+						? PeerCallParamBindings<H, Db, Params, PeerOperandType<Ops, Db, Scope, Params, Numeric>>
+						: []
+				) extends readonly [
+					readonly [infer K0 extends string | number, infer S0 extends SqlTypeShape],
+					...infer More extends readonly ProbeBinding[],
+				]
+				? ParamProbeFound<K0, S0, More> // `title = coalesce(:a, :b)` (PARAM-25 Check)
+				: ProbeInOperands<T, Ops, Db, Scope, Params, Numeric>
 			: ProbeFromPeers<K, Ops, Db, Scope, Params, Numeric>
 		: never
 	: never
@@ -304,23 +338,3 @@ export type ApplyOperandNullability<
 				? DialectResult<Db, Nullable<Res>>
 				: DialectResult<Db, Res>
 		: Res
-
-/**
- * CORE-6: a parameter the SQL tests for NULL (`$1 IS NULL OR age > $1`, the optional-filter idiom) accepts `null`:
- * once another position has given it a type, the test makes that type nullable (one more round of the loop in
- * src/core/param-probe.ts). `Tested` is the test's operand, `V` its resolved type.
- */
-export type NullTestedParam<Tested, V extends SqlTypeShape> = Tested extends {
-	kind: "param"
-	name: infer N extends string
-}
-	? NullableParam<N, V>
-	: Tested extends { kind: "positional-param"; index: infer I extends number }
-		? NullableParam<I, V>
-		: SqlBoolean
-
-type NullableParam<Key extends string | number, V extends SqlTypeShape> = V["nullable"] extends true
-	? SqlBoolean
-	: V["type"] extends "param-probe" | "param-unused" | "param-read-probe"
-		? SqlBoolean
-		: ParamProbeFound<Key, Nullable<V>>

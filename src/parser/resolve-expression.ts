@@ -30,7 +30,8 @@ import type {
 } from "./resolve-expression-compare.ts"
 import type { LookupParam, LookupPositionalParam, ResolveIdentChainValue } from "./resolve-expression-ident.ts"
 import type { CollectParamProbes } from "../core/param-probe.ts"
-import type { ApplyOperandNullability, NullTestedParam, ParamProbeAt } from "./resolve-expression-params.ts"
+import type { ApplyOperandNullability, ParamProbeAt } from "./resolve-expression-params.ts"
+import type { NullTestedParam, ResolveNullTest } from "./resolve-expression-dynamic.ts"
 import type { ResolveFunctionCall, ResolveWindowFunction, WindowSpecResolveError } from "./resolve-function.ts"
 import type {
 	MergeBoolBinary,
@@ -245,10 +246,10 @@ type ExpressionResolvers<
 						: LiV extends SqlTypeShape
 							? RiV extends SqlTypeShape
 								? // CORE-6, SQLT-33: a parameter operand of a null-safe comparison also accepts `null`
-									NullTestedParam<Li, LiV> extends infer NL
+									NullTestedParam<Li, LiV, Params> extends infer NL
 									? [NL] extends [SqlBoolean]
-										? NullTestedParam<Ri, RiV>
-										: CollectParamProbes<NL, NullTestedParam<Ri, RiV>>
+										? NullTestedParam<Ri, RiV, Params>
+										: CollectParamProbes<NL, NullTestedParam<Ri, RiV, Params>>
 									: never
 								: never
 							: never
@@ -256,22 +257,10 @@ type ExpressionResolvers<
 			: never
 		: never
 	is_null: Ast extends { kind: "is_null"; expr: infer E0 extends ScalarExprAst }
-		? ResolveExpressionAST<E0, Db, Scope, Params> extends infer V0
-			? V0 extends DbtyperErrorShape
-				? V0
-				: V0 extends SqlTypeShape
-					? NullTestedParam<E0, V0>
-					: never
-			: never
+		? ResolveNullTest<E0, Db, Scope, Params>
 		: never
 	is_not_null: Ast extends { kind: "is_not_null"; expr: infer E1 extends ScalarExprAst }
-		? ResolveExpressionAST<E1, Db, Scope, Params> extends infer V1
-			? V1 extends DbtyperErrorShape
-				? V1
-				: V1 extends SqlTypeShape
-					? NullTestedParam<E1, V1>
-					: never
-			: never
+		? ResolveNullTest<E1, Db, Scope, Params>
 		: never
 	pg_cast: Ast extends {
 		kind: "pg_cast"

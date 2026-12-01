@@ -5,7 +5,7 @@ import type { SqlTypeShapeToTs } from "./sql-to-ts-conversion.ts"
 import type { ExpressionParamsShape } from "../parser/parse-expression.ts"
 import type { ApplyStatements } from "../parser/parse-sql-statement.ts"
 import type { SqlSelectResultTs, IsNoRowsResult } from "./sql-select-result-helper.ts"
-import type { DeriveQueryParams, ParamDisplay } from "./param-probe.ts"
+import type { DeriveParamColumn, DeriveQueryParams, ParamDisplay } from "./param-probe.ts"
 import type { Dialects, ParserSyntax, ParserSyntaxOf } from "./dialect.ts"
 import type { DriverConfig, ParamsDriverConfig } from "./sql-driver.ts"
 import type { SqlMigrations } from "./sql-migrations.ts"
@@ -25,7 +25,13 @@ export type SqlSelectRowObject<
 	: never
 
 /** CORE-6: the first value that is not of the TypeScript type the SQL gives its parameter, as an error. */
-type CheckParamValues<Config extends DriverConfig, Db, Params extends ExpressionParamsShape, Values> = {
+type CheckParamValues<
+	Config extends DriverConfig,
+	Db extends JsqlDatabaseShape,
+	Stmt extends string,
+	Params extends ExpressionParamsShape,
+	Values,
+> = {
 	[K in keyof Params & string]: K extends keyof Values
 		? Params[K] extends infer S extends SqlTypeShape
 			? S["type"] extends "param-unused"
@@ -40,10 +46,7 @@ type CheckParamValues<Config extends DriverConfig, Db, Params extends Expression
 							>,
 					  ]
 					? never
-					: FormatError<
-							Errors["INCOMPATIBLE_PARAMETER_VALUE_TYPE"],
-							[ParamDisplay<K, Dialects[Config["dialect"]]["positionalParamSign"]>]
-						>
+					: ValueTypeError<Config, Db, Stmt, Values, K, S>
 			: never
 		: never
 }[keyof Params & string] extends infer E
@@ -51,6 +54,39 @@ type CheckParamValues<Config extends DriverConfig, Db, Params extends Expression
 		? Params
 		: E
 	: never
+
+/**
+ * The error for a value of another type than its parameter's: PARAM-23 (2512) when an array is passed for one value,
+ * with the dialect's list idiom over the column the parameter was compared with ({@link DeriveParamColumn}, run only
+ * here, on the error path); else 2509.
+ */
+type ValueTypeError<
+	Config extends DriverConfig,
+	Db extends JsqlDatabaseShape,
+	Stmt extends string,
+	Values,
+	K extends string,
+	S extends SqlTypeShape,
+> =
+	ParamDisplay<K, Dialects[Config["dialect"]]["positionalParamSign"]> extends infer P extends string
+		? [K extends keyof Values ? Values[K] : never] extends [readonly unknown[]]
+			? S["type"] extends "array"
+				? FormatError<Errors["INCOMPATIBLE_PARAMETER_VALUE_TYPE"], [P]>
+				: Dialects[Config["dialect"]]["listParamHint"] extends readonly [
+							infer B extends string,
+							infer M extends string,
+							infer A extends string,
+					  ]
+					? FormatError<
+							Errors["PARAMETER_TAKES_ONE_VALUE_NOT_ARRAY"],
+							[
+								P,
+								`${B}${DeriveParamColumn<Db, Stmt, ParserSyntaxOf<ParamsDriverConfig<Config, Values>>, Values, K>}${M}${P}${A}`,
+							]
+						>
+					: never
+			: FormatError<Errors["INCOMPATIBLE_PARAMETER_VALUE_TYPE"], [P]>
+		: never
 
 /**
  * The parameter types of a query, derived from the SQL (CORE-6, CORE-7), or the error for a parameter without a
@@ -61,7 +97,7 @@ export type QueryParams<Config extends DriverConfig, Db extends JsqlDatabaseShap
 		? P extends DbtyperErrorShape
 			? P
 			: P extends ExpressionParamsShape
-				? CheckParamValues<Config, Db, P, Values>
+				? CheckParamValues<Config, Db, Stmt, P, Values>
 				: never
 		: never
 
