@@ -11,7 +11,7 @@ import type { NonNull, SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
-import type { ParseSqlType, ParseSqlTypeAfterFirstWord } from "./parse-sql-type-words.ts"
+import type { ParseSqlTypeAfterFirstWord } from "./parse-sql-type-words.ts"
 import type { SkipBracketedUntil } from "./skip-statement.ts"
 
 /** The lower-case word of a keyword or identifier token (punctuation keys too: `(`, `,`), else `""`. */
@@ -135,45 +135,52 @@ type ParseParamAfterMode<
 			? PeekToken<R1> extends WordToken<infer W2 extends string>
 				? Lowercase<W2> extends
 						ParamEnd | "[" | "(" | "." | ContinuationOf<DialectFact<Db, "typeNameWords">, Lowercase<W1>>
-					? UnnamedParam<R1, Db, Fn, M, W1>
-					: ParseSqlType<R1, Db> extends [infer R extends ParserMonad, infer S]
-						? S extends SqlTypeShape
-							? ParamDefault<R, Db, Fn, M, W1, S>
-							: [R, S]
+					? ParamDefault<ReadSignatureType<R1, Db, W1>, Db, Fn, M, null>
+					: SkipToken<R1> extends infer R2 extends ParserMonad
+						? ParamDefault<ReadSignatureType<R2, Db, W2>, Db, Fn, M, W1>
 						: never
-				: UnnamedParam<R1, Db, Fn, M, W1>
+				: ParamDefault<ReadSignatureType<R1, Db, W1>, Db, Fn, M, null>
 			: never
 		: [Tokens, FormatError<Errors["EXPECTED_TYPE_NAME"], [""]>]
 
 type ContinuationOf<Words, Prefix extends string> = Prefix extends keyof Words ? Words[Prefix] : never
 
-type UnnamedParam<
-	R1 extends ParserMonad,
-	Db extends JsqlDatabaseShape,
-	Fn extends string,
-	M extends ParamMode,
-	W1 extends string,
-> =
-	ParseSqlTypeAfterFirstWord<R1, Db, W1> extends [infer R extends ParserMonad, infer S]
-		? S extends SqlTypeShape
-			? ParamDefault<R, Db, Fn, M, null, S>
-			: [R, S]
-		: never
+/**
+ * A signature type after its first word `W1` (`Tokens` is after it): `[rest, shape | { untyped } | error]`. A
+ * schema-qualified name (`app.t`) is not read yet: `{ untyped }` (FN-48, FN-Q10).
+ */
+export type ReadSignatureType<Tokens extends ParserMonad, Db extends JsqlDatabaseShape, W1 extends string> =
+	WordOf<PeekToken<Tokens>> extends "."
+		? SkipToken<Tokens> extends infer R2 extends ParserMonad
+			? PeekToken<R2> extends WordToken<infer T extends string>
+				? [SkipToken<R2>, { untyped: `${W1}.${T}` }]
+				: [R2, FormatError<Errors["EXPECTED_NAME_AFTER_DOT_IN_QUALIFIED_NAME"], []>]
+			: never
+		: ParseSqlTypeAfterFirstWord<Tokens, Db, W1>
 
-/** An optional `DEFAULT <expr>` / `= <expr>` (not checked, FN-48). */
+/** A type read by {@link ReadSignatureType}, classified (FN-48, FN-51). */
+type Classified<Db extends JsqlDatabaseShape, X, Fn extends string> = X extends SqlTypeShape
+	? ClassifyType<Db, X, Fn>
+	: X
+
+type TextOf<X> = X extends { untyped: infer U extends string } ? U : TypeText<X>
+
+/** An optional `DEFAULT <expr>` / `= <expr>` (not checked, FN-48) after the type `Read` (`[rest, type]`). */
 type ParamDefault<
-	Tokens extends ParserMonad,
+	Read,
 	Db extends JsqlDatabaseShape,
 	Fn extends string,
 	M extends ParamMode,
 	Name extends string | null,
-	S extends SqlTypeShape,
-> =
-	WordOf<PeekToken<Tokens>> extends "default" | "="
-		? SkipBracketedUntil<SkipToken<Tokens>, TokenKey<"," | ")">> extends [infer R extends ParserMonad, unknown]
-			? [R, { mode: M; name: Name; type: ClassifyType<Db, S, Fn>; text: TypeText<S>; dflt: true }]
-			: never
-		: [Tokens, { mode: M; name: Name; type: ClassifyType<Db, S, Fn>; text: TypeText<S>; dflt: false }]
+> = Read extends [infer Tokens extends ParserMonad, infer X]
+	? X extends SqlTypeShape | { untyped: string }
+		? WordOf<PeekToken<Tokens>> extends "default" | "="
+			? SkipBracketedUntil<SkipToken<Tokens>, TokenKey<"," | ")">> extends [infer R extends ParserMonad, unknown]
+				? [R, { mode: M; name: Name; type: Classified<Db, X, Fn>; text: TextOf<X>; dflt: true }]
+				: never
+			: [Tokens, { mode: M; name: Name; type: Classified<Db, X, Fn>; text: TextOf<X>; dflt: false }]
+		: [Tokens, X]
+	: never
 
 /** FN-52: the identity of a signature: its IN, INOUT and VARIADIC types, `text, integer`. */
 export type ParamsKey<Ps extends readonly FunctionParam[], Acc extends string = ""> = Ps extends readonly [

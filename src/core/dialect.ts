@@ -153,7 +153,7 @@ export type DialectName = keyof Dialects
  * (`else` for the types not listed), `numericOrder` the dialect's {@link Dialects} fact of that name.
  * Declared functions (FN-36…FN-53): `functionTypeNames` the type names a declaration may use ("any": every name has an
  * affinity, SQLT-6); `createFunction`: `CREATE`/`DROP`/`ALTER FUNCTION` declare, remove and rename functions (else
- * `CREATE FUNCTION` is a skipped form, FN-53).
+ * `CREATE FUNCTION` is the other-dialect error with a hint, FN-53).
  * Operator and DML facts (SQLT-30…SQLT-43, #73): `operatorRows`: the operators whose result is not that of the shared
  * expression parser, as function rows over `[left, right]` (`SqliteOperators`: `||`, `->`, `->>`); `globRegexp`: the `GLOB` and `REGEXP`
  * operators exist (`REGEXP` is always error 1917 until users can declare functions, SQLT-34, FN-Q1); `isOperand`: what may follow `IS [NOT]`
@@ -170,7 +170,7 @@ export type DialectName = keyof Dialects
  * second words of `CREATE` / `ALTER` / `DROP` statements stepped over unchecked (the parsed ones are in statement-keywords.ts;
  * any other second word is an error, #158); `otherDialectForms`: the first words and the CREATE / ALTER / DROP second words
  * that only the OTHER dialect (`owner`) has: the other-dialect error (DSEL-7: a wrong engine is not a typo), see
- * {@link OtherDialectFormError}.
+ * {@link OtherDialectFormError}; `hints`: the hint such an error adds, per phrase (FN-53).
  * Number and date facts (#67, #153): `numericOrder`: the numeric types, widest first: arithmetic on two different ones
  * and the common type of function arguments give the one that comes first (PostgreSQL's numeric hierarchy; SQLT-35: REAL,
  * then NUMERIC, then INTEGER); `numberLiterals`: the type of a number literal with a fraction or an exponent (`fraction`),
@@ -258,6 +258,7 @@ export type Dialects = {
 			create: never
 			alter: never
 			drop: never
+			hints: {}
 		}
 		lexer: {
 			bracketIdents: false
@@ -333,6 +334,7 @@ export type Dialects = {
 			create: Exclude<PostgresSkippedForms["create"][number], SqliteSkippedForms["create"][number]>
 			alter: PostgresSkippedForms["alter"][number]
 			drop: Exclude<PostgresSkippedForms["drop"][number], SqliteSkippedForms["drop"][number]>
+			hints: { "CREATE FUNCTION": "Declare it in the functions map" } // FN-53
 		}
 		lexer: {
 			bracketIdents: true
@@ -429,7 +431,13 @@ export type DialectFact<Db, Fact extends keyof Dialects[DialectName]> = Dialects
  */
 export type OtherDialectFormError<Db, Phrase extends string> = FormatErrorOf<
 	Dialects[DialectFact<Db, "otherDialectForms">["owner"]]["onlyError"],
-	[Phrase, DialectFact<Db, "title">, ""]
+	[
+		Phrase,
+		DialectFact<Db, "title">,
+		Phrase extends keyof DialectFact<Db, "otherDialectForms">["hints"]
+			? FormatHint<DialectFact<Db, "otherDialectForms">["hints"][Phrase] & string, "">
+			: "",
+	]
 >
 
 /** `true` for exactly one member, `false` for `never` or a union. */

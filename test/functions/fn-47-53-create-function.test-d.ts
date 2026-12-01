@@ -170,10 +170,50 @@ expectType<typeof _fn53lower>(toBe<{ l: string }[]>())
 const _proc = base.apply(`create procedure p() language sql as $$ select 1 $$;`).database()
 const _q53p = `select p()` as const
 expectType<GetQueryError<typeof _proc, typeof _q53p>["__sql_parser_error_code__"]>(toBe<3619>())
-const _sqliteChain = sqlMigrations({ driver: sqliteDriver }).apply(
-	`create table users (id integer not null); create function f() returns integer as 'x';`,
+// FN-53: SQLite has no CREATE FUNCTION: the other-dialect error 1900 (DSEL-5) with the hint, and calls stay 3619
+const sqliteBase = sqlMigrations({ driver: sqliteDriver }).apply(`create table users (id integer not null);`)
+expectType<GetApplyError<typeof sqliteBase, `create function f() returns integer as 'x';`>>(
+	toBe<
+		DbtyperError<
+			1900,
+			"CREATE FUNCTION is PostgreSQL-only; this database is SQLite. Declare it in the functions map"
+		>
+	>(),
 )
 const _q53s = `select f()` as const
-expectType<GetQueryError<ReturnType<typeof _sqliteChain.database>, typeof _q53s>["__sql_parser_error_code__"]>(
+expectType<GetQueryError<ReturnType<typeof sqliteBase.database>, typeof _q53s>["__sql_parser_error_code__"]>(
 	toBe<3619>(),
 )
+
+// FN-48, FN-49, FN-Q10: a composite result and a schema-qualified type are declared by name; a call is 3627
+const notRead = base
+	.apply(
+		`create type pair as (a integer, b text);
+		 create schema app;
+		 create type app.mood as enum ('ok', 'bad');
+		 create function mk() returns pair language sql as $$ select 1, 'x' $$;
+		 create function mks() returns setof pair language sql as $$ select 1, 'x' $$;
+		 create function md(x app.mood) returns text language sql as $$ select '' $$;
+		 create function rm() returns app.mood language sql as $$ select 'ok' $$;`,
+	)
+	.database()
+expectType<GetQueryError<typeof notRead, `select mk()`>>(
+	toBe<DbtyperError<3627, "Signature of mk is not typed (pair); declare mk in the functions map">>(),
+)
+expectType<GetQueryError<typeof notRead, `select * from mks()`>["__sql_parser_error_code__"]>(toBe<3627>())
+expectType<GetQueryError<typeof notRead, `select md('ok')`>>(
+	toBe<DbtyperError<3627, "Signature of md is not typed (app.mood); declare md in the functions map">>(),
+)
+expectType<GetQueryError<typeof notRead, `select rm()`>["__sql_parser_error_code__"]>(toBe<3627>())
+const mappedMd = sqlMigrations({
+	driver: mockDriver,
+	functions: { md: { args: ["text"], returns: "text", nullable: false } },
+})
+	.apply(
+		`create schema app;
+		 create type app.mood as enum ('ok', 'bad');
+		 create function md(x app.mood) returns text language sql as $$ select '' $$;`,
+	)
+	.database()
+const _fnq10 = await mappedMd.query(`select md('ok') as m`)
+expectType<typeof _fnq10>(toBe<{ m: string }[]>())

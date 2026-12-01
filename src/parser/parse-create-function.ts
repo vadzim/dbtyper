@@ -12,7 +12,6 @@ import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts
 import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenEot, TokenKey } from "../lexer/sql-lexer.ts"
 import type { DeclareFunction } from "./function-declarations.ts"
-import type { ParseSqlType } from "./parse-sql-type-words.ts"
 import type {
 	ClassifyType,
 	WordToken,
@@ -20,6 +19,7 @@ import type {
 	ParamsError,
 	ParamsKey,
 	ParseFunctionParams,
+	ReadSignatureType,
 	WordOf,
 } from "./parse-function-params.ts"
 import type { SkipFailedStatement } from "./skip-statement.ts"
@@ -129,8 +129,9 @@ type OutResult<Ps extends readonly FunctionParam[], SetOf extends boolean> =
 				: TableResult<Outs, false>
 		: never
 
+/** A type not typed (FN-51) with SETOF stays a FROM item (`select * from f()` is 3627, not an unknown table). */
 type Typed<T, SetOf extends boolean> = T extends { untyped: string }
-	? { untyped: T["untyped"]; returns: SqlTypeShape }
+	? { untyped: T["untyped"]; returns: SetOf extends true ? { table: {} } : SqlTypeShape }
 	: SetOf extends true
 		? { returns: { setof: T } }
 		: { returns: T }
@@ -161,13 +162,19 @@ type ReturnsType<
 	Ps extends readonly FunctionParam[],
 	SetOf extends boolean,
 > =
-	ParseSqlType<Tokens, Db> extends [infer R extends ParserMonad, infer S]
-		? S extends SqlTypeShape
-			? [OutResult<Ps, SetOf>] extends [never]
-				? [R, ReturnShape<Db, Fn, S, SetOf>]
-				: [R, OutResult<Ps, SetOf>]
-			: [R, S]
-		: never
+	PeekToken<Tokens> extends WordToken<infer W1 extends string>
+		? SkipToken<Tokens> extends infer R1 extends ParserMonad
+			? ReadSignatureType<R1, Db, W1> extends [infer R extends ParserMonad, infer S]
+				? [OutResult<Ps, SetOf>] extends [never]
+					? S extends SqlTypeShape
+						? [R, ReturnShape<Db, Fn, S, SetOf>]
+						: S extends { untyped: string } // FN-49, FN-Q10: `app.t`
+							? [R, Typed<S, SetOf>]
+							: [R, S]
+					: [R, OutResult<Ps, SetOf>]
+				: never
+			: never
+		: [Tokens, FormatError<Errors["EXPECTED_TYPE_NAME"], [""]>]
 
 type ReturnShape<
 	Db extends JsqlDatabaseShape,
