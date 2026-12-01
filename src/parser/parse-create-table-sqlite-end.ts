@@ -11,14 +11,13 @@ import type { JsqlCreateTable, JsqlCreateRowidTable, JsqlDbReplaceData } from ".
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
 import type {
 	ColumnDef,
-	PendingSpelled,
 	PkKind,
 	StackOrder,
 	PendingPkName,
 	StackPrimaryKey,
 	TableOptions,
-	WithoutPending,
 } from "./parse-create-table.ts"
+import type { PendingSpelled, WithoutPending } from "./parse-create-table-pending.ts"
 import type { ColumnsFromStack } from "./parse-create-table-merge.ts"
 
 export type TableConstraintStart =

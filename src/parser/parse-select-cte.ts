@@ -20,12 +20,8 @@ import type {
 	ParseParenEnclosedSelect,
 	SelectResultToCteScopeEntry,
 } from "./parse-select-subquery.ts"
-import type {
-	ParseCompoundTrailing,
-	ParseSelectArm,
-	ParseSelectCompound,
-	ParseSetOperationRightArm,
-} from "./parse-select.ts"
+import type { ParseSelectArm, ParseSelectCompound } from "./parse-select.ts"
+import type { ParseCompoundTrailing, ParseSetOperationRightArm } from "./parse-select-set-op.ts"
 
 type ParseSelectWithCtesAfterSubquery<
 	R4 extends ParserMonad,

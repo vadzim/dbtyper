@@ -15,7 +15,7 @@ import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts
 import type { DbDialectOnlyError, DialectFact } from "../core/dialect.ts"
 import type { SkipFailedExpression, SkipFailedStatement } from "./skip-statement.ts"
 import type { ParseOneColumnAfterColName } from "./parse-create-table-columns.ts"
-import type { ColumnNameToken, WithColumnSpelling } from "./parse-create-table.ts"
+import type { ColumnNameToken, WithColumnSpelling } from "./parse-create-table-pending.ts"
 import type { ParseAlterActions, ParseAlterAfterOptionalColumnKw, ParseAlterSkipAction } from "./parse-alter-table.ts"
 import type { ParseAlterAddConstraint } from "./parse-alter-table-add-constraint.ts"
 

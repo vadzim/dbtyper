@@ -6,7 +6,8 @@ import type { CteDefsOnly, FromItemsOnly, ScopeMap } from "./parser-scope.ts"
 import type { WithErrorClause } from "./resolve-column-ref.ts"
 import type { ParseRawSelectList } from "./parse-select-list.ts"
 import type { RawSelectItem } from "./parse-select.ts"
-import type { ResolveSelectList, SelectItemNames } from "./parse-select-resolve.ts"
+import type { ResolveSelectList } from "./parse-select-resolve.ts"
+import type { SelectItemNames } from "./parse-select-names.ts"
 import type { FirstDuplicateName } from "./set-operation-types.ts"
 
 export type SingleAliasScope<Scope extends ScopeMap> = [keyof Scope] extends [never]
