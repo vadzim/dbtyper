@@ -71,7 +71,7 @@ export type NarrowPairs<Scope extends ScopeMap, Targets> = Targets extends unkno
 
 type NonNullColumn<Col> = { [P in keyof Col]: P extends "nullable" ? false : Col[P] }
 
-type NarrowColumns<Cols, C> = { [K in keyof Cols]: K extends C ? NonNullColumn<Cols[K]> : Cols[K] }
+export type NarrowColumns<Cols, C> = { [K in keyof Cols]: K extends C ? NonNullColumn<Cols[K]> : Cols[K] }
 
 type NarrowEntry<E, C> = { [P in keyof E]: P extends "columns" ? NarrowColumns<E[P], C> : E[P] }
 

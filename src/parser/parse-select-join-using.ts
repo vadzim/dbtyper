@@ -1,5 +1,6 @@
 import type { FormatError, Errors } from "../dbtyper-error.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
+import type { NarrowColumns } from "./narrow-not-null.ts"
 import type { FromItemsOnly, ScopeEntry, ScopeMap, HiddenColumnsOf } from "./parser-scope.ts"
 
 /** The scope rules of a join's kind and of `JOIN … USING` / `NATURAL JOIN` (CORE-9, SEL-18, CORE-25). */
@@ -83,7 +84,10 @@ type FirstUsingColumnError<
 			: Cols
 	: never
 
-/** The scope after `JOIN … USING (Cols)`: the left column carries the merged nullability, the right one is hidden. */
+/**
+ * The scope after `JOIN … USING (Cols)`: the left column carries the merged nullability, the right one is hidden; an
+ * inner join also narrows the hidden right copy (`t2.c`, CORE-25).
+ */
 export type ApplyJoinUsing<Kind extends JoinKind, Old extends ScopeMap, Merged extends ScopeMap, Cols extends string> =
 	NewJoinKey<Old, Merged> extends infer NK extends string
 		? [NK] extends [never]
@@ -95,7 +99,9 @@ export type ApplyJoinUsing<Kind extends JoinKind, Old extends ScopeMap, Merged e
 								? {
 										schema: Marked[K]["schema"]
 										table: Marked[K]["table"]
-										columns: Marked[K]["columns"]
+										columns: Kind extends "inner"
+											? NarrowColumns<Marked[K]["columns"], Cols>
+											: Marked[K]["columns"]
 										hidden: Cols | HiddenColumnsOf<Marked[K]>
 									}
 								: {
