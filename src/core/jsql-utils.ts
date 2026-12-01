@@ -3,6 +3,7 @@ import type { DialectFact } from "./dialect.ts"
 import type { FromEntries, OmitProp, ReplaceProp } from "./type-utils.ts"
 import type { SqlTypeShape } from "./sql-type-shape.ts"
 import type { DefaultConstraintName } from "./jsql-constraint-names.ts"
+import type { JsqlSchemaSetRelation, JsqlSchemaWithSets } from "./jsql-sets.ts"
 
 export type JsqlCreateSchema = {
 	sets: {}
@@ -175,11 +176,7 @@ export type JsqlSchemaReplaceData<
 	Schema extends JsqlSchemaShape | null,
 	Name extends string,
 	Data extends JsqlDataShape | null,
-> = Schema extends JsqlSchemaShape
-	? Data extends null
-		? ReplaceProp<Schema, "sets", OmitProp<Schema["sets"], Name>>
-		: ReplaceProp<Schema, "sets", ReplaceProp<Schema["sets"], Name, Data>>
-	: null
+> = Schema extends JsqlSchemaShape ? JsqlSchemaSetRelation<Schema, Name, Data> : null
 
 export type JsqlDbReplaceData<
 	Db extends JsqlDatabaseShape,
@@ -539,9 +536,8 @@ export type JsqlDbDropTypeUsers<
 	"schemas",
 	{
 		[S in keyof Db["schemas"]]: Db["schemas"][S] extends { sets: infer Sets }
-			? ReplaceProp<
+			? JsqlSchemaWithSets<
 					Db["schemas"][S],
-					"sets",
 					{
 						[
 							T in keyof Sets as Sets[T] extends { kind: "view" }
@@ -600,9 +596,8 @@ export type JsqlDbDropReferencingConstraints<Db extends JsqlDatabaseShape, Refs 
 				"schemas",
 				{
 					[S in keyof Db["schemas"]]: Db["schemas"][S] extends { sets: infer Sets }
-						? ReplaceProp<
+						? JsqlSchemaWithSets<
 								Db["schemas"][S],
-								"sets",
 								{ [T in keyof Sets]: TableWithoutReferencing<Sets[T], Refs> }
 							>
 						: Db["schemas"][S]
@@ -651,9 +646,8 @@ export type JsqlDbRenameRefs<
 					"schemas",
 					{
 						[S in keyof Db["schemas"]]: Db["schemas"][S] extends { sets: infer Sets }
-							? ReplaceProp<
+							? JsqlSchemaWithSets<
 									Db["schemas"][S],
-									"sets",
 									{
 										[T in keyof Sets]: JsqlConstraintRefs<Sets[T]> extends infer R
 											? [{ [N in keyof R]: Extract<R[N], Match> }[keyof R]] extends [never]

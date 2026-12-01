@@ -413,24 +413,16 @@ type ParseCreateTableOpenParen<
 
 /** After `)`, read `;` or end. */
 export type ParseCreateTableCloseParenAndSemi<Tokens extends ParserMonad, NewDb extends JsqlDatabaseShape> =
-	PeekToken<Tokens> extends infer Tok1
-		? SkipToken<Tokens> extends infer R1 extends ParserMonad
-			? Tok1 extends TokenKey<")">
-				? PeekToken<R1> extends infer Tok2
-					? SkipToken<R1> extends infer R2 extends ParserMonad
-						? Tok2 extends TokenKey<";"> | TokenEot
-							? [R2, NewDb, null]
-							: SkipFailedStatement<
-									R2,
-									NewDb,
-									FormatError<Errors["EXPECTED_SEMICOLON"], ["CREATE TABLE"]>
-								>
-						: never
-					: never
-				: SkipFailedStatement<
-						R1,
-						NewDb,
-						FormatError<Errors["EXPECTED_CLOSE_PAREN_BEFORE_END_OF_CREATE_TABLE"], []>
-					>
-			: never
-		: never
+	PeekToken<Tokens> extends TokenKey<")">
+		? CreateTableSemicolon<SkipToken<Tokens>, NewDb>
+		: SkipFailedStatement<
+				SkipToken<Tokens>,
+				NewDb,
+				FormatError<Errors["EXPECTED_CLOSE_PAREN_BEFORE_END_OF_CREATE_TABLE"], []>
+			>
+
+/** After the `)` of a CREATE TABLE (#227: a step of its own, see `VarcharLengthClose` in parse-sql-type-words.ts). */
+type CreateTableSemicolon<R1 extends ParserMonad, NewDb extends JsqlDatabaseShape> =
+	PeekToken<R1> extends TokenKey<";"> | TokenEot
+		? [SkipToken<R1>, NewDb, null]
+		: SkipFailedStatement<SkipToken<R1>, NewDb, FormatError<Errors["EXPECTED_SEMICOLON"], ["CREATE TABLE"]>>
