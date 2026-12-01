@@ -1,0 +1,217 @@
+// npm run bench:editor (#219, P-12): editor speed on a realistic project, not part of test:ci.
+// 1. Writes the fixture of test/bench/editor-fixture.ts (40 tables, 200 migrations, a 30-line report query and 20
+//    CRUD queries, PostgreSQL and SQLite) to .logs/bench-editor.
+// 2. `tsc --noEmit --extendedDiagnostics` on each fixture, TypeScript 7 (the project's tsc) and TypeScript 6.
+// 3. Hover (quickinfo) and completion (completionInfo after `rows[0]?.`) on the report query through TypeScript 6's
+//    tsserver and TypeScript 7's language server: cold (a fresh server per run: open the file, first request),
+//    warm (the same request again) and after an edit (one character typed into the SQL, then the request).
+//    Each number is the median of RUNS runs (default 5; `--runs N`), in milliseconds.
+// 4. The same for each fixture with its schema as a declaration file (`<dialect>, schema .d.ts`): optimisation 1.
+// Options: --runs N, --only postgres|sqlite, --no-ts6 (skip the TypeScript 6 tsc and tsserver), --no-lsp, --no-dts.
+import { spawnSync } from "node:child_process"
+import { copyFileSync, mkdirSync, readFileSync, rmSync } from "node:fs"
+import { join, relative } from "node:path"
+import { pathToFileURL } from "node:url"
+import { performance } from "node:perf_hooks"
+import { parseArgs } from "node:util"
+import {
+	REPORT_COMPLETION_AFTER,
+	REPORT_HOVER_WORD,
+	writeEditorFixture,
+	type FixtureProject,
+} from "../test/bench/editor-fixture.ts"
+import { lspSession, tsserverSession, type EditorSession, type Position } from "./bench-editor-clients.ts"
+
+const root = join(import.meta.dirname, "..")
+const { values: opts } = parseArgs({
+	options: {
+		runs: { type: "string", default: "5" },
+		only: { type: "string" },
+		"no-ts6": { type: "boolean", default: false },
+		"no-lsp": { type: "boolean", default: false },
+		"no-dts": { type: "boolean", default: false },
+	},
+})
+const RUNS = Number(opts.runs)
+const TS6_TSC = join(root, "node_modules/typescript/bin/tsc")
+const TS6_TSSERVER = join(root, "node_modules/typescript/lib/tsserver.js")
+// The native binary itself (not the node wrapper of node_modules/.bin/tsc), so its memory is what /proc shows.
+const nativeExe = join(root, "node_modules/@typescript/native/lib/getExePath.js")
+const TS7_EXE: string = ((await import(pathToFileURL(nativeExe).href)) as { default: () => string }).default()
+
+type Row = { what: string; values: Record<string, string> }
+const rows: Row[] = []
+const put = (what: string, column: string, value: string) => {
+	let row = rows.find(r => r.what === what)
+	if (!row) rows.push((row = { what, values: {} }))
+	row.values[column] = value
+}
+
+const median = (xs: number[]) => {
+	const s = [...xs].sort((a, b) => a - b)
+	return s[Math.floor(s.length / 2)] ?? NaN
+}
+const ms = (x: number) => `${Math.round(x)}`
+
+/** `tsc --extendedDiagnostics` of one fixture: instantiations, types, check time, memory. */
+function compilerDiagnostics(project: FixtureProject, label: string, command: string, args: string[]) {
+	const result = spawnSync(
+		command,
+		[...args, "--noEmit", "--extendedDiagnostics", "-p", join(project.dir, "tsconfig.json")],
+		{
+			encoding: "utf8",
+			maxBuffer: 64 * 1024 * 1024,
+		},
+	)
+	const out = result.stdout + result.stderr
+	if (result.status !== 0)
+		throw new Error(`bench:editor: ${label} failed on the ${project.name} fixture:\n${out.slice(0, 4000)}`)
+	const field = (name: string) => new RegExp(`^${name}:\\s+(\\S+)`, "m").exec(out)?.[1] ?? "-"
+	const column = `${project.name}`
+	put(`${label} instantiations`, column, Number(field("Instantiations")).toLocaleString("en-US"))
+	put(`${label} types`, column, Number(field("Types")).toLocaleString("en-US"))
+	put(`${label} check time, s`, column, field("Check time").replace(/s$/, ""))
+	put(`${label} total time, s`, column, field("Total time").replace(/s$/, ""))
+	put(`${label} memory used, MB`, column, `${Math.round(Number(field("Memory used").replace(/K$/, "")) / 1024)}`)
+}
+
+/** 0-based position of `word` (its first character + `shift`) in the report file. */
+function positionOf(text: string, word: string, shift: number): Position {
+	const offset = text.indexOf(word) + shift
+	if (offset < shift) throw new Error(`bench:editor: ${word} is not in the report file`)
+	const before = text.slice(0, offset).split("\n")
+	return { line: before.length - 1, character: (before.at(-1) ?? "").length }
+}
+
+async function timed<T>(f: () => Promise<T>): Promise<[number, T]> {
+	const t = performance.now()
+	const value = await f()
+	return [performance.now() - t, value]
+}
+
+/** Cold, warm and after-edit latency of one request kind through one server kind. */
+async function latency(
+	project: FixtureProject,
+	label: string,
+	make: () => EditorSession,
+	kind: "hover" | "completion",
+) {
+	const text = readFileSync(project.reportFile, "utf8")
+	const hoverAt = positionOf(text, `const ${REPORT_HOVER_WORD}`, "const ".length + 1)
+	const completeAt = positionOf(text, REPORT_COMPLETION_AFTER, REPORT_COMPLETION_AFTER.length)
+	const editAt = positionOf(text, "limit 50", "limit 5".length)
+	const cold: number[] = []
+	const warm: number[] = []
+	const edited: number[] = []
+	const memory: number[] = []
+	let sample = ""
+	for (let run = 0; run < RUNS; run++) {
+		const session = make()
+		try {
+			await session.start()
+			const ask = async () => {
+				if (kind === "hover") return session.hover(hoverAt)
+				return (await session.completion(completeAt)).join(", ")
+			}
+			const [c, answer] = await timed(async () => {
+				await session.open()
+				return ask()
+			})
+			cold.push(c)
+			sample = answer
+			warm.push((await timed(ask))[0])
+			// "limit 50" becomes "limit 500" and back: the query text changes, so its type is recomputed.
+			const [e] = await timed(async () => {
+				await session.edit(editAt, "0", false)
+				return ask()
+			})
+			const [e2] = await timed(async () => {
+				await session.edit(editAt, "", true)
+				return ask()
+			})
+			edited.push(e, e2)
+			const peak = session.peakMemoryMb()
+			if (peak !== undefined) memory.push(peak)
+		} finally {
+			await session.close()
+		}
+	}
+	if (kind === "hover" && !/revenue/.test(sample))
+		throw new Error(`bench:editor: ${label} hover has no row type: ${sample.slice(0, 300)}`)
+	if (kind === "completion" && !/revenue/.test(sample))
+		throw new Error(`bench:editor: ${label} completion lacks revenue: ${sample.slice(0, 300)}`)
+	const name = `${label} ${kind}`
+	put(`${name} cold, ms`, project.name, ms(median(cold)))
+	put(`${name} warm, ms`, project.name, ms(median(warm)))
+	put(`${name} after edit, ms`, project.name, ms(median(edited)))
+	if (memory.length > 0) put(`${label} peak RSS, MB`, project.name, ms(median(memory)))
+}
+
+function printTable(columns: string[]) {
+	const header = ["measure", ...columns]
+	const body = rows.map(r => [r.what, ...columns.map(c => r.values[c] ?? "-")])
+	const widths = header.map((h, i) => Math.max(h.length, ...body.map(b => (b[i] ?? "").length)))
+	const line = (cells: string[]) =>
+		`| ${cells.map((c, i) => (i === 0 ? c.padEnd(widths[i] ?? 0) : c.padStart(widths[i] ?? 0))).join(" | ")} |`
+	console.log(line(header))
+	console.log(`|${widths.map((w, i) => (i === 0 ? "-".repeat(w + 2) : `${"-".repeat(w + 1)}:`)).join("|")}|`)
+	for (const b of body) console.log(line(b))
+}
+
+/**
+ * Optimisation 1 of #219, measured: the same project with the schema as a declaration file. `tsc --declaration`
+ * prints the type of `db` (the result of the 200 applies) as a type literal, so the editor never runs the chain.
+ */
+function snapshotVariant(project: FixtureProject): FixtureProject {
+	const out = join(root, ".logs/bench-editor-dts-emit")
+	const dir = `${project.dir}-dts`
+	rmSync(out, { recursive: true, force: true })
+	rmSync(dir, { recursive: true, force: true })
+	const emit = spawnSync(
+		TS7_EXE,
+		[
+			"-p",
+			join(project.dir, "tsconfig.json"),
+			"--noEmit",
+			"false",
+			"--declaration",
+			"--emitDeclarationOnly",
+			"--rootDir",
+			root,
+			"--outDir",
+			out,
+		],
+		{ encoding: "utf8" },
+	)
+	if (emit.status !== 0) throw new Error(`bench:editor: declaration emit failed:\n${emit.stdout}${emit.stderr}`)
+	mkdirSync(dir, { recursive: true })
+	// The emitted file sits at the same depth below the repository, so its relative imports of src/ still resolve.
+	copyFileSync(join(out, relative(root, project.dir), "schema.d.ts"), join(dir, "schema.d.ts"))
+	for (const file of ["report.ts", "crud.ts", "tsconfig.json"]) copyFileSync(join(project.dir, file), join(dir, file))
+	rmSync(out, { recursive: true, force: true })
+	return { ...project, name: `${project.name}, schema .d.ts`, dir, reportFile: join(dir, "report.ts") }
+}
+
+const projects = writeEditorFixture(join(root, ".logs/bench-editor"), root)
+	.filter(p => opts.only === undefined || p.name === opts.only)
+	.flatMap(p => (opts["no-dts"] ? [p] : [p, snapshotVariant(p)]))
+for (const project of projects) {
+	console.error(`bench:editor: ${project.name}: ${project.migrations} migrations in ${project.dir}`)
+	compilerDiagnostics(project, "tsc 7", TS7_EXE, [])
+	if (!opts["no-ts6"]) compilerDiagnostics(project, "tsc 6", process.execPath, ["--max-old-space-size=8192", TS6_TSC])
+	for (const kind of ["hover", "completion"] as const) {
+		if (!opts["no-ts6"])
+			await latency(
+				project,
+				"tsserver 6",
+				() => tsserverSession(TS6_TSSERVER, project.reportFile, project.dir),
+				kind,
+			)
+		if (!opts["no-lsp"])
+			await latency(project, "lsp 7", () => lspSession(TS7_EXE, project.reportFile, project.dir), kind)
+	}
+}
+console.log(
+	`\nEditor speed (#219), median of ${RUNS} runs; fixture: 40 tables, 200 migrations, report query of 30 lines.\n`,
+)
+printTable(projects.map(p => p.name))
