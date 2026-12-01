@@ -32,7 +32,7 @@ type CheckParamValues<
 	Params extends ExpressionParamsShape,
 	Values,
 > = {
-	[K in keyof Params & string]: K extends keyof Values
+	[K in ParamKeys<Params>]: K extends keyof Values
 		? Params[K] extends infer S extends SqlTypeShape
 			? S["type"] extends "param-unused"
 				? never // PARAM-14
@@ -49,11 +49,17 @@ type CheckParamValues<
 					: ValueTypeError<Config, Db, Stmt, Values, K, S>
 			: never
 		: never
-}[keyof Params & string] extends infer E
+}[ParamKeys<Params>] extends infer E
 	? [E] extends [never]
 		? Params
 		: E
 	: never
+
+/**
+ * The keys that hold a parameter: the names of a record, the indexes of a tuple. A tuple's other keys (`length`, the
+ * array methods) hold no SQL type, so checking them only cost instantiations on every positional query (#231).
+ */
+type ParamKeys<Params> = Params extends readonly unknown[] ? keyof Params & `${number}` : keyof Params & string
 
 /**
  * The error for a value of another type than its parameter's: PARAM-23 (2512) when an array is passed for one value,
@@ -102,6 +108,13 @@ export type QueryParams<Config extends DriverConfig, Db extends JsqlDatabaseShap
 		: never
 
 type FormatErrorText<Code extends number, Msg extends string> = `error [dbtyper:${Code}]: ${Msg}`
+
+/** RUN-51: SQL typed as a plain `string` is never accepted; a literal passes through. */
+export type RequireLiteralSql<Stmt extends string> = string extends Stmt
+	? FormatError<Errors["SQL_NOT_STRING_LITERAL"], []> extends DbtyperError<infer Code, infer Msg>
+		? FormatErrorText<Code, Msg>
+		: never
+	: Stmt
 
 /** Type check for .stream() - requires SELECT or RETURNING */
 export type CheckSqlValidForStream<

@@ -1,3 +1,4 @@
+import type { ExprEnvOf } from "./parse-expression-ast.ts"
 import type { ParamDisplay, ParamProbeFound, ProbeKeyOf } from "../core/param-probe.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
@@ -22,7 +23,7 @@ type ParseOrderByScalarExpr<
 	Params extends ExpressionParamsShape,
 	Clause extends string = "ORDER BY",
 > =
-	ParseExpressionAST<Tokens, { db: Db; params: Params; outerScope: Scope }> extends [
+	ParseExpressionAST<Tokens, ExprEnvOf<Db, Params, Scope>> extends [
 		infer Rw extends ParserMonad,
 		infer Ast,
 		infer _UpdatedEnv,
@@ -62,7 +63,7 @@ type ParseOrderByTermExpr<
 	OutNames extends string,
 	Wins extends WindowDefs,
 > =
-	ParseExpressionAST<Tokens, { db: Db; params: Params; outerScope: Scope }> extends [
+	ParseExpressionAST<Tokens, ExprEnvOf<Db, Params, Scope>> extends [
 		infer Rw extends ParserMonad,
 		infer Ast,
 		infer _UpdatedEnv,

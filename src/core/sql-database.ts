@@ -8,6 +8,7 @@ import type { MigrationExport } from "./sql-migrations.ts"
 import type { DriverConfig, DriverConfigDraft, ParamsDriverConfig, SqlDriver } from "./sql-driver.ts"
 import type {
 	CheckSqlValid,
+	RequireLiteralSql,
 	CheckSqlValidForStream,
 	QueryParams,
 	QueryReturnType,
@@ -84,7 +85,7 @@ export type DataBase<Db extends JsqlDatabaseShape, Config extends DriverConfig> 
 	 */
 	query<Stmt extends string>(
 		statement: Stmt extends CheckSqlValid<ParamsDriverConfig<Config, null>, Db, Stmt, EmptyExpressionParams>
-			? Stmt
+			? RequireLiteralSql<Stmt> // RUN-51
 			: CheckSqlValid<ParamsDriverConfig<Config, null>, Db, Stmt, EmptyExpressionParams>,
 	): Promise<QueryReturnType<ParamsDriverConfig<Config, null>, Db, Stmt, EmptyExpressionParams>>
 
@@ -99,7 +100,7 @@ export type DataBase<Db extends JsqlDatabaseShape, Config extends DriverConfig> 
 			Stmt,
 			QueryParams<Config, Db, Stmt, ParamsValues>
 		>
-			? Stmt
+			? RequireLiteralSql<Stmt> // RUN-51
 			: CheckSqlValid<
 					ParamsDriverConfig<Config, ParamsValues>,
 					Db,
@@ -123,7 +124,7 @@ export type DataBase<Db extends JsqlDatabaseShape, Config extends DriverConfig> 
 			Stmt,
 			EmptyExpressionParams
 		>
-			? Stmt
+			? RequireLiteralSql<Stmt> // RUN-51
 			: CheckSqlValidForStream<ParamsDriverConfig<Config, null>, Db, Stmt, EmptyExpressionParams>,
 	): Promise<AsyncIterable<SqlSelectRowObject<ParamsDriverConfig<Config, null>, Db, Stmt, EmptyExpressionParams>>>
 
@@ -138,7 +139,7 @@ export type DataBase<Db extends JsqlDatabaseShape, Config extends DriverConfig> 
 			Stmt,
 			QueryParams<Config, Db, Stmt, ParamsValues>
 		>
-			? Stmt
+			? RequireLiteralSql<Stmt> // RUN-51
 			: CheckSqlValidForStream<
 					ParamsDriverConfig<Config, ParamsValues>,
 					Db,

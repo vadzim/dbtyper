@@ -2,9 +2,9 @@ import type { DbtyperErrorShape } from "../dbtyper-error.ts"
 import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { SkipFailedExpressionWithEnv } from "./skip-statement.ts"
-import type { ExprParseEnv, ScalarExprAst } from "./parse-expression-ast.ts"
+import type { AstBinary, ExprParseEnv, ScalarExprAst } from "./parse-expression-ast.ts"
 import type { ParseAfterAddScalarRelIsInUntyped, ParseNotScalarUntyped } from "./parse-expression-relational.ts"
-import type { ParseOtherOpAfterOperand, ParseOtherOpScalarUntyped } from "./parse-expression-arith.ts"
+import type { ParseOtherOpAfterOperand, ParseOtherOpScalarUntyped } from "./parse-expression-other-op.ts"
 
 /**
  * `a AND b AND c …` / `a OR b OR c …` become a BALANCED tree of binary nodes (depth log2 n), not the left-nested one.
@@ -32,7 +32,7 @@ type PairBoolChain<
 	Items extends readonly unknown[],
 	Out extends readonly unknown[] = [],
 > = Items extends readonly [infer A, infer B, ...infer T]
-	? PairBoolChain<K, T, [...Out, { kind: K; left: A; right: B }]>
+	? PairBoolChain<K, T, [...Out, AstBinary<K, A, B>]>
 	: [...Out, ...Items]
 
 /** Adds one operand; a full chunk is balanced into one node of `Done`. */

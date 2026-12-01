@@ -4,7 +4,7 @@ import type { ColumnDef, NotNullType, PkKind } from "./parse-create-table.ts"
 
 type ColPair = { cols: Record<string, SqlTypeShape>; facts: Record<string, unknown> }
 
-export type OneCol<C extends ColumnDef> = C extends readonly [
+type OneCol<C extends ColumnDef> = C extends readonly [
 	infer N extends string,
 	infer Sql extends SqlTypeShape,
 	infer NotNull extends boolean,

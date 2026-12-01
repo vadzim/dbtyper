@@ -8,16 +8,13 @@ import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts
 import type { DialectFact } from "../core/dialect.ts"
 import type { SkipFailedExpression, SkipFailedStatement } from "./skip-statement.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
+import type { ColumnDef, HasPrimaryKey, MultiplePrimaryKeys, PkKind } from "./parse-create-table.ts"
 import type {
-	ColumnDef,
-	HasPrimaryKey,
-	MultiplePrimaryKeys,
-	PkKind,
 	WithPendingConstraint,
 	WithPendingConstraintRefs,
 	WithPendingDefaultConstraint,
 	WithTableConstraintColumns,
-} from "./parse-create-table.ts"
+} from "./parse-create-table-pending.ts"
 import type { JoinColumnNames, SingleName } from "../core/jsql-constraint-names.ts"
 import type { OnConflictClause } from "./parse-column-constraint-clauses.ts"
 import type { ParenGroupNames, SkipParenGroup } from "./parse-column-constraints.ts"

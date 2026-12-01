@@ -1,3 +1,4 @@
+import type { ExprEnvOf } from "./parse-expression-ast.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
@@ -96,7 +97,7 @@ type ParseGroupByTermsAcc<
 	Items extends readonly RawSelectItem[],
 	Acc extends readonly ScalarExprAst[] = readonly [],
 > =
-	ParseExpressionAST<Tokens, { db: Db; params: Params; outerScope: Scope }> extends [
+	ParseExpressionAST<Tokens, ExprEnvOf<Db, Params, Scope>> extends [
 		infer R1 extends ParserMonad,
 		infer Ast,
 		infer _UpdatedEnv,

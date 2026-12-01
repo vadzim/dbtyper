@@ -1,16 +1,7 @@
-import type { JsqlDatabaseShape, JsqlSchemaShape, JsqlDataShape, JsqlColumnFactsEntry } from "./jsql-shapes.ts"
+import type { JsqlDataShape, JsqlColumnFactsEntry } from "./jsql-shapes.ts"
 import type { FromEntries, OmitProp, ReplaceProp } from "./type-utils.ts"
 import type { SqlTypeShape, SqlTypeOf, NonNull } from "./sql-type-shape.ts"
-import type {
-	JsqlDbGetSchema,
-	JsqlDbOmitProps,
-	JsqlDbReplaceSchema,
-	JsqlSchemaGetTable,
-	JsqlSchemaReplaceData,
-	JsqlConstraints,
-	JsqlConstraintRefs,
-	JsqlTableWithPrimaryKey,
-} from "./jsql-utils.ts"
+import type { JsqlConstraints, JsqlConstraintRefs, JsqlTableWithPrimaryKey } from "./jsql-utils.ts"
 
 export type JsqlDataGetColumnType<Data extends JsqlDataShape | null, Col extends string> = Data extends JsqlDataShape
 	? Col extends keyof Data["columns"]
@@ -29,7 +20,7 @@ type JsqlTableGetColumnFacts<Table extends JsqlDataShape<"table"> | null, Col ex
 			: null
 		: null
 
-type JsqlTableReplaceColumn<
+export type JsqlTableReplaceColumn<
 	Table extends JsqlDataShape<"table"> | null,
 	Col extends string,
 	Column extends JsqlColumnShape | SqlTypeShape | null,
@@ -184,7 +175,7 @@ type WithSpelling<T, Old, Col extends string, Spelling extends string> = [Spelli
 	: ReplaceProp<T, "spelled", ReplaceProp<Old extends { spelled: infer S } ? S : {}, Col, Spelling>>
 
 /** `ALTER TABLE … RENAME COLUMN Old TO New`: the column keeps its place, type and facts (#150); `Spelling` as written (SQLite). */
-type JsqlTableRenameColumn<
+export type JsqlTableRenameColumn<
 	Table extends JsqlDataShape<"table"> | null,
 	Old extends string,
 	New extends string,
@@ -222,7 +213,7 @@ type JsqlTableRenameColumn<
 			: null
 		: null
 
-type JsqlTableReplaceColumnType<
+export type JsqlTableReplaceColumnType<
 	Table extends JsqlDataShape<"table"> | null,
 	Col extends string,
 	SqlType extends SqlTypeShape,
@@ -243,7 +234,7 @@ type JsqlTableReplaceColumnType<
 		: null
 
 /** The column's own type changes with NOT NULL (SET NOT NULL, a primary key added later: PGT-19), and the fact is kept for INSERT. */
-type JsqlTableReplaceColumnNullability<
+export type JsqlTableReplaceColumnNullability<
 	Table extends JsqlDataShape<"table"> | null,
 	Col extends string,
 	Nullability extends "not_null" | "nullable" | null,
@@ -297,7 +288,7 @@ type JsqlTableReplaceColumnNullabilityFact<
 			: null
 		: null
 
-type JsqlTableReplaceColumnDefault<
+export type JsqlTableReplaceColumnDefault<
 	Table extends JsqlDataShape<"table"> | null,
 	Col extends string,
 	HasDefault extends true | null,
@@ -330,126 +321,12 @@ type JsqlTableReplaceColumnDefault<
 			: null
 		: null
 
-type JsqlSchemaGetColumnType<
-	Schema extends JsqlSchemaShape | null,
-	Tab extends string,
-	Col extends string,
-> = JsqlDataGetColumnType<JsqlSchemaGetTable<Schema, Tab>, Col>
-
-type JsqlColumnShape = JsqlColumnFactsEntry & { type: SqlTypeShape }
+export type JsqlColumnShape = JsqlColumnFactsEntry & { type: SqlTypeShape }
 
 type JsqlTableGetColumn<Table extends JsqlDataShape<"table"> | null, Name extends string> =
 	JsqlDataGetColumnType<Table, Name> extends infer Type extends SqlTypeShape
 		? { type: Type } & (JsqlTableGetColumnFacts<Table, Name> extends infer Facts extends {} ? Facts : {})
 		: null
-
-type JsqlSchemaReplaceColumn<
-	Schema extends JsqlSchemaShape | null,
-	Tab extends string,
-	Col extends string,
-	Column extends JsqlColumnShape | SqlTypeShape | null,
-	Spelling extends string,
-> = JsqlSchemaReplaceData<Schema, Tab, JsqlTableReplaceColumn<JsqlSchemaGetTable<Schema, Tab>, Col, Column, Spelling>>
-
-type JsqlSchemaReplaceColumnType<
-	Schema extends JsqlSchemaShape | null,
-	Tab extends string,
-	Col extends string,
-	SqlType extends SqlTypeShape,
-> = JsqlSchemaReplaceData<Schema, Tab, JsqlTableReplaceColumnType<JsqlSchemaGetTable<Schema, Tab>, Col, SqlType>>
-
-type JsqlSchemaReplaceColumnNullability<
-	Schema extends JsqlSchemaShape | null,
-	Tab extends string,
-	Col extends string,
-	Nullability extends "not_null" | "nullable" | null,
-> = JsqlSchemaReplaceData<
-	Schema,
-	Tab,
-	JsqlTableReplaceColumnNullability<JsqlSchemaGetTable<Schema, Tab>, Col, Nullability>
->
-
-type JsqlSchemaReplaceColumnDefault<
-	Schema extends JsqlSchemaShape | null,
-	Tab extends string,
-	Col extends string,
-	HasDefault extends true | null,
-> = JsqlSchemaReplaceData<Schema, Tab, JsqlTableReplaceColumnDefault<JsqlSchemaGetTable<Schema, Tab>, Col, HasDefault>>
-
-export type JsqlDbGetColumnType<
-	Db extends JsqlDatabaseShape,
-	Sch extends string,
-	Tab extends string,
-	Name extends string,
-> = JsqlSchemaGetColumnType<JsqlDbGetSchema<Db, Sch>, Tab, Name>
-
-/**
- * Adds, replaces (`Column`) or drops (`null`) a column. An added column goes last in the declaration order; its SQLite
- * spelling comes from `pendingSpelled` (set where its name was read, see `WithColumnSpelling`), which is cleared.
- */
-export type JsqlDbReplaceColumn<
-	Db extends JsqlDatabaseShape,
-	Sch extends string,
-	Tab extends string,
-	Name extends string,
-	Column extends JsqlColumnShape | SqlTypeShape | null,
-> = JsqlDbReplaceSchema<
-	WithoutPendingSpelled<Db>,
-	Sch,
-	JsqlSchemaReplaceColumn<JsqlDbGetSchema<Db, Sch>, Tab, Name, Column, PendingSpellingOf<Db, Name>>
->
-
-type PendingSpellingOf<Db, Name extends string> = Db extends { pendingSpelled: infer P }
-	? Name extends keyof P
-		? P[Name] & string
-		: never
-	: never
-
-type WithoutPendingSpelled<Db extends JsqlDatabaseShape> = Db extends { pendingSpelled: unknown }
-	? JsqlDbOmitProps<Db, "pendingSpelled">
-	: Db
-
-/** `ALTER TABLE … RENAME COLUMN Old TO New` (#150: the column keeps its place); `Spelling`: the new name as written (SQLite). */
-export type JsqlDbRenameColumn<
-	Db extends JsqlDatabaseShape,
-	Sch extends string,
-	Tab extends string,
-	Old extends string,
-	New extends string,
-	Spelling extends string = never,
-> = JsqlDbReplaceSchema<
-	Db,
-	Sch,
-	JsqlSchemaReplaceData<
-		JsqlDbGetSchema<Db, Sch>,
-		Tab,
-		JsqlTableRenameColumn<JsqlSchemaGetTable<JsqlDbGetSchema<Db, Sch>, Tab>, Old, New, Spelling>
-	>
->
-
-export type JsqlDbReplaceColumnType<
-	Db extends JsqlDatabaseShape,
-	Sch extends string,
-	Tab extends string,
-	Name extends string,
-	SqlType extends SqlTypeShape,
-> = JsqlDbReplaceSchema<Db, Sch, JsqlSchemaReplaceColumnType<JsqlDbGetSchema<Db, Sch>, Tab, Name, SqlType>>
-
-export type JsqlDbReplaceColumnNullability<
-	Db extends JsqlDatabaseShape,
-	Sch extends string,
-	Tab extends string,
-	Name extends string,
-	Nullability extends "not_null" | "nullable" | null,
-> = JsqlDbReplaceSchema<Db, Sch, JsqlSchemaReplaceColumnNullability<JsqlDbGetSchema<Db, Sch>, Tab, Name, Nullability>>
-
-export type JsqlDbReplaceColumnDefault<
-	Db extends JsqlDatabaseShape,
-	Sch extends string,
-	Tab extends string,
-	Name extends string,
-	HasDefault extends true | null,
-> = JsqlDbReplaceSchema<Db, Sch, JsqlSchemaReplaceColumnDefault<JsqlDbGetSchema<Db, Sch>, Tab, Name, HasDefault>>
 
 /**
  * TYPE-18 CASCADE, #179: the table without the columns `Cols` (a union), as DROP COLUMN leaves it: order, spellings,

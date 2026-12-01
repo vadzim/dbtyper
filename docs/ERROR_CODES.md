@@ -2,7 +2,7 @@
 
 <!-- Generated from src/dbtyper-error.ts by scripts/gen-error-codes.ts (npm run gen-error-codes). Do not edit by hand. -->
 
-dbtyper has **353 active error codes** and 72 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
+dbtyper has **354 active error codes** and 72 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
 
 A code is never reused. A removed error stays in the registry as `OBSOLETE_<code>_<name>` (see the end of this page), because codes are used in online help.
 
@@ -20,7 +20,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 1700-1799 | Parser/DROP TABLE             |            4 |
 | 1800-1899 | Parser/CREATE/ALTER/DROP TYPE |           11 |
 | 1900-1999 | Other-dialect syntax          |           21 |
-| 2100-2199 | Validation/Statement          |           10 |
+| 2100-2199 | Validation/Statement          |           11 |
 | 2200-2299 | Resolution/Table-Schema       |            5 |
 | 2300-2399 | Resolution/Column             |            4 |
 | 2400-2499 | Resolution/Other              |            6 |
@@ -227,18 +227,19 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 
 ## 2100-2199: Validation/Statement
 
-| Code | Name                                | Message                                                                                         |
-| ---- | ----------------------------------- | ----------------------------------------------------------------------------------------------- |
-| 2107 | `INVALID_ALTER_TABLE_NAME`          | Invalid ALTER TABLE name (internal parser error; please report this SQL as a dbtyper issue)     |
-| 2108 | `INVALID_CREATE_TABLE_NAME_PARSE`   | Invalid CREATE TABLE name (internal parser error; please report this SQL as a dbtyper issue)    |
-| 2109 | `INVALID_DROP_TABLE_PARSE`          | Invalid DROP TABLE statement (internal parser error; please report this SQL as a dbtyper issue) |
-| 2110 | `INVALID_CREATE_TYPE_NAME_PARSE`    | Invalid CREATE TYPE name (internal parser error; please report this SQL as a dbtyper issue)     |
-| 2111 | `INVALID_ALTER_TYPE_PARSE`          | Invalid ALTER TYPE statement (internal parser error; please report this SQL as a dbtyper issue) |
-| 2112 | `INVALID_DROP_TYPE_PARSE`           | Invalid DROP TYPE statement (internal parser error; please report this SQL as a dbtyper issue)  |
-| 2116 | `INVALID_NUMBER`                    | Invalid number                                                                                  |
-| 2117 | `INVALID_NUMBER_FOR_VARCHAR_LENGTH` | Invalid number for VARCHAR length                                                               |
-| 2118 | `INVALID_PRECISION_NUMBER`          | Invalid precision number                                                                        |
-| 2119 | `INVALID_SCALE_NUMBER`              | Invalid scale number                                                                            |
+| Code | Name                                | Message                                                                                                      |
+| ---- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| 2107 | `INVALID_ALTER_TABLE_NAME`          | Invalid ALTER TABLE name (internal parser error; please report this SQL as a dbtyper issue)                  |
+| 2108 | `INVALID_CREATE_TABLE_NAME_PARSE`   | Invalid CREATE TABLE name (internal parser error; please report this SQL as a dbtyper issue)                 |
+| 2109 | `INVALID_DROP_TABLE_PARSE`          | Invalid DROP TABLE statement (internal parser error; please report this SQL as a dbtyper issue)              |
+| 2110 | `INVALID_CREATE_TYPE_NAME_PARSE`    | Invalid CREATE TYPE name (internal parser error; please report this SQL as a dbtyper issue)                  |
+| 2111 | `INVALID_ALTER_TYPE_PARSE`          | Invalid ALTER TYPE statement (internal parser error; please report this SQL as a dbtyper issue)              |
+| 2112 | `INVALID_DROP_TYPE_PARSE`           | Invalid DROP TYPE statement (internal parser error; please report this SQL as a dbtyper issue)               |
+| 2116 | `INVALID_NUMBER`                    | Invalid number                                                                                               |
+| 2117 | `INVALID_NUMBER_FOR_VARCHAR_LENGTH` | Invalid number for VARCHAR length                                                                            |
+| 2118 | `INVALID_PRECISION_NUMBER`          | Invalid precision number                                                                                     |
+| 2119 | `INVALID_SCALE_NUMBER`              | Invalid scale number                                                                                         |
+| 2120 | `SQL_NOT_STRING_LITERAL`            | SQL must be a string literal to be type-checked; for SQL built at run time use queryUntyped or streamUntyped |
 
 ## 2200-2299: Resolution/Table-Schema
 
