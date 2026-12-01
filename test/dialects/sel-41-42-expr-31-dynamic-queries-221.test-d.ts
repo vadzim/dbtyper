@@ -28,26 +28,26 @@ expectType<GetQueryError<typeof pg, typeof s41, { sort: "nme" }>>(
 expectType<GetQueryError<typeof lt, typeof s41, { sort: "nme" }>>(
 	toBe<DbtyperError<2509, "Incompatible value type for parameter :sort">>(),
 )
-const s41dir =
+const _s41dir =
 	`select id from users order by case when :dir = 'asc' then name end asc, case when :dir = 'desc' then name end desc` as const
-expectType<QueryParamTypes<typeof pg, typeof s41dir, { dir: "asc" }>>(toBe<{ dir: "asc" | "desc" }>())
-expectType<QueryParamTypes<typeof lt, typeof s41dir, { dir: "asc" }>>(toBe<{ dir: "asc" | "desc" }>())
-const s41mixed = `select id from users order by case :sort when 'name' then name when 'id' then id end` as const
-expectType<GetQueryError<typeof pg, typeof s41mixed, { sort: "id" }>>(
+expectType<QueryParamTypes<typeof pg, typeof _s41dir, { dir: "asc" }>>(toBe<{ dir: "asc" | "desc" }>())
+expectType<QueryParamTypes<typeof lt, typeof _s41dir, { dir: "asc" }>>(toBe<{ dir: "asc" | "desc" }>())
+const _s41mixed = `select id from users order by case :sort when 'name' then name when 'id' then id end` as const
+expectType<GetQueryError<typeof pg, typeof _s41mixed, { sort: "id" }>>(
 	toBe<DbtyperError<2502, "Incompatible types in CASE">>(),
 )
-expectType<GetQueryError<typeof lt, typeof s41mixed, { sort: "id" }>>(
+expectType<GetQueryError<typeof lt, typeof _s41mixed, { sort: "id" }>>(
 	toBe<DbtyperError<2502, "Incompatible types in CASE">>(),
 )
-const s41col = `select id from users order by :col` as const
+const _s41col = `select id from users order by :col` as const
 type E2514 = DbtyperError<
 	2514,
 	"A parameter in ORDER BY sorts by a constant value; to choose a column use CASE :col WHEN 'name' THEN name END"
 >
-expectType<GetQueryError<typeof pg, typeof s41col, { col: "name" }>>(toBe<E2514>())
-expectType<GetQueryError<typeof lt, typeof s41col, { col: "name" }>>(toBe<E2514>())
-const s41pos = `select id from users order by $1` as const
-expectType<GetQueryError<typeof pg, typeof s41pos, ["name"]>>(
+expectType<GetQueryError<typeof pg, typeof _s41col, { col: "name" }>>(toBe<E2514>())
+expectType<GetQueryError<typeof lt, typeof _s41col, { col: "name" }>>(toBe<E2514>())
+const _s41pos = `select id from users order by $1` as const
+expectType<GetQueryError<typeof pg, typeof _s41pos, ["name"]>>(
 	toBe<
 		DbtyperError<
 			2514,
@@ -66,15 +66,15 @@ expectType<GetQueryError<typeof pg, typeof s42pg, { n: null; m: 0 }>>(
 expectType<GetQueryError<typeof pg, typeof s42pg, { n: "2"; m: 0 }>>(
 	toBe<DbtyperError<2509, "Incompatible value type for parameter :n">>(),
 )
-const s42lt = `select id from users order by id limit ? offset ?` as const
-expectType<QueryParamTypes<typeof lt, typeof s42lt, [2, 1]>>(toBe<[number | bigint, number | bigint]>())
-expectType<GetQueryError<typeof lt, typeof s42lt, [null, 0]>>(
+const _s42lt = `select id from users order by id limit ? offset ?` as const
+expectType<QueryParamTypes<typeof lt, typeof _s42lt, [2, 1]>>(toBe<[number | bigint, number | bigint]>())
+expectType<GetQueryError<typeof lt, typeof _s42lt, [null, 0]>>(
 	toBe<DbtyperError<2509, "Incompatible value type for parameter ?1">>(),
 )
 // SEL-42 with PARAM-25: `limit coalesce(:n, 100)` takes null
-const s42opt = `select id from users order by id limit coalesce(:n, 100)` as const
-expectType<QueryParamTypes<typeof pg, typeof s42opt, { n: null }>>(toBe<{ n: number | null }>())
-expectType<QueryParamTypes<typeof lt, typeof s42opt, { n: null }>>(toBe<{ n: number | bigint | null }>())
+const _s42opt = `select id from users order by id limit coalesce(:n, 100)` as const
+expectType<QueryParamTypes<typeof pg, typeof _s42opt, { n: null }>>(toBe<{ n: number | null }>())
+expectType<QueryParamTypes<typeof lt, typeof _s42opt, { n: null }>>(toBe<{ n: number | bigint | null }>())
 
 // --- Check EXPR-31: users (id text not null, name text not null, age integer not null, active boolean not null) -------
 const exprSchema = `create table users (id text not null, name text not null, age integer not null, active boolean not null);`
@@ -86,16 +86,16 @@ const _e31a = await epg.query(e31)
 const _e31b = await elt.query(e31)
 expectType<typeof _e31a>(toBe<Array<{ w: string | null }>>())
 expectType<typeof _e31b>(toBe<Array<{ w: string | null }>>())
-const e31bad = `select case age when 'x' then 1 end as w from users` as const
-expectType<GetQueryError<typeof epg, typeof e31bad>>(
+const _e31bad = `select case age when 'x' then 1 end as w from users` as const
+expectType<GetQueryError<typeof epg, typeof _e31bad>>(
 	toBe<DbtyperError<2513, "Incompatible types in CASE WHEN value">>(),
 )
-expectType<GetQueryError<typeof elt, typeof e31bad>>(
+expectType<GetQueryError<typeof elt, typeof _e31bad>>(
 	toBe<DbtyperError<2513, "Incompatible types in CASE WHEN value">>(),
 )
-const e31else = `select case age when 1 then 'one' else 2 end as w from users` as const
-expectType<GetQueryError<typeof epg, typeof e31else>>(toBe<DbtyperError<2502, "Incompatible types in CASE">>())
-expectType<GetQueryError<typeof elt, typeof e31else>>(toBe<DbtyperError<2502, "Incompatible types in CASE">>())
+const _e31else = `select case age when 1 then 'one' else 2 end as w from users` as const
+expectType<GetQueryError<typeof epg, typeof _e31else>>(toBe<DbtyperError<2502, "Incompatible types in CASE">>())
+expectType<GetQueryError<typeof elt, typeof _e31else>>(toBe<DbtyperError<2502, "Incompatible types in CASE">>())
 const e31p = `select case :p when 'a' then 1 when 'b' then 2 else 0 end as w from users` as const
 expectType<QueryParamTypes<typeof epg, typeof e31p, { p: "a" }>>(toBe<{ p: "a" | "b" }>())
 expectType<QueryParamTypes<typeof elt, typeof e31p, { p: "a" }>>(toBe<{ p: "a" | "b" }>())
@@ -104,5 +104,5 @@ const _e31d = await elt.query(e31p, { p: "b" })
 expectType<typeof _e31c>(toBe<Array<{ w: number }>>())
 expectType<typeof _e31d>(toBe<Array<{ w: number }>>())
 // a WHEN value that is a column types the operand as that column (CORE-6), not a literal union
-const e31col = `select case :p when name then 1 else 0 end as w from users` as const
-expectType<QueryParamTypes<typeof epg, typeof e31col, { p: "a" }>>(toBe<{ p: string }>())
+const _e31col = `select case :p when name then 1 else 0 end as w from users` as const
+expectType<QueryParamTypes<typeof epg, typeof _e31col, { p: "a" }>>(toBe<{ p: string }>())

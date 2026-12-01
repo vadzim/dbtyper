@@ -1049,7 +1049,10 @@ const errors = {
 	// SEL-41: `ORDER BY :col` sorts by the parameter's value, not by a column
 	PARAMETER_IN_ORDER_BY: {
 		code: 2514,
-		msg: ["A parameter in ORDER BY sorts by a constant value; to choose a column use CASE ", " WHEN 'name' THEN name END"],
+		msg: [
+			"A parameter in ORDER BY sorts by a constant value; to choose a column use CASE ",
+			" WHEN 'name' THEN name END",
+		],
 	},
 
 	// Boolean Type Errors

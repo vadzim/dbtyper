@@ -47,14 +47,14 @@ expectType<typeof _m1>(toBe<Array<{ id: number }>>())
 expectType<typeof _m2>(toBe<Array<{ id: number }>>())
 
 // #221 (PARAM-20): with an explicit cast the NULL test makes the parameter nullable too (the typical pgtyped form)
-const castedPg = `select id from users where (:name::text is null or name = :name)` as const
-expectType<GetQueryError<typeof pg, typeof castedPg, { name: null }>>(toBe<null>())
-const castedPos = `select id from users where ($1::int is null or age > $1)` as const
-expectType<GetQueryError<typeof pg, typeof castedPos, [null]>>(toBe<null>())
+const _castedPg = `select id from users where (:name::text is null or name = :name)` as const
+expectType<GetQueryError<typeof pg, typeof _castedPg, { name: null }>>(toBe<null>())
+const _castedPos = `select id from users where ($1::int is null or age > $1)` as const
+expectType<GetQueryError<typeof pg, typeof _castedPos, [null]>>(toBe<null>())
 // #221 (PARAM-25): `col = coalesce(:p, col)` accepts null
-const coalesced = `select id from users where name = coalesce(:name, name)` as const
-expectType<GetQueryError<typeof pg, typeof coalesced, { name: null }>>(toBe<null>())
-expectType<GetQueryError<typeof lt, typeof coalesced, { name: null }>>(toBe<null>())
+const _coalesced = `select id from users where name = coalesce(:name, name)` as const
+expectType<GetQueryError<typeof pg, typeof _coalesced, { name: null }>>(toBe<null>())
+expectType<GetQueryError<typeof lt, typeof _coalesced, { name: null }>>(toBe<null>())
 
 // --- 2. List membership ---------------------------------------------------------------------------------------------
 // PostgreSQL: `= any(:ids)` types :ids as an array of the column's type (an empty array is fine)
@@ -100,10 +100,10 @@ expectType<typeof _j2>(toBe<Array<{ id: number }>>())
 
 // --- 3. Dynamic sort -------------------------------------------------------------------------------------------------
 // #221 (PARAM-24): the simple CASE form types the parameter as the union of the literals, in both dialects
-const sortSimple =
+const _sortSimple =
 	`select id from users order by case :sort when 'name' then name end, case :sort when 'age' then age end` as const
-expectType<GetQueryError<typeof pg, typeof sortSimple, { sort: "name" }>>(toBe<null>())
-expectType<GetQueryError<typeof lt, typeof sortSimple, { sort: "age" }>>(toBe<null>())
+expectType<GetQueryError<typeof pg, typeof _sortSimple, { sort: "name" }>>(toBe<null>())
+expectType<GetQueryError<typeof lt, typeof _sortSimple, { sort: "age" }>>(toBe<null>())
 // #221 (PARAM-24): the searched form too: a typo in the sort key is caught
 const sortSearched =
 	`select id from users order by case when :sort = 'name' then name end, case when :sort = 'age' then age end` as const
@@ -137,11 +137,11 @@ expectType<GetQueryError<typeof pg, typeof limitPg, { limit: "x"; offset: 0 }>>(
 	toBe<DbtyperError<2509, "Incompatible value type for parameter :limit">>(),
 )
 // #221 (PARAM-25): `coalesce(:limit, 100)` takes null, so the default is used; also with a cast
-const limitOpt = `select id from users limit coalesce(:limit, 100)` as const
-expectType<GetQueryError<typeof pg, typeof limitOpt, { limit: null }>>(toBe<null>())
-expectType<GetQueryError<typeof lt, typeof limitOpt, { limit: null }>>(toBe<null>())
-const limitCast = `select id from users limit coalesce(cast(:limit as integer), 100)` as const
-expectType<GetQueryError<typeof pg, typeof limitCast, { limit: null }>>(toBe<null>())
+const _limitOpt = `select id from users limit coalesce(:limit, 100)` as const
+expectType<GetQueryError<typeof pg, typeof _limitOpt, { limit: null }>>(toBe<null>())
+expectType<GetQueryError<typeof lt, typeof _limitOpt, { limit: null }>>(toBe<null>())
+const _limitCast = `select id from users limit coalesce(cast(:limit as integer), 100)` as const
+expectType<GetQueryError<typeof pg, typeof _limitCast, { limit: null }>>(toBe<null>())
 // a NULL test makes it nullable
 const limitTested = `select id from users where (:limit is null or :limit > 0) limit coalesce(:limit, 100)` as const
 const _l3 = await pg.query(limitTested, { limit: null })
