@@ -17,7 +17,7 @@ Each file holds one concern (MOD-1); a long concern is split into `name-*.ts` fi
 - SELECT: `parse-select.ts` (entry), `-cte`, `-from`, `-join` (+ `-join-using`: join kinds, USING / NATURAL), `-list` (select items), `-group-by`, `-order-limit`, `-distinct-on`, `-subquery`, `-resolve` (`*` and names), `-returning` (result accumulator), `-grouped`, `-grouped-valid`, `-grouped-aggregate` (GROUP BY projection rules).
 - INSERT: `parse-insert.ts` (entry), `-table`, `-values`, `-select`, `-returning`, `-on-conflict`. UPDATE: `parse-update.ts`, `parse-update-table.ts`. DELETE: `parse-delete.ts`. `parse-set-assignments.ts` is the one `col = expr, …` parser of UPDATE SET and `ON CONFLICT DO UPDATE SET`.
 - CREATE TABLE: `parse-create-table.ts`, `-columns`, `-merge`, `-sqlite-end`; column parts `parse-column-constraints.ts` (dispatcher), `-constraint-clauses`, `-generated`, `-default`, `-references`, `-alter-end` (ADD COLUMN); `parse-table-constraints.ts`; `parse-sql-type-words.ts`.
-- Other DDL: `parse-alter-table.ts` (+ `-add-drop`, `-rename`, `-alter-column`), `parse-alter-type.ts`, `parse-create-type.ts`, `parse-create-domain.ts`, `parse-create-schema.ts`, `parse-create-view.ts`, `parse-drop.ts` (TABLE, VIEW, TYPE), `parse-drop-schema.ts`, `parse-qualified-name.ts`, `parse-qualified-table-name.ts`, `parse-enum-checks.ts`.
+- Other DDL: `parse-alter-table.ts` (+ `-add-drop`, `-add-constraint`, `-rename`, `-alter-column`), `parse-alter-type.ts`, `parse-create-type.ts`, `parse-create-domain.ts`, `parse-create-schema.ts`, `parse-create-view.ts`, `parse-drop.ts` (TABLE, VIEW, TYPE), `parse-drop-schema.ts`, `parse-qualified-name.ts`, `parse-qualified-table-name.ts`, `parse-enum-checks.ts`.
 
 **`src/parser`: expressions**
 
@@ -30,7 +30,7 @@ Each file holds one concern (MOD-1); a long concern is split into `name-*.ts` fi
 **`src/core`**
 
 - Dialect seam: `dialect.ts` (the facts), `dialect-constructs.ts` (the data of constructs that exist in one engine only, and the phrases that signal them) and `dialect-types.ts` (type-name aliases and cast rows).
-- Schema shape: `jsql-shapes.ts`, `jsql-utils.ts` (database, schema, table and type get/replace; re-exports the column operations of `jsql-columns.ts`), `sql-type-shape.ts`, `comparison-classes.ts`.
+- Schema shape: `jsql-shapes.ts`, `jsql-utils.ts` (database, schema, table and type get/replace; re-exports the column operations of `jsql-columns.ts`), `jsql-sets.ts` (a schema's relations and the pairs they were built from, #227), `jsql-add-column.ts` (ADD COLUMN in one pass), `sql-type-shape.ts`, `comparison-classes.ts`.
 - Public API: `sql-database.ts` (`DataBase`, re-exports), `sql-migrations.ts` (`sqlMigrations`, `migration`), `sql-driver.ts` (`createDriver`, driver config), `sql-query-types.ts` (query/stream checks and result types), `sql-select-result-helper.ts`, `stream-requires-rows.ts`, `sql-to-ts-conversion.ts`.
 - Run-time text: `sql-text-scanner.ts` is the one run-time scanner that skips strings, quoted names, comments and `$$` bodies; the parameter binders use it.
 - `param-probe.ts` (parameter types), `type-utils.ts`.
