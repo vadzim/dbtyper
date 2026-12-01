@@ -97,3 +97,32 @@ jobs:
             - name: Run the tests against the PostgreSQL service
               run: npm run test:postgres
               shell: bash
+
+    # LIM-20: the editor-speed budget (hover after an edit on the #219 fixture: <= 2 s with TypeScript 7, <= 5 s with
+    # TypeScript 6, peak memory <= 1.5 GB, median of 5). Its own job and timeout: the main job stays fast. The time
+    # limits are scaled by a calibration factor measured in the same job (scripts/bench-editor-budget.ts).
+    editor-budget:
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v4
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v4
+              with:
+                  node-version: "24"
+                  cache: "npm"
+
+            - name: Install dependencies
+              run: npm ci
+
+            - name: Check the editor-speed budget
+              run: npm run bench:editor:check | tee editor-budget.txt
+              shell: bash
+
+            - name: Publish the numbers in the job summary
+              if: always()
+              run: cat editor-budget.txt >> "$GITHUB_STEP_SUMMARY"
+              shell: bash
