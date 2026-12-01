@@ -14,7 +14,7 @@ Each file holds one concern (MOD-1); a long concern is split into `name-*.ts` fi
 **`src/parser`: statements**
 
 - `parse-sql-statement.ts` dispatches on the first word and walks a script (`ApplyStatements`); `statement-keywords.ts` the keyword lists; `skip-statement.ts` statements that are skipped to the next `;`.
-- SELECT: `parse-select.ts` (entry), `-cte`, `-from`, `-join`, `-list` (select items), `-group-by`, `-order-limit`, `-distinct-on`, `-subquery`, `-resolve` (`*` and names), `-returning` (result accumulator), `-grouped`, `-grouped-valid`, `-grouped-aggregate` (GROUP BY projection rules).
+- SELECT: `parse-select.ts` (entry), `-cte`, `-from`, `-join` (+ `-join-using`: join kinds, USING / NATURAL), `-list` (select items), `-group-by`, `-order-limit`, `-distinct-on`, `-subquery`, `-resolve` (`*` and names), `-returning` (result accumulator), `-grouped`, `-grouped-valid`, `-grouped-aggregate` (GROUP BY projection rules).
 - INSERT: `parse-insert.ts` (entry), `-table`, `-values`, `-select`, `-returning`, `-on-conflict`. UPDATE: `parse-update.ts`, `parse-update-table.ts`. DELETE: `parse-delete.ts`. `parse-set-assignments.ts` is the one `col = expr, …` parser of UPDATE SET and `ON CONFLICT DO UPDATE SET`.
 - CREATE TABLE: `parse-create-table.ts`, `-columns`, `-merge`, `-sqlite-end`; column parts `parse-column-constraints.ts` (dispatcher), `-constraint-clauses`, `-generated`, `-default`, `-references`, `-alter-end` (ADD COLUMN); `parse-table-constraints.ts`; `parse-sql-type-words.ts`.
 - Other DDL: `parse-alter-table.ts` (+ `-add-drop`, `-rename`, `-alter-column`), `parse-alter-type.ts`, `parse-create-type.ts`, `parse-create-domain.ts`, `parse-create-schema.ts`, `parse-create-view.ts`, `parse-drop.ts` (TABLE, VIEW, TYPE), `parse-drop-schema.ts`, `parse-qualified-name.ts`, `parse-qualified-table-name.ts`, `parse-enum-checks.ts`.
@@ -24,6 +24,7 @@ Each file holds one concern (MOD-1); a long concern is split into `name-*.ts` fi
 - `parse-expression.ts` (entry; re-exports) with `parse-expression-ast.ts` (AST and env types), `-bool` (AND/OR/NOT, the `ParseExpressionAST` entry), `-relational` (IS, comparisons, ANY/ALL), `-predicates` (IN, BETWEEN, LIKE, CASE), `-arith`, `-primary` (operands, identifiers), `-cast` (CAST, `::`); `parse-function-call.ts` (calls, OVER); `parse-where-expression.ts`.
 - `resolve-expression.ts` (AST to type: the per-kind table) with `-compare`, `-case`, `-collections` (array constructor, IN, ANY/ALL, subqueries), `-ident` (identifier chains, parameter lookup), `-params` (parameter probing, NULL propagation); `resolve-column-ref.ts`, `resolve-operators.ts`, `resolve-cast.ts`, `resolve-function.ts`.
 - Function catalogs: `function-catalog.ts` is the one row grammar and the `Catalogs` table (rows and hints per catalog kind); `function-catalog-arity.ts` the argument-count rules that are compile errors; `function-catalog-result.ts` the result codes and nullability names of a row; `postgres-functions.ts` and `sqlite-functions.ts` are data, one row per function.
+- Narrowing (CORE-24…CORE-29): `narrow-not-null.ts` (the columns a WHERE / ON / HAVING proves non-null and the narrowed scope).
 - Scope and helpers: `parser-scope.ts`, `scope-unqualified-helpers.ts`, `set-operation-types.ts`, `parser-validate-mutation-value.ts`, `parser-ref-error-third-sentinel.ts`.
 
 **`src/core`**
