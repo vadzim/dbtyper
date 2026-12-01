@@ -1,27 +1,35 @@
+import type {
+	AstBinary,
+	AstCast,
+	AstCol,
+	AstString,
+	AstUnary,
+	ExprParseEnv,
+	ScalarExprAst,
+	ScalarIdentParts,
+} from "./parse-expression-ast.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
-import type { TokenIdent, TokenKey, TokenString } from "../lexer/sql-lexer.ts"
+import type { TokenKey, TokenString } from "../lexer/sql-lexer.ts"
 import type { MaximalIdentChain } from "./resolve-expression.ts"
 import type { SkipFailedExpressionWithEnv } from "./skip-statement.ts"
-import type { ExprParseEnv, ScalarIdentParts, ScalarExprAst } from "./parse-expression-ast.ts"
 import type { ParsePgCastSuffixTail } from "./parse-expression-cast.ts"
-import type { ParseAddScalarUntyped } from "./parse-expression-predicates.ts"
 import type { FinishChain, PushChainOperand } from "./parse-expression-chain.ts"
 import type {
 	ScalarAstNonNumericForMulHead,
 	ParseCallAfterName,
 	ParsePostfixArrayIndexTail,
-	TryOperandScalarUntyped,
 } from "./parse-expression-primary.ts"
+import type { TryOperandScalarUntyped } from "./parse-expression-paren.ts"
 
 /** PGT-30: type names that start a typed literal (`interval '1 day'`, `date '2020-01-01'`). */
 export type TypedLiteralName = "interval" | "date" | "timestamp" | "timestamptz" | "time"
 
-type TypedLiteralCast<TypeName extends string, Lit extends string> = {
-	kind: "pg_cast"
-	expr: { kind: "string"; value: Lit }
-	type_parts: readonly [TypeName]
-}
+type TypedLiteralCast<TypeName extends string, Lit extends string> = AstCast<
+	"pg_cast",
+	AstString<Lit>,
+	readonly [TypeName]
+>
 
 /** After a typed literal: the cast, and the arithmetic that follows it. */
 export type TypedLiteralTail<
@@ -43,8 +51,8 @@ export type TryColumnOperandScalarUntyped<Tokens extends ParserMonad, Env extend
 				: PeekToken<Rm> extends TokenString<infer Lit extends string>
 					? Parts extends readonly [infer TypeName extends TypedLiteralName]
 						? [SkipToken<Rm>, TypedLiteralCast<TypeName, Lit>, Env]
-						: [Rm, { kind: "col"; parts: Parts; written: W }, Env]
-					: [Rm, { kind: "col"; parts: Parts; written: W }, Env]
+						: [Rm, AstCol<Parts, W>, Env]
+					: [Rm, AstCol<Parts, W>, Env]
 			: SkipFailedExpressionWithEnv<Rm, FormatError<Errors["UNEXPECTED_TOKEN"], ["*"]>, Env>
 		: never
 
@@ -59,7 +67,7 @@ type ParseUnaryScalarUntyped<Tokens extends ParserMonad, Env extends ExprParseEn
 				? U extends DbtyperErrorShape
 					? SkipFailedExpressionWithEnv<Ru, U, EnvU>
 					: U extends ScalarExprAst
-						? [Ru, { kind: "neg"; inner: U }, EnvU]
+						? [Ru, AstUnary<"neg", U>, EnvU]
 						: never
 				: never
 			: never
@@ -97,7 +105,7 @@ type ParseMulLoopAfterFirstScalarUntyped<
 					? E1 extends DbtyperErrorShape
 						? SkipFailedExpressionWithEnv<R2, E1, Env1>
 						: E1 extends ScalarExprAst
-							? ParseMulLoopAfterFirstScalarUntyped<R2, { kind: "mod"; left: Acc; right: E1 }, Env1>
+							? ParseMulLoopAfterFirstScalarUntyped<R2, AstBinary<"mod", Acc, E1>, Env1>
 							: never
 					: never
 				: never
@@ -142,7 +150,7 @@ type ParseExpLoop<Tokens extends ParserMonad, Acc extends ScalarExprAst, Env ext
 				? E1 extends DbtyperErrorShape
 					? SkipFailedExpressionWithEnv<R2, E1, Env1>
 					: E1 extends ScalarExprAst
-						? ParseExpLoop<R2, { kind: "exp"; left: Acc; right: E1 }, Env1>
+						? ParseExpLoop<R2, AstBinary<"exp", Acc, E1>, Env1>
 						: never
 				: never
 			: never
@@ -197,168 +205,6 @@ type ParseMulAfterUnary<Tokens extends ParserMonad, First extends ScalarExprAst,
 							: [R0, E0, Env0]
 						: never
 					: ParseMulLoopAfterFirstScalarUntyped<R0, E0, Env0>
-				: never
-		: never
-
-type IsCustomOperatorString<S extends string> = S extends ""
-	? false
-	: S extends `${infer C}${infer Rest}`
-		? C extends "+" | "-" | "*" | "/" | "<" | ">" | "=" | "~" | "!" | "@" | "#" | "%" | "^" | "&" | "|" | "`" | "?"
-			? Rest extends ""
-				? true
-				: IsCustomOperatorString<Rest>
-			: false
-		: false
-
-type IsOtherOp<T> =
-	T extends TokenKey<infer K extends string>
-		? IsCustomOperatorString<K> extends true
-			? K extends
-					| "+"
-					| "-"
-					| "*"
-					| "/"
-					| "%"
-					| "^"
-					| "="
-					| "<>"
-					| "!="
-					| "<="
-					| ">="
-					| "<"
-					| ">"
-					| "~"
-					| "~*"
-					| "!~"
-					| "!~*"
-				? false
-				: true
-			: false
-		: false
-
-type ParseOtherOpLoop<Tokens extends ParserMonad, Acc extends ScalarExprAst, Env extends ExprParseEnv> =
-	PeekToken<Tokens> extends TokenKey<"||">
-		? ParseConcatRunScalarUntyped<Tokens, [Acc], [], Env>
-		: PeekToken<Tokens> extends infer P
-			? IsOtherOp<P> extends true
-				? SkipToken<Tokens> extends infer R1 extends ParserMonad
-					? P extends TokenKey<infer Op>
-						? ParseAddScalarUntyped<R1, Env> extends [
-								infer R2 extends ParserMonad,
-								infer Rhs,
-								infer Env2 extends ExprParseEnv,
-							]
-							? Rhs extends DbtyperErrorShape
-								? SkipFailedExpressionWithEnv<R2, Rhs, Env2>
-								: Rhs extends ScalarExprAst
-									? ParseOtherOpLoop<R2, { kind: "custom_op"; op: Op; left: Acc; right: Rhs }, Env2>
-									: never
-							: never
-						: never
-					: never
-				: PeekToken<Tokens> extends TokenIdent<"operator">
-					? SkipToken<Tokens> extends infer R1 extends ParserMonad
-						? PeekToken<R1> extends TokenKey<"(">
-							? SkipToken<R1> extends infer R2 extends ParserMonad
-								? PeekToken<R2> extends TokenKey<infer Op>
-									? SkipToken<R2> extends infer R3 extends ParserMonad
-										? PeekToken<R3> extends TokenKey<")">
-											? SkipToken<R3> extends infer R4 extends ParserMonad
-												? ParseAddScalarUntyped<R4, Env> extends [
-														infer R5 extends ParserMonad,
-														infer Rhs,
-														infer Env5 extends ExprParseEnv,
-													]
-													? Rhs extends DbtyperErrorShape
-														? SkipFailedExpressionWithEnv<R5, Rhs, Env5>
-														: Rhs extends ScalarExprAst
-															? ParseOtherOpLoop<
-																	R5,
-																	{
-																		kind: "custom_op"
-																		op: Op
-																		left: Acc
-																		right: Rhs
-																	},
-																	Env5
-																>
-															: never
-													: never
-												: never
-											: SkipFailedExpressionWithEnv<
-													R3,
-													FormatError<
-														Errors["EXPECTED_CLOSE_PAREN_AFTER_OPERATOR_OPEN_PAREN"],
-														[]
-													>,
-													Env
-												>
-										: never
-									: SkipFailedExpressionWithEnv<
-											R2,
-											FormatError<Errors["EXPECTED_OPERATOR_AFTER_OPERATOR_OPEN_PAREN"], []>,
-											Env
-										>
-								: never
-							: SkipFailedExpressionWithEnv<
-									R1,
-									FormatError<Errors["EXPECTED_OPEN_PAREN_AFTER_OPERATOR"], []>,
-									Env
-								>
-						: never
-					: [Tokens, Acc, Env]
-			: [Tokens, Acc, Env]
-
-/** A run of `||`, collected as a chain (parse-expression-chain.ts). */
-type ParseConcatRunScalarUntyped<
-	Tokens extends ParserMonad,
-	Items extends readonly unknown[],
-	Done extends readonly unknown[],
-	Env extends ExprParseEnv,
-> =
-	PeekToken<Tokens> extends TokenKey<"||">
-		? SkipToken<Tokens> extends infer R1 extends ParserMonad
-			? ParseAddScalarUntyped<R1, Env> extends [
-					infer R2 extends ParserMonad,
-					infer Rhs,
-					infer Env2 extends ExprParseEnv,
-				]
-				? Rhs extends DbtyperErrorShape
-					? SkipFailedExpressionWithEnv<R2, Rhs, Env2>
-					: Rhs extends ScalarExprAst
-						? PushChainOperand<"concat", Items, Done, Rhs> extends [
-								infer I2 extends readonly unknown[],
-								infer D2 extends readonly unknown[],
-							]
-							? ParseConcatRunScalarUntyped<R2, I2, D2, Env2>
-							: never
-						: never
-				: never
-			: never
-		: FinishChain<"concat", Items, Done> extends infer N extends ScalarExprAst
-			? ParseOtherOpLoop<Tokens, N, Env>
-			: never
-
-/** The operators above `AND` after an operand that is already parsed: `^ * / % + -`, then `||` and custom operators. */
-export type ParseOtherOpAfterOperand<Tokens extends ParserMonad, Acc extends ScalarExprAst, Env extends ExprParseEnv> =
-	ParseArithTailAfterFirstScalarUntyped<Tokens, Acc, Env> extends [
-		infer R1 extends ParserMonad,
-		infer E1,
-		infer Env1 extends ExprParseEnv,
-	]
-		? E1 extends DbtyperErrorShape
-			? [R1, E1, Env1]
-			: E1 extends ScalarExprAst
-				? ParseOtherOpLoop<R1, E1, Env1>
-				: never
-		: never
-
-export type ParseOtherOpScalarUntyped<Tokens extends ParserMonad, Env extends ExprParseEnv> =
-	ParseAddScalarUntyped<Tokens, Env> extends [infer R0 extends ParserMonad, infer E0, infer Env0 extends ExprParseEnv]
-		? E0 extends DbtyperErrorShape
-			? SkipFailedExpressionWithEnv<R0, E0, Env0>
-			: E0 extends ScalarExprAst
-				? ParseOtherOpLoop<R0, E0, Env0>
 				: never
 		: never
 
@@ -427,8 +273,8 @@ type ParseAddLoopAfterMinusScalarUntyped<
 		: never
 
 type MergeScalarAstAddSub<Op extends "add" | "sub", L extends ScalarExprAst, R extends ScalarExprAst> = Op extends "add"
-	? { kind: "add"; left: L; right: R }
-	: { kind: "sub"; left: L; right: R }
+	? AstBinary<"add", L, R>
+	: AstBinary<"sub", L, R>
 
 /**
  * `-` is not associative, so a chain of `-` (and `+` runs between them) stays left-nested: about 25 levels fit

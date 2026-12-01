@@ -12,17 +12,19 @@ import type { SqlTypeShape } from "../core/sql-type-shape.ts"
 import type {
 	ColumnDef,
 	ParseCreateTableCloseParenAndSemi,
-	PendingConstraints,
-	ColumnNameToken,
-	PendingSpelled,
 	StackOrder,
 	PendingPkName,
 	StackPrimaryKey,
+} from "./parse-create-table.ts"
+import type {
+	PendingConstraints,
+	ColumnNameToken,
+	PendingSpelled,
 	WithColumnSpelling,
 	WithColumnUserType,
 	WithPendingUserTypes,
 	WithoutPending,
-} from "./parse-create-table.ts"
+} from "./parse-create-table-pending.ts"
 import type { ParseRowidTableEnd, TableConstraintStart } from "./parse-create-table-sqlite-end.ts"
 import type { ColumnsFromStack } from "./parse-create-table-merge.ts"
 import type { ParseTableConstraint } from "./parse-table-constraints.ts"

@@ -1,3 +1,4 @@
+import type { ExprEnvOf } from "./parse-expression-ast.ts"
 import type { WithErrorClause } from "./resolve-column-ref.ts"
 import type {
 	JsqlDatabaseShape,
@@ -98,7 +99,7 @@ type ParseInsertValuesCells<
 	ColsFull extends readonly string[] = Cols,
 	Found = null,
 > = Cols extends readonly [infer C0 extends string, ...infer CR extends readonly string[]]
-	? ParseExpressionAST<Tokens, { db: Db; params: Params; outerScope: Scope }> extends [
+	? ParseExpressionAST<Tokens, ExprEnvOf<Db, Params, Scope>> extends [
 			infer R1 extends ParserMonad,
 			infer Ast,
 			infer _Env,

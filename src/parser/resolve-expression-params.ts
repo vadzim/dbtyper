@@ -322,6 +322,16 @@ type DialectResult<Db, Res extends SqlTypeShape> = Res["type"] extends "boolean"
 		: { type: DialectFact<Db, "booleanType">; arg: null; nullable: Res["nullable"] }
 	: Res
 
+/**
+ * {@link ApplyOperandNullability} for a node without operands (a name, a literal, a parameter): nothing to propagate,
+ * only the dialect's boolean type. The same result, without walking the operator tables (#231).
+ */
+export type LeafOperandResult<Res, Db> = Res extends DbtyperErrorShape
+	? Res
+	: Res extends SqlTypeShape
+		? DialectResult<Db, Res>
+		: Res
+
 /** CORE-2: an operator result is nullable when any operand is. */
 export type ApplyOperandNullability<
 	Ast,

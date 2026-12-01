@@ -83,6 +83,7 @@
 		"test:postgres": "node scripts/test-real-postgres.ts",
 		"bench:editor": "node scripts/bench-editor.ts",
 		"bench:editor:check": "node scripts/bench-editor.ts --check --calibrate",
+		"bench:query": "node scripts/bench-per-query.ts",
 		"format": "prettier --write .",
 		"format:check": "prettier --check .",
 		"lint": "eslint 'src/**/*.ts' 'test/**/*.ts'",
