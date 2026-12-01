@@ -5,38 +5,47 @@ import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
 import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expression.ts"
 import type { ParserRefErrorThirdSentinel } from "./parser-ref-error-third-sentinel.ts"
-import type { FromItemsOnly, ScopeEntry, ScopeMap, HiddenColumnsOf } from "./parser-scope.ts"
+import type { ScopeMap } from "./parser-scope.ts"
 import type { SkipFailedExpression } from "./skip-statement.ts"
-import type { SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { WithJoinReads } from "./parse-select-resolve.ts"
 import type { ParseWhereExpression } from "./parse-where-expression.ts"
 import type { ParseFromTableRef } from "./parse-select-from.ts"
 import type { JoinScopeOnly, TokenKeyOn } from "./parse-select.ts"
 import type { ParseCteColumnNames } from "./parse-select-cte.ts"
+import type { NarrowPair, NarrowPairs, NarrowScope, ReadsOf, TargetsOf } from "./narrow-not-null.ts"
+import type { ApplyJoinUsing, JoinKind, MarkJoinNullable, NaturalJoinColumns } from "./parse-select-join-using.ts"
 
 export type ParseJoinChain<
 	Tokens extends ParserMonad,
 	Db extends JsqlDatabaseShape,
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape = EmptyExpressionParams,
+	Narrowed extends NarrowPair = never,
 > =
 	PeekToken<Tokens> extends TokenKey<"inner">
-		? ParseJoinAfterOptionalInner<SkipToken<Tokens>, Db, Scope, Params>
+		? ParseJoinAfterOptionalInner<SkipToken<Tokens>, Db, Scope, Params, Narrowed>
 		: PeekToken<Tokens> extends TokenKey<"left">
-			? ParseJoinAfterLeft<SkipToken<Tokens>, Db, Scope, Params>
+			? ParseJoinAfterLeft<SkipToken<Tokens>, Db, Scope, Params, Narrowed>
 			: PeekToken<Tokens> extends TokenKey<"right">
-				? ParseJoinAfterRight<SkipToken<Tokens>, Db, Scope, Params>
+				? ParseJoinAfterRight<SkipToken<Tokens>, Db, Scope, Params, Narrowed>
 				: PeekToken<Tokens> extends TokenKey<"full">
-					? ParseJoinAfterFull<SkipToken<Tokens>, Db, Scope, Params>
+					? ParseJoinAfterFull<SkipToken<Tokens>, Db, Scope, Params, Narrowed>
 					: PeekToken<Tokens> extends TokenKey<"natural">
-						? ParseJoinAfterNatural<SkipToken<Tokens>, Db, Scope, Params>
+						? ParseJoinAfterNatural<SkipToken<Tokens>, Db, Scope, Params, Narrowed>
 						: PeekToken<Tokens> extends TokenKey<"cross">
-							? ParseJoinAfterCross<SkipToken<Tokens>, Db, Scope, Params>
+							? ParseJoinAfterCross<SkipToken<Tokens>, Db, Scope, Params, Narrowed>
 							: PeekToken<Tokens> extends TokenKey<"join">
-								? ParseJoinAfterJoinKw<Tokens, Db, Scope, Params, "inner">
+								? ParseJoinAfterJoinKw<Tokens, Db, Scope, Params, Narrowed, "inner">
 								: PeekToken<Tokens> extends TokenKey<",">
-									? ParseCrossJoinItem<SkipToken<Tokens>, Db, Scope, Params, "table-function"> // SQLT-72
-									: [Tokens, null, Scope]
+									? ParseCrossJoinItem<
+											SkipToken<Tokens>,
+											Db,
+											Scope,
+											Params,
+											Narrowed,
+											"table-function"
+										> // SQLT-72
+									: [Tokens, null, NarrowScope<Scope, Narrowed>] // CORE-25: the inner joins' narrowing, once
 
 type NaturalJoinKind<T> =
 	T extends TokenKey<"inner">
@@ -55,17 +64,18 @@ type ParseJoinAfterNatural<
 	Db extends JsqlDatabaseShape,
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
+	Narrowed extends NarrowPair,
 > =
 	NaturalJoinKind<PeekToken<Tokens>> extends infer K extends JoinKind | "none"
 		? K extends "none"
-			? ParseJoinAfterJoinKw<Tokens, Db, Scope, Params, "inner", true>
+			? ParseJoinAfterJoinKw<Tokens, Db, Scope, Params, Narrowed, "inner", true>
 			: SkipToken<Tokens> extends infer R1 extends ParserMonad
 				? K extends JoinKind
 					? PeekToken<R1> extends TokenKey<"outer">
 						? SkipToken<R1> extends infer R2 extends ParserMonad
-							? ParseJoinAfterJoinKw<R2, Db, Scope, Params, K, true>
+							? ParseJoinAfterJoinKw<R2, Db, Scope, Params, Narrowed, K, true>
 							: never
-						: ParseJoinAfterJoinKw<R1, Db, Scope, Params, K, true>
+						: ParseJoinAfterJoinKw<R1, Db, Scope, Params, Narrowed, K, true>
 					: never
 				: never
 		: never
@@ -75,9 +85,10 @@ type ParseJoinAfterCross<
 	Db extends JsqlDatabaseShape,
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
+	Narrowed extends NarrowPair,
 > =
 	PeekToken<Tokens> extends TokenKey<"join">
-		? ParseCrossJoinItem<SkipToken<Tokens>, Db, Scope, Params>
+		? ParseCrossJoinItem<SkipToken<Tokens>, Db, Scope, Params, Narrowed>
 		: [Tokens, FormatError<Errors["EXPECTED_JOIN_KEYWORD"], ["CROSS"]>, ParserRefErrorThirdSentinel]
 
 /**
@@ -89,6 +100,7 @@ type ParseCrossJoinItem<
 	Db extends JsqlDatabaseShape,
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
+	Narrowed extends NarrowPair,
 	Items extends "any" | "table-function" = "any",
 > =
 	ParseFromTableRef<AfterJ, Db, Scope, Params, Items> extends [infer R0 extends ParserMonad, infer Mid, infer Third]
@@ -100,7 +112,7 @@ type ParseCrossJoinItem<
 				? [JoinScopeOnly<Third>] extends [never]
 					? never
 					: JoinScopeOnly<Third> extends ScopeMap
-						? ParseJoinChain<R0, Db, JoinScopeOnly<Third>, Params>
+						? ParseJoinChain<R0, Db, JoinScopeOnly<Third>, Params, Narrowed>
 						: never
 				: never
 		: never
@@ -110,9 +122,10 @@ type ParseJoinAfterOptionalInner<
 	Db extends JsqlDatabaseShape,
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
+	Narrowed extends NarrowPair,
 > =
 	PeekToken<Tokens> extends TokenKey<"join">
-		? ParseJoinAfterJoinKw<Tokens, Db, Scope, Params, "inner">
+		? ParseJoinAfterJoinKw<Tokens, Db, Scope, Params, Narrowed, "inner">
 		: [Tokens, FormatError<Errors["EXPECTED_JOIN_KEYWORD"], ["INNER"]>, ParserRefErrorThirdSentinel]
 
 type ParseJoinAfterLeft<
@@ -120,11 +133,12 @@ type ParseJoinAfterLeft<
 	Db extends JsqlDatabaseShape,
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
+	Narrowed extends NarrowPair,
 > =
 	PeekToken<Tokens> extends TokenKey<"outer">
-		? ParseJoinAfterOptionalOuter<SkipToken<Tokens>, Db, Scope, Params>
+		? ParseJoinAfterOptionalOuter<SkipToken<Tokens>, Db, Scope, Params, Narrowed>
 		: PeekToken<Tokens> extends TokenKey<"join">
-			? ParseJoinAfterJoinKw<Tokens, Db, Scope, Params, "left">
+			? ParseJoinAfterJoinKw<Tokens, Db, Scope, Params, Narrowed, "left">
 			: [Tokens, FormatError<Errors["EXPECTED_JOIN_KEYWORD"], ["LEFT"]>, ParserRefErrorThirdSentinel]
 
 type ParseJoinAfterRight<
@@ -132,11 +146,12 @@ type ParseJoinAfterRight<
 	Db extends JsqlDatabaseShape,
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
+	Narrowed extends NarrowPair,
 > =
 	PeekToken<Tokens> extends TokenKey<"outer">
-		? ParseJoinAfterRightOuter<SkipToken<Tokens>, Db, Scope, Params>
+		? ParseJoinAfterRightOuter<SkipToken<Tokens>, Db, Scope, Params, Narrowed>
 		: PeekToken<Tokens> extends TokenKey<"join">
-			? ParseJoinAfterJoinKw<Tokens, Db, Scope, Params, "right">
+			? ParseJoinAfterJoinKw<Tokens, Db, Scope, Params, Narrowed, "right">
 			: [Tokens, FormatError<Errors["EXPECTED_JOIN_KEYWORD"], ["RIGHT"]>, ParserRefErrorThirdSentinel]
 
 type ParseJoinAfterRightOuter<
@@ -144,9 +159,10 @@ type ParseJoinAfterRightOuter<
 	Db extends JsqlDatabaseShape,
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
+	Narrowed extends NarrowPair,
 > =
 	PeekToken<Tokens> extends TokenKey<"join">
-		? ParseJoinAfterJoinKw<Tokens, Db, Scope, Params, "right">
+		? ParseJoinAfterJoinKw<Tokens, Db, Scope, Params, Narrowed, "right">
 		: [Tokens, FormatError<Errors["EXPECTED_JOIN_KEYWORD"], ["RIGHT OUTER"]>, ParserRefErrorThirdSentinel]
 
 type ParseJoinAfterFull<
@@ -154,11 +170,12 @@ type ParseJoinAfterFull<
 	Db extends JsqlDatabaseShape,
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
+	Narrowed extends NarrowPair,
 > =
 	PeekToken<Tokens> extends TokenKey<"outer">
-		? ParseJoinAfterFullOuter<SkipToken<Tokens>, Db, Scope, Params>
+		? ParseJoinAfterFullOuter<SkipToken<Tokens>, Db, Scope, Params, Narrowed>
 		: PeekToken<Tokens> extends TokenKey<"join">
-			? ParseJoinAfterJoinKw<Tokens, Db, Scope, Params, "full">
+			? ParseJoinAfterJoinKw<Tokens, Db, Scope, Params, Narrowed, "full">
 			: [Tokens, FormatError<Errors["EXPECTED_JOIN_KEYWORD"], ["FULL"]>, ParserRefErrorThirdSentinel]
 
 type ParseJoinAfterFullOuter<
@@ -166,9 +183,10 @@ type ParseJoinAfterFullOuter<
 	Db extends JsqlDatabaseShape,
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
+	Narrowed extends NarrowPair,
 > =
 	PeekToken<Tokens> extends TokenKey<"join">
-		? ParseJoinAfterJoinKw<Tokens, Db, Scope, Params, "full">
+		? ParseJoinAfterJoinKw<Tokens, Db, Scope, Params, Narrowed, "full">
 		: [Tokens, FormatError<Errors["EXPECTED_JOIN_KEYWORD"], ["FULL OUTER"]>, ParserRefErrorThirdSentinel]
 
 type ParseJoinAfterOptionalOuter<
@@ -176,43 +194,18 @@ type ParseJoinAfterOptionalOuter<
 	Db extends JsqlDatabaseShape,
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
+	Narrowed extends NarrowPair,
 > =
 	PeekToken<Tokens> extends TokenKey<"join">
-		? ParseJoinAfterJoinKw<Tokens, Db, Scope, Params, "left">
+		? ParseJoinAfterJoinKw<Tokens, Db, Scope, Params, Narrowed, "left">
 		: [Tokens, FormatError<Errors["EXPECTED_JOIN_KEYWORD"], ["LEFT OUTER"]>, ParserRefErrorThirdSentinel]
-
-type JoinKind = "inner" | "left" | "right" | "full"
-
-type NullableScopeEntry<E extends ScopeEntry> = {
-	schema: E["schema"]
-	table: E["table"]
-	columns: {
-		[C in keyof E["columns"]]: { type: E["columns"][C]["type"]; arg: E["columns"][C]["arg"]; nullable: true }
-	}
-	hidden?: HiddenColumnsOf<E>
-}
-
-/**
- * SEL-18: columns of the optional side of an outer join are nullable (right of LEFT, left of RIGHT, both of FULL).
- * The old side is the FROM items before the join: a CTE definition of the same name is no FROM item (#152).
- */
-type MarkJoinNullable<Kind extends JoinKind, Old extends ScopeMap, New extends ScopeMap> = Kind extends "inner"
-	? New
-	: {
-			[K in keyof New]: K extends keyof FromItemsOnly<Old>
-				? Kind extends "right" | "full"
-					? NullableScopeEntry<New[K]>
-					: New[K]
-				: Kind extends "left" | "full"
-					? NullableScopeEntry<New[K]>
-					: New[K]
-		}
 
 type ParseJoinAfterJoinKw<
 	Tokens extends ParserMonad,
 	Db extends JsqlDatabaseShape,
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
+	Narrowed extends NarrowPair,
 	Kind extends JoinKind,
 	Natural extends boolean = false,
 > =
@@ -239,7 +232,8 @@ type ParseJoinAfterJoinKw<
 											JoinScopeOnly<Third>,
 											Kind,
 											NaturalJoinColumns<Scope, JoinScopeOnly<Third>>,
-											Params
+											Params,
+											KeptNarrowed<Kind, Narrowed>
 										>
 									: PeekToken<R0> extends TokenKey<"using">
 										? ParseUsingColumnList<SkipToken<R0>> extends [
@@ -256,7 +250,8 @@ type ParseJoinAfterJoinKw<
 															JoinScopeOnly<Third>,
 															Kind,
 															Cols[number],
-															Params
+															Params,
+															KeptNarrowed<Kind, Narrowed>
 														>
 													: never
 											: never
@@ -265,7 +260,9 @@ type ParseJoinAfterJoinKw<
 													R0,
 													Db,
 													MarkJoinNullable<Kind, Scope, JoinScopeOnly<Third>>,
-													Params
+													Params,
+													Kind,
+													KeptNarrowed<Kind, Narrowed>
 												>
 											: [
 													R0,
@@ -288,93 +285,6 @@ type ParseUsingColumnList<Tokens extends ParserMonad> =
 		? ParseCteColumnNames<SkipToken<Tokens>, []>
 		: SkipFailedExpression<Tokens, FormatError<Errors["EXPECTED_ON_AFTER_JOIN_TABLE"], []>>
 
-type NewJoinKey<Old extends ScopeMap, Merged extends ScopeMap> = Exclude<keyof Merged, keyof Old>
-
-/** Scope keys (FROM items of the left side) that expose `Col` as a visible column. */
-type LeftKeysWithColumn<Old extends ScopeMap, Col extends string> = {
-	[K in keyof FromItemsOnly<Old>]: Col extends keyof Old[K]["columns"]
-		? Col extends HiddenColumnsOf<Old[K]>
-			? never
-			: K
-		: never
-}[keyof FromItemsOnly<Old>]
-
-/** CORE-9: the columns the new join table shares by name with the visible columns of the left side. */
-type NaturalJoinColumns<Old extends ScopeMap, Merged extends ScopeMap> =
-	NewJoinKey<Old, Merged> extends infer NK extends string
-		? [NK] extends [never]
-			? never
-			: keyof Merged[NK]["columns"] extends infer C
-				? C extends string
-					? [LeftKeysWithColumn<Old, C>] extends [never]
-						? never
-						: C
-					: never
-				: never
-		: never
-
-/** Nullability of a merged USING column (CORE-9, SEL-18): FULL is nullable only if both sides are. */
-type UsingColumnNullable<Kind extends JoinKind, L extends SqlTypeShape, R extends SqlTypeShape> = Kind extends "right"
-	? R["nullable"]
-	: Kind extends "full"
-		? L["nullable"] extends true
-			? R["nullable"]
-			: false
-		: L["nullable"]
-
-type FirstUsingColumnError<
-	Old extends ScopeMap,
-	NK extends string,
-	Merged extends ScopeMap,
-	Cols extends string,
-> = Cols extends string
-	? [LeftKeysWithColumn<Old, Cols>] extends [never]
-		? Cols
-		: Cols extends keyof Merged[NK]["columns"]
-			? never
-			: Cols
-	: never
-
-/** The scope after `JOIN … USING (Cols)`: the left column carries the merged nullability, the right one is hidden. */
-type ApplyJoinUsing<Kind extends JoinKind, Old extends ScopeMap, Merged extends ScopeMap, Cols extends string> =
-	NewJoinKey<Old, Merged> extends infer NK extends string
-		? [NK] extends [never]
-			? MarkJoinNullable<Kind, Old, Merged>
-			: [FirstUsingColumnError<Old, NK, Merged, Cols>] extends [never]
-				? MarkJoinNullable<Kind, Old, Merged> extends infer Marked extends ScopeMap
-					? {
-							[K in keyof Marked]: K extends NK
-								? {
-										schema: Marked[K]["schema"]
-										table: Marked[K]["table"]
-										columns: Marked[K]["columns"]
-										hidden: Cols | HiddenColumnsOf<Marked[K]>
-									}
-								: {
-										schema: Marked[K]["schema"]
-										table: Marked[K]["table"]
-										columns: {
-											[C in keyof Marked[K]["columns"]]: C extends Cols
-												? [LeftKeysWithColumn<Old, C>] extends [K]
-													? {
-															type: Marked[K]["columns"][C]["type"]
-															arg: Marked[K]["columns"][C]["arg"]
-															nullable: UsingColumnNullable<
-																Kind,
-																Old[K & keyof Old]["columns"][C],
-																Merged[NK]["columns"][C & keyof Merged[NK]["columns"]]
-															>
-														}
-													: Marked[K]["columns"][C]
-												: Marked[K]["columns"][C]
-										}
-										hidden?: HiddenColumnsOf<Marked[K]>
-									}
-						}
-					: never
-				: FormatError<Errors["JOIN_USING_COLUMN_NOT_FOUND"], [FirstUsingColumnError<Old, NK, Merged, Cols>]>
-		: never
-
 type ParseJoinUsingChain<
 	Tokens extends ParserMonad,
 	Db extends JsqlDatabaseShape,
@@ -383,26 +293,48 @@ type ParseJoinUsingChain<
 	Kind extends JoinKind,
 	Cols extends string,
 	Params extends ExpressionParamsShape,
+	Narrowed extends NarrowPair,
 > =
 	ApplyJoinUsing<Kind, Old, Merged, Cols> extends infer Next
 		? Next extends DbtyperErrorShape
 			? [Tokens, Next, ParserRefErrorThirdSentinel]
 			: Next extends ScopeMap
-				? ParseJoinChain<Tokens, Db, Next, Params>
+				? ParseJoinChain<Tokens, Db, Next, Params, Narrowed>
 				: never
 		: never
 
-/** CORE-10: the ON condition is any boolean expression, checked like a WHERE condition. */
+/**
+ * CORE-26: a RIGHT or FULL join makes the columns of every earlier FROM item nullable again, so the narrowing of the
+ * inner joins before it is dropped; a LEFT join keeps it (its new side has none yet).
+ */
+type KeptNarrowed<Kind extends JoinKind, Narrowed extends NarrowPair> = Kind extends "right" | "full" ? never : Narrowed
+
+/**
+ * CORE-10: the ON condition is any boolean expression, checked like a WHERE condition. CORE-25, CORE-26: the ON of an
+ * inner join narrows the columns its top-level tests prove non-null; an outer join's ON narrows nothing. The pairs are
+ * collected along the chain and applied once at its end (one mapped scope, not one per join: #105's 130 joins).
+ */
 type ParseJoinOn<
 	Tokens extends ParserMonad,
 	Db extends JsqlDatabaseShape,
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
+	Kind extends JoinKind,
+	Narrowed extends NarrowPair,
 > =
 	SkipToken<Tokens> extends infer R1 extends ParserMonad
-		? ParseWhereExpression<R1, Db, Scope, Params, "JOIN ON"> extends [infer R2 extends ParserMonad, infer Err]
+		? ParseWhereExpression<R1, Db, Scope, Params, "JOIN ON", Kind extends "inner" ? true : false> extends [
+				infer R2 extends ParserMonad,
+				infer Err,
+			]
 			? Err extends DbtyperErrorShape
 				? [R2, Err, ParserRefErrorThirdSentinel]
-				: ParseJoinChain<R2, Db, WithJoinReads<Scope, Err>, Params> // #210: a view's types the ON reads
+				: ParseJoinChain<
+						R2,
+						Db,
+						WithJoinReads<Scope, ReadsOf<Err>>, // #210: a view's types the ON reads
+						Params,
+						Narrowed | NarrowPairs<Scope, TargetsOf<Err>>
+					>
 			: never
 		: never
