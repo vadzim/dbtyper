@@ -1,3 +1,4 @@
+import type { WithListColumn } from "./resolve-expression-dynamic.ts"
 import type { JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
@@ -80,7 +81,7 @@ export type ParseInListUntypedAfterInKw<Tokens extends ParserMonad, L extends Sc
 						infer Env9 extends ExprParseEnv,
 					]
 					? ListRes extends DbtyperErrorShape
-						? SkipFailedExpressionWithEnv<R9, ListRes, Env9>
+						? SkipFailedExpressionWithEnv<R9, WithListColumn<ListRes, L, Env9["params"]>, Env9> // PARAM-23
 						: ListRes extends JsqlSelectStatementResult
 							? [R9, { kind: "in_subquery"; expr: L; sub: ListRes }, Env9]
 							: ListRes extends readonly ScalarExprAst[]

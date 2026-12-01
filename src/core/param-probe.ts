@@ -113,6 +113,40 @@ type InitialProbes<V> = V extends readonly unknown[]
 		: { [I in keyof V]: SqlParamProbe<I extends `${infer N extends number}` ? N : never> }
 	: { [K in Extract<keyof V, string>]: SqlParamProbe<K> }
 
+/** The probes of a PARAM-23 run: a position that types one also records its column (`col`, `WithPeerColumn`). */
+type TrackingProbes<V> = V extends readonly unknown[]
+	? number extends V["length"]
+		? EmptyExpressionParams
+		: { [I in keyof V]: SqlParamProbe<I extends `${infer N extends number}` ? N : never> & { track: true } }
+	: { [K in Extract<keyof V, string>]: SqlParamProbe<K> & { track: true } }
+
+/** Whether the parameter `Key` is a probe of a PARAM-23 run. */
+export type IsTrackedProbe<Params, Key> = (
+	Key extends keyof Params ? Params[Key] : Params extends readonly unknown[] ? Params[Key & number] : never
+) extends { track: true }
+	? true
+	: false
+
+/**
+ * PARAM-23: the column the parameter `K` was compared with, as written; `col` when no position names one. A second
+ * derivation with tracking probes, run only for the 2512 error, so that the parameter types of the ordinary run do not
+ * depend on column names (that kept the rounds of different queries from sharing work: +1.2M instantiations).
+ */
+export type DeriveParamColumn<
+	Db extends JsqlDatabaseShape,
+	Stmt extends string,
+	Syntax extends ParserSyntax,
+	Values,
+	K extends string,
+> =
+	TrackingProbes<Values> extends infer P extends ExpressionParamsShape
+		? Derive<Db, Stmt, Syntax, P> extends infer R
+			? (K extends keyof R ? R[K] : never) extends { col: infer C extends string }
+				? C
+				: "col"
+			: never
+		: never
+
 /** The bindings as a map by key; the first binding of a key wins. */
 type ProbeMap<B extends readonly unknown[], Acc = {}> = B extends readonly [
 	readonly [infer K extends string | number, infer S],

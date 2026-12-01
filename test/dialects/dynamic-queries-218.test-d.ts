@@ -1,6 +1,6 @@
 // #218: what dbtyper types TODAY for the SQL-only dynamic-query idioms (docs/DYNAMIC-QUERIES.md), both dialects.
 // CORE-6 (a parameter takes the type of its position, a NULL test makes it nullable), CORE-7 (no type: 2405).
-// Pins today's behaviour, gaps included: a "❌" case here is a known gap that needs a spec decision, not a wish.
+// Pins the behaviour; the gaps #218 found are closed by #221 (PARAM-20 casts, PARAM-24, PARAM-25), marked "#221" below.
 import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import { mockDriver, sqliteDriver } from "../test-utils/test-databases.ts"
@@ -46,23 +46,15 @@ const _m2 = await lt.query(manyPg, { name: "a", age: null })
 expectType<typeof _m1>(toBe<Array<{ id: number }>>())
 expectType<typeof _m2>(toBe<Array<{ id: number }>>())
 
-// ❌ GAP: with an explicit cast the NULL test does not make the parameter nullable (the typical pgtyped form)
-const _castedPg = `select id from users where (:name::text is null or name = :name)` as const
-expectType<GetQueryError<typeof pg, typeof _castedPg, { name: null }>>(
-	toBe<DbtyperError<2509, "Incompatible value type for parameter :name">>(),
-)
-const _castedPos = `select id from users where ($1::int is null or age > $1)` as const
-expectType<GetQueryError<typeof pg, typeof _castedPos, [null]>>(
-	toBe<DbtyperError<2509, "Incompatible value type for parameter $1">>(),
-)
-// ❌ GAP: `col = coalesce(:p, col)` does not accept null either (coalesce's arguments are typed as non-null)
-const _coalesced = `select id from users where name = coalesce(:name, name)` as const
-expectType<GetQueryError<typeof pg, typeof _coalesced, { name: null }>>(
-	toBe<DbtyperError<2509, "Incompatible value type for parameter :name">>(),
-)
-expectType<GetQueryError<typeof lt, typeof _coalesced, { name: null }>>(
-	toBe<DbtyperError<2509, "Incompatible value type for parameter :name">>(),
-)
+// #221 (PARAM-20): with an explicit cast the NULL test makes the parameter nullable too (the typical pgtyped form)
+const castedPg = `select id from users where (:name::text is null or name = :name)` as const
+expectType<GetQueryError<typeof pg, typeof castedPg, { name: null }>>(toBe<null>())
+const castedPos = `select id from users where ($1::int is null or age > $1)` as const
+expectType<GetQueryError<typeof pg, typeof castedPos, [null]>>(toBe<null>())
+// #221 (PARAM-25): `col = coalesce(:p, col)` accepts null
+const coalesced = `select id from users where name = coalesce(:name, name)` as const
+expectType<GetQueryError<typeof pg, typeof coalesced, { name: null }>>(toBe<null>())
+expectType<GetQueryError<typeof lt, typeof coalesced, { name: null }>>(toBe<null>())
 
 // --- 2. List membership ---------------------------------------------------------------------------------------------
 // PostgreSQL: `= any(:ids)` types :ids as an array of the column's type (an empty array is fine)
@@ -91,9 +83,14 @@ const jsonLt = `select id from users where id in (select value from json_each(:i
 const _j1 = await lt.query(jsonLt, { ids: "[1,2]" })
 expectType<typeof _j1>(toBe<Array<{ id: number }>>())
 expectType<GetQueryError<typeof lt, typeof jsonLt, { ids: number[] }>>(
-	toBe<DbtyperError<2509, "Incompatible value type for parameter :ids">>(),
+	toBe<
+		DbtyperError<
+			2512,
+			"Parameter :ids takes one value, not an array; for a list use `id IN (SELECT value FROM json_each(:ids))` with JSON text"
+		>
+	>(),
 )
-// ❌ GAP: null is not accepted until the SQL tests it
+// null is not accepted until the SQL tests it (PARAM-22: `json_each(null)` would silently match no row)
 expectType<GetQueryError<typeof lt, typeof jsonLt, { ids: null }>>(
 	toBe<DbtyperError<2509, "Incompatible value type for parameter :ids">>(),
 )
@@ -102,22 +99,19 @@ const _j2 = await lt.query(jsonOptLt, { ids: null })
 expectType<typeof _j2>(toBe<Array<{ id: number }>>())
 
 // --- 3. Dynamic sort -------------------------------------------------------------------------------------------------
-// ❌ GAP: the simple CASE form has no type for the parameter (CORE-7), in both dialects
-const _sortSimple =
+// #221 (PARAM-24): the simple CASE form types the parameter as the union of the literals, in both dialects
+const sortSimple =
 	`select id from users order by case :sort when 'name' then name end, case :sort when 'age' then age end` as const
-expectType<GetQueryError<typeof pg, typeof _sortSimple, { sort: "name" }>>(
-	toBe<DbtyperError<2405, "cannot infer the type of parameter :sort; use CAST(:sort AS …)">>(),
-)
-expectType<GetQueryError<typeof lt, typeof _sortSimple, { sort: "name" }>>(
-	toBe<DbtyperError<2405, "cannot infer the type of parameter :sort; use CAST(:sort AS …)">>(),
-)
-// the searched form types the parameter as text (the compared literal gives it): any string, not the union
+expectType<GetQueryError<typeof pg, typeof sortSimple, { sort: "name" }>>(toBe<null>())
+expectType<GetQueryError<typeof lt, typeof sortSimple, { sort: "age" }>>(toBe<null>())
+// #221 (PARAM-24): the searched form too: a typo in the sort key is caught
 const sortSearched =
 	`select id from users order by case when :sort = 'name' then name end, case when :sort = 'age' then age end` as const
 const _s1 = await pg.query(sortSearched, { sort: "name" })
-const _s2 = await pg.query(sortSearched, { sort: "bogus" }) // ❌ GAP: not 'name' | 'age'
 expectType<typeof _s1>(toBe<Array<{ id: number }>>())
-expectType<typeof _s2>(toBe<Array<{ id: number }>>())
+expectType<GetQueryError<typeof pg, typeof sortSearched, { sort: "bogus" }>>(
+	toBe<DbtyperError<2509, "Incompatible value type for parameter :sort">>(),
+)
 expectType<GetQueryError<typeof pg, typeof sortSearched, { sort: 3 }>>(
 	toBe<DbtyperError<2509, "Incompatible value type for parameter :sort">>(),
 )
@@ -142,18 +136,12 @@ expectType<typeof _l2>(toBe<Array<{ id: number }>>())
 expectType<GetQueryError<typeof pg, typeof limitPg, { limit: "x"; offset: 0 }>>(
 	toBe<DbtyperError<2509, "Incompatible value type for parameter :limit">>(),
 )
-// ❌ GAP: null is rejected, so `coalesce(:limit, 100)` cannot be left out (the default is never used), also with a cast
-const _limitOpt = `select id from users limit coalesce(:limit, 100)` as const
-expectType<GetQueryError<typeof pg, typeof _limitOpt, { limit: null }>>(
-	toBe<DbtyperError<2509, "Incompatible value type for parameter :limit">>(),
-)
-expectType<GetQueryError<typeof lt, typeof _limitOpt, { limit: null }>>(
-	toBe<DbtyperError<2509, "Incompatible value type for parameter :limit">>(),
-)
-const _limitCast = `select id from users limit coalesce(cast(:limit as integer), 100)` as const
-expectType<GetQueryError<typeof pg, typeof _limitCast, { limit: null }>>(
-	toBe<DbtyperError<2509, "Incompatible value type for parameter :limit">>(),
-)
+// #221 (PARAM-25): `coalesce(:limit, 100)` takes null, so the default is used; also with a cast
+const limitOpt = `select id from users limit coalesce(:limit, 100)` as const
+expectType<GetQueryError<typeof pg, typeof limitOpt, { limit: null }>>(toBe<null>())
+expectType<GetQueryError<typeof lt, typeof limitOpt, { limit: null }>>(toBe<null>())
+const limitCast = `select id from users limit coalesce(cast(:limit as integer), 100)` as const
+expectType<GetQueryError<typeof pg, typeof limitCast, { limit: null }>>(toBe<null>())
 // a NULL test makes it nullable
 const limitTested = `select id from users where (:limit is null or :limit > 0) limit coalesce(:limit, 100)` as const
 const _l3 = await pg.query(limitTested, { limit: null })
