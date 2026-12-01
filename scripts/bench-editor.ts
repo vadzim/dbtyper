@@ -243,6 +243,7 @@ if (CHECK) {
 		rows,
 		projects.map(p => p.name),
 		scale,
+		rssLimits,
 	)
 	for (const f of failures) console.error(`bench:editor --check: FAIL ${f}`)
 	if (failures.length > 0) process.exit(1)
