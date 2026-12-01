@@ -814,6 +814,13 @@ const errors = {
 		code: 2111,
 		msg: ["Invalid ALTER TYPE statement (internal parser error; please report this SQL as a dbtyper issue)"],
 	},
+	// RUN-51: SQL typed as a plain `string` cannot be parsed by the type checker
+	SQL_NOT_STRING_LITERAL: {
+		code: 2120,
+		msg: [
+			"SQL must be a string literal to be type-checked; for SQL built at run time use queryUntyped or streamUntyped",
+		],
+	},
 	INVALID_DROP_TYPE_PARSE: {
 		code: 2112,
 		msg: ["Invalid DROP TYPE statement (internal parser error; please report this SQL as a dbtyper issue)"],
