@@ -1,3 +1,4 @@
+import type { AstLeaf, ExprEnvOf } from "./parse-expression-ast.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { PeekToken, SkipToken, SourceSpan, TokenEotWithDialectError } from "../lexer/parser-monad.ts"
 import type { TokenParam } from "../lexer/sql-lexer.ts"
@@ -21,7 +22,7 @@ export type ParseRawSelectList<
 	PeekToken<Tokens> extends TokenKey<"from">
 		? [Tokens, Acc]
 		: PeekToken<Tokens> extends TokenKey<"*">
-			? ParseRawSelectListAfterItem<SkipToken<Tokens>, Db, Params, OuterScope, [...Acc, { kind: "star" }]>
+			? ParseRawSelectListAfterItem<SkipToken<Tokens>, Db, Params, OuterScope, [...Acc, AstLeaf<"star">]>
 			: ParseOneRawSelectItem<Tokens, Db, Params, OuterScope> extends [
 						infer AfterItem extends ParserMonad,
 						infer It,
@@ -49,13 +50,25 @@ type ParseRawSelectListAfterItem<
 			: never
 		: [Tokens, Acc]
 
+/** Select items as interface instances, for the reason given at `AstCol` (parse-expression-ast.ts, #231). */
+interface RawExprItem<Ast> {
+	kind: "expr"
+	ast: Ast
+}
+interface RawExprItemAs<Ast, As> extends RawExprItem<Ast> {
+	as: As
+}
+interface RawExprItemKey<Ast, Key> extends RawExprItem<Ast> {
+	key: Key
+}
+
 type ParseOneRawSelectExprItem<
 	Tokens extends ParserMonad,
 	Db extends JsqlDatabaseShape,
 	Params extends ExpressionParamsShape,
 	OuterScope extends ScopeMap,
 > =
-	ParseExpressionAST<Tokens, { db: Db; params: Params; outerScope: OuterScope }> extends [
+	ParseExpressionAST<Tokens, ExprEnvOf<Db, Params, OuterScope>> extends [
 		infer RExpr extends ParserMonad,
 		infer Out,
 		infer _UpdatedEnv,
@@ -72,16 +85,16 @@ type ParseOneRawSelectExprItem<
 						? As extends DbtyperErrorShape
 							? [M2, As]
 							: As extends string
-								? [M2, { kind: "expr"; ast: Out; as: As }]
+								? [M2, RawExprItemAs<Out, As>]
 								: Text extends ""
-									? [M2, { kind: "expr"; ast: Out }]
+									? [M2, RawExprItem<Out>]
 									: Out extends
 												| { kind: "col" }
 												| { kind: "qualified_table_star" }
 												| { kind: "alias_table_star" }
-										? [M2, { kind: "expr"; ast: Out }]
+										? [M2, RawExprItem<Out>]
 										: // SQLT-28: the result key is the expression text as written
-											[M2, { kind: "expr"; ast: Out; key: Text }]
+											[M2, RawExprItemKey<Out, Text>]
 						: never
 					: never
 				: never

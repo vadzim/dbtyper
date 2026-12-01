@@ -2,6 +2,7 @@ import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
 import type { EmptyExpressionParams, ExpressionParamsShape, ParseExpressionAST } from "./parse-expression.ts"
+import type { ExprEnvOf } from "./parse-expression-ast.ts"
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
 import type { ConditionProbeOr, IsConditionType } from "./resolve-operators.ts"
 import type { WithErrorClause } from "./resolve-column-ref.ts"
@@ -24,7 +25,7 @@ export type ParseWhereExpression<
 	Clause extends string = "WHERE",
 	Narrow extends boolean = false,
 > =
-	ParseExpressionAST<Tokens, { db: Db; params: Params; outerScope: Scope }> extends [
+	ParseExpressionAST<Tokens, ExprEnvOf<Db, Params, Scope>> extends [
 		infer Rw extends ParserMonad,
 		infer Ast,
 		infer _UpdatedEnv,

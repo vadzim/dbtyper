@@ -1,3 +1,4 @@
+import type { AstLeaf } from "./parse-expression-ast.ts"
 import type { ComparisonClassesOf } from "../core/dialect.ts"
 import type { JsqlDatabaseShape, JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
 import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
@@ -254,7 +255,7 @@ export type ParseSelectStatement<
 		: never
 
 type SelectListStarInvalid<Items extends readonly RawSelectItem[]> = Items extends readonly [
-	{ kind: "star" },
+	AstLeaf<"star">,
 	...infer Rest extends readonly RawSelectItem[],
 ]
 	? Rest extends readonly []
