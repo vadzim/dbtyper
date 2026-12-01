@@ -1,6 +1,6 @@
 # dbtyper
 
-> Write plain SQL. Get fully typed rows. No ORM. No query builder DSL.
+> No database, no codegen, no CI step: just `tsc`. Write plain SQL, get fully typed rows.
 
 `dbtyper` is a compile-time SQL parser written in the TypeScript type system. It parses SQL string literals against a schema built from your migration chain and turns query results into TypeScript types.
 
@@ -12,6 +12,28 @@ const rows = await db.query(`
 ```
 
 The SQL string stays the source of truth for which columns appear in the result. Rename a column in a migration and stale query/result usage becomes a TypeScript type error before you run the app.
+
+## How it compares
+
+What each tool needs before it can give you types for a query (from each tool's own docs and issue tracker):
+
+| Tool            | Needs to produce types                                                               | Source                                                                                                                                             |
+| --------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Prisma TypedSQL | a running database, and `prisma generate --sql`                                      | [docs](https://www.prisma.io/docs/orm/prisma-client/using-raw-sql/typedsql), [prisma/orm#25124](https://github.com/prisma/orm/issues/25124) (open) |
+| sqlc            | a `sqlc generate` step over `.sql` files; TypeScript output comes from a plugin      | [README](https://github.com/sqlc-dev/sqlc#readme), [sqlc#296](https://github.com/sqlc-dev/sqlc/issues/296)                                         |
+| pgtyped         | a running Postgres as "the source of type information", plus its generator           | [README](https://github.com/adelsz/pgtyped#readme)                                                                                                 |
+| SafeQL          | a Postgres server (`databaseUrl`, or a shadow database created from `migrationsDir`) | [docs](https://safeql.dev/guide/getting-started.html)                                                                                              |
+| dbtyper         | only `tsc` (types come from your migration chain, in the type system)                | this page                                                                                                                                          |
+
+dbtyper does not claim to do everything these tools do. It is alpha, and covers the SQL listed in [Supported SQL](./docs/SUPPORTED-SQL.md).
+
+### CI recipe
+
+There is no generate step to keep fresh and no database to start. Type-checking the project is checking the queries:
+
+```sh
+tsc --noEmit
+```
 
 ## Setup
 
