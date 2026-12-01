@@ -12,11 +12,34 @@ import type {
 } from "./sql-lexer.ts"
 import type { Whitespace } from "./sql-lexer-chars.ts"
 
-export type CreateParserMonad<Query extends string, Syntax extends string = LexerFeatures> = ReadToken<Query, Syntax, 0>
+export type CreateParserMonad<Query extends string, Syntax extends string = LexerFeatures> = ReadToken<
+	Query,
+	Syntax,
+	ParserCounters<0, []>
+>
 
-export type ParserMonad = Buffer<TokenStreamHead, string, string, number, DbtyperErrorShape | null>
+/**
+ * What the token stream counts while it is read: `index`, the number of `?` parameters read so far (SQLT-30), and
+ * `probes`, the parameter types the clauses read so far have given to their parameters (#234; `[key, type]` pairs in
+ * the order they were found, src/core/param-probe.ts "One pass"). One slot for both, handed on as it is by every token
+ * read: a slot of its own for the probes cost every query about 170 instantiations (three per token).
+ */
+interface ParserCounters<Index extends number, Probes extends readonly unknown[]> {
+	index: Index
+	probes: Probes
+}
 
-export type EmptyTokenList = Buffer<TokenEot, "", string, number, DbtyperErrorShape | null>
+type AnyParserCounters = ParserCounters<number, readonly unknown[]>
+
+/**
+ * What the token carries after `SkipToken<M, "probes">`: the parameter types recorded on the stream (#234), read with
+ * {@link PeekToken} like everything else.
+ */
+export type TokenWithRecordedProbes<Probes extends readonly unknown[] = readonly unknown[]> = { recordedProbes: Probes }
+
+export type ParserMonad = Buffer<TokenStreamHead, string, string, AnyParserCounters, DbtyperErrorShape | null>
+
+export type EmptyTokenList = Buffer<TokenEot, "", string, AnyParserCounters, DbtyperErrorShape | null>
 
 export type PeekToken<M extends ParserMonad> = M[typeof tokenKey]
 
@@ -40,19 +63,41 @@ type TrimSpaces<S extends string> = S extends `${Whitespace}${infer Tail}`
 		? TrimSpaces<Head>
 		: S
 
-export type SkipToken<M extends ParserMonad> = ReadToken<
-	M[typeof restKey],
-	M[typeof syntaxKey],
-	M[typeof positionalIndexKey],
-	M[typeof dialectErrorKey]
->
+/**
+ * The stream after its current token. This is the one type that makes a new stream out of a stream (check-monad allows
+ * one such primitive), so the two other steps live here too, and neither of them reads a token:
+ * - `SkipToken<M, pairs>` (#234): the same position with the `[key, type]` pairs added to the recorded parameter types
+ *   (src/core/param-probe-once.ts); the current token and the rest of the text stay as they are.
+ * - `SkipToken<M, "probes">`: the same position with a token that carries the recorded parameter types
+ *   ({@link TokenWithRecordedProbes}), for `ApplyStatements` at the end of the text.
+ */
+export type SkipToken<
+	M extends ParserMonad,
+	Record extends readonly unknown[] | "probes" | null = null,
+> = Record extends null
+	? ReadToken<M[typeof restKey], M[typeof syntaxKey], M[typeof countersKey], M[typeof dialectErrorKey]>
+	: Record extends readonly unknown[]
+		? Buffer<
+				M[typeof tokenKey],
+				M[typeof restKey],
+				M[typeof syntaxKey],
+				ParserCounters<M[typeof countersKey]["index"], [...M[typeof countersKey]["probes"], ...Record]>,
+				M[typeof dialectErrorKey]
+			>
+		: Buffer<
+				M[typeof tokenKey] & TokenWithRecordedProbes<M[typeof countersKey]["probes"]>,
+				M[typeof restKey],
+				M[typeof syntaxKey],
+				M[typeof countersKey],
+				M[typeof dialectErrorKey]
+			>
 
 type QuestionKey = TokenKey<"?">
 
 type ReadToken<
 	_Rest extends string,
 	Syntax extends string,
-	PositionalIndex extends number,
+	Counters extends AnyParserCounters,
 	Recorded extends DbtyperErrorShape | null = null,
 > =
 	ReadTokenFromString<_Rest, Syntax> extends [
@@ -79,26 +124,14 @@ type ReadToken<
 				? "question-params" extends Syntax
 					? Token extends QuestionKey
 						? Buffer<
-								WithSource<TokenIndexedParam<`${Inc<PositionalIndex>}`>, _Rest, Syntax>,
+								WithSource<TokenIndexedParam<`${Inc<Counters["index"]>}`>, _Rest, Syntax>,
 								Rest,
 								Syntax,
-								Inc<PositionalIndex>,
+								ParserCounters<Inc<Counters["index"]>, Counters["probes"]>,
 								Rec
 							>
-						: Buffer<
-								WithSource<WithDialectError<Token, Rec>, _Rest, Syntax>,
-								Rest,
-								Syntax,
-								PositionalIndex,
-								Rec
-							>
-					: Buffer<
-							WithSource<WithDialectError<Token, Rec>, _Rest, Syntax>,
-							Rest,
-							Syntax,
-							PositionalIndex,
-							Rec
-						>
+						: Buffer<WithSource<WithDialectError<Token, Rec>, _Rest, Syntax>, Rest, Syntax, Counters, Rec>
+					: Buffer<WithSource<WithDialectError<Token, Rec>, _Rest, Syntax>, Rest, Syntax, Counters, Rec>
 				: never
 			: never
 		: never
@@ -166,13 +199,13 @@ type Buffer<
 	Token extends TokenStreamHead,
 	Rest extends string,
 	Syntax extends string,
-	PositionalIndex extends number,
+	Counters extends AnyParserCounters,
 	DialectError extends DbtyperErrorShape | null,
 > = {
 	[tokenKey]: Token
 	[restKey]: Rest
 	[syntaxKey]: Syntax
-	[positionalIndexKey]: PositionalIndex
+	[countersKey]: Counters
 	[dialectErrorKey]: DialectError
 }
 
@@ -180,5 +213,5 @@ type Buffer<
 declare const tokenKey: unique symbol
 declare const restKey: unique symbol
 declare const syntaxKey: unique symbol
-declare const positionalIndexKey: unique symbol
+declare const countersKey: unique symbol
 declare const dialectErrorKey: unique symbol

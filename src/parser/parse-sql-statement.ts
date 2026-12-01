@@ -1,4 +1,10 @@
-import type { PeekToken, SkipToken, CreateParserMonad, TokenEotWithDialectError } from "../lexer/parser-monad.ts"
+import type {
+	PeekToken,
+	SkipToken,
+	CreateParserMonad,
+	TokenWithRecordedProbes,
+	TokenEotWithDialectError,
+} from "../lexer/parser-monad.ts"
 import type { ParserSyntax, SingleStatementFlag } from "../core/dialect.ts"
 import type { TokenEot } from "../lexer/sql-lexer.ts"
 import type { TokenIdent } from "../lexer/sql-lexer.ts"
@@ -56,6 +62,8 @@ export type ApplyStatements<
 							: { returning: null }
 						: { returning: { [K in keyof Result["returning"]]: Result["returning"][K] } }
 					: { returning: null },
+				// #234: the parameters typed where they stand (src/core/param-probe-once.ts)
+				PeekToken<SkipToken<Rest, "probes">> extends TokenWithRecordedProbes<infer Probes> ? Probes : [],
 			]
 		: never
 

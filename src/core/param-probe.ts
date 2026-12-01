@@ -8,6 +8,10 @@
  * of SET, parameter operands with one peer) the found probes are collected into one `ParamProbeFound` (`more`), so
  * one round binds them all (#143). The driver below binds those types and runs again, until no probe is found. A
  * probe that is left unbound has no type from its position: CORE-7.
+ *
+ * One pass (#234, param-probe-once.ts): a parameter the text names once is typed where it stands and the parse goes
+ * on, so a statement whose parameters are all like that is parsed once, and that parse is its result
+ * (`DerivedInOnePass`). Every other parameter is typed by the rounds described above, as before.
  */
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { EmptyExpressionParams, ExpressionParamsShape } from "../parser/parse-expression.ts"
@@ -15,10 +19,11 @@ import type { ApplyStatements } from "../parser/parse-sql-statement.ts"
 import type { ParserSyntax, SyntaxDialectFact } from "./dialect.ts"
 import type { JsqlDatabaseShape } from "./jsql-shapes.ts"
 import type { SqlTypeShape, NonNull } from "./sql-type-shape.ts"
+import type { OnceLeftovers, OnceProbes } from "./param-probe-once.ts"
 import type { Inc, MaxPositionalParams, OverParamLimit } from "./type-utils.ts"
 
 /** The type of a parameter that no position has given a type yet; `arg` is its key (name, or 0-based index). */
-type SqlParamProbe<Key extends string | number> = { type: "param-probe"; arg: Key; nullable: false }
+export type SqlParamProbe<Key extends string | number> = { type: "param-probe"; arg: Key; nullable: false }
 
 /** A parameter marked for the usage probe: reading it is an error that names `Key` (PARAM-14, see `ReadParam`). */
 type SqlParamReadProbe<Key extends string | number> = { type: "param-read-probe"; arg: Key; nullable: false }
@@ -74,7 +79,7 @@ export type ParamUnresolved<Key extends string | number> = FormatError<
 export type ProbeBinding = readonly [string | number, SqlTypeShape]
 
 /** Every binding a `ParamProbeFound` carries, in the order they were found; `[]` for anything else. */
-type ProbeBindingsOf<E> = E extends {
+export type ProbeBindingsOf<E> = E extends {
 	__param_probe__: { key: infer K extends string | number; type: infer S extends SqlTypeShape; more: infer M }
 }
 	? M extends readonly ProbeBinding[]
@@ -157,7 +162,7 @@ type ProbeMap<B extends readonly unknown[], Acc = {}> = B extends readonly [
 		: ProbeMap<T, Acc & { [P in `${K}`]: S }>
 	: Acc
 
-type BindProbes<Params, B extends readonly unknown[]> =
+export type BindProbes<Params, B extends readonly unknown[]> =
 	ProbeMap<B> extends infer M
 		? Params extends readonly unknown[]
 			? { [I in keyof Params]: I extends keyof M ? M[I] : Params[I] }
@@ -194,7 +199,12 @@ type Derive<
 	Syntax extends ParserSyntax,
 	Params extends ExpressionParamsShape,
 > =
-	ApplyStatements<Db, Stmt, Params, Syntax> extends [unknown, infer Err, ...unknown[]]
+	ApplyStatements<Db, Stmt, Params, Syntax> extends [
+		unknown,
+		infer Err,
+		unknown,
+		infer Rec extends readonly unknown[],
+	]
 		? IsParamProbeFound<Err> extends true
 			? BindProbes<Params, ProbeBindingsOf<Err>> extends infer Next extends ExpressionParamsShape
 				? Derive<Db, Stmt, Syntax, Next>
@@ -203,17 +213,54 @@ type Derive<
 				? CannotInfer<U, Syntax>
 				: Err extends DbtyperErrorShape
 					? Err
-					: [LeftoverProbes<Params>] extends [never]
-						? Params
-						: MarkLeftovers<Params, "read"> extends infer Marked extends ExpressionParamsShape
-							? ApplyStatements<Db, Stmt, Marked, Syntax> extends [
-									unknown,
-									{ __param_read__: infer Read extends string | number },
-									...unknown[],
-								]
-								? CannotInfer<Read, Syntax>
-								: MarkLeftovers<Params, "unused">
+					: Rec extends readonly []
+						? DeriveLeftovers<Db, Stmt, Syntax, Params>
+						: BindProbes<Params, Rec> extends infer Bound extends ExpressionParamsShape
+							? [LeftoverProbes<Bound>] extends [never]
+								? DerivedInOnePass<Params, Bound>
+								: DeriveLeftovers<Db, Stmt, Syntax, Bound>
 							: never
+		: never
+
+/**
+ * #234: the result of a run that typed parameters where they stand and went on. `parse` is what the run was given (the
+ * parameters typed in place are still probes in it), so the result type reads the same parse; `types` has every
+ * parameter typed, for the check of the values.
+ */
+export interface DerivedInOnePass<Parse extends ExpressionParamsShape, Types extends ExpressionParamsShape> {
+	__one_pass__: true
+	parse: Parse
+	types: Types
+}
+
+type DeriveLeftovers<
+	Db extends JsqlDatabaseShape,
+	Stmt extends string,
+	Syntax extends ParserSyntax,
+	Params extends ExpressionParamsShape,
+> = [LeftoverProbes<Params>] extends [never]
+	? Params
+	: [OnceLeftovers<Params>] extends [never]
+		? DeriveMarked<Db, Stmt, Syntax, Params>
+		: // a parameter named once that no clause recorded: the run without one-pass probes decides, as before #234
+			InitialProbes<Params> extends infer Plain extends ExpressionParamsShape
+			? Derive<Db, Stmt, Syntax, Plain>
+			: never
+
+type DeriveMarked<
+	Db extends JsqlDatabaseShape,
+	Stmt extends string,
+	Syntax extends ParserSyntax,
+	Params extends ExpressionParamsShape,
+> =
+	MarkLeftovers<Params, "read"> extends infer Marked extends ExpressionParamsShape
+		? ApplyStatements<Db, Stmt, Marked, Syntax> extends [
+				unknown,
+				{ __param_read__: infer Read extends string | number },
+				...unknown[],
+			]
+			? CannotInfer<Read, Syntax>
+			: MarkLeftovers<Params, "unused">
 		: never
 
 /**
@@ -226,13 +273,22 @@ export type DeriveQueryParams<
 	Stmt extends string,
 	Syntax extends ParserSyntax,
 	Values,
+	OnePass extends boolean = true,
 > = Values extends null | undefined
 	? EmptyExpressionParams
 	: Values extends readonly unknown[]
 		? OverParamLimit<Values["length"]> extends true
 			? FormatError<Errors["TOO_MANY_PARAMETERS"], [MaxPositionalParams]>
-			: DeriveFrom<Db, Stmt, Syntax, Values>
-		: DeriveFrom<Db, Stmt, Syntax, Values>
+			: DeriveFrom<Db, Stmt, Syntax, Values, OnePass>
+		: DeriveFrom<Db, Stmt, Syntax, Values, OnePass>
 
-type DeriveFrom<Db extends JsqlDatabaseShape, Stmt extends string, Syntax extends ParserSyntax, Values> =
-	InitialProbes<Values> extends infer P extends ExpressionParamsShape ? Derive<Db, Stmt, Syntax, P> : never
+type DeriveFrom<
+	Db extends JsqlDatabaseShape,
+	Stmt extends string,
+	Syntax extends ParserSyntax,
+	Values,
+	OnePass extends boolean,
+> = (OnePass extends true ? OnceProbes<Values, Stmt, Syntax> : InitialProbes<Values>) extends infer P extends
+	ExpressionParamsShape
+	? Derive<Db, Stmt, Syntax, P>
+	: never
