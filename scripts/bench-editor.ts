@@ -10,7 +10,7 @@
 // Options: --runs N, --only postgres|sqlite, --no-ts6 (skip the TypeScript 6 tsc and tsserver), --no-lsp, --no-dts.
 // --check (LIM-20, scripts/bench-editor-budget.ts): the budget gate of the CI job "editor-budget". Measures only
 //    the hover on the two dialect fixtures (no schema .d.ts, no completion, no tsc 6), prints the table and exits 1
-//    past the budget. --scale N multiplies the time limits; --calibrate derives N from a fixed reference workload.
+//    past the budget. --scale N multiplies the time limits; --ts6-rss-mb N raises the tsserver 6 memory limit; --calibrate derives N from a fixed reference workload.
 import { spawnSync } from "node:child_process"
 import { copyFileSync, mkdirSync, readFileSync, rmSync } from "node:fs"
 import { join, relative } from "node:path"
@@ -37,6 +37,7 @@ const { values: opts } = parseArgs({
 		check: { type: "boolean", default: false },
 		calibrate: { type: "boolean", default: false },
 		scale: { type: "string", default: "1" },
+		"ts6-rss-mb": { type: "string" },
 	},
 })
 const CHECK = opts.check
@@ -237,6 +238,7 @@ if (CHECK) {
 		([k, v]) => `${k} hover after an edit <= ${Math.round(v * scale)} ms`,
 	)
 	console.log(`\nbudget (LIM-20): ${limits.join(", ")}, peak RSS <= ${BUDGET.peakRssMb} MB`)
+	const rssLimits: Record<string, number> = opts["ts6-rss-mb"] ? { "tsserver 6": Number(opts["ts6-rss-mb"]) } : {}
 	const failures = budgetFailures(
 		rows,
 		projects.map(p => p.name),
