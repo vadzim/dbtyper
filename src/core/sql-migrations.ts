@@ -67,7 +67,7 @@ export function sqlMigrations<
 	// The driver names the schema its engine starts with (SQLite `main`, PostgreSQL `public`); the type level says the same.
 	const defaultSchema = config.defaultSchema ?? config.driver.defaultSchema ?? "public"
 	// RUN-50: the map is types only; it is never read at runtime
-	const migrations = new DBMigrations(defaultSchema, null, config.driver)
+	const migrations = new DBMigrations(defaultSchema, null, config.driver as SqlDriver<DriverConfig>)
 	const result = migrations as unknown as SqlMigrations<
 		FlattenedJsqlDatabase<InitialDatabase<GetDriverConfig<D>, DS> & WithFunctionMap<F>>,
 		GetDriverConfig<D>

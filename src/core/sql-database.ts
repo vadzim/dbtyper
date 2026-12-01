@@ -15,6 +15,13 @@ import type {
 } from "./sql-query-types.ts"
 
 /** Configuration for {@link sqlMigrations}: logical schema name (default `public`) plus the runtime {@link SqlDriver}. */
+/**
+ * A parameter value that is a primitive. `query` and `stream` take it as a type parameter of its own (`V`) so that
+ * TypeScript keeps a literal value as written (`{ sort: "name" }`, not `{ sort: string }`): PARAM-24 types a CASE sort
+ * key as a union of literals. Objects and arrays (JSON, `Date`, PostgreSQL arrays) are inferred as before.
+ */
+type ParamPrimitive = string | number | bigint | boolean | null | undefined
+
 export type SqlDatabaseConfig<Driver extends SqlDriver<DriverConfigDraft> = SqlDriver<DriverConfig>> = {
 	defaultSchema?: string
 	driver: Driver
@@ -81,7 +88,11 @@ export type DataBase<Db extends JsqlDatabaseShape, Config extends DriverConfig> 
 			: CheckSqlValid<ParamsDriverConfig<Config, null>, Db, Stmt, EmptyExpressionParams>,
 	): Promise<QueryReturnType<ParamsDriverConfig<Config, null>, Db, Stmt, EmptyExpressionParams>>
 
-	query<Stmt extends string, ParamsValues extends Record<string, unknown> | readonly unknown[] | readonly []>(
+	query<
+		Stmt extends string,
+		V extends ParamPrimitive,
+		ParamsValues extends Record<string, V | object> | readonly (V | object)[] | readonly [],
+	>(
 		statement: Stmt extends CheckSqlValid<
 			ParamsDriverConfig<Config, ParamsValues>,
 			Db,
@@ -116,7 +127,11 @@ export type DataBase<Db extends JsqlDatabaseShape, Config extends DriverConfig> 
 			: CheckSqlValidForStream<ParamsDriverConfig<Config, null>, Db, Stmt, EmptyExpressionParams>,
 	): Promise<AsyncIterable<SqlSelectRowObject<ParamsDriverConfig<Config, null>, Db, Stmt, EmptyExpressionParams>>>
 
-	stream<Stmt extends string, ParamsValues extends Record<string, unknown> | readonly unknown[] | readonly []>(
+	stream<
+		Stmt extends string,
+		V extends ParamPrimitive,
+		ParamsValues extends Record<string, V | object> | readonly (V | object)[] | readonly [],
+	>(
 		statement: Stmt extends CheckSqlValidForStream<
 			ParamsDriverConfig<Config, ParamsValues>,
 			Db,

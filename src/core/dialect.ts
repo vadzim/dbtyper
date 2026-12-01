@@ -181,6 +181,7 @@ export type DialectName = keyof Dialects
  * "affinity", which compares with and is assigned from every class, and is a LIKE operand (#195).
  * `castHint`: the cast spelling the CORE-14 error (3506) suggests for a type without a TypeScript mapping.
  * `positionalParamSign`: how messages spell positional parameter n: the sign before the number (`$1`, `?1`).
+ * `listParamHint`: the list idiom error 2512 suggests (PARAM-23), around the column and the parameter: `[before, between, after]`.
  * Lexer facts (#116 item 2), the `lexer` object of a row, read by the lexer through {@link LexerFact} only:
  * `bracketIdents`: `[name]` is a quoted identifier; `atParams`: `@name` and `$name` are named parameters (SQLT-30); `questionParams`: `?` / `?NNN` are positional parameters (SQLT-30; DSEL-4, #196: elsewhere `?` is no parameter even if the driver's `syntax` lists `question-params`, see {@link ParserSyntaxOf});
  * `blobLiterals`: `X'..'` is a blob literal (SQLT-29); `foldQuoted`: quoted names match case-insensitively, so they are
@@ -245,6 +246,7 @@ export type Dialects = {
 		comparisonClasses: {}
 		castHint: "`::text`"
 		positionalParamSign: "$"
+		listParamHint: ["`", " = ANY(", ")`"]
 		dmlInCte: true
 		viewIfNotExists: false
 		trackedIndexes: false
@@ -319,6 +321,7 @@ export type Dialects = {
 		comparisonClasses: { numeric: "affinity" }
 		castHint: "`CAST(x AS TEXT)`"
 		positionalParamSign: "?"
+		listParamHint: ["`", " IN (SELECT value FROM json_each(", "))` with JSON text"]
 		dmlInCte: false
 		viewIfNotExists: true
 		trackedIndexes: true

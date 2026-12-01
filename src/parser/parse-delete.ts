@@ -15,6 +15,7 @@ import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expre
 
 import type { ParseWhereExpression } from "./parse-where-expression.ts"
 import type { ParseAndResolveReturningClause } from "./parse-select-returning.ts"
+import type { NarrowScopeBy, TargetsOf } from "./narrow-not-null.ts"
 
 /** `Ctes`: the CTE definitions of a `WITH … DELETE` (DML-21), visible by name in the subqueries of WHERE and RETURNING. */
 export type ParseDelete<
@@ -46,13 +47,13 @@ type ParseDeleteAfterFrom<
 							: ParseDeleteUsingClause<SkipToken<R>, Db, Third, Params>
 						: PeekToken<R> extends TokenKey<"where">
 							? SkipToken<R> extends infer Rw0 extends ParserMonad
-								? ParseWhereExpression<Rw0, Db, Third, Params> extends [
+								? ParseWhereExpression<Rw0, Db, Third, Params, "WHERE", true> extends [
 										infer Rw extends ParserMonad,
-										infer We extends DbtyperErrorShape | null,
+										infer We,
 									]
 									? We extends DbtyperErrorShape
 										? [Rw, Db, We]
-										: FinishDeleteStatement<Rw, Db, Third, Params>
+										: FinishDeleteStatement<Rw, Db, NarrowScopeBy<Third, TargetsOf<We>>, Params> // CORE-29
 									: never
 								: never
 							: FinishDeleteStatement<R, Db, Third, Params>
@@ -78,13 +79,18 @@ type ParseDeleteUsingClause<
 					? MergedScope extends ScopeMap
 						? PeekToken<RUsing> extends TokenKey<"where">
 							? SkipToken<RUsing> extends infer Rw0 extends ParserMonad
-								? ParseWhereExpression<Rw0, Db, MergedScope, Params> extends [
+								? ParseWhereExpression<Rw0, Db, MergedScope, Params, "WHERE", true> extends [
 										infer Rw extends ParserMonad,
 										infer We,
 									]
 									? We extends DbtyperErrorShape
 										? [Rw, Db, We]
-										: FinishDeleteStatement<Rw, Db, MergedScope, Params>
+										: FinishDeleteStatement<
+												Rw,
+												Db,
+												NarrowScopeBy<MergedScope, TargetsOf<We>>,
+												Params
+											> // CORE-29
 									: never
 								: never
 							: FinishDeleteStatement<RUsing, Db, MergedScope, Params>

@@ -1,4 +1,4 @@
-import type { ParamProbeFound, ProbeKeyOf } from "../core/param-probe.ts"
+import type { ParamDisplay, ParamProbeFound, ProbeKeyOf } from "../core/param-probe.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
@@ -71,16 +71,30 @@ type ParseOrderByTermExpr<
 			? SkipFailedExpression<Rw, Ast>
 			: Ast extends { kind: "col"; parts: readonly [infer _N extends OutNames] }
 				? [Rw, null]
-				: ResolveExpressionAST<Ast, Db, Scope, Params> extends infer R
-					? R extends DbtyperErrorShape
-						? SkipFailedExpression<Rw, WithErrorClause<R, "ORDER BY">>
-						: R extends SqlTypeShape
-							? WindowUsesError<Ast, Wins, Db> extends infer Ue extends DbtyperErrorShape
-								? SkipFailedExpression<Rw, Ue> // FN-32, FN-33: `ORDER BY rank() OVER w`
-								: [Rw, ViewReads<Db, Ast, Scope>] // null, but a CREATE VIEW's types read (#212)
-							: SkipFailedExpression<Rw, never>
-					: never
+				: Ast extends { kind: "param" | "positional-param" }
+					? SkipFailedExpression<Rw, OrderByParamError<Ast, Db>> // SEL-41
+					: ResolveExpressionAST<Ast, Db, Scope, Params> extends infer R
+						? R extends DbtyperErrorShape
+							? SkipFailedExpression<Rw, WithErrorClause<R, "ORDER BY">>
+							: R extends SqlTypeShape
+								? WindowUsesError<Ast, Wins, Db> extends infer Ue extends DbtyperErrorShape
+									? SkipFailedExpression<Rw, Ue> // FN-32, FN-33: `ORDER BY rank() OVER w`
+									: [Rw, ViewReads<Db, Ast, Scope>] // null, but a CREATE VIEW's types read (#212)
+								: SkipFailedExpression<Rw, never>
+						: never
 		: never
+
+/** SEL-41: `ORDER BY :col` sorts by the parameter's value, a constant: 2514 points to the CASE idiom. */
+type OrderByParamError<Ast, Db> = FormatError<
+	Errors["PARAMETER_IN_ORDER_BY"],
+	[
+		Ast extends { kind: "param"; name: infer N extends string }
+			? ParamDisplay<N>
+			: Ast extends { kind: "positional-param"; index: infer I extends number }
+				? ParamDisplay<I, DialectFact<Db, "positionalParamSign">>
+				: never,
+	]
+>
 
 type ParseOrderByOneTerm<
 	Tokens extends ParserMonad,
