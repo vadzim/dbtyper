@@ -9,7 +9,7 @@ import type { ExpressionParamsShape } from "./parse-expression.ts"
 import type { ParseWhereExpression } from "./parse-where-expression.ts"
 import type { JsqlConstraintNames, JsqlDataGetColumnType } from "../core/jsql-utils.ts"
 import type { SkipFailedExpression, SkipFailedStatement } from "./skip-statement.ts"
-import type { ParseSetAssignments, ResolveSetAssignments, PendingAssignments } from "./parse-set-assignments.ts"
+import type { ParseSetAssignments, ResolveSetAssignmentsOnePass, PendingAssignments } from "./parse-set-assignments.ts"
 import type { ParseInsertMaybeReturning } from "./parse-insert-returning.ts"
 import type { InsertExcludedScope } from "./parse-insert-values.ts"
 
@@ -200,7 +200,7 @@ type ParseInsertOnConflictAfterUpdateKw<
 										cols: infer SetCols extends readonly string[]
 										pending: infer Pending extends PendingAssignments
 								  }
-								? ResolveSetAssignments<
+								? ResolveSetAssignmentsOnePass<
 										"upsert",
 										Pending,
 										Tbl,
@@ -210,18 +210,31 @@ type ParseInsertOnConflictAfterUpdateKw<
 									> extends infer Checked
 									? Checked extends DbtyperErrorShape
 										? [R6, Db6, Checked]
-										: ParseInsertAfterUpsertSet<
-												R6,
-												Db6,
-												UpsertScope,
-												Params,
-												Tbl,
-												Sch,
-												Tab,
-												Cols,
-												SetCols,
-												Scope
-											>
+										: Checked extends readonly unknown[]
+											? ParseInsertAfterUpsertSet<
+													SkipToken<R6, Checked>, // #234: the parameters the SET list typed, recorded
+													Db6,
+													UpsertScope,
+													Params,
+													Tbl,
+													Sch,
+													Tab,
+													Cols,
+													SetCols,
+													Scope
+												>
+											: ParseInsertAfterUpsertSet<
+													R6,
+													Db6,
+													UpsertScope,
+													Params,
+													Tbl,
+													Sch,
+													Tab,
+													Cols,
+													SetCols,
+													Scope
+												>
 									: never
 								: never
 						: never
