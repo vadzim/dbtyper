@@ -81,6 +81,17 @@ expectType<Both<`select post_id, label from tags t1 natural join tags t2`>>(
 	toBe<[{ post_id: number; label: string }[], { post_id: number; label: string }[]]>(),
 )
 
+// CORE-25: each side's qualified copy of a USING / NATURAL key
+expectType<Both<`select t1.post_id as a, t2.post_id as b from tags t1 join tags t2 using (post_id)`>>(
+	toBe<[{ a: number; b: number }[], { a: number; b: number }[]]>(),
+)
+expectType<Both<`select t1.post_id as a, t2.post_id as b from tags t1 natural join tags t2`>>(
+	toBe<[{ a: number; b: number }[], { a: number; b: number }[]]>(),
+)
+expectType<Both<`select t1.post_id as a, t2.post_id as b from tags t1 left join tags t2 using (post_id)`>>(
+	toBe<[{ a: number | null; b: number | null }[], { a: number | null; b: number | null }[]]>(),
+)
+
 // Check CORE-26
 expectType<Both<`select u.email, p.title from users u left join posts p on p.title = u.email`>>(
 	toBe<[{ email: string | null; title: string | null }[], { email: string | null; title: string | null }[]]>(),

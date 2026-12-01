@@ -16,6 +16,7 @@ describe("RUN-4 migration()", () => {
 		const mod = (await import("./migration-modules/002.do.users.js")) as { generateSql: () => string }
 		const db = sqlMigrations({ driver: mockDriver })
 			.apply(`create schema auth;`)
+			// @ts-expect-error RUN-51: SQL typed as `string` is a compile error; at run time it is applied as is
 			.apply(mod.generateSql(), "002")
 			.database()
 		assert.deepEqual(db.migrations[1], { source: mod.generateSql(), path: "002" })

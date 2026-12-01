@@ -2,6 +2,7 @@
 import { sqlMigrations, type SqlDriver } from "../../src/core/sql-database.ts"
 import type { PostgresDriver, PostgresSqlDriver } from "../../src/postgres/index.ts"
 import type { SqliteSqlDriver } from "../../src/sqlite/index.ts"
+import { nodeSqliteDriver } from "../../src/sqlite/index.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
 
 function fromPostgres(driver: PostgresSqlDriver) {
@@ -10,6 +11,11 @@ function fromPostgres(driver: PostgresSqlDriver) {
 function fromSqlite(driver: SqliteSqlDriver) {
 	return sqlMigrations({ driver }).apply(`create table t (id integer primary key, x text not null);`).database()
 }
+function fromNodeSqlite(driver: SqliteSqlDriver) {
+	return sqlMigrations({ driver }).apply(`create table t (id integer primary key, x text not null);`).database()
+}
+declare const nodeDriver: ReturnType<typeof nodeSqliteDriver>
+fromNodeSqlite(nodeDriver)
 function fromGeneric(driver: SqlDriver<PostgresDriver>) {
 	return sqlMigrations({ driver }).apply(`create table t (id serial primary key, x text not null);`).database()
 }
