@@ -5,6 +5,10 @@ export type JsqlDatabaseShape = {
 	schemas: unknown
 	/** The dialect of the chain (DSEL-1), when it is not PostgreSQL: see `DialectFact` (src/core/dialect.ts). */
 	dialect?: string
+	/** FN-36: the `functions` map in the internal catalog shape (`FunctionSignatures`, src/core/sql-functions.ts). */
+	functionMap?: object
+	/** FN-47: the functions `CREATE FUNCTION` declared, in the same shape; the map wins per name (FN-53). */
+	functions?: object
 	/** Constraint names seen while a CREATE TABLE is parsed (PGT-25); never in a finished state. */
 	pendingConstraints?: string
 	/** Set while the INSERT / UPDATE / DELETE of a data-modifying CTE is parsed: it ends at `)` (PGT-26). */

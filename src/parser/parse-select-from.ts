@@ -1,4 +1,4 @@
-import type { DialectFact } from "../core/dialect.ts"
+import type { DeclaredSetofName, FunctionCatalogOf } from "./declared-functions.ts"
 import type { JsqlDatabaseShape, JsqlDataShape } from "../core/jsql-shapes.ts"
 import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenEot } from "../lexer/sql-lexer.ts"
@@ -38,7 +38,9 @@ export type ParseFromTableRef<
 					? ParseParenDerivedSelect<R1, Db, Scope, Params>
 					: CommaListError<R1>
 				: AsIdent<Tok> extends TokenIdent<infer A extends string>
-					? A extends (Items extends "any" ? FromFunctionName : never) | TableFunctionName<Db>
+					? Lowercase<A> extends
+							| (Items extends "any" ? FromFunctionName | DeclaredSetofName<Db> : never)
+							| TableFunctionName<Db>
 						? PeekToken<R1> extends TokenKey<"(">
 							? ParseFromFunction<R1, A, Db, Scope, Params>
 							: Items extends "any"
@@ -67,7 +69,7 @@ type CommaListError<R extends ParserMonad> = [
 type FromFunctionName = "unnest" | "generate_series"
 
 /** SQLT-69: the table-valued functions of the chain's dialect (`tables` of its function catalog). */
-type TableFunctionName<Db> = keyof DialectFact<Db, "functionCatalog">["tables"] & string
+type TableFunctionName<Db> = keyof FunctionCatalogOf<Db>["tables"] & string
 
 /**
  * PGT-32: `FROM unnest(array) [AS] alias[(col)]`, `FROM generate_series(a, b[, step]) [AS] alias[(col)]`: a one-column
@@ -93,7 +95,7 @@ type ParseFromFunction<
 			? [R, Args, ParserRefErrorThirdSentinel]
 			: Args extends readonly (ScalarExprAst | { kind: "star" })[]
 				? ResolveExpressionAST<
-						Name extends TableFunctionName<Db>
+						Lowercase<Name> extends TableFunctionName<Db>
 							? { kind: "function_call"; name: Name; args: Args; from: true }
 							: { kind: "function_call"; name: Name; args: Args },
 						Db,
@@ -102,8 +104,8 @@ type ParseFromFunction<
 					> extends infer V
 					? V extends DbtyperErrorShape
 						? [R, WithErrorClause<V, "FROM">, ParserRefErrorThirdSentinel]
-						: Name extends TableFunctionName<Db>
-							? ParseTableFunctionAlias<R, Db, Name, Scope>
+						: Lowercase<Name> extends TableFunctionName<Db>
+							? ParseTableFunctionAlias<R, Db, Name, Lowercase<Name>, Scope>
 							: V extends SqlTypeShape
 								? ParseFromFunctionAlias<R, Db, Name, NonNull<V>, Scope>
 								: never
@@ -141,12 +143,13 @@ type ParseFromFunctionAlias<
 type ParseTableFunctionAlias<
 	Tokens extends ParserMonad,
 	Db extends JsqlDatabaseShape,
-	Name extends TableFunctionName<Db>,
+	Name extends string,
+	L extends TableFunctionName<Db>,
 	Scope extends ScopeMap,
 > =
 	ParseAlias<Tokens, Db, FunctionAliasRow> extends [infer R extends ParserMonad, infer E, infer Alias]
 		? E extends null
-			? DialectFact<Db, "functionCatalog">["tables"][Name] extends infer Cols extends Record<string, SqlTypeShape>
+			? FunctionCatalogOf<Db>["tables"][L] extends infer Cols extends Record<string, SqlTypeShape>
 				? [
 						R,
 						null,

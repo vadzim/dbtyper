@@ -1,7 +1,7 @@
+import type { FunctionCatalogOf } from "./declared-functions.ts"
 import type { SelectGroupClauseMeta } from "./parse-select-group-by.ts"
 import type { ScalarExprAst } from "./parse-expression.ts"
 import type { RawSelectItem } from "./parse-select.ts"
-import type { DialectFact } from "../core/dialect.ts"
 import type { IsAggregateCall } from "./function-catalog.ts"
 
 /**
@@ -9,7 +9,7 @@ import type { IsAggregateCall } from "./function-catalog.ts"
  * (`functionCatalog` fact, src/parser/function-catalog.ts).
  */
 export type KnownAggregateName<Db, N extends string, Args extends readonly unknown[]> = IsAggregateCall<
-	DialectFact<Db, "functionCatalog">,
+	FunctionCatalogOf<Db>,
 	Lowercase<N>,
 	Args["length"]
 >

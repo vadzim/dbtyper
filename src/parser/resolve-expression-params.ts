@@ -1,3 +1,4 @@
+import type { FunctionCatalogOf } from "./declared-functions.ts"
 import type { DialectFact } from "../core/dialect.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type {
@@ -167,7 +168,7 @@ type ProbeInFunctionArgs<
 		? [K] extends [never]
 			? ProbeInFunctionArgs<Name, T, AllArgs, Db, Scope, Params, Inc<Index>>
 			: K extends string | number
-				? CatalogRow<DialectFact<Db, "functionCatalog">, Name, AllArgs["length"]> extends infer Row
+				? CatalogRow<FunctionCatalogOf<Db>, Name, AllArgs["length"]> extends infer Row
 					? IsPeerTypedRow<Row> extends true
 						? ProbeFromPeers<K, AllArgs, Db, Scope, Params, false>
 						: [RowArgType<Row, Index>] extends [never]

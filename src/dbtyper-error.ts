@@ -1473,6 +1473,46 @@ const errors = {
 		code: 3620,
 		msg: ["Window function `", "` needs an OVER clause"],
 	},
+	// FN-38, FN-40: argument count and types of a declared function (`functions` of sqlMigrations, FN-36)
+	DECLARED_FUNCTION_ARGUMENT_COUNT: {
+		code: 3621,
+		msg: ["Function ", " takes ", ", got ", ""],
+	},
+	DECLARED_FUNCTION_ARGUMENT_TYPE: {
+		code: 3622,
+		msg: ["Argument ", " of ", " must be ", ", got ", ""],
+	},
+	// FN-42
+	TABLE_FUNCTION_OUTSIDE_FROM: {
+		code: 3623,
+		msg: ["", " returns a table; use it in FROM"],
+	},
+	// FN-44
+	DECLARED_FUNCTION_IS_BUILT_IN: {
+		code: 3624,
+		msg: ["", " is a built-in ", " function; a declaration cannot replace it"],
+	},
+	UNKNOWN_TYPE_IN_FUNCTION_DECLARATION: {
+		code: 3625,
+		msg: ["Unknown type ", " in the declaration of ", ""],
+	},
+	DECLARED_OVERLOADS_DIFFER: {
+		code: 3626,
+		msg: ["Overloads of ", " must have the same kind and result form"],
+	},
+	// FN-51, FN-52: CREATE / DROP / ALTER FUNCTION on PostgreSQL
+	SIGNATURE_IS_NOT_TYPED: {
+		code: 3627,
+		msg: ["Signature of ", " is not typed (", "); declare ", " in the functions map"],
+	},
+	FUNCTION_ALREADY_EXISTS: {
+		code: 3628,
+		msg: ["Function ", " already exists"],
+	},
+	FUNCTION_DOES_NOT_EXIST: {
+		code: 3629,
+		msg: ["Function ", ""],
+	},
 
 	// DDL-Specific Errors
 	// CREATE SCHEMA

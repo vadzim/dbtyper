@@ -37,6 +37,7 @@ import type {
 } from "../parser/sqlite-functions.ts"
 import type { PostgresSkippedForms, SqliteSkippedForms } from "../parser/statement-keywords.ts"
 import type { PostgresTypeNameWords } from "./dialect-types.ts"
+import type { PostgresTypeMap } from "../postgres/postgres-type-map.ts"
 
 /** Words that start a skipped statement of both dialects (STMT-18; second words of CREATE/ALTER/DROP: `skippedForms`). */
 type CommonSkippedStatementKeywords = readonly [
@@ -73,6 +74,8 @@ export type FunctionCatalogFacts = {
 	unlikeTypes: "first" | "any"
 	sum: { else: string }
 	numericOrder: readonly string[]
+	/** The chain's declared functions as catalog rows, lower-case name -> one row per overload (FN-36, FunctionCatalogOf). */
+	declared?: object
 }
 
 /** Words that start a skipped statement of PostgreSQL only (STMT-18); in a SQLite chain they are the 1900 error (DSEL-7). */
@@ -222,6 +225,7 @@ export type Dialects = {
 			}
 			numericOrder: PostgresNumericOrder
 		}
+		functionTypeNames: keyof PostgresTypeMap
 		operatorRows: {}
 		globRegexp: false
 		numericOrder: PostgresNumericOrder
@@ -294,6 +298,7 @@ export type Dialects = {
 			sum: { integer: "integer"; bigint: "integer"; else: "real" }
 			numericOrder: SqliteNumericOrder
 		}
+		functionTypeNames: "any"
 		operatorRows: SqliteOperators
 		globRegexp: true
 		numericOrder: SqliteNumericOrder
@@ -343,6 +348,9 @@ type DefaultDialect = "postgres"
 type DialectFlag<D extends DialectName> = `dialect:${D}`
 
 type DialectFlags = DialectFlag<DialectName>
+
+/** The lexer `Syntax` flag of a database state's dialect: to read a text (a declared type name, FN-37) as the chain does. */
+export type DbDialectSyntax<Db> = DialectFlag<DialectOf<Db>>
 
 /** The dialect a lexer `Syntax` names; without a dialect flag (low-level tests) the lexer reads PostgreSQL. */
 type LexerDialectOf<Syntax extends string> = [Extract<Syntax, DialectFlags>] extends [never]

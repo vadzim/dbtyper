@@ -13,6 +13,7 @@ import type {
 	RequireDriverDialect,
 	SqlDriver,
 } from "./sql-driver.ts"
+import type { SqlFunctionDeclarations, WithFunctionMap } from "./sql-functions.ts"
 import { STREAM_REQUIRES_ROWS_MESSAGE } from "./stream-requires-rows.ts"
 import type { CheckSqlValid } from "./sql-query-types.ts"
 import type {
@@ -20,6 +21,7 @@ import type {
 	DefaultSchemaOf,
 	InitialDatabase,
 	RequireSqliteDefaultSchema,
+	RequireValidFunctionMap,
 	SqlDatabaseConfig,
 } from "./sql-database.ts"
 
@@ -47,7 +49,12 @@ export interface SqlMigrations<Db extends JsqlDatabaseShape, Config extends Driv
 export function sqlMigrations<
 	D extends SqlDriver<DriverConfigDraft>,
 	const DS extends string = DefaultSchemaOf<GetDriverConfig<D>>,
->(config: SqlDatabaseConfig<D> & { defaultSchema?: DS } & RequireDriverDialect<D> & RequireSqliteDefaultSchema<D, DS>) {
+	const F extends SqlFunctionDeclarations = {},
+>(
+	config: SqlDatabaseConfig<D> & { defaultSchema?: DS; functions?: F } & RequireDriverDialect<D> &
+		RequireSqliteDefaultSchema<D, DS> &
+		RequireValidFunctionMap<D, F>,
+) {
 	// SQLT-25: the type level rejects it; a caller that got past it fails here instead of running on a schema SQLite lacks
 	if (
 		config.driver.defaultSchema === "main" &&
@@ -59,9 +66,10 @@ export function sqlMigrations<
 	}
 	// The driver names the schema its engine starts with (SQLite `main`, PostgreSQL `public`); the type level says the same.
 	const defaultSchema = config.defaultSchema ?? config.driver.defaultSchema ?? "public"
+	// RUN-50: the map is types only; it is never read at runtime
 	const migrations = new DBMigrations(defaultSchema, null, config.driver)
 	const result = migrations as unknown as SqlMigrations<
-		FlattenedJsqlDatabase<InitialDatabase<GetDriverConfig<D>, DS>>,
+		FlattenedJsqlDatabase<InitialDatabase<GetDriverConfig<D>, DS> & WithFunctionMap<F>>,
 		GetDriverConfig<D>
 	>
 	return result
@@ -191,7 +199,10 @@ type FlattenedJsqlDatabase<Db extends JsqlDatabaseShape> = {
 					: never
 			}
 		: never
-} & (Db extends { dialect: infer D } ? { dialect: D } : {})
+} & (Db extends { dialect: infer D } ? { dialect: D } : {}) &
+	// FN-36, FN-47: the declared functions (the map, and those CREATE FUNCTION declared)
+	(Db extends { functionMap: infer M } ? { functionMap: M } : {}) &
+	(Db extends { functions: infer Fns } ? { functions: Fns } : {})
 
 // use SqlStatementsRecovering instead of SqlStatements to run checks and find errors on syntactically correct sqls, like absent tables
 

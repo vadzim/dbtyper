@@ -70,42 +70,46 @@ type FirstArg<C extends FunctionCatalogFacts, Args extends readonly SqlTypeShape
 
 type ResultShape<
 	C extends FunctionCatalogFacts,
-	R extends string,
+	R extends string | SqlTypeShape,
 	Args extends readonly SqlTypeShape[],
-> = R extends "arg"
-	? NonNull<FirstArg<C, Args>>
-	: R extends "arg2"
-		? Args extends readonly [unknown, infer A extends SqlTypeShape, ...unknown[]]
-			? NonNull<A>
-			: Shape<C["anyType"]>
-		: R extends "common"
-			? Shape<CommonType<C, Args>>
-			: R extends "common-tail"
-				? Shape<CommonType<C, Tail<Args>>>
-				: R extends "first-value"
-					? FirstValue<Args> extends infer F extends SqlTypeShape
-						? NonNull<F>
-						: never
-					: R extends "numeric-or-double"
-						? Shape<"numeric" extends Args[number]["type"] ? "numeric" : "double precision">
-						: R extends "sum"
-							? Shape<SumType<C, FirstArg<C, Args>["type"]> & string>
-							: R extends "avg"
-								? Shape<AvgType<FirstArg<C, Args>["type"]>>
-								: R extends "array-of-arg"
-									? SqlArray<NonNull<FirstArg<C, Args>>>
-									: R extends "text[]"
-										? SqlArray<Shape<"text">>
-										: R extends "array-length" | "array-append" | "array-prepend" | "unnest"
-											? PgArrayFunctionResult<R, Args>
-											: Shape<R>
+> = R extends SqlTypeShape
+	? R // a declared function's result, already read (FN-37)
+	: R extends "arg"
+		? NonNull<FirstArg<C, Args>>
+		: R extends "arg2"
+			? Args extends readonly [unknown, infer A extends SqlTypeShape, ...unknown[]]
+				? NonNull<A>
+				: Shape<C["anyType"]>
+			: R extends "common"
+				? Shape<CommonType<C, Args>>
+				: R extends "common-tail"
+					? Shape<CommonType<C, Tail<Args>>>
+					: R extends "first-value"
+						? FirstValue<Args> extends infer F extends SqlTypeShape
+							? NonNull<F>
+							: never
+						: R extends "numeric-or-double"
+							? Shape<"numeric" extends Args[number]["type"] ? "numeric" : "double precision">
+							: R extends "sum"
+								? Shape<SumType<C, FirstArg<C, Args>["type"]> & string>
+								: R extends "avg"
+									? Shape<AvgType<FirstArg<C, Args>["type"]>>
+									: R extends "array-of-arg"
+										? SqlArray<NonNull<FirstArg<C, Args>>>
+										: R extends "text[]"
+											? SqlArray<Shape<"text">>
+											: R extends "array-length" | "array-append" | "array-prepend" | "unnest"
+												? PgArrayFunctionResult<R, Args>
+												: R extends string
+													? Shape<R>
+													: never
 
 /** The result of a row of dialect `C` for resolved argument types (CORE-2 per the row). */
 export type CatalogRowResult<
 	C extends FunctionCatalogFacts,
 	Row,
 	Args extends readonly SqlTypeShape[],
-> = Row extends readonly [infer R extends string, infer N extends string, ...unknown[]]
+> = Row extends readonly [infer R extends string | SqlTypeShape, infer N extends string, ...unknown[]]
 	? ResultShape<C, R, Args> extends infer S
 		? S extends DbtyperErrorShape
 			? S

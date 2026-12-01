@@ -2,7 +2,8 @@ import type { JsqlDatabaseShape } from "./jsql-shapes.ts"
 import type { EmptyExpressionParams } from "../parser/parse-expression.ts"
 import type { Dialects } from "./dialect.ts"
 import type { JsqlCreateSchema } from "./jsql-utils.ts"
-import type { Errors, FormatError } from "../dbtyper-error.ts"
+import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
+import type { FunctionMapError } from "./sql-functions.ts"
 import type { MigrationExport } from "./sql-migrations.ts"
 import type { DriverConfig, DriverConfigDraft, ParamsDriverConfig, SqlDriver } from "./sql-driver.ts"
 import type {
@@ -56,6 +57,14 @@ export type RequireSqliteDefaultSchema<D, DS extends string> =
 			? DS extends "main" | "temp"
 				? {}
 				: { defaultSchema: FormatError<Errors["SQLITE_HAS_NO_SCHEMAS_DEFAULT_SCHEMA"], []> }
+			: {}
+		: {}
+
+/** FN-44: a wrong declaration of the `functions` map is an error on that property. */
+export type RequireValidFunctionMap<D, F> =
+	D extends SqlDriver<infer Config extends DriverConfig>
+		? FunctionMapError<F, Config["dialect"]> extends infer E extends DbtyperErrorShape
+			? { functions: E }
 			: {}
 		: {}
 

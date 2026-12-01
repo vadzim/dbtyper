@@ -1,3 +1,4 @@
+import type { DeclaresRegexp } from "./declared-functions.ts"
 import type { JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
@@ -135,10 +136,24 @@ export type ParseLikeAfterL<
 					? ParseLikePattern<SkipToken<R1>, L, CI, Env>
 					: SkipFailedExpressionWithEnv<R1, FormatError<Errors["UNEXPECTED_TOKEN"], ["SIMILAR"]>, Env>
 				: TokKw extends TokenIdent<"regexp">
-					? // SQLT-34: always an error until users can declare functions (FN-Q1)
-						SkipFailedExpressionWithEnv<R1, FormatError<Errors["REGEXP_NEEDS_FUNCTION"], []>, Env>
+					? DeclaresRegexp<Env["db"]> extends true
+						? ParseRegexpPattern<R1, L, Env>
+						: // SQLT-34: an error unless the chain declares regexp (FN-46)
+							SkipFailedExpressionWithEnv<R1, FormatError<Errors["REGEXP_NEEDS_FUNCTION"], []>, Env>
 					: ParseLikePattern<R1, L, CI, Env>
 			: never
+		: never
+
+/** FN-46: `x REGEXP y` is the call `regexp(y, x)`, as SQLite rewrites it. */
+type ParseRegexpPattern<Tokens extends ParserMonad, L extends ScalarExprAst, Env extends ExprParseEnv> =
+	ParseOtherOpScalarUntyped<Tokens, Env> extends [
+		infer R2 extends ParserMonad,
+		infer Pat,
+		infer Env2 extends ExprParseEnv,
+	]
+		? Pat extends DbtyperErrorShape
+			? SkipFailedExpressionWithEnv<R2, Pat, Env2>
+			: [R2, { kind: "function_call"; name: "regexp"; args: readonly [Pat, L] }, Env2]
 		: never
 
 type ParseLikePattern<
