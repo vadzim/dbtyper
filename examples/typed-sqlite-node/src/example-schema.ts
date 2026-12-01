@@ -1,5 +1,5 @@
-import { sqlMigrations, type SqlDriver } from "dbtyper"
-import type { SqliteDriver } from "dbtyper/sqlite"
+import { sqlMigrations } from "dbtyper"
+import type { SqliteSqlDriver } from "dbtyper/sqlite"
 
 /** The migration modules, in order. The same modules feed the type chain below and the runtime runner in migrate.ts. */
 export const migrationModules = [
@@ -8,7 +8,7 @@ export const migrationModules = [
 	() => import("../migrations/003.do.post_search.js"),
 ] as const
 
-export async function exampleDb(driver: SqlDriver<SqliteDriver>) {
+export async function exampleDb(driver: SqliteSqlDriver) {
 	const postSearch = await import("../migrations/003.do.post_search.js")
 	return (
 		sqlMigrations({ driver })

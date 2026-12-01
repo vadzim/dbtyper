@@ -815,6 +815,13 @@ const errors = {
 		code: 2111,
 		msg: ["Invalid ALTER TYPE statement (internal parser error; please report this SQL as a dbtyper issue)"],
 	},
+	// RUN-51: SQL typed as a plain `string` cannot be parsed by the type checker
+	SQL_NOT_STRING_LITERAL: {
+		code: 2120,
+		msg: [
+			"SQL must be a string literal to be type-checked; for SQL built at run time use queryUntyped or streamUntyped",
+		],
+	},
 	INVALID_DROP_TYPE_PARSE: {
 		code: 2112,
 		msg: ["Invalid DROP TYPE statement (internal parser error; please report this SQL as a dbtyper issue)"],
@@ -1036,6 +1043,24 @@ const errors = {
 	INCOMPATIBLE_PARAMETER_VALUE_TYPE: {
 		code: 2509,
 		msg: ["Incompatible value type for parameter ", ""],
+	},
+	// PARAM-23: an array value for a parameter the SQL gives one value; the hint is the dialect's list idiom
+	PARAMETER_TAKES_ONE_VALUE_NOT_ARRAY: {
+		code: 2512,
+		msg: ["Parameter ", " takes one value, not an array; for a list use ", ""],
+	},
+	// EXPR-31: a WHEN value of a simple CASE that cannot be compared with the CASE operand
+	INCOMPATIBLE_TYPES_IN_CASE_WHEN_VALUE: {
+		code: 2513,
+		msg: ["Incompatible types in CASE WHEN value"],
+	},
+	// SEL-41: `ORDER BY :col` sorts by the parameter's value, not by a column
+	PARAMETER_IN_ORDER_BY: {
+		code: 2514,
+		msg: [
+			"A parameter in ORDER BY sorts by a constant value; to choose a column use CASE ",
+			" WHEN 'name' THEN name END",
+		],
 	},
 
 	// Boolean Type Errors

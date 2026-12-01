@@ -14,7 +14,7 @@ import type { JsqlDataGetColumnType } from "../core/jsql-utils.ts"
 import type { SkipFailedExpression, SkipFailedStatement } from "./skip-statement.ts"
 import type { ParseInsertAfterValuesKeyword } from "./parse-insert-values.ts"
 import type { ParseInsertOptionalTail } from "./parse-insert-on-conflict.ts"
-import type { ColumnNameToken } from "./parse-create-table.ts"
+import type { ColumnNameToken } from "./parse-create-table-pending.ts"
 import type { ParseInsertWithSelect } from "./parse-insert-select.ts"
 import type { InsertTableContext, InsertRealColumns, ParseInsertFromTableRef } from "./parse-insert-table.ts"
 

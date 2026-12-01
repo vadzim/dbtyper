@@ -1,3 +1,15 @@
+import type {
+	AstBinary,
+	AstCmp,
+	AstExists,
+	AstMatch,
+	AstNullTest,
+	AstQuantified,
+	AstUnary,
+	ExprParseEnv,
+	ScalarCmpOp,
+	ScalarExprAst,
+} from "./parse-expression-ast.ts"
 import type { DbDialectOnlyError, DialectFact } from "../core/dialect.ts"
 import type { JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
@@ -5,7 +17,6 @@ import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts
 import type { TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParseParenEnclosedSelect } from "./parse-select-subquery.ts"
 import type { SkipFailedExpressionWithEnv } from "./skip-statement.ts"
-import type { ExprParseEnv, ScalarCmpOp, ScalarExprAst } from "./parse-expression-ast.ts"
 import type {
 	TokenToCmpOp,
 	ParseInListUntypedAfterInKw,
@@ -14,19 +25,19 @@ import type {
 	ParseNotPostfix,
 } from "./parse-expression-predicates.ts"
 import type { ParseOrScalarUntyped } from "./parse-expression-bool.ts"
-import type { ParseOtherOpScalarUntyped } from "./parse-expression-arith.ts"
+import type { ParseOtherOpScalarUntyped } from "./parse-expression-other-op.ts"
 
 type ParseAfterIsUntyped<Tokens extends ParserMonad, L extends ScalarExprAst, Env extends ExprParseEnv> =
 	PeekToken<Tokens> extends TokenKey<"not">
 		? SkipToken<Tokens> extends infer R5 extends ParserMonad
 			? PeekToken<R5> extends TokenKey<"null">
-				? [SkipToken<R5>, { kind: "is_not_null"; expr: L }, Env]
+				? [SkipToken<R5>, AstNullTest<"is_not_null", L>, Env]
 				: IsValueAllowed<PeekToken<R5>, Env> extends true
 					? ParseIsValueOperand<R5, L, Env>
 					: SkipFailedExpressionWithEnv<R5, FormatError<Errors["EXPECTED_NULL_AFTER_IS_NOT"], []>, Env>
 			: never
 		: PeekToken<Tokens> extends TokenKey<"null">
-			? [SkipToken<Tokens>, { kind: "is_null"; expr: L }, Env]
+			? [SkipToken<Tokens>, AstNullTest<"is_null", L>, Env]
 			: IsValueAllowed<PeekToken<Tokens>, Env> extends true
 				? ParseIsValueOperand<Tokens, L, Env>
 				: SkipFailedExpressionWithEnv<Tokens, FormatError<Errors["EXPECTED_NULL_AFTER_IS"], []>, Env>
@@ -53,7 +64,7 @@ type ParseIsRhs<Tokens extends ParserMonad, L extends ScalarExprAst, Env extends
 	]
 		? Rhs extends DbtyperErrorShape
 			? SkipFailedExpressionWithEnv<R1, Rhs, Env1>
-			: [R1, { kind: "is_cmp"; left: L; right: Rhs }, Env1]
+			: [R1, AstBinary<"is_cmp", L, Rhs>, Env1]
 		: never
 
 type IsRelOp<T> =
@@ -94,11 +105,11 @@ type ParseAnyAllSomeAfterOpPg<Tokens extends ParserMonad, L extends ScalarExprAs
 									: Sub extends JsqlSelectStatementResult
 										? TokenToCmpOp<OpToken> extends infer Op extends ScalarCmpOp
 											? Kw extends TokenKey<"any">
-												? [R3, { kind: "any_op"; op: Op; left: L; right: Sub }, Env]
+												? [R3, AstQuantified<"any_op", Op, L, Sub>, Env]
 												: Kw extends TokenKey<"all">
-													? [R3, { kind: "all_op"; op: Op; left: L; right: Sub }, Env]
+													? [R3, AstQuantified<"all_op", Op, L, Sub>, Env]
 													: Kw extends TokenKey<"some">
-														? [R3, { kind: "some_op"; op: Op; left: L; right: Sub }, Env]
+														? [R3, AstQuantified<"some_op", Op, L, Sub>, Env]
 														: never
 											: SkipFailedExpressionWithEnv<R3, never, Env>
 										: never
@@ -115,17 +126,9 @@ type ParseAnyAllSomeAfterOpPg<Tokens extends ParserMonad, L extends ScalarExprAs
 											? SkipToken<R4> extends infer R5 extends ParserMonad
 												? TokenToCmpOp<OpToken> extends infer Op extends ScalarCmpOp
 													? Kw extends TokenKey<"any">
-														? [
-																R5,
-																{ kind: "any_op"; op: Op; left: L; right: ArrExpr },
-																Env4,
-															]
+														? [R5, AstQuantified<"any_op", Op, L, ArrExpr>, Env4]
 														: Kw extends TokenKey<"all">
-															? [
-																	R5,
-																	{ kind: "all_op"; op: Op; left: L; right: ArrExpr },
-																	Env4,
-																]
+															? [R5, AstQuantified<"all_op", Op, L, ArrExpr>, Env4]
 															: Kw extends TokenKey<"some">
 																? [
 																		R5,
@@ -178,7 +181,7 @@ export type ParseAfterAddScalarRelIsInUntyped<
 						? Rhs extends DbtyperErrorShape
 							? SkipFailedExpressionWithEnv<R3, Rhs, Env3>
 							: TokenToCmpOp<P> extends infer Cop extends ScalarCmpOp
-								? [R3, { kind: "cmp"; op: Cop; left: L; right: Rhs }, Env3]
+								? [R3, AstCmp<Cop, L, Rhs>, Env3]
 								: SkipFailedExpressionWithEnv<R3, never, Env3>
 						: never
 				: never
@@ -197,16 +200,7 @@ export type ParseAfterAddScalarRelIsInUntyped<
 									]
 									? Pat extends DbtyperErrorShape
 										? SkipFailedExpressionWithEnv<Rrp, Pat, EnvRp>
-										: [
-												Rrp,
-												{
-													kind: "pg_regex_match"
-													expr: L
-													pattern: Pat
-													case_insensitive: false
-												},
-												EnvRp,
-											]
+										: [Rrp, AstMatch<"pg_regex_match", L, Pat, false>, EnvRp]
 									: never
 								: never
 							: P extends TokenKey<"~*">
@@ -218,16 +212,7 @@ export type ParseAfterAddScalarRelIsInUntyped<
 										]
 										? Pati extends DbtyperErrorShape
 											? SkipFailedExpressionWithEnv<Rrpi, Pati, EnvRpi>
-											: [
-													Rrpi,
-													{
-														kind: "pg_regex_match"
-														expr: L
-														pattern: Pati
-														case_insensitive: true
-													},
-													EnvRpi,
-												]
+											: [Rrpi, AstMatch<"pg_regex_match", L, Pati, true>, EnvRpi]
 										: never
 									: never
 								: P extends TokenKey<"!~">
@@ -241,15 +226,7 @@ export type ParseAfterAddScalarRelIsInUntyped<
 												? SkipFailedExpressionWithEnv<Rrpn, Patn, EnvRpn>
 												: [
 														Rrpn,
-														{
-															kind: "not"
-															inner: {
-																kind: "pg_regex_match"
-																expr: L
-																pattern: Patn
-																case_insensitive: false
-															}
-														},
+														AstUnary<"not", AstMatch<"pg_regex_match", L, Patn, false>>,
 														EnvRpn,
 													]
 											: never
@@ -265,15 +242,7 @@ export type ParseAfterAddScalarRelIsInUntyped<
 													? SkipFailedExpressionWithEnv<Rrpni, Patni, EnvRpni>
 													: [
 															Rrpni,
-															{
-																kind: "not"
-																inner: {
-																	kind: "pg_regex_match"
-																	expr: L
-																	pattern: Patni
-																	case_insensitive: true
-																}
-															},
+															AstUnary<"not", AstMatch<"pg_regex_match", L, Patni, true>>,
 															EnvRpni,
 														]
 												: never
@@ -319,7 +288,7 @@ export type ParseNotScalarUntyped<Tokens extends ParserMonad, Env extends ExprPa
 							? Sub extends DbtyperErrorShape
 								? SkipFailedExpressionWithEnv<Rex2, Sub, Env>
 								: Sub extends JsqlSelectStatementResult
-									? [Rex2, { kind: "exists_subquery"; sub: Sub }, Env]
+									? [Rex2, AstExists<Sub>, Env]
 									: never
 							: never
 						: SkipFailedExpressionWithEnv<
@@ -340,7 +309,7 @@ export type ParseNotScalarUntyped<Tokens extends ParserMonad, Env extends ExprPa
 					? U extends DbtyperErrorShape
 						? SkipFailedExpressionWithEnv<Ru, U, EnvU>
 						: U extends ScalarExprAst
-							? [Ru, { kind: "not"; inner: U }, EnvU]
+							? [Ru, AstUnary<"not", U>, EnvU]
 							: never
 					: never
 				: never

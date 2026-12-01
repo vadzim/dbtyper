@@ -1,3 +1,4 @@
+import type { ExprEnvOf } from "./parse-expression-ast.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
@@ -10,6 +11,7 @@ import type { WithErrorClause } from "./resolve-column-ref.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { ParseWhereExpression } from "./parse-where-expression.ts"
 import type { RawSelectItem } from "./parse-select.ts"
+import type { ReadsOf, TargetsOf } from "./narrow-not-null.ts"
 
 /** The expression of `Item` when it is an expression item with the alias `Name`, `never` otherwise. */
 type ItemAstWithAlias<Item, Name extends string> = Item extends {
@@ -48,7 +50,12 @@ export type SelectGroupClauseMeta = {
 	readonly have_explicit_group_by: boolean
 	readonly has_having_clause: boolean
 	readonly group_key_asts: readonly ScalarExprAst[]
+	/** CORE-24: the columns the HAVING after a GROUP BY proves non-null (`NarrowTargets`). */
+	readonly having_targets?: unknown
 }
+
+/** The HAVING targets of a group clause (`never` when none). */
+export type HavingTargetsOf<Meta> = Meta extends { having_targets: infer T } ? T : never
 
 type GroupByAstResolution<
 	R1 extends ParserMonad,
@@ -90,7 +97,7 @@ type ParseGroupByTermsAcc<
 	Items extends readonly RawSelectItem[],
 	Acc extends readonly ScalarExprAst[] = readonly [],
 > =
-	ParseExpressionAST<Tokens, { db: Db; params: Params; outerScope: Scope }> extends [
+	ParseExpressionAST<Tokens, ExprEnvOf<Db, Params, Scope>> extends [
 		infer R1 extends ParserMonad,
 		infer Ast,
 		infer _UpdatedEnv,
@@ -112,7 +119,10 @@ type ParseOptionalHavingClauseAfterGroupTerms<
 > =
 	PeekToken<R2> extends TokenKey<"having">
 		? SkipToken<R2> extends infer Rh extends ParserMonad
-			? ParseWhereExpression<Rh, Db, Scope, Params, "HAVING"> extends [infer Rhw extends ParserMonad, infer He]
+			? ParseWhereExpression<Rh, Db, Scope, Params, "HAVING", true> extends [
+					infer Rhw extends ParserMonad,
+					infer He,
+				]
 				? He extends DbtyperErrorShape
 					? readonly [
 							Rhw,
@@ -125,11 +135,12 @@ type ParseOptionalHavingClauseAfterGroupTerms<
 						]
 					: readonly [
 							Rhw,
-							He, // null, or a view's types it read (#210)
+							ReadsOf<He>, // null, or a view's types it read (#210)
 							{
 								have_explicit_group_by: true
 								has_having_clause: true
 								group_key_asts: Gbs
+								having_targets: TargetsOf<He> // CORE-24
 							},
 						]
 				: never

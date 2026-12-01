@@ -14,7 +14,7 @@ import type {
 	SqlDriver,
 } from "./sql-driver.ts"
 import { STREAM_REQUIRES_ROWS_MESSAGE } from "./stream-requires-rows.ts"
-import type { CheckSqlValid } from "./sql-query-types.ts"
+import type { CheckSqlValid, RequireLiteralSql } from "./sql-query-types.ts"
 import type { CheckEffect, EffectSchema } from "./sql-migrations-effect.ts"
 import type {
 	DataBase,
@@ -32,7 +32,7 @@ export interface SqlMigrations<Db extends JsqlDatabaseShape, Config extends Driv
 			Source,
 			EmptyExpressionParams
 		>
-			? Source
+			? RequireLiteralSql<Source> // RUN-51
 			: CheckSqlValid<ParamsDriverConfig<Config, null, false>, Db, Source, EmptyExpressionParams>,
 		name?: string,
 	): SqlMigrations<
@@ -79,7 +79,7 @@ export function sqlMigrations<
 	}
 	// The driver names the schema its engine starts with (SQLite `main`, PostgreSQL `public`); the type level says the same.
 	const defaultSchema = config.defaultSchema ?? config.driver.defaultSchema ?? "public"
-	const migrations = new DBMigrations(defaultSchema, null, config.driver)
+	const migrations = new DBMigrations(defaultSchema, null, config.driver as SqlDriver<DriverConfig>)
 	const result = migrations as unknown as SqlMigrations<
 		FlattenedJsqlDatabase<InitialDatabase<GetDriverConfig<D>, DS>>,
 		GetDriverConfig<D>

@@ -13,9 +13,9 @@ import type { LastOf } from "../core/type-utils.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
-import type { WindowSpecAst } from "./parse-expression-ast.ts"
+import type { ExprEnvOf, WindowSpecAst } from "./parse-expression-ast.ts"
 import type { ExpressionParamsShape, ScalarExprAst } from "./parse-expression.ts"
-import type { ParseWindowSpec } from "./parse-function-call.ts"
+import type { ParseWindowSpec } from "./parse-window-spec.ts"
 import type { MergeViewReads, ViewReads } from "./parse-select-resolve.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
@@ -57,7 +57,7 @@ type ParseWindowDefinitions<
 				? PeekToken<R1> extends TokenKey<"as">
 					? SkipToken<R1> extends infer R2 extends ParserMonad
 						? PeekToken<R2> extends TokenKey<"(">
-							? ParseWindowSpec<SkipToken<R2>, { db: Db; params: Params; outerScope: Scope }> extends [
+							? ParseWindowSpec<SkipToken<R2>, ExprEnvOf<Db, Params, Scope>> extends [
 									infer R3 extends ParserMonad,
 									infer Spec,
 									infer _Env,

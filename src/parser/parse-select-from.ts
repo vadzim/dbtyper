@@ -1,3 +1,4 @@
+import type { AstCall, AstFromCall, ExprEnvOf } from "./parse-expression-ast.ts"
 import type { DialectFact } from "../core/dialect.ts"
 import type { JsqlDatabaseShape, JsqlDataShape } from "../core/jsql-shapes.ts"
 import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
@@ -84,7 +85,7 @@ type ParseFromFunction<
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
 > =
-	ParseCallArgs<SkipToken<AtParen>, readonly [Name], { db: Db; params: Params; outerScope: Scope }> extends [
+	ParseCallArgs<SkipToken<AtParen>, readonly [Name], ExprEnvOf<Db, Params, Scope>> extends [
 		infer R extends ParserMonad,
 		infer Args,
 		infer _Env,
@@ -93,9 +94,7 @@ type ParseFromFunction<
 			? [R, Args, ParserRefErrorThirdSentinel]
 			: Args extends readonly (ScalarExprAst | { kind: "star" })[]
 				? ResolveExpressionAST<
-						Name extends TableFunctionName<Db>
-							? { kind: "function_call"; name: Name; args: Args; from: true }
-							: { kind: "function_call"; name: Name; args: Args },
+						Name extends TableFunctionName<Db> ? AstFromCall<Name, Args> : AstCall<Name, Args>,
 						Db,
 						Scope,
 						Params

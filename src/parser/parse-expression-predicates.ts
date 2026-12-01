@@ -1,13 +1,25 @@
+import type {
+	AstBetween,
+	AstCaseArm,
+	AstCaseSearched,
+	AstCaseSimple,
+	AstInList,
+	AstInSubquery,
+	AstMatch,
+	AstUnary,
+	ExprParseEnv,
+	ScalarExprAst,
+} from "./parse-expression-ast.ts"
+import type { WithListColumn } from "./resolve-expression-dynamic.ts"
 import type { JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { AsIdent, TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParseParenEnclosedSelect } from "./parse-select-subquery.ts"
 import type { SkipFailedExpressionWithEnv } from "./skip-statement.ts"
-import type { ExprParseEnv, ScalarExprAst } from "./parse-expression-ast.ts"
 import type { ParseOrScalarUntyped } from "./parse-expression-bool.ts"
 import type { ParseScalarExprUntypedFromIdent, ParseScalarExprUntypedNonIdent } from "./parse-expression-primary.ts"
-import type { ParseOtherOpScalarUntyped } from "./parse-expression-arith.ts"
+import type { ParseOtherOpScalarUntyped } from "./parse-expression-other-op.ts"
 
 /** Additive / multiplicative / unary-minus / primary (no `AND`/`OR`/`NOT`/comparisons at this level). */
 export type ParseAddScalarUntyped<Tokens extends ParserMonad, Env extends ExprParseEnv> =
@@ -80,11 +92,11 @@ export type ParseInListUntypedAfterInKw<Tokens extends ParserMonad, L extends Sc
 						infer Env9 extends ExprParseEnv,
 					]
 					? ListRes extends DbtyperErrorShape
-						? SkipFailedExpressionWithEnv<R9, ListRes, Env9>
+						? SkipFailedExpressionWithEnv<R9, WithListColumn<ListRes, L, Env9["params"]>, Env9> // PARAM-23
 						: ListRes extends JsqlSelectStatementResult
-							? [R9, { kind: "in_subquery"; expr: L; sub: ListRes }, Env9]
+							? [R9, AstInSubquery<L, ListRes>, Env9]
 							: ListRes extends readonly ScalarExprAst[]
-								? [R9, { kind: "in_list"; expr: L; items: ListRes }, Env9]
+								? [R9, AstInList<L, ListRes>, Env9]
 								: never
 					: never
 				: SkipFailedExpressionWithEnv<R8, FormatError<Errors["EXPECTED_OPEN_PAREN_AFTER_IN"], []>, Env>
@@ -110,7 +122,7 @@ export type ParseBetweenAfterL<Tokens extends ParserMonad, L extends ScalarExprA
 								]
 								? High extends DbtyperErrorShape
 									? SkipFailedExpressionWithEnv<Rh, High, EnvH>
-									: [Rh, { kind: "between"; expr: L; low: Low; high: High }, EnvH]
+									: [Rh, AstBetween<L, Low, High>, EnvH]
 								: never
 							: never
 						: SkipFailedExpressionWithEnv<
@@ -162,9 +174,9 @@ type ParseLikePattern<
 					]
 					? Esc extends DbtyperErrorShape
 						? SkipFailedExpressionWithEnv<R3, Esc, Env3>
-						: [R3, { kind: "like"; expr: L; pattern: Pat; case_insensitive: CI }, Env3]
+						: [R3, AstMatch<"like", L, Pat, CI>, Env3]
 					: never
-				: [R2, { kind: "like"; expr: L; pattern: Pat; case_insensitive: CI }, Env2]
+				: [R2, AstMatch<"like", L, Pat, CI>, Env2]
 		: never
 
 /** `x NOT LIKE | GLOB | REGEXP | IN | BETWEEN …`: the positive form, negated. `Tokens` is at `NOT`. */
@@ -203,7 +215,7 @@ export type ParseNotPostfix<Tokens extends ParserMonad, L extends ScalarExprAst,
 
 type NegateParsed<Tokens extends ParserMonad, Inner, Env extends ExprParseEnv> = Inner extends DbtyperErrorShape
 	? SkipFailedExpressionWithEnv<Tokens, Inner, Env>
-	: [Tokens, { kind: "not"; inner: Inner }, Env]
+	: [Tokens, AstUnary<"not", Inner>, Env]
 
 type ParseCaseExpectEndKeyword<
 	Tokens extends ParserMonad,
@@ -217,8 +229,8 @@ type ParseCaseExpectEndKeyword<
 			? Acc extends readonly []
 				? SkipFailedExpressionWithEnv<Rend, FormatError<Errors["EXPECTED_WHEN_AFTER_CASE_EXPRESSION"], []>, Env>
 				: Disc extends null
-					? [Rend, { kind: "case_searched"; arms: Acc; else_: ElseB }, Env]
-					: [Rend, { kind: "case_simple"; discriminant: Disc; arms: Acc; else_: ElseB }, Env]
+					? [Rend, AstCaseSearched<Acc, ElseB>, Env]
+					: [Rend, AstCaseSimple<Disc, Acc, ElseB>, Env]
 			: never
 		: SkipFailedExpressionWithEnv<Tokens, FormatError<Errors["EXPECTED_END_AFTER_CASE"], []>, Env>
 
@@ -276,7 +288,7 @@ type ParseCaseWhenArmsThenElseEnd<
 										: Thast extends ScalarExprAst
 											? ParseCaseAfterOneArm<
 													Rth,
-													readonly [...Acc, { when: Wast; then: Thast }],
+													readonly [...Acc, AstCaseArm<Wast, Thast>],
 													Disc,
 													EnvTh
 												>

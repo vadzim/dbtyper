@@ -1,8 +1,7 @@
 import type { JsqlDatabaseShape, JsqlSchemaShape, JsqlDataShape, JsqlTypeShape } from "./jsql-shapes.ts"
-import type { DialectFact } from "./dialect.ts"
-import type { FromEntries, OmitProp, ReplaceProp } from "./type-utils.ts"
+import type { OmitProp, ReplaceProp } from "./type-utils.ts"
 import type { SqlTypeShape } from "./sql-type-shape.ts"
-import type { DefaultConstraintName } from "./jsql-constraint-names.ts"
+import type { JsqlSchemaSetRelation } from "./jsql-sets.ts"
 
 export type JsqlCreateSchema = {
 	sets: {}
@@ -175,11 +174,7 @@ export type JsqlSchemaReplaceData<
 	Schema extends JsqlSchemaShape | null,
 	Name extends string,
 	Data extends JsqlDataShape | null,
-> = Schema extends JsqlSchemaShape
-	? Data extends null
-		? ReplaceProp<Schema, "sets", OmitProp<Schema["sets"], Name>>
-		: ReplaceProp<Schema, "sets", ReplaceProp<Schema["sets"], Name, Data>>
-	: null
+> = Schema extends JsqlSchemaShape ? JsqlSchemaSetRelation<Schema, Name, Data> : null
 
 export type JsqlDbReplaceData<
 	Db extends JsqlDatabaseShape,
@@ -269,29 +264,12 @@ export type JsqlDbReplaceEnum<
 
 /** The schema state's enum and domain types (#192: aliases of their parts, see `ReplaceProp`). */
 type JsqlEnumType<Values extends readonly string[]> = { kind: "enum"; values: Values }
+
 export type JsqlDomainType<Base extends SqlTypeShape, NotNull extends boolean> = {
 	kind: "domain"
 	base: Base
 	notNull: NotNull
 }
-
-/**
- * The `constraints` of a table with named constraints (#192: an alias of its parts, see `ReplaceProp`): the names
- * (also the default names PostgreSQL gives, #207), the columns each involves, and for a FOREIGN KEY the columns it
- * references as `schema.table.column` (`refs`, #207: a DROP COLUMN … CASCADE of one drops the constraint).
- */
-export type JsqlConstraints<Names extends string, Columns = {}, Refs = {}> = {
-	names: Names
-	columns: Columns
-	refs: Refs
-}
-
-/** PGT-25: the names of a table's named constraints (`constraints: { names }`), or `never`. */
-export type JsqlConstraintNames<Tbl> = Tbl extends { constraints: { names: infer N extends string } } ? N : never
-
-/** PGT-40 (#210): every constraint name of the schema's tables, which share one name space in PostgreSQL. */
-export type JsqlSchemaConstraintNames<Db extends JsqlDatabaseShape, Sch extends string> =
-	JsqlDbGetSchema<Db, Sch> extends { sets: infer S } ? { [K in keyof S]: JsqlConstraintNames<S[K]> }[keyof S] : never
 
 /** TYPE-18, #179: column `Col` of the table has the domain or composite type `Decl` (`schema.name`). */
 export type JsqlDbSetUserType<
@@ -337,359 +315,33 @@ export type JsqlDbChangeUserType<
 		: Db
 	: JsqlDbSetUserType<Db, Sch, Tab, Col, Decl>
 
-/** #179: the columns each named constraint involves (`constraints.columns`: name -> union of columns), or `{}`. */
-type ConstraintColumns<Tbl> = Tbl extends { constraints: { columns: infer C } } ? C : {}
-
-/** #207: the columns each FOREIGN KEY references (`constraints.refs`: name -> union of `schema.table.column`), or `{}`. */
-export type JsqlConstraintRefs<Tbl> = Tbl extends { constraints: { refs: infer R } } ? R : {}
-
-/** The refs with the FOREIGN KEY `Name` referencing `Refs` (none: unchanged). */
-type WithRefs<R, Name extends string, Refs extends string> = [Refs] extends [never] ? R : ReplaceProp<R, Name, Refs>
-
-/**
- * #179: the named constraint `Name` of the table involves the columns `Cols` (PRIMARY KEY, UNIQUE, FOREIGN KEY: their
- * list; CHECK: the table's columns its expression names). PostgreSQL drops it with any of them (`DROP COLUMN`).
- */
-export type JsqlDbSetConstraintColumns<
-	Db extends JsqlDatabaseShape,
-	Sch extends string,
-	Tab extends string,
-	Name extends string,
-	Cols extends string,
-	Refs extends string = never,
-> = [Name] extends [never]
-	? Db
-	: [Cols] extends [never]
-		? JsqlDbAddConstraintName<Db, Sch, Tab, Name>
-		: JsqlDbGetData<Db, Sch, Tab> extends infer Tbl extends JsqlDataShape
-			? ReplaceProp<
-					Tbl,
-					"constraints",
-					JsqlConstraints<
-						JsqlConstraintNames<Tbl> | Name,
-						ReplaceProp<ConstraintColumns<Tbl>, Name, Cols>,
-						WithRefs<JsqlConstraintRefs<Tbl>, Name, Refs>
-					>
-				> extends infer NewTbl extends JsqlDataShape
-				? JsqlDbReplaceData<Db, Sch, Tab, NewTbl>
-				: Db
-			: Db
-
-/**
- * #207: an unnamed constraint of an existing table (ALTER TABLE … ADD UNIQUE | FOREIGN KEY | CHECK, ADD COLUMN … UNIQUE)
- * under the name PostgreSQL gives it (`DefaultConstraintName`; the dialect fact `defaultConstraintNames`).
- */
-export type JsqlDbAddDefaultConstraint<
-	Db extends JsqlDatabaseShape,
-	Sch extends string,
-	Tab extends string,
-	NamePart extends string,
-	Label extends "key" | "fkey" | "check",
-	Cols extends string,
-	Refs extends string = never,
-> =
-	DialectFact<Db, "defaultConstraintNames"> extends true
-		? JsqlDbSetConstraintColumns<
-				Db,
-				Sch,
-				Tab,
-				DefaultConstraintName<Tab, NamePart, Label, JsqlSchemaConstraintNames<Db, Sch>>,
-				Cols,
-				Refs
-			>
-		: Db
-
-/** PGT-25: `ALTER TABLE … ADD CONSTRAINT name`: the name is known to `ON CONFLICT ON CONSTRAINT`. */
-export type JsqlDbAddConstraintName<
-	Db extends JsqlDatabaseShape,
-	Sch extends string,
-	Tab extends string,
-	Name extends string,
-> =
-	JsqlDbGetData<Db, Sch, Tab> extends infer Tbl extends JsqlDataShape
-		? ReplaceProp<
-				Tbl,
-				"constraints",
-				JsqlConstraints<JsqlConstraintNames<Tbl> | Name, ConstraintColumns<Tbl>, JsqlConstraintRefs<Tbl>>
-			> extends infer NewTbl extends JsqlDataShape
-			? JsqlDbReplaceData<Db, Sch, Tab, NewTbl>
-			: Db
-		: Db
-
-/** PGT-25: `ALTER TABLE … DROP CONSTRAINT name`. */
-export type JsqlDbDropConstraintName<
-	Db extends JsqlDatabaseShape,
-	Sch extends string,
-	Tab extends string,
-	Name extends string,
-> =
-	JsqlDbGetData<Db, Sch, Tab> extends infer Tbl extends JsqlDataShape
-		? JsqlTableWithPrimaryKey<Tbl, DropPkByName<Tbl, Name>> extends infer T extends JsqlDataShape
-			? ReplaceProp<
-					T,
-					"constraints",
-					JsqlConstraints<
-						Exclude<JsqlConstraintNames<Tbl>, Name>,
-						OmitProp<ConstraintColumns<Tbl>, Name>,
-						OmitProp<JsqlConstraintRefs<Tbl>, Name>
-					>
-				> extends infer NewTbl extends JsqlDataShape
-				? JsqlDbReplaceData<Db, Sch, Tab, NewTbl>
-				: Db
-			: Db
-		: Db
-
-/** The table's PRIMARY KEY after `DROP CONSTRAINT Name`: gone when `Name` is its name (CORE-15). */
-type DropPkByName<Tbl, Name extends string> =
-	JsqlTablePrimaryKey<Tbl> extends infer P extends JsqlPrimaryKey ? (Name extends P["name"] ? null : P) : null
-
-/**
- * The schema an UNQUALIFIED table or view name is looked up in: the default schema, except where the dialect has temp objects
- * (`tempObjects`), which are searched first (SQLT-25).
- */
-export type UnqualifiedSchema<Db extends JsqlDatabaseShape, Name extends string> =
-	DialectFact<Db, "tempObjects"> extends true
-		? JsqlDbGetData<Db, "temp", Name> extends null
-			? Db["defaultSchema"]
-			: "temp"
-		: Db["defaultSchema"]
-
+export type { JsqlDataGetColumnType } from "./jsql-columns.ts"
 export type {
-	JsqlDataGetColumnType,
 	JsqlDbGetColumnType,
 	JsqlDbReplaceColumn,
 	JsqlDbRenameColumn,
 	JsqlDbReplaceColumnType,
 	JsqlDbReplaceColumnNullability,
 	JsqlDbReplaceColumnDefault,
-} from "./jsql-columns.ts"
-import type { JsqlTableDropColumns } from "./jsql-columns.ts"
+} from "./jsql-columns-db.ts"
+export type {
+	JsqlConstraintNames,
+	JsqlConstraintRefs,
+	JsqlConstraints,
+	JsqlDbAddConstraintName,
+	JsqlDbAddDefaultConstraint,
+	JsqlDbDropConstraintName,
+	JsqlDbSetConstraintColumns,
+	JsqlSchemaConstraintNames,
+} from "./jsql-constraints.ts"
 
-/** TYPE-18: the column is the enum `[name, schema]`, or an array of it. */
-type IsEnumColumn<Col, Name extends string, Sch extends string> = Col extends {
-	type: "enum"
-	arg: readonly [Name, Sch]
-}
-	? true
-	: Col extends { type: "array"; arg: infer Elem }
-		? IsEnumColumn<Elem, Name, Sch>
-		: false
-
-/**
- * TYPE-18: the columns of a table or view that use the type `Sch.Name`: an enum by the column type, a domain or
- * composite type (#179) by the table's `user_types` (a domain column's type is its base type).
- */
-type TypeColumnNames<Data, Name extends string, Sch extends string, Enum extends boolean> = Enum extends true
-	? | (Data extends { columns: infer Cols }
-				? { [C in keyof Cols]: IsEnumColumn<Cols[C], Name, Sch> extends true ? C : never }[keyof Cols] & string
-				: never)
-		// #214: a view that reads an enum column outside its output (WHERE, a window definition, …) keeps it in `user_types`
-		| (Data extends { kind: "view" } ? UserTypeColumnNames<Data, Name, Sch> : never)
-	: UserTypeColumnNames<Data, Name, Sch>
-
-type UserTypeColumnNames<Data, Name extends string, Sch extends string> = Data extends { user_types: infer U }
-	? { [C in keyof U]: U[C] extends `${Sch}.${Name}` ? C : never }[keyof U] & string
-	: never
-
-type TypeUserSets<Db extends JsqlDatabaseShape, Name extends string, Sch extends string, Enum extends boolean> = {
-	[S in keyof Db["schemas"]]: Db["schemas"][S] extends { sets: infer Sets }
-		? { [T in keyof Sets]: [TypeColumnNames<Sets[T], Name, Sch, Enum>] extends [never] ? never : T }[keyof Sets]
-		: never
-}[keyof Db["schemas"]]
-
-/**
- * TYPE-18: some column of a table or view of the chain has the type `Sch.Name` (PostgreSQL refuses to drop it). `Enum`:
- * the type is an enum (else a domain or composite type).
- */
-export type JsqlDbTypeInUse<
-	Db extends JsqlDatabaseShape,
-	Sch extends string,
-	Name extends string,
-	Enum extends boolean,
-> = [TypeUserSets<Db, Name, Sch, Enum>] extends [never] ? false : true
-
-/** The columns of the type `Sch.Name` in the chain's tables, as `schema.table.column` (#207: the FOREIGN KEYs to them go too). */
-export type JsqlDbTypeColumnRefs<
-	Db extends JsqlDatabaseShape,
-	Sch extends string,
-	Name extends string,
-	Enum extends boolean,
-> = {
-	[S in keyof Db["schemas"]]: Db["schemas"][S] extends { sets: infer Sets }
-		? {
-				[T in keyof Sets]: Sets[T] extends { kind: "table" }
-					? `${S & string}.${T & string}.${TypeColumnNames<Sets[T], Name, Sch, Enum>}`
-					: never
-			}[keyof Sets]
-		: never
-}[keyof Db["schemas"]]
-
-/**
- * TYPE-18, DROP TYPE | DOMAIN … CASCADE as in PostgreSQL: the columns of the type go from their tables (with the
- * primary key and the named constraints that involve them, #179), and the views that select an enum column go as a
- * whole.
- */
-export type JsqlDbDropTypeUsers<
-	Db extends JsqlDatabaseShape,
-	Sch extends string,
-	Name extends string,
-	Enum extends boolean,
-> = ReplaceProp<
-	Db,
-	"schemas",
-	{
-		[S in keyof Db["schemas"]]: Db["schemas"][S] extends { sets: infer Sets }
-			? ReplaceProp<
-					Db["schemas"][S],
-					"sets",
-					{
-						[
-							T in keyof Sets as Sets[T] extends { kind: "view" }
-								? [TypeColumnNames<Sets[T], Name, Sch, Enum>] extends [never]
-									? T
-									: never
-								: T
-						]: JsqlTableDropColumns<Sets[T], TypeColumnNames<Sets[T], Name, Sch, Enum>>
-					}
-				>
-			: Db["schemas"][S]
-	}
->
-
-/**
- * #207: the FOREIGN KEYs of the chain that reference one of `Refs` (`schema.table.column`), as `table.constraint`
- * (`never`: none). `Except` is a constraint the drop removes anyway (`table.constraint`: it involves a dropped column).
- */
-export type JsqlDbReferencingConstraints<
-	Db extends JsqlDatabaseShape,
-	Refs extends string,
-	Except extends string = never,
-> = Exclude<
-	{
-		[S in keyof Db["schemas"]]: Db["schemas"][S] extends { sets: infer Sets }
-			? {
-					[T in keyof Sets]: JsqlConstraintRefs<Sets[T]> extends infer R
-						? {
-								[N in keyof R]: [Extract<R[N], Refs>] extends [never]
-									? never
-									: `${T & string}.${N & string}`
-							}[keyof R]
-						: never
-				}[keyof Sets]
-			: never
-	}[keyof Db["schemas"]],
-	Except
->
-
-/** The named constraints of the table `Tab` that involve one of the columns `Cols`, as `Tab.constraint`. */
-export type JsqlTableConstraintsOn<Tbl, Tab extends string, Cols extends string> = Tbl extends {
-	constraints: { columns: infer M }
-}
-	? { [K in keyof M]: [Extract<Cols, M[K]>] extends [never] ? never : `${Tab}.${K & string}` }[keyof M]
-	: never
-
-/**
- * #207, DROP COLUMN … CASCADE (and TYPE-18 CASCADE) as in PostgreSQL: the FOREIGN KEYs that reference one of `Refs`
- * leave their tables.
- */
-export type JsqlDbDropReferencingConstraints<Db extends JsqlDatabaseShape, Refs extends string> = AsDb<
-	[JsqlDbReferencingConstraints<Db, Refs>] extends [never]
-		? Db
-		: ReplaceProp<
-				Db,
-				"schemas",
-				{
-					[S in keyof Db["schemas"]]: Db["schemas"][S] extends { sets: infer Sets }
-						? ReplaceProp<
-								Db["schemas"][S],
-								"sets",
-								{ [T in keyof Sets]: TableWithoutReferencing<Sets[T], Refs> }
-							>
-						: Db["schemas"][S]
-				}
-			>,
-	Db
->
-
-/** `T` as a database state (the rebuilt state of a `ReplaceProp`), else `Db`. */
-type AsDb<T, Db extends JsqlDatabaseShape> = T extends JsqlDatabaseShape ? T : Db
-
-/** The table without its FOREIGN KEYs that reference one of `Refs`. */
-type TableWithoutReferencing<Tbl, Refs extends string> =
-	JsqlConstraintRefs<Tbl> extends infer R
-		? { [N in keyof R]: [Extract<R[N], Refs>] extends [never] ? never : N }[keyof R] extends infer Gone extends
-				string
-			? [Gone] extends [never]
-				? Tbl
-				: ReplaceProp<
-						Tbl,
-						"constraints",
-						JsqlConstraints<
-							Exclude<JsqlConstraintNames<Tbl>, Gone>,
-							OmitProp<ConstraintColumns<Tbl>, Gone>,
-							OmitProp<R, Gone>
-						>
-					>
-			: Tbl
-		: Tbl
-
-/**
- * #207: the FOREIGN KEY refs of the chain after a rename: of the column `From` (`schema.table.column`) to `To`, or with
- * `Table`, of the table `From` (`schema.table`) to `To`, so a later DROP COLUMN still finds them.
- */
-export type JsqlDbRenameRefs<
-	Db extends JsqlDatabaseShape,
-	From extends string,
-	To extends string,
-	Table extends boolean = false,
-> = (Table extends true ? `${From}.${string}` : From) extends infer Match extends string
-	? [JsqlDbReferencingConstraints<Db, Match>] extends [never]
-		? Db
-		: AsDb<
-				ReplaceProp<
-					Db,
-					"schemas",
-					{
-						[S in keyof Db["schemas"]]: Db["schemas"][S] extends { sets: infer Sets }
-							? ReplaceProp<
-									Db["schemas"][S],
-									"sets",
-									{
-										[T in keyof Sets]: JsqlConstraintRefs<Sets[T]> extends infer R
-											? [{ [N in keyof R]: Extract<R[N], Match> }[keyof R]] extends [never]
-												? Sets[T]
-												: ReplaceProp<
-														Sets[T],
-														"constraints",
-														JsqlConstraints<
-															JsqlConstraintNames<Sets[T]>,
-															ConstraintColumns<Sets[T]>,
-															FromEntries<
-																{
-																	[N in keyof R]-?: [
-																		N,
-																		RenamedRef<R[N], From, To, Table>,
-																	]
-																}[keyof R]
-															>
-														>
-													>
-											: Sets[T]
-									}
-								>
-							: Db["schemas"][S]
-					}
-				>,
-				Db
-			>
-	: never
-
-type RenamedRef<R, From extends string, To extends string, Table extends boolean> = R extends string
-	? Table extends true
-		? R extends `${From}.${infer Col}`
-			? `${To}.${Col}`
-			: R
-		: R extends From
-			? To
-			: R
-	: R
+export type {
+	JsqlDbDropReferencingConstraints,
+	JsqlDbDropTypeUsers,
+	JsqlDbReferencingConstraints,
+	JsqlDbRenameRefs,
+	JsqlDbTypeColumnRefs,
+	JsqlDbTypeInUse,
+	JsqlTableConstraintsOn,
+	UnqualifiedSchema,
+} from "./jsql-type-refs.ts"

@@ -30,7 +30,8 @@ import type {
 } from "./resolve-expression-compare.ts"
 import type { LookupParam, LookupPositionalParam, ResolveIdentChainValue } from "./resolve-expression-ident.ts"
 import type { CollectParamProbes } from "../core/param-probe.ts"
-import type { ApplyOperandNullability, NullTestedParam, ParamProbeAt } from "./resolve-expression-params.ts"
+import type { ApplyOperandNullability, LeafOperandResult, ParamProbeAt } from "./resolve-expression-params.ts"
+import type { NullTestedParam, ResolveNullTest } from "./resolve-expression-dynamic.ts"
 import type { ResolveFunctionCall, ResolveWindowFunction, WindowSpecResolveError } from "./resolve-function.ts"
 import type {
 	MergeBoolBinary,
@@ -49,37 +50,33 @@ export type MaximalIdentChain<Tokens extends ParserMonad> =
 		? AsIdent<T1> extends TokenIdent<infer A extends string>
 			? SkipToken<Tokens> extends infer R1 extends ParserMonad
 				? PeekToken<R1> extends TokenKey<".">
-					? SkipToken<R1> extends infer R2 extends ParserMonad
-						? PeekToken<R2> extends TokenKey<"*">
-							? SkipToken<R2> extends infer R3 extends ParserMonad
-								? [R3, readonly ["__ats__", A], ""]
-								: never
-							: PeekToken<R2> extends infer T2
-								? AsIdent<T2> extends TokenIdent<infer B extends string>
-									? SkipToken<R2> extends infer R3 extends ParserMonad
-										? PeekToken<R3> extends TokenKey<".">
-											? SkipToken<R3> extends infer R4 extends ParserMonad
-												? PeekToken<R4> extends TokenKey<"*">
-													? SkipToken<R4> extends infer R5 extends ParserMonad
-														? [R5, readonly ["__qts__", A, B], ""]
-														: never
-													: PeekToken<R4> extends infer T4
-														? AsIdent<T4> extends TokenIdent<infer C extends string>
-															? SkipToken<R4> extends infer R5 extends ParserMonad
-																? [R5, readonly [A, B, C], WrittenOf<T4>]
-																: never
-															: never
-														: never
-												: never
-											: [R3, readonly [A, B], WrittenOf<T2>]
-										: never
-									: never
-								: never
-						: never
+					? IdentChainAfterDot<SkipToken<R1>, A>
 					: [R1, readonly [A], WrittenOf<T1>]
 				: never
 			: never
 		: never
+
+/** After `a.`: `*`, or `b`, or `b.*`, or `b.c`. An alias of its own: a plain name does not pay for these levels (#231, #227). */
+type IdentChainAfterDot<R2 extends ParserMonad, A extends string> =
+	PeekToken<R2> extends TokenKey<"*">
+		? [SkipToken<R2>, readonly ["__ats__", A], ""]
+		: PeekToken<R2> extends infer T2
+			? AsIdent<T2> extends TokenIdent<infer B extends string>
+				? SkipToken<R2> extends infer R3 extends ParserMonad
+					? PeekToken<R3> extends TokenKey<".">
+						? SkipToken<R3> extends infer R4 extends ParserMonad
+							? PeekToken<R4> extends TokenKey<"*">
+								? [SkipToken<R4>, readonly ["__qts__", A, B], ""]
+								: PeekToken<R4> extends infer T4
+									? AsIdent<T4> extends TokenIdent<infer C extends string>
+										? [SkipToken<R4>, readonly [A, B, C], WrittenOf<T4>]
+										: never
+									: never
+							: never
+						: [R3, readonly [A, B], WrittenOf<T2>]
+					: never
+				: never
+			: never
 
 /** SQLite (SQLT-28): how an identifier token was written in the query; "" when the token does not say. */
 type WrittenOf<T> = T extends { written: infer W extends string } ? W : ""
@@ -245,10 +242,10 @@ type ExpressionResolvers<
 						: LiV extends SqlTypeShape
 							? RiV extends SqlTypeShape
 								? // CORE-6, SQLT-33: a parameter operand of a null-safe comparison also accepts `null`
-									NullTestedParam<Li, LiV> extends infer NL
+									NullTestedParam<Li, LiV, Params> extends infer NL
 									? [NL] extends [SqlBoolean]
-										? NullTestedParam<Ri, RiV>
-										: CollectParamProbes<NL, NullTestedParam<Ri, RiV>>
+										? NullTestedParam<Ri, RiV, Params>
+										: CollectParamProbes<NL, NullTestedParam<Ri, RiV, Params>>
 									: never
 								: never
 							: never
@@ -256,22 +253,10 @@ type ExpressionResolvers<
 			: never
 		: never
 	is_null: Ast extends { kind: "is_null"; expr: infer E0 extends ScalarExprAst }
-		? ResolveExpressionAST<E0, Db, Scope, Params> extends infer V0
-			? V0 extends DbtyperErrorShape
-				? V0
-				: V0 extends SqlTypeShape
-					? NullTestedParam<E0, V0>
-					: never
-			: never
+		? ResolveNullTest<E0, Db, Scope, Params>
 		: never
 	is_not_null: Ast extends { kind: "is_not_null"; expr: infer E1 extends ScalarExprAst }
-		? ResolveExpressionAST<E1, Db, Scope, Params> extends infer V1
-			? V1 extends DbtyperErrorShape
-				? V1
-				: V1 extends SqlTypeShape
-					? NullTestedParam<E1, V1>
-					: never
-			: never
+		? ResolveNullTest<E1, Db, Scope, Params>
 		: never
 	pg_cast: Ast extends {
 		kind: "pg_cast"
@@ -391,12 +376,20 @@ export type ResolveExpressionAST<
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape = EmptyExpressionParams,
 > = Ast extends { kind: infer K extends keyof ExpressionResolvers<any, any, any, any> }
-	? ParamProbeAt<Ast, Db, Scope, Params> extends infer Probed
-		? [Probed] extends [never]
-			? ApplyOperandNullability<Ast, ExpressionResolvers<Ast, Db, Scope, Params>[K], Db, Scope, Params>
-			: Probed
-		: never
+	? [K] extends [LeafAstKind]
+		? LeafOperandResult<ExpressionResolvers<Ast, Db, Scope, Params>[K], Db>
+		: ParamProbeAt<Ast, Db, Scope, Params> extends infer Probed
+			? [Probed] extends [never]
+				? ApplyOperandNullability<Ast, ExpressionResolvers<Ast, Db, Scope, Params>[K], Db, Scope, Params>
+				: Probed
+			: never
 	: never
+
+/**
+ * Nodes without operands. No position inside them types a parameter (`ParamProbeAt` is `never`) and they have no
+ * operand nullability to take over, so they skip both walks; most nodes of a query are of these kinds (#231).
+ */
+type LeafAstKind = "true" | "false" | "sql_null" | "string" | "number" | "param" | "positional-param" | "col"
 
 export type { SameComparisonClass } from "./resolve-expression-compare.ts"
 export type { LookupParam, LookupPositionalParam } from "./resolve-expression-ident.ts"
