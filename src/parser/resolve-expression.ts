@@ -50,37 +50,33 @@ export type MaximalIdentChain<Tokens extends ParserMonad> =
 		? AsIdent<T1> extends TokenIdent<infer A extends string>
 			? SkipToken<Tokens> extends infer R1 extends ParserMonad
 				? PeekToken<R1> extends TokenKey<".">
-					? SkipToken<R1> extends infer R2 extends ParserMonad
-						? PeekToken<R2> extends TokenKey<"*">
-							? SkipToken<R2> extends infer R3 extends ParserMonad
-								? [R3, readonly ["__ats__", A], ""]
-								: never
-							: PeekToken<R2> extends infer T2
-								? AsIdent<T2> extends TokenIdent<infer B extends string>
-									? SkipToken<R2> extends infer R3 extends ParserMonad
-										? PeekToken<R3> extends TokenKey<".">
-											? SkipToken<R3> extends infer R4 extends ParserMonad
-												? PeekToken<R4> extends TokenKey<"*">
-													? SkipToken<R4> extends infer R5 extends ParserMonad
-														? [R5, readonly ["__qts__", A, B], ""]
-														: never
-													: PeekToken<R4> extends infer T4
-														? AsIdent<T4> extends TokenIdent<infer C extends string>
-															? SkipToken<R4> extends infer R5 extends ParserMonad
-																? [R5, readonly [A, B, C], WrittenOf<T4>]
-																: never
-															: never
-														: never
-												: never
-											: [R3, readonly [A, B], WrittenOf<T2>]
-										: never
-									: never
-								: never
-						: never
+					? IdentChainAfterDot<SkipToken<R1>, A>
 					: [R1, readonly [A], WrittenOf<T1>]
 				: never
 			: never
 		: never
+
+/** After `a.`: `*`, or `b`, or `b.*`, or `b.c`. An alias of its own: a plain name does not pay for these levels (#231, #227). */
+type IdentChainAfterDot<R2 extends ParserMonad, A extends string> =
+	PeekToken<R2> extends TokenKey<"*">
+		? [SkipToken<R2>, readonly ["__ats__", A], ""]
+		: PeekToken<R2> extends infer T2
+			? AsIdent<T2> extends TokenIdent<infer B extends string>
+				? SkipToken<R2> extends infer R3 extends ParserMonad
+					? PeekToken<R3> extends TokenKey<".">
+						? SkipToken<R3> extends infer R4 extends ParserMonad
+							? PeekToken<R4> extends TokenKey<"*">
+								? [SkipToken<R4>, readonly ["__qts__", A, B], ""]
+								: PeekToken<R4> extends infer T4
+									? AsIdent<T4> extends TokenIdent<infer C extends string>
+										? [SkipToken<R4>, readonly [A, B, C], WrittenOf<T4>]
+										: never
+									: never
+							: never
+						: [R3, readonly [A, B], WrittenOf<T2>]
+					: never
+				: never
+			: never
 
 /** SQLite (SQLT-28): how an identifier token was written in the query; "" when the token does not say. */
 type WrittenOf<T> = T extends { written: infer W extends string } ? W : ""
