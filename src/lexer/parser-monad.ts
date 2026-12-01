@@ -21,7 +21,7 @@ export type CreateParserMonad<Query extends string, Syntax extends string = Lexe
 /**
  * What the token stream counts while it is read: `index`, the number of `?` parameters read so far (SQLT-30), and
  * `probes`, the parameter types the clauses read so far have given to their parameters (#234; `[key, type]` pairs in
- * the order they were found, src/core/param-probe.ts "One pass"). One slot for both, handed on as it is by every token
+ * the order they were found, src/core/param-probe-once.ts). One slot for both, handed on as it is by every token
  * read: a slot of its own for the probes cost every query about 170 instantiations (three per token).
  */
 interface ParserCounters<Index extends number, Probes extends readonly unknown[]> {
@@ -73,15 +73,15 @@ type TrimSpaces<S extends string> = S extends `${Whitespace}${infer Tail}`
  */
 export type SkipToken<
 	M extends ParserMonad,
-	Record extends readonly unknown[] | "probes" | null = null,
-> = Record extends null
+	Mode extends readonly unknown[] | "probes" | null = null,
+> = Mode extends null
 	? ReadToken<M[typeof restKey], M[typeof syntaxKey], M[typeof countersKey], M[typeof dialectErrorKey]>
-	: Record extends readonly unknown[]
+	: Mode extends readonly unknown[]
 		? Buffer<
 				M[typeof tokenKey],
 				M[typeof restKey],
 				M[typeof syntaxKey],
-				ParserCounters<M[typeof countersKey]["index"], [...M[typeof countersKey]["probes"], ...Record]>,
+				ParserCounters<M[typeof countersKey]["index"], [...M[typeof countersKey]["probes"], ...Mode]>,
 				M[typeof dialectErrorKey]
 			>
 		: Buffer<

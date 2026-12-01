@@ -1,4 +1,4 @@
-// #234: parameters typed where they stand, in one pass (src/core/param-probe.ts "One pass"). No behaviour change is
+// #234: parameters typed where they stand, in one pass (src/core/param-probe-once.ts). No behaviour change is
 // the requirement, so every query here is derived twice, in one pass and by the retry loop it replaces, and both must
 // give the same parameter types (CORE-6), the same error (CORE-7, PARAM-13, PARAM-14 and the parser's own) and the
 // same result; the expected value says which of the two the query took. Both dialects.
