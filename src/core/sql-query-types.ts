@@ -103,6 +103,13 @@ export type QueryParams<Config extends DriverConfig, Db extends JsqlDatabaseShap
 
 type FormatErrorText<Code extends number, Msg extends string> = `error [dbtyper:${Code}]: ${Msg}`
 
+/** RUN-51: SQL typed as a plain `string` is never accepted; a literal passes through. */
+export type RequireLiteralSql<Stmt extends string> = string extends Stmt
+	? FormatError<Errors["SQL_NOT_STRING_LITERAL"], []> extends DbtyperError<infer Code, infer Msg>
+		? FormatErrorText<Code, Msg>
+		: never
+	: Stmt
+
 /** Type check for .stream() - requires SELECT or RETURNING */
 export type CheckSqlValidForStream<
 	Config extends DriverConfig,
