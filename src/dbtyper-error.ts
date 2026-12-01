@@ -1036,6 +1036,24 @@ const errors = {
 		code: 2509,
 		msg: ["Incompatible value type for parameter ", ""],
 	},
+	// PARAM-23: an array value for a parameter the SQL gives one value; the hint is the dialect's list idiom
+	PARAMETER_TAKES_ONE_VALUE_NOT_ARRAY: {
+		code: 2512,
+		msg: ["Parameter ", " takes one value, not an array; for a list use ", ""],
+	},
+	// EXPR-31: a WHEN value of a simple CASE that cannot be compared with the CASE operand
+	INCOMPATIBLE_TYPES_IN_CASE_WHEN_VALUE: {
+		code: 2513,
+		msg: ["Incompatible types in CASE WHEN value"],
+	},
+	// SEL-41: `ORDER BY :col` sorts by the parameter's value, not by a column
+	PARAMETER_IN_ORDER_BY: {
+		code: 2514,
+		msg: [
+			"A parameter in ORDER BY sorts by a constant value; to choose a column use CASE ",
+			" WHEN 'name' THEN name END",
+		],
+	},
 
 	// Boolean Type Errors
 	EXPRESSION_MUST_BE_BOOLEAN: {
@@ -1712,6 +1730,30 @@ const errors = {
 	EXPECTED_ORDER_BY_OR_CLOSE_PAREN_AFTER_PARTITION_BY: {
 		code: 4603,
 		msg: ["Expected ORDER BY or ) after PARTITION BY"],
+	},
+	UNKNOWN_WINDOW: {
+		code: 4604,
+		msg: ["Unknown window: ", ""],
+	},
+	DUPLICATE_WINDOW_NAME: {
+		code: 4605,
+		msg: ["Duplicate window name: ", ""],
+	},
+	WINDOW_ALREADY_HAS_PARTITION_BY: {
+		code: 4606,
+		msg: ["Window ", " already has PARTITION BY; OVER cannot add one"],
+	},
+	WINDOW_ALREADY_HAS_ORDER_BY: {
+		code: 4607,
+		msg: ["Window ", " already has ORDER BY; OVER cannot add one"],
+	},
+	WINDOW_HAS_FRAME_CLAUSE: {
+		code: 4608,
+		msg: ["Window ", " has a frame clause; OVER cannot add or copy one"],
+	},
+	WINDOW_CLAUSE_MISPLACED: {
+		code: 4609,
+		msg: ["WINDOW clause must come after HAVING and before ORDER BY"],
 	},
 
 	// Array Operations

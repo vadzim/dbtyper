@@ -1,7 +1,7 @@
 {
 	"name": "dbtyper",
 	"version": "0.0.4",
-	"description": "Compile-time SQL parsing and schema typing for TypeScript.",
+	"description": "No database, no codegen, no CI step: just tsc. Plain SQL with fully typed rows, parsed in the TypeScript type system.",
 	"keywords": [
 		"sql",
 		"typescript",
@@ -70,7 +70,9 @@
 		"example:nest:test": "npm test -w @dbtyper/example-nest-postgres",
 		"example:nest:test:integration": "npm run test:integration -w @dbtyper/example-nest-postgres",
 		"typecheck:test": "tsc --noEmit -p tsconfig.test.json",
-		"typecheck:stress": "tsc --noEmit -p tsconfig.test-stress.json",
+		"typecheck:stress": "npm run --silent typecheck:stress:1 && npm run --silent typecheck:stress:2",
+		"typecheck:stress:1": "tsc --noEmit -p tsconfig.test-stress-1.json",
+		"typecheck:stress:2": "tsc --noEmit -p tsconfig.test-stress-2.json",
 		"typecheck:oldest-ts": "npx --yes -p @typescript/typescript6@6.0.2 tsc6 --noEmit -p tsconfig.test.json",
 		"check:packaging": "node scripts/check-packaging.ts",
 		"typecheck:watch": "nodemon -w src -w test -w tsconfig.json -w package.json -e ts,tsx,json -x \"sh -c 'clear && MI=1 npm run --silent typecheck:full || exit 1'\"",
@@ -79,6 +81,7 @@
 		"test": "mkdir -p .logs; npm run --silent test:verbose 1>.logs/test.log 2>&1; RC=$?; [ $RC -ne 0 ] && tail -n 100 .logs/test.log || echo 'Ok.'; exit $RC",
 		"test:ci": "npm run --silent typecheck:full && npm run --silent typecheck -w @dbtyper/example-postgres && npm run --silent typecheck -w @dbtyper/example-nest-postgres && npm run --silent test -w @dbtyper/example-sqlite-node && npm run --silent test -w @dbtyper/example-sqlite-better && npm run --silent test -w dbtyper-nest && node --import tsx --test packages/dbtyper-nest/test/*.test.ts && DBTYPER_TEST_MIGRATIONS=1 node --test \"test/**/*.test.ts\" && npm run --silent lint && npm run --silent find-unused && npm run --silent check:packaging && npm run --silent format:check",
 		"test:postgres": "node scripts/test-real-postgres.ts",
+		"bench:editor": "node scripts/bench-editor.ts",
 		"format": "prettier --write .",
 		"format:check": "prettier --check .",
 		"lint": "eslint 'src/**/*.ts' 'test/**/*.ts'",

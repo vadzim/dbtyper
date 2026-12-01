@@ -18,11 +18,13 @@ import type { ParseSelectWithCtes } from "./parse-select-cte.ts"
 import type { ParseRawSelectList } from "./parse-select-list.ts"
 import type { ParseFromJoinScope } from "./parse-select-from.ts"
 import type { AddJoinReads, AddViewReads, ResolveSelectListFrom, ViewReads } from "./parse-select-resolve.ts"
-import type { ParseOptionalGroupHaving, SelectGroupClauseMeta } from "./parse-select-group-by.ts"
+import type { HavingTargetsOf, ParseOptionalGroupHaving, SelectGroupClauseMeta } from "./parse-select-group-by.ts"
 import type { GroupedProjValidationOutcome } from "./parse-select-grouped.ts"
 import type { ParseOptionalOrderByTokens, ParseOptionalPagingTokens } from "./parse-select-order-limit.ts"
+import type { ParseOptionalWindowClause, WindowDefs, WindowUsesError } from "./parse-select-window.ts"
 import type { ParseDistinctOnList, DistinctOnError } from "./parse-select-distinct-on.ts"
 import type { ParseParenEnclosedSelect } from "./parse-select-subquery.ts"
+import type { HavingKeyTargets, NarrowSelect, NarrowSelectByPairs, ReadsOf, TargetsOf } from "./narrow-not-null.ts"
 
 /** Avoid `extends TokenKey<"on">` — the closing `>` can be parsed as a comparison operator. */
 export type TokenKeyOn = TokenKey<"on">
@@ -340,7 +342,8 @@ type ParseSelectAfterDistinct<
 																			MergedScope,
 																			Params,
 																			Items,
-																			Trailing
+																			Trailing,
+																			FromItemsOnly<JoinScopeOnly<Tail>>
 																		>
 															: never
 														: never
@@ -357,6 +360,7 @@ type ParseSelectAfterDistinct<
 										| TokenKey<"where">
 										| TokenKey<"group">
 										| TokenKey<"having">
+										| TokenKey<"window">
 										| TokenKey<"order">
 										| TokenKey<"limit">
 										| TokenKey<"offset">
@@ -383,7 +387,8 @@ type ParseSelectAfterDistinct<
 														MergedScope,
 														Params,
 														Items,
-														Trailing
+														Trailing,
+														{}
 													>
 										: never
 									: never
@@ -404,6 +409,8 @@ type SelectAfterWhereAndGroupHaving<
 	Params extends ExpressionParamsShape,
 	Items extends readonly RawSelectItem[],
 	Trailing extends boolean,
+	NFrom extends ScopeMap,
+	NScope extends ScopeMap,
 > =
 	ParseOptionalGroupHaving<Tokens, Db, Scope, Params, Items> extends readonly [
 		infer T1 extends ParserMonad,
@@ -415,29 +422,69 @@ type SelectAfterWhereAndGroupHaving<
 			: GroupedProjValidationOutcome<Db, Items, Meta, Scope> extends infer V
 				? V extends DbtyperErrorShape
 					? [T1, Db, V]
-					: // #210: a view's types HAVING and GROUP BY read
-						AddViewReads<
-								AddViewReads<Res0, Gh>,
-								ViewReads<Db, Meta["group_key_asts"], Scope>
-						  > extends infer Res
-						? Trailing extends false
-							? [T1, Db, Res] // an arm after a set operator: ORDER BY / paging belong to the whole compound
-							: ParseSelectTrailingClauses<T1, Db, Scope, Params, SelectOutputNames<Res>> extends [
-										infer Rt extends ParserMonad,
-										infer Te,
-								  ]
-								? Te extends DbtyperErrorShape
-									? [Rt, Db, Te]
-									: [PeekToken<T1>, PeekToken<Rt>] extends [
-												TokenKey<"order" | "limit" | "offset" | "fetch">,
-												SetOperationToken,
-										  ]
+					: ParseOptionalWindowClause<T1, Db, Scope, Params> extends [infer Tw extends ParserMonad, infer Wc]
+						? Wc extends DbtyperErrorShape
+							? [Tw, Db, Wc]
+							: Wc extends { windows: infer Wins extends WindowDefs; reads: infer Wr }
+								? WindowUsesError<Items, Wins, Db> extends infer Ue extends DbtyperErrorShape
+									? [Tw, Db, Ue]
+									: PeekToken<Tw> extends TokenKey<"where" | "group" | "having">
 										? SkipFailedStatement<
-												Rt,
+												Tw,
 												Db,
-												FormatError<Errors["ORDER_OR_LIMIT_BEFORE_SET_OPERATOR"], []>
+												FormatError<Errors["WINDOW_CLAUSE_MISPLACED"], []>
 											>
-										: [Rt, Db, AddViewReads<Res, Te>]
+										: // #210: a view's types HAVING and GROUP BY read; FN-35: and the window definitions
+											AddViewReads<
+													AddViewReads<
+														AddViewReads<
+															// CORE-24: a HAVING test of a GROUP BY key column narrows it
+															NarrowSelectByPairs<
+																Res0,
+																Items,
+																Db,
+																NFrom,
+																NScope,
+																Params,
+																HavingKeyTargets<
+																	NScope,
+																	HavingTargetsOf<Meta>,
+																	Meta["group_key_asts"]
+																>
+															>,
+															Gh
+														>,
+														ViewReads<Db, Meta["group_key_asts"], Scope>
+													>,
+													Wr
+											  > extends infer Res
+											? Trailing extends false
+												? [Tw, Db, Res] // an arm after a set operator: ORDER BY / paging belong to the whole compound
+												: ParseSelectTrailingClauses<
+															Tw,
+															Db,
+															Scope,
+															Params,
+															SelectOutputNames<Res>,
+															Wins
+													  > extends [infer Rt extends ParserMonad, infer Te]
+													? Te extends DbtyperErrorShape
+														? [Rt, Db, Te]
+														: [PeekToken<Tw>, PeekToken<Rt>] extends [
+																	TokenKey<"order" | "limit" | "offset" | "fetch">,
+																	SetOperationToken,
+															  ]
+															? SkipFailedStatement<
+																	Rt,
+																	Db,
+																	FormatError<
+																		Errors["ORDER_OR_LIMIT_BEFORE_SET_OPERATOR"],
+																		[]
+																	>
+																>
+															: [Rt, Db, AddViewReads<Res, Te>]
+													: never
+											: never
 								: never
 						: never
 				: never
@@ -454,14 +501,20 @@ type ParseSelectTrailingClauses<
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
 	OutNames extends string,
+	Wins extends WindowDefs = {},
 > =
-	ParseOptionalOrderByTokens<Tokens, Db, Scope, Params, OutNames> extends [infer T1 extends ParserMonad, infer E1]
+	ParseOptionalOrderByTokens<Tokens, Db, Scope, Params, OutNames, Wins> extends [
+		infer T1 extends ParserMonad,
+		infer E1,
+	]
 		? E1 extends DbtyperErrorShape
 			? SkipFailedExpression<T1, E1>
 			: ParseOptionalPagingTokens<T1, Db, Scope, Params> extends [infer T2 extends ParserMonad, infer E2]
 				? E2 extends DbtyperErrorShape
 					? SkipFailedExpression<T2, E2>
-					: [T2, E1] // E1: the user types a CREATE VIEW's ORDER BY reads (#212), else null
+					: PeekToken<T2> extends TokenKey<"window">
+						? SkipFailedExpression<T2, FormatError<Errors["WINDOW_CLAUSE_MISPLACED"], []>> // FN-34
+						: [T2, E1] // E1: the user types a CREATE VIEW's ORDER BY reads (#212), else null
 				: never
 		: never
 
@@ -473,13 +526,34 @@ type FinishSelectStatement<
 	Params extends ExpressionParamsShape,
 	Items extends readonly RawSelectItem[],
 	Trailing extends boolean,
+	From extends ScopeMap,
 > =
 	PeekToken<Tokens> extends TokenKey<"where">
 		? SkipToken<Tokens> extends infer Rw0 extends ParserMonad
-			? ParseWhereExpression<Rw0, Db, Scope, Params> extends [infer Rw extends ParserMonad, infer We]
+			? ParseWhereExpression<Rw0, Db, Scope, Params, "WHERE", true> extends [
+					infer Rw extends ParserMonad,
+					infer We,
+				]
 				? We extends DbtyperErrorShape
 					? [Rw, Db, We]
-					: SelectAfterWhereAndGroupHaving<Rw, Db, AddViewReads<Res, We>, Scope, Params, Items, Trailing>
+					: // CORE-24: the WHERE's top-level tests narrow the FROM items' columns
+						NarrowSelect<Res, Items, Db, From, Scope, Params, TargetsOf<We>> extends [
+								infer Res1,
+								infer NFrom extends ScopeMap,
+								infer NScope extends ScopeMap,
+						  ]
+						? SelectAfterWhereAndGroupHaving<
+								Rw,
+								Db,
+								AddViewReads<Res1, ReadsOf<We>>,
+								Scope,
+								Params,
+								Items,
+								Trailing,
+								NFrom,
+								NScope
+							>
+						: never
 				: never
 			: never
-		: SelectAfterWhereAndGroupHaving<Tokens, Db, Res, Scope, Params, Items, Trailing>
+		: SelectAfterWhereAndGroupHaving<Tokens, Db, Res, Scope, Params, Items, Trailing, From, Scope>

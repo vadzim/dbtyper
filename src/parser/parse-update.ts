@@ -15,6 +15,7 @@ import type { CteDefsOnly, MergeScope, ScopeMap } from "./parser-scope.ts"
 import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expression.ts"
 import type { ParseWhereExpression } from "./parse-where-expression.ts"
 import type { ParseAndResolveReturningClause } from "./parse-select-returning.ts"
+import type { NarrowScopeExceptSet, TargetsOf } from "./narrow-not-null.ts"
 import type { ParseFromJoinScope } from "./parse-select-from.ts"
 import type { ConflictActionToken } from "./parse-insert.ts"
 import type { ParseSetAssignments, ResolveSetAssignments, PendingAssignments } from "./parse-set-assignments.ts"
@@ -62,13 +63,20 @@ type ParseUpdateFromClause<
 					? MergedScope extends ScopeMap
 						? PeekToken<RFrom> extends TokenKey<"where">
 							? SkipToken<RFrom> extends infer Rw0 extends ParserMonad
-								? ParseWhereExpression<Rw0, Db, MergedScope, Params> extends [
+								? ParseWhereExpression<Rw0, Db, MergedScope, Params, "WHERE", true> extends [
 										infer Rw extends ParserMonad,
 										infer We,
 									]
 									? We extends DbtyperErrorShape
 										? [Rw, Db, We]
-										: FinishUpdateReturning<Rw, Db, MergedScope, Params, Res, Tbl>
+										: FinishUpdateReturning<
+												Rw,
+												Db,
+												UpdateNarrowed<MergedScope, TargetsOf<We>, Res>,
+												Params,
+												Res,
+												Tbl
+											>
 									: never
 								: never
 							: FinishUpdateReturning<RFrom, Db, MergedScope, Params, Res, Tbl>
@@ -76,6 +84,15 @@ type ParseUpdateFromClause<
 					: never
 				: never
 		: never
+
+/** CORE-29: the WHERE narrows what RETURNING reads, except the columns SET assigns. */
+type UpdateNarrowed<Scope extends ScopeMap, Targets, Res extends JsqlUpdateStatementResult> = NarrowScopeExceptSet<
+	Scope,
+	Targets,
+	Res["schema"],
+	Res["table"],
+	Res["set_columns"][number]
+>
 
 type FinishUpdateStatement<
 	Tokens extends ParserMonad,
@@ -89,10 +106,13 @@ type FinishUpdateStatement<
 		? ParseUpdateFromClause<SkipToken<Tokens>, Db, Scope, Params, Res, Tbl>
 		: PeekToken<Tokens> extends TokenKey<"where">
 			? SkipToken<Tokens> extends infer Rw0 extends ParserMonad
-				? ParseWhereExpression<Rw0, Db, Scope, Params> extends [infer Rw extends ParserMonad, infer We]
+				? ParseWhereExpression<Rw0, Db, Scope, Params, "WHERE", true> extends [
+						infer Rw extends ParserMonad,
+						infer We,
+					]
 					? We extends DbtyperErrorShape
 						? [Rw, Db, We]
-						: FinishUpdateReturning<Rw, Db, Scope, Params, Res, Tbl>
+						: FinishUpdateReturning<Rw, Db, UpdateNarrowed<Scope, TargetsOf<We>, Res>, Params, Res, Tbl>
 					: never
 				: never
 			: FinishUpdateReturning<Tokens, Db, Scope, Params, Res, Tbl>

@@ -54,7 +54,12 @@ export type ParamsDriverConfig<Config extends DriverConfig, ParamsValues, ForQue
 	>
 }
 
-export type SqlDriver<_Config extends DriverConfigDraft> = {
+export type SqlDriver<Config extends DriverConfigDraft> = {
+	/**
+	 * Type-only brand (never set at runtime): carries `Config` structurally, so `GetDriverConfig` infers it through
+	 * any alias (`PostgresSqlDriver`, `SqliteSqlDriver`) and not only from a direct `SqlDriver<…>` reference (#225).
+	 */
+	readonly __config?: Config
 	/** The schema a chain starts with when `sqlMigrations` gets no `defaultSchema` (SQLT-25: SQLite `main`; absent: `public`). */
 	readonly defaultSchema?: string
 	query(sql: string, params?: SqlDriverParams): Promise<Array<unknown>>

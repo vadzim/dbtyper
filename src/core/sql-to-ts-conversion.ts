@@ -35,19 +35,21 @@ type SqlTypeShapeToTsNonNull<
 	Db,
 > = Shape["type"] extends "null" // CORE-5: the literal NULL alone is typed `null`
 	? null
-	: Shape["type"] extends "array"
-		? // PGT-12: nested once per dimension
-			Shape["arg"] extends SqlTypeShape
-			? readonly SqlTypeShapeToTs<Shape["arg"], ScalarMap, Db>[]
-			: readonly unknown[]
-		: Shape["type"] extends "enum"
-			? // PGT-13: the union of the labels
-				JsqlEnumLabelUnion<Db, Shape["arg"]>
-			: Lowercase<Shape["type"]> extends infer K extends string
-				? K extends keyof ScalarMap
-					? ScalarMap[K]
+	: Shape["arg"] extends { literals: infer L } // PARAM-24: a parameter compared only with literals in a CASE
+		? L
+		: Shape["type"] extends "array"
+			? // PGT-12: nested once per dimension
+				Shape["arg"] extends SqlTypeShape
+				? readonly SqlTypeShapeToTs<Shape["arg"], ScalarMap, Db>[]
+				: readonly unknown[]
+			: Shape["type"] extends "enum"
+				? // PGT-13: the union of the labels
+					JsqlEnumLabelUnion<Db, Shape["arg"]>
+				: Lowercase<Shape["type"]> extends infer K extends string
+					? K extends keyof ScalarMap
+						? ScalarMap[K]
+						: unknown
 					: unknown
-				: unknown
 
 /**
  * Maps a single SQL type string to its corresponding TypeScript type using the scalarTypes map.

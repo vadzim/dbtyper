@@ -8,7 +8,7 @@ const _db = sqlMigrations({ driver: mockDriver })
 	.apply(`create table posts (id text, user_id text);`)
 	.database()
 
-// ✅ SUCCESS: multiple CTEs
+// ✅ SUCCESS: multiple CTEs (CORE-28: each CTE narrows its column)
 
 const _result = await _db.query(
 	`with 
@@ -21,8 +21,8 @@ const _result = await _db.query(
 expectType<typeof _result>(
 	toBe<
 		{
-			id: string | null
-			user_id: string | null
+			id: string
+			user_id: string
 		}[]
 	>(),
 )

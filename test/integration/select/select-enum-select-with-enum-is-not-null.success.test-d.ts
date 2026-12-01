@@ -15,7 +15,7 @@ const _db = sqlMigrations({ driver: mockDriver })
 		);`,
 	)
 	.database()
-// ✅ SUCCESS: Select with enum IS NOT NULL
+// ✅ SUCCESS: Select with enum IS NOT NULL (CORE-24: the column is narrowed)
 
 const _result = await _db.query(`select * from tasks
 		where task_priority is not null;`)
@@ -26,7 +26,7 @@ expectType<typeof _result>(
 			name: string
 			id: number
 			task_status: "active" | "inactive" | "pending"
-			task_priority: ("low" | "medium" | "high") | null
+			task_priority: "low" | "medium" | "high"
 		}[]
 	>(),
 )

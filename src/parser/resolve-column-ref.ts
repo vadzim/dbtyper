@@ -17,12 +17,28 @@ type GetColMeta3Shared<Db extends JsqlDatabaseShape, Sch extends string, Tab ext
 			: FormatError<Errors["UNKNOWN_COLUMN_SCHEMA_TABLE_COLUMN"], [Sch, Tab, Col]>
 		: FormatError<Errors["UNKNOWN_SCHEMA_OR_TABLE"], [`${Sch}.${Tab}`, ""]>
 
+/**
+ * `schema.table.column` of an unaliased FROM item reads that item's column (its outer-join nullability, SEL-18, and its
+ * narrowing, CORE-24); `never` when no such item is in scope (then the catalog's column).
+ */
+type ScopeColumn3<Scope extends ScopeMap, S extends string, T extends string, C extends string> = T extends keyof Scope
+	? Scope[T] extends { schema: S; table: T; columns: infer Cols }
+		? C extends keyof Cols
+			? Cols[C] extends infer Col extends SqlTypeShape
+				? { sql: Col }
+				: never
+			: never
+		: never
+	: never
+
 type ValidateColumnPartsShared<
 	Db extends JsqlDatabaseShape,
 	Scope extends ScopeMap,
 	Parts extends readonly [string] | readonly [string, string] | readonly [string, string, string],
 > = Parts extends readonly [infer S extends string, infer T extends string, infer C extends string]
-	? GetColMeta3Shared<Db, S, T, C>
+	? [ScopeColumn3<Scope, S, T, C>] extends [never]
+		? GetColMeta3Shared<Db, S, T, C>
+		: ScopeColumn3<Scope, S, T, C>
 	: Parts extends readonly [infer A extends string, infer C extends string]
 		? A extends keyof Scope
 			? C extends keyof Scope[A]["columns"]

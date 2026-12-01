@@ -15,7 +15,7 @@ SQL that is not listed is either skipped (see "Statements that are skipped") or 
 | `CREATE INDEX` (PostgreSQL), `GRANT`, `REVOKE`, `TRUNCATE`, `SET`, `BEGIN`, `COMMIT`, `COPY`, `PRAGMA` and the like                                                | Skipped up to the next `;` (brackets must balance); no check, no schema change. A `query` of such a statement is typed `unknown`. |
 | Any other first word (`selec`, `udpate`)                                                                                                                           | Compile error 1930 (1931 with a "did you mean" hint). `ATTACH`, `DETACH` and `CREATE VIRTUAL TABLE` in SQLite are error 1916.     |
 
-A script may hold several statements. They are applied in order, each sees the schema changes of the ones before it, and the first wrong statement is the error. A statement ends with `;` or at the end of the text. A script may have at most 2500 statements (error 1919).
+A script may hold several statements. They are applied in order, each sees the schema changes of the ones before it. A syntax error is confined to its statement: the parser skips to the end of it and keeps parsing the later statements, but only the first error is reported. A statement ends with `;` or at the end of the text. A script may have at most 2500 statements (error 1919).
 
 Keywords are case-insensitive. Unquoted identifiers are folded to lower case, quoted ones keep their spelling. `--` and nested `/* */` comments are whitespace. PostgreSQL also reads `$$…$$` and `$tag$…$tag$` strings; SQLite reads `[bracket]` and backtick identifiers.
 
@@ -54,7 +54,7 @@ Keywords are case-insensitive. Unquoted identifiers are folded to lower case, qu
 - `UNION [ALL]`, `INTERSECT`, `EXCEPT`: the names come from the first SELECT, the column types are merged, and the column counts must agree.
 - `WHERE`, `GROUP BY` (columns, expressions, output positions), `HAVING`, `ORDER BY` (columns, expressions, positions, output aliases; `ASC`/`DESC`), `LIMIT`, `OFFSET`, `FETCH FIRST n ROWS ONLY`. A column in the list that is outside an aggregate and is not a `GROUP BY` key is error 3403.
 - Subqueries in expressions: scalar `(select …)`, `IN (select …)`, `EXISTS (select …)`, `x = ANY (…)`. They see the columns of the outer `FROM` in `WHERE`, not in the select list and not in derived tables.
-- Window functions: `function(…) OVER (PARTITION BY … ORDER BY …)`.
+- Window functions: `function(…) OVER (PARTITION BY … ORDER BY …)`, with an optional frame (`ROWS`, `RANGE` or `GROUPS`, one bound or `BETWEEN … AND …`; it changes no type, `EXCLUDE …` is not checked). Named windows: `WINDOW w AS (…) [, w2 AS (w …)]` after `HAVING` and before `ORDER BY`, used as `OVER w` or extended as `OVER (w ORDER BY …)`. An unknown window is error 4604, a duplicate name 4605; an extension that adds `PARTITION BY` is 4606, `ORDER BY` to a window that has one 4607, a frame to a window that has one 4608 (PostgreSQL also for `OVER (w)` of a framed `w`); a `WINDOW` clause in another place is 4609.
 - Not supported yet (a compile error; use `queryUntyped`): a comma-separated `FROM` list (except a `,` before SQLite's `json_each`/`json_tree`, a `CROSS JOIN`), the hidden `json`/`root` columns of `json_each`/`json_tree` and `jsonb_each`/`jsonb_tree`, `LATERAL`, `NULLS FIRST/LAST`, `FOR UPDATE` and other locking clauses, `COLLATE` in an expression, an output alias without `AS`, typing `VALUES (…)` and `TABLE t` as queries.
 
 ## INSERT, UPDATE, DELETE

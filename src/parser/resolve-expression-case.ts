@@ -9,15 +9,21 @@ import type { ScopeMap } from "./parser-scope.ts"
 import type { MergeComparison, SameComparisonClass } from "./resolve-expression-compare.ts"
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
 import type { ConditionProbeOr, IsConditionType } from "./resolve-operators.ts"
+import type { CaseOperandParam, CaseWhenLiterals } from "./resolve-expression-dynamic.ts"
 
-/** Simple `CASE expr WHEN value` — each `value` must be `=`-compatible with `expr` (same errors as comparisons). */
+/** Simple `CASE expr WHEN value` — each `value` must be `=`-compatible with `expr` (EXPR-31: 2513 instead of 2500). */
 type ValidateCaseSimpleWhenMatch<
 	Disc extends SqlTypeShape,
 	WhenV extends SqlTypeShape,
 	DiscAst = never,
 	WhenAst = never,
 	Classes = {},
-> = MergeComparison<Disc, WhenV, DiscAst, WhenAst, Classes> extends infer M extends DbtyperErrorShape ? M : true
+> =
+	MergeComparison<Disc, WhenV, DiscAst, WhenAst, Classes> extends infer M extends DbtyperErrorShape
+		? M extends { __sql_parser_error_code__: Errors["INCOMPATIBLE_TYPES_IN_COMPARISON"]["code"] }
+			? FormatError<Errors["INCOMPATIBLE_TYPES_IN_CASE_WHEN_VALUE"], []> // EXPR-31
+			: M
+		: true
 
 /** The AST of the branch whose type the CASE has so far: the first one that is not a NULL literal (EXPR-20). */
 type NextCaseAccAst<Acc extends SqlTypeShape | null, AccAst, TvAst> = Acc extends SqlTypeShape
@@ -72,7 +78,13 @@ type ResolveCaseSearchedArms<
 	infer A extends { when: ScalarExprAst; then: ScalarExprAst },
 	...infer Rest extends readonly { when: ScalarExprAst; then: ScalarExprAst }[],
 ]
-	? ResolveExpressionAST<A["when"], Db, Scope, Params> extends infer Wv
+	? (
+			CaseWhenLiterals<A["when"], Db, Params> extends infer W2 // PARAM-24
+				? W2 extends DbtyperErrorShape
+					? W2
+					: ResolveExpressionAST<W2, Db, Scope, Params>
+				: never
+		) extends infer Wv
 		? Wv extends DbtyperErrorShape
 			? Wv
 			: Wv extends SqlTypeShape
@@ -217,12 +229,16 @@ export type ResolveCaseSimple<
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape = EmptyExpressionParams,
 > =
-	ResolveExpressionAST<DiscAst, Db, Scope, Params> extends infer Dv
-		? Dv extends DbtyperErrorShape
-			? Dv
-			: Dv extends SqlTypeShape
-				? ResolveCaseSimpleArms<Arms, ElseB, Db, Scope, Dv, DiscAst, null, never, Params>
+	CaseOperandParam<DiscAst, Arms, Db, Scope, Params> extends infer Probe // EXPR-31, PARAM-24
+		? [Probe] extends [never]
+			? ResolveExpressionAST<DiscAst, Db, Scope, Params> extends infer Dv
+				? Dv extends DbtyperErrorShape
+					? Dv
+					: Dv extends SqlTypeShape
+						? ResolveCaseSimpleArms<Arms, ElseB, Db, Scope, Dv, DiscAst, null, never, Params>
+						: never
 				: never
+			: Probe
 		: never
 
 /** Per-element check for `expr IN (…)` (same class rules as `=`, but `NULL` list elements are rejected). */

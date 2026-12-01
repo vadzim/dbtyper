@@ -156,6 +156,8 @@ export type DialectName = keyof Dialects
  * Query facts (SQLT-28, #101): `groupByRule`: a grouped SELECT may only use grouped columns or aggregates outside
  * aggregates (PostgreSQL; SQLite allows bare columns next to an aggregate); `exprKeys` "name" = an unaliased function
  * call is keyed by its function name (SEL-8), "text" = every unaliased expression is keyed by its source text.
+ * `copyFramedWindow`: a parenthesised window spec may start from a named window that has a frame clause (`OVER (w)`,
+ * `OVER (w ORDER BY …)`, `w2 AS (w)`; SQLite) or that is error 4608 (PostgreSQL: write `OVER w`; FN-33, #214).
  * Statement facts (PGT-26): `dmlInCte`: `WITH x AS (INSERT | UPDATE | DELETE … RETURNING …)` is a typed CTE (SQLite: an error); `viewIfNotExists`: `CREATE VIEW IF NOT EXISTS` exists (SQLite, SQLT-22; PostgreSQL has it only for `OR REPLACE`);
  * `trackedIndexes`: `CREATE INDEX` / `DROP INDEX` names are kept on their table for `INDEXED BY` (SQLite, SQLT-74; parse-index.ts).
  * `skippedStatements`: the first words of statements stepped over unchecked (STMT-18, STMT-19, #144); `skippedForms`: the
@@ -173,6 +175,7 @@ export type DialectName = keyof Dialects
  * "affinity", which compares with and is assigned from every class, and is a LIKE operand (#195).
  * `castHint`: the cast spelling the CORE-14 error (3506) suggests for a type without a TypeScript mapping.
  * `positionalParamSign`: how messages spell positional parameter n: the sign before the number (`$1`, `?1`).
+ * `listParamHint`: the list idiom error 2512 suggests (PARAM-23), around the column and the parameter: `[before, between, after]`.
  * Lexer facts (#116 item 2), the `lexer` object of a row, read by the lexer through {@link LexerFact} only:
  * `bracketIdents`: `[name]` is a quoted identifier; `atParams`: `@name` and `$name` are named parameters (SQLT-30); `questionParams`: `?` / `?NNN` are positional parameters (SQLT-30; DSEL-4, #196: elsewhere `?` is no parameter even if the driver's `syntax` lists `question-params`, see {@link ParserSyntaxOf});
  * `blobLiterals`: `X'..'` is a blob literal (SQLT-29); `foldQuoted`: quoted names match case-insensitively, so they are
@@ -231,9 +234,11 @@ export type Dialects = {
 		bareDmlAlias: true
 		groupByRule: true
 		exprKeys: "name"
+		copyFramedWindow: false
 		comparisonClasses: {}
 		castHint: "`::text`"
 		positionalParamSign: "$"
+		listParamHint: ["`", " = ANY(", ")`"]
 		dmlInCte: true
 		viewIfNotExists: false
 		trackedIndexes: false
@@ -302,9 +307,11 @@ export type Dialects = {
 		bareDmlAlias: false
 		groupByRule: false
 		exprKeys: "text"
+		copyFramedWindow: true
 		comparisonClasses: { numeric: "affinity" }
 		castHint: "`CAST(x AS TEXT)`"
 		positionalParamSign: "?"
+		listParamHint: ["`", " IN (SELECT value FROM json_each(", "))` with JSON text"]
 		dmlInCte: false
 		viewIfNotExists: true
 		trackedIndexes: true
