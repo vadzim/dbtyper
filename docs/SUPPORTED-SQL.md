@@ -15,7 +15,7 @@ SQL that is not listed is either skipped (see "Statements that are skipped") or 
 | `CREATE INDEX` (PostgreSQL), `GRANT`, `REVOKE`, `TRUNCATE`, `SET`, `BEGIN`, `COMMIT`, `COPY`, `PRAGMA` and the like                                                | Skipped up to the next `;` (brackets must balance); no check, no schema change. A `query` of such a statement is typed `unknown`. |
 | Any other first word (`selec`, `udpate`)                                                                                                                           | Compile error 1930 (1931 with a "did you mean" hint). `ATTACH`, `DETACH` and `CREATE VIRTUAL TABLE` in SQLite are error 1916.     |
 
-A script may hold several statements. They are applied in order, each sees the schema changes of the ones before it, and the first wrong statement is the error. A statement ends with `;` or at the end of the text. A script may have at most 2500 statements (error 1919).
+A script may hold several statements. They are applied in order, each sees the schema changes of the ones before it. A syntax error is confined to its statement: the parser skips to the end of it and keeps parsing the later statements, but only the first error is reported. A statement ends with `;` or at the end of the text. A script may have at most 2500 statements (error 1919).
 
 Keywords are case-insensitive. Unquoted identifiers are folded to lower case, quoted ones keep their spelling. `--` and nested `/* */` comments are whitespace. PostgreSQL also reads `$$…$$` and `$tag$…$tag$` strings; SQLite reads `[bracket]` and backtick identifiers.
 
