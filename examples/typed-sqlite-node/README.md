@@ -65,6 +65,20 @@ for await (const row of await app.stream("select id, name from users order by id
 }
 ```
 
+## An untyped migration (RUN-45)
+
+dbtyper does not parse `CREATE VIRTUAL TABLE`. `migrations/003.do.post_search.js` exports the real SQL as `generateSql()` (the runner runs it) and its schema effect as `effect()`; the chain reads both:
+
+```ts
+.applyUntyped(postSearch.generateSql(), { effect: postSearch.effect(), name: "003" })
+// effect: create table post_search (title text, body text);
+
+const rows = await app.query("select title from post_search")
+// rows: { title: string | null }[]
+```
+
+The test inserts into the FTS5 table and checks the rows, so the declared effect matches the real table. See docs/MIGRATIONS.md "Untyped migration steps".
+
 ## Notes
 
 - `node:sqlite` rows have a null prototype; the tests copy them with `{ ...row }` before `deepEqual`.

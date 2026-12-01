@@ -13,7 +13,7 @@ Each file holds one concern (MOD-1); a long concern is split into `name-*.ts` fi
 
 **`src/parser`: statements**
 
-- `parse-sql-statement.ts` dispatches on the first word and walks a script (`ApplyStatements`); `statement-keywords.ts` the keyword lists; `skip-statement.ts` statements that are skipped to the next `;`.
+- `parse-sql-statement.ts` dispatches on the first word and walks a script (`ApplyStatements`); `statement-keywords.ts` the keyword lists; `skip-statement.ts` statements that are skipped to the next `;`; `effect-statement.ts` the statement guard of an untyped step's effect (flag `effect-only`, SCHEMA-35).
 - SELECT: `parse-select.ts` (entry), `-cte`, `-from`, `-join`, `-list` (select items), `-group-by`, `-order-limit`, `-distinct-on`, `-subquery`, `-resolve` (`*` and names), `-returning` (result accumulator), `-grouped`, `-grouped-valid`, `-grouped-aggregate` (GROUP BY projection rules).
 - INSERT: `parse-insert.ts` (entry), `-table`, `-values`, `-select`, `-returning`, `-on-conflict`. UPDATE: `parse-update.ts`, `parse-update-table.ts`. DELETE: `parse-delete.ts`. `parse-set-assignments.ts` is the one `col = expr, …` parser of UPDATE SET and `ON CONFLICT DO UPDATE SET`.
 - CREATE TABLE: `parse-create-table.ts`, `-columns`, `-merge`, `-sqlite-end`; column parts `parse-column-constraints.ts` (dispatcher), `-constraint-clauses`, `-generated`, `-default`, `-references`, `-alter-end` (ADD COLUMN); `parse-table-constraints.ts`; `parse-sql-type-words.ts`.
@@ -30,7 +30,7 @@ Each file holds one concern (MOD-1); a long concern is split into `name-*.ts` fi
 
 - Dialect seam: `dialect.ts` (the facts), `dialect-constructs.ts` (the data of constructs that exist in one engine only, and the phrases that signal them) and `dialect-types.ts` (type-name aliases and cast rows).
 - Schema shape: `jsql-shapes.ts`, `jsql-utils.ts` (database, schema, table and type get/replace; re-exports the column operations of `jsql-columns.ts`), `sql-type-shape.ts`, `comparison-classes.ts`.
-- Public API: `sql-database.ts` (`DataBase`, re-exports), `sql-migrations.ts` (`sqlMigrations`, `migration`), `sql-driver.ts` (`createDriver`, driver config), `sql-query-types.ts` (query/stream checks and result types), `sql-select-result-helper.ts`, `stream-requires-rows.ts`, `sql-to-ts-conversion.ts`.
+- Public API: `sql-database.ts` (`DataBase`, re-exports), `sql-migrations.ts` (`sqlMigrations`, `migration`, the chain steps `apply`, `applyUntyped`, `declare`), `sql-migrations-effect.ts` (the `effect` check and schema of `applyUntyped` / `declare`), `sql-driver.ts` (`createDriver`, driver config), `sql-query-types.ts` (query/stream checks and result types), `sql-select-result-helper.ts`, `stream-requires-rows.ts`, `sql-to-ts-conversion.ts`.
 - Run-time text: `sql-text-scanner.ts` is the one run-time scanner that skips strings, quoted names, comments and `$$` bodies; the parameter binders use it.
 - `param-probe.ts` (parameter types), `type-utils.ts`.
 

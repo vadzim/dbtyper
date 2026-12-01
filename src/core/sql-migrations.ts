@@ -15,6 +15,7 @@ import type {
 } from "./sql-driver.ts"
 import { STREAM_REQUIRES_ROWS_MESSAGE } from "./stream-requires-rows.ts"
 import type { CheckSqlValid } from "./sql-query-types.ts"
+import type { CheckEffect, EffectSchema } from "./sql-migrations-effect.ts"
 import type {
 	DataBase,
 	DefaultSchemaOf,
@@ -40,6 +41,25 @@ export interface SqlMigrations<Db extends JsqlDatabaseShape, Config extends Driv
 		ApplyStatements<Db, Source, EmptyExpressionParams, ParserSyntaxOf<ParamsDriverConfig<Config, null, false>>>[0],
 		Config
 	>
+	/**
+	 * SCHEMA-33, RUN-42: an untyped migration step: `statement` (any string) is never parsed and goes to the runner
+	 * unchanged (RUN-43); the schema changes only by `effect`, DDL in the chain's dialect that is parsed and never run
+	 * (SCHEMA-34, SCHEMA-35); without `effect` it stays as it is.
+	 */
+	applyUntyped<Effect extends string = never>(
+		statement: string,
+		options?: {
+			effect?: Effect extends CheckEffect<Config, Db, Effect> ? Effect : CheckEffect<Config, Db, Effect>
+			name?: string
+		},
+	): SqlMigrations<EffectSchema<Config, Db, Effect>, Config>
+	/**
+	 * SCHEMA-36, RUN-42: a types-only step: `effect` changes the schema as in `applyUntyped`, and no SQL is recorded
+	 * or run; a chain that starts with one starts from a declared current schema (adopting from a dump).
+	 */
+	declare<Effect extends string>(
+		effect: Effect extends CheckEffect<Config, Db, Effect> ? Effect : CheckEffect<Config, Db, Effect>,
+	): SqlMigrations<EffectSchema<Config, Db, Effect>, Config>
 	database(): DataBase<FlattenedJsqlDatabase<Db>, Config>
 	getDefaultSchema(): string
 }
@@ -217,6 +237,16 @@ class DBMigrations {
 			{ last: { source: statement, path: name }, prev: this.#migrations },
 			this.#driver,
 		)
+	}
+
+	// RUN-43: the SQL goes to the runner unchanged; the effect is types only and is never listed or run.
+	applyUntyped(statement: string, options: { name?: string } = {}): DBMigrations {
+		return this.apply(statement, options.name)
+	}
+
+	// SCHEMA-36: types only; no entry in `migrations`.
+	declare(_effect: string): DBMigrations {
+		return new DBMigrations(this.#defaultSchema, this.#migrations, this.#driver)
 	}
 
 	getDefaultSchema(): string {

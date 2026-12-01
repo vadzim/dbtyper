@@ -54,6 +54,23 @@ npm run example:docker:down
 
 Some SQL should update the dbtyper catalog (`apply` → `database`) and runtime migrations together by keeping the same `migrations/*.do.*.js` modules in the chain and in postgrator.
 
+## An untyped migration (RUN-45)
+
+dbtyper does not parse `PARTITION BY` / `PARTITION OF`. `migrations/005.do.events.js` exports the real SQL as `generateSql()` (postgrator runs it) and its schema effect as `effect()`; the chain reads both:
+
+```ts
+.applyUntyped((await import("../migrations/005.do.events.js")).generateSql(), {
+	effect: (await import("../migrations/005.do.events.js")).effect(),
+	name: "005",
+})
+// effect: create table public.events (id bigint not null, at timestamptz not null);
+
+const rows = await app.query("select id, at from events")
+// rows: { id: string; at: Date }[]
+```
+
+The integration test inserts into `events` and checks the row, so the declared effect matches the real table. See docs/MIGRATIONS.md "Untyped migration steps".
+
 ## dbtyper limitations touched here
 
 - Earlier caveats around **`ORDER BY`** typing are largely addressed in the library; this example uses `ORDER BY` in integration tests.

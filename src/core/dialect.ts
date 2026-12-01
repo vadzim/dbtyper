@@ -366,7 +366,9 @@ export type SyntaxWithoutLexerFact<Syntax extends string, K extends keyof Dialec
 /** Everything the lexer/parser `Syntax` union may hold: driver lexer features plus the dialect flag. */
 /** `single-statement`: the driver runs only the first statement of a text, so a second statement is an error (STMT-Q5, #156). */
 export type SingleStatementFlag = "single-statement"
-export type ParserSyntax = LexerFeatures | DialectFlags | SingleStatementFlag
+/** `effect-only`: the text is the declared effect of an untyped migration step, so a row or data statement is an error (SCHEMA-35). */
+export type EffectOnlyFlag = "effect-only"
+export type ParserSyntax = LexerFeatures | DialectFlags | SingleStatementFlag | EffectOnlyFlag
 
 /** The parser syntax of a driver config: its lexer features plus its dialect flag (DSEL-1, DSEL-3). */
 export type ParserSyntaxOf<

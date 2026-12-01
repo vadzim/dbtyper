@@ -70,3 +70,12 @@ test("RUN-25: stream over a temp-file database that migrates once", async () => 
 		rmSync(dir, { recursive: true, force: true })
 	}
 })
+
+test("RUN-45: the untyped FTS5 migration runs, its declared effect types the table", async () => {
+	const { app, sqlite } = await createExampleApp()
+	await app.query("insert into post_search (title, body) values (?, ?)", ["hello", "full-text search"])
+	const rows = await app.query("select title from post_search")
+	assertType<Equal<typeof rows, Array<{ title: string | null }>>>()
+	assert.deepEqual(plain(rows), [{ title: "hello" }])
+	sqlite.close()
+})

@@ -7,6 +7,9 @@ import postgres from "postgres"
 
 import { createExampleApp } from "../src/sample-app.ts"
 
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
+function assertType<_T extends true>() {}
+
 const exampleRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 
 // DBTYPER_PG_URL: an already running PostgreSQL (CI service container): then docker compose is not used.
@@ -72,6 +75,16 @@ describe(
 				assert.ok(rows.length >= 2)
 				const emails = (rows as { email: string }[]).map(r => r.email).sort()
 				assert.deepEqual(emails.slice(0, 2), ["alice@example.com", "bob@example.com"])
+				// RUN-45: the untyped partitioned-table migration ran; its declared effect types `events`
+				await app.query("insert into public.events (id, at) values (:id, :at)", {
+					id: "1",
+					at: new Date("2026-05-01T00:00:00Z"),
+				})
+				const events = await app.query("select id, at from events")
+				assertType<Equal<typeof events, Array<{ id: string; at: Date }>>>()
+				assert.equal(events.length, 1)
+				assert.equal(events[0]?.id, "1")
+				assert.ok(events[0]?.at instanceof Date)
 			} finally {
 				await sql.end({ timeout: 5 })
 			}

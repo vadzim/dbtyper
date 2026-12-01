@@ -93,6 +93,7 @@ type ErrorDescription = {
  * - 5200-5299: Type-Data/DEFAULT Value Errors
  * - 5300-5399: Type-Data/FETCH-LIMIT Errors
  * - 5400-5499: Type-Data/Misc Errors
+ * - 6000-6099: Migration/Untyped step Errors
  *
  * Guidelines for adding new error codes:
  * 1. Choose appropriate code range based on error category
@@ -1924,6 +1925,25 @@ const errors = {
 	EXPECTED_COMMA_WHERE_OR_END_AFTER_ON_CONFLICT_SET: {
 		code: 5408,
 		msg: ["Expected `,`, WHERE, or end after ON CONFLICT SET"],
+	},
+
+	// Migration/Untyped step Errors (SCHEMA-35)
+	UNTYPED_EFFECT_DATA_STATEMENT: {
+		code: 6000,
+		msg: [
+			"The effect of an untyped migration states schema changes only; ",
+			" is not one. Put data changes in the migration's SQL",
+		],
+	},
+	UNTYPED_EFFECT_NOT_LITERAL: {
+		code: 6001,
+		msg: [
+			"The effect of an untyped migration must be a string literal or migration(...), so that dbtyper can read it",
+		],
+	},
+	UNTYPED_EFFECT_EMPTY: {
+		code: 6002,
+		msg: ["The effect of an untyped migration has no statements; leave it out if the migration changes no schema"],
 	},
 
 	// Internal error. Usage: FormatError<Errors["INTERNAL_ERROR"], [42]>
