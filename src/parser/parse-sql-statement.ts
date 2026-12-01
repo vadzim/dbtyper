@@ -9,6 +9,8 @@ import type { JsqlDatabaseShape, JsqlSelectStatementResult } from "../core/jsql-
 import type { ParseAlterTable } from "./parse-alter-table.ts"
 import type { ParseAlterType } from "./parse-alter-type.ts"
 import type { ParseCreateDomain } from "./parse-create-domain.ts"
+import type { ParseCreateFunction } from "./parse-create-function.ts"
+import type { ParseAlterFunction, ParseDropFunction } from "./parse-drop-function.ts"
 import type { ParseCreateSchema } from "./parse-create-schema.ts"
 import type { ParseCreateTable } from "./parse-create-table.ts"
 import type { ParseCreateType } from "./parse-create-type.ts"
@@ -325,7 +327,17 @@ type ParseAlter<Tokens extends ParserMonad, Db extends JsqlDatabaseShape> =
 		? ParseAlterTable<Tokens, Db>
 		: PeekToken<Tokens> extends TokenKey<"type">
 			? ParseAlterType<SkipToken<Tokens>, Db>
-			: SkipStatementForm<Tokens, Db, "alter">
+			: IsFunctionWord<Db, PeekToken<Tokens>> extends true
+				? ParseAlterFunction<SkipToken<Tokens>, Db> // FN-52
+				: SkipStatementForm<Tokens, Db, "alter">
+
+/** `FUNCTION` where the dialect declares functions by `CREATE FUNCTION` (`createFunction` fact, FN-47). */
+type IsFunctionWord<Db, Tok> =
+	DialectFact<Db, "createFunction"> extends true
+		? Tok extends TokenKey<"function"> | TokenIdent<"function">
+			? true
+			: false
+		: false
 
 /**
  * CREATE forms. One-dialect forms need no condition here: the phrase table (src/core/dialect-constructs.ts) reports
@@ -376,9 +388,11 @@ type ParseCreateNamedForm<
 				? SkipToken<R1> extends infer R2 extends ParserMonad
 					? PeekToken<R2> extends TokenKey<"view">
 						? ParseCreateView<SkipToken<R2>, Db, Params, false, true>
-						: PeekToken<R2> extends TokenIdent<"trigger">
-							? ParseSkipTrigger<SkipToken<R2>, Db>
-							: SkipStatementForm<R2, Db, "create">
+						: IsFunctionWord<Db, PeekToken<R2>> extends true
+							? ParseCreateFunction<SkipToken<R2>, Db, true> // FN-52
+							: PeekToken<R2> extends TokenIdent<"trigger">
+								? ParseSkipTrigger<SkipToken<R2>, Db>
+								: SkipStatementForm<R2, Db, "create">
 					: never
 				: UnknownTwoWordForm<R1, Db, "create", "or">
 			: never
@@ -396,7 +410,9 @@ type ParseCreateNamedForm<
 					: never
 				: PeekToken<Tokens> extends TokenKey<"index" | "unique">
 					? ParseCreateIndex<Tokens, Db> // SQLT-74: index names are kept for INDEXED BY (`trackedIndexes`)
-					: SkipStatementForm<Tokens, Db, "create">
+					: IsFunctionWord<Db, PeekToken<Tokens>> extends true
+						? ParseCreateFunction<SkipToken<Tokens>, Db, false> // FN-47
+						: SkipStatementForm<Tokens, Db, "create">
 
 /** `CREATE MATERIALIZED <not VIEW>` and the like: `Tokens` is at the word after `First`. */
 type UnknownTwoWordForm<
@@ -453,4 +469,6 @@ type ParseDrop<Tokens extends ParserMonad, Db extends JsqlDatabaseShape> =
 								: never
 							: PeekToken<Tokens> extends TokenKey<"index">
 								? ParseDropIndex<SkipToken<Tokens>, Db> // SQLT-74
-								: SkipStatementForm<Tokens, Db, "drop">
+								: IsFunctionWord<Db, PeekToken<Tokens>> extends true
+									? ParseDropFunction<SkipToken<Tokens>, Db> // FN-52
+									: SkipStatementForm<Tokens, Db, "drop">

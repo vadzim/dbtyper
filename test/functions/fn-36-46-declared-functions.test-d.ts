@@ -190,8 +190,8 @@ await ghost.database().query(q44)
 expectType<GetQueryError<ReturnType<typeof ghost.database>, typeof q44>>(
 	toBe<DbtyperError<3625, "Unknown type ghost_type in the declaration of f">>(),
 )
-const q44apply = `create view g as select f(name) as x from users` as const
-expectType<GetApplyError<typeof ghost, typeof q44apply>["__sql_parser_error_code__"]>(toBe<3625>())
+const _q44apply = `create view g as select f(name) as x from users` as const
+expectType<GetApplyError<typeof ghost, typeof _q44apply>["__sql_parser_error_code__"]>(toBe<3625>())
 
 // FN-45: names match case-insensitively; qualified calls stay 3617; an empty map changes nothing
 const _fn45 = await db.query(`select SLUGIFY(name) as s from users`)

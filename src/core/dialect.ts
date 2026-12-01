@@ -151,6 +151,9 @@ export type DialectName = keyof Dialects
  * none), `anyType` the type name that stands for "any type", `unlikeTypes` what the common type of two unlike,
  * non-numeric types is ("first" = the first one, "any" = `anyType`), `sum` the result of `sum` per argument type
  * (`else` for the types not listed), `numericOrder` the dialect's {@link Dialects} fact of that name.
+ * Declared functions (FN-36…FN-53): `functionTypeNames` the type names a declaration may use ("any": every name has an
+ * affinity, SQLT-6); `createFunction`: `CREATE`/`DROP`/`ALTER FUNCTION` declare, remove and rename functions (else
+ * `CREATE FUNCTION` is a skipped form, FN-53).
  * Operator and DML facts (SQLT-30…SQLT-43, #73): `operatorRows`: the operators whose result is not that of the shared
  * expression parser, as function rows over `[left, right]` (`SqliteOperators`: `||`, `->`, `->>`); `globRegexp`: the `GLOB` and `REGEXP`
  * operators exist (`REGEXP` is always error 1917 until users can declare functions, SQLT-34, FN-Q1); `isOperand`: what may follow `IS [NOT]`
@@ -226,6 +229,7 @@ export type Dialects = {
 			numericOrder: PostgresNumericOrder
 		}
 		functionTypeNames: keyof PostgresTypeMap
+		createFunction: true
 		operatorRows: {}
 		globRegexp: false
 		numericOrder: PostgresNumericOrder
@@ -299,6 +303,7 @@ export type Dialects = {
 			numericOrder: SqliteNumericOrder
 		}
 		functionTypeNames: "any"
+		createFunction: false
 		operatorRows: SqliteOperators
 		globRegexp: true
 		numericOrder: SqliteNumericOrder

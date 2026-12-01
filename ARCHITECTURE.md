@@ -58,6 +58,8 @@ Rules (the header of `src/core/dialect.ts` is the authority):
 
 Function result types and nullability are rows in `postgres-functions.ts` and `sqlite-functions.ts`, read through the one grammar and `Catalogs` table of `function-catalog.ts` (FCAT-2); `resolve-function.ts` is the resolver. A dialect's `functionCatalog` fact (`typed` or `affinity`) picks the catalog.
 
+Declared functions (FN-36…FN-53) join the catalog: `src/core/sql-functions.ts` is the public `functions` map of `sqlMigrations` and the one internal signature shape; `declared-functions.ts` turns the chain's signatures into catalog rows (`FunctionCatalogOf<Db>`, read everywhere the catalog is) and picks overloads; on PostgreSQL `parse-create-function.ts`, `parse-function-params.ts` and `parse-drop-function.ts` read `CREATE`/`DROP`/`ALTER FUNCTION` and `function-declarations.ts` keeps the declared overloads in the chain state.
+
 ## Tests
 
 `test/integration` holds `*.success.test-d.ts` / `*.error.test-d.ts` type tests and runtime tests; `test/dialects` the SQLite and PostgreSQL cases tagged with spec IDs; `test/infra` checks of the repository itself (every error code is tested, file naming); `test/runtime`, `test/sqlite`, `test/stress`, `test/full`, `test/framework`, `test/error-recovery` the rest.

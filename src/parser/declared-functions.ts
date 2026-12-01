@@ -12,17 +12,21 @@ import type { NonNull, SqlTypeShape, SqlUnknown } from "../core/sql-type-shape.t
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { CreateParserMonad, ParserMonad, PeekToken } from "../lexer/parser-monad.ts"
 import type { TokenEot } from "../lexer/sql-lexer.ts"
+import type { IsKnownShape } from "./parse-function-params.ts"
 import type { ParseSqlType } from "./parse-sql-type-words.ts"
 import type { SameComparisonClass } from "./resolve-expression-compare.ts"
 
 /** FN-53: the declared signatures of a chain: those of `CREATE FUNCTION`, a map entry of the same name winning. */
 type DeclaredSignatures<Db> = Db extends { functionMap: infer M extends object }
 	? Db extends { functions: infer C extends object }
-		? { [K in keyof C | keyof M]: K extends keyof M ? M[K] : K extends keyof C ? C[K] : never }
+		? { [K in keyof Callable<C> | keyof M]: K extends keyof M ? M[K] : K extends keyof C ? C[K] : never }
 		: M
 	: Db extends { functions: infer C extends object }
-		? C
+		? Callable<C>
 		: {}
+
+/** FN-51: a trigger function (`hidden`) is not callable: the name is no declared function. */
+type Callable<C> = { [K in keyof C as C[K] extends readonly [{ hidden: true }, ...unknown[]] ? never : K]: C[K] }
 
 /**
  * The function catalog of a chain (the `functionCatalog` fact of its dialect), with its declared functions as rows
@@ -114,13 +118,13 @@ type ReadArgs<Db, A, Name extends string> = { -readonly [I in keyof A]: NonNullR
  * FN-37: a declared type: a type name is read as a column type of the schema of the query (`text not null` keeps its
  * NOT NULL, FN-42); a name that is no type of the dialect or the schema is 3625 (FN-44).
  */
-export type ReadType<Db, T, Name extends string> = T extends SqlTypeShape
+type ReadType<Db, T, Name extends string> = T extends SqlTypeShape
 	? T
 	: T extends string
 		? ParseSqlType<CreateParserMonad<T, DbDialectSyntax<Db>>, Db> extends [infer R extends ParserMonad, infer Shape]
 			? Shape extends SqlTypeShape
 				? PeekToken<R> extends TokenEot
-					? IsKnownType<Db, Shape> extends true
+					? IsKnownShape<Db, Shape> extends true
 						? Shape
 						: UnknownTypeError<T, Name>
 					: UnknownTypeError<T, Name>
@@ -132,20 +136,6 @@ type UnknownTypeError<T extends string, Name extends string> = FormatError<
 	Errors["UNKNOWN_TYPE_IN_FUNCTION_DECLARATION"],
 	[T, Name]
 >
-
-/** The dialect's `functionTypeNames` fact: "any" (SQLite, every name has an affinity) or the type names it knows. */
-type IsKnownType<Db, S extends SqlTypeShape> =
-	DialectFact<Db, "functionTypeNames"> extends infer Names
-		? [Names] extends ["any"]
-			? true
-			: S["type"] extends "enum"
-				? true
-				: S extends { type: "array"; arg: infer E extends SqlTypeShape }
-					? IsKnownType<Db, E>
-					: S["type"] extends Names
-						? true
-						: false
-		: never
 
 /** FN-42: the columns of the declared table functions (of the first overload). */
 type DeclaredTables<Db, S extends FunctionSignatures> = {

@@ -13,11 +13,11 @@ import type { SqlTypeShape } from "./sql-type-shape.ts"
 type SqlTypeName = string
 
 /** FN-37, FN-42, FN-43: what a declared function returns. */
-export type SqlFunctionReturns =
+type SqlFunctionReturns =
 	SqlTypeName | { readonly setof: SqlTypeName } | { readonly table: { readonly [column: string]: SqlTypeName } }
 
 /** FN-37: one declaration (one overload, FN-40). */
-export type SqlFunctionDeclaration = {
+type SqlFunctionDeclaration = {
 	readonly args: readonly SqlTypeName[]
 	readonly returns: SqlFunctionReturns
 	readonly variadic?: SqlTypeName
@@ -39,7 +39,7 @@ export type SignatureType = string | SqlTypeShape
 /**
  * One signature of the internal function catalog. `name`: as written, for messages; `nullable` "args" (CORE-2, a
  * `STRICT` function), "always" or "never" (FN-39); `untyped`: a type dbtyper does not type, the call is an error
- * (FN-51).
+ * (FN-51); `key`, `hidden`: see below.
  */
 export type FunctionSignature = {
 	name: string
@@ -49,6 +49,10 @@ export type FunctionSignature = {
 	nullable: "args" | "always" | "never"
 	kind: "scalar" | "aggregate" | "window"
 	untyped?: string
+	/** FN-52: the argument types of a `CREATE FUNCTION`, its identity for `CREATE OR REPLACE`, `DROP` and `ALTER`. */
+	key?: string
+	/** FN-51: a trigger function: known to DROP and ALTER, never callable. */
+	hidden?: true
 }
 
 /** The internal function catalog of a chain: lower-case name -> its overloads in order (FN-40, FN-45). */
@@ -78,7 +82,7 @@ type MapNullable<N> = N extends true ? "always" : N extends false ? "never" : "a
 type DefaultNullable<D> = D extends { kind: "aggregate" } ? "always" : "args"
 
 /** FN-36, FN-45: the `functions` map in the internal shape, keyed by the lower-case name. */
-export type MapFunctionSignatures<F> = {
+type MapFunctionSignatures<F> = {
 	[K in keyof F & string as Lowercase<K>]: MapEntrySignatures<K, F[K]>
 }
 

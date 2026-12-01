@@ -195,6 +195,16 @@ export type ParseSqlType<
 			: ParseUnqualifiedSqlType<Tokens, Db, KeepDeclared, Schema>
 		: ParseUnqualifiedSqlType<Tokens, Db, KeepDeclared, Schema>
 
+/** {@link ParseSqlType} after its first word `Q` was read (`Tokens` is after it; FN-48 reads a parameter list). */
+export type ParseSqlTypeAfterFirstWord<Tokens extends ParserMonad, Db, Q extends string> = ParseUnqualifiedSqlType<
+	Tokens,
+	Db,
+	false,
+	Db extends { defaultSchema: infer D extends string } ? D : "",
+	[Q],
+	Lowercase<Q>
+>
+
 /** The type words (the first ones may be read already, `Words0`) and what follows them. */
 type ParseUnqualifiedSqlType<
 	Tokens extends ParserMonad,

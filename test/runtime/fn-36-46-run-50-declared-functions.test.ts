@@ -30,9 +30,9 @@ describe("FN-36: a declared function runs on the user's database", () => {
 		})
 			.apply(users)
 			.database()
-		const rows = await db.query(`select slugify(name) as s from users`)
-		expectType<typeof rows>(toBe<{ s: string }[]>())
-		assert.deepEqual(rows, [{ s: "ann-lee" }])
+		const _rows = await db.query(`select slugify(name) as s from users`)
+		expectType<typeof _rows>(toBe<{ s: string }[]>())
+		assert.deepEqual(_rows, [{ s: "ann-lee" }])
 	})
 })
 
@@ -63,12 +63,12 @@ describe("FN-46: REGEXP runs the declared regexp(pattern, text)", () => {
 			const db = sqlMigrations({ driver, functions: { regexp: { args: ["text", "text"], returns: "integer" } } })
 				.apply(users)
 				.database()
-			const rows = await db.query(
+			const _rows = await db.query(
 				`select name regexp '^a' as m, name not regexp '^a' as n from users order by id`,
 			)
-			expectType<typeof rows>(toBe<{ m: number; n: number }[]>())
+			expectType<typeof _rows>(toBe<{ m: number; n: number }[]>())
 			assert.deepEqual(
-				rows.map(r => ({ ...r })),
+				_rows.map(r => ({ ...r })),
 				[
 					{ m: 1, n: 0 },
 					{ m: 0, n: 1 },
@@ -110,7 +110,7 @@ describe("RUN-50: the functions map is types only", () => {
 		const db = sqlMigrations({ driver, functions })
 			.apply("create table users (id integer not null, name text not null)")
 			.database()
-		const rows = await db.query("select slugify(name) as s from users")
-		expectType<typeof rows>(toBe<{ s: string }[]>())
+		const _rows = await db.query("select slugify(name) as s from users")
+		expectType<typeof _rows>(toBe<{ s: string }[]>())
 	})
 })

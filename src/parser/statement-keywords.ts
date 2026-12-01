@@ -150,7 +150,7 @@ export type PostgresSkippedForms = {
 
 /** SQLite: `CREATE [UNIQUE] INDEX`, `DROP INDEX` (their names are kept for INDEXED BY: parse-index.ts, SQLT-74), `DROP TRIGGER` (SQLT-23); its ALTER has only TABLE. */
 export type SqliteSkippedForms = {
-	create: readonly ["index", "unique"]
+	create: readonly ["index", "unique", "function"] // FN-53: no CREATE FUNCTION in SQLite, skipped
 	alter: readonly []
 	drop: readonly ["index", "trigger"]
 }

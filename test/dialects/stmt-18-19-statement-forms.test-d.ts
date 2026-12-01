@@ -31,7 +31,8 @@ expectType<PgM<`drop;`>>(toBe<DbtyperError<1934, "Expected what to DROP (TABLE, 
 type PgOnlyForm<Form extends string> = DbtyperError<1900, `${Form} is PostgreSQL-only; this database is SQLite`>
 type SqliteOnlyForm<Form extends string> = DbtyperError<1901, `${Form} is SQLite-only; this database is PostgreSQL`>
 expectType<LiteM<`create sequence s;`>>(toBe<PgOnlyForm<"CREATE SEQUENCE">>())
-expectType<LiteM<`create function f() returns int as 'select 1' language sql;`>>(toBe<PgOnlyForm<"CREATE FUNCTION">>())
+// FN-53: SQLite has no CREATE FUNCTION; it is a skipped statement there, not the other-dialect error
+expectType<LiteM<`create function f() returns int as 'select 1' language sql;`>>(toBe<null>())
 expectType<LiteM<`alter view v owner to bob;`>>(toBe<PgOnlyForm<"ALTER VIEW">>())
 expectType<LiteM<`drop sequence s;`>>(toBe<PgOnlyForm<"DROP SEQUENCE">>())
 expectType<LiteM<`comment on table users is 'x';`>>(toBe<PgOnlyForm<"COMMENT">>())

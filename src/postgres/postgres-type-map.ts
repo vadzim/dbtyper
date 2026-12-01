@@ -57,6 +57,8 @@ export type PostgresTypeMap<Bigint extends boolean = false> = {
 	// PGT-11
 	json: JsonValue
 	jsonb: JsonValue
+	// FN-49: a call of a function that `RETURNS void`
+	void: void
 }
 
 /**
