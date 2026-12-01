@@ -135,11 +135,11 @@ type ParseParamAfterMode<
 			? PeekToken<R1> extends WordToken<infer W2 extends string>
 				? Lowercase<W2> extends
 						ParamEnd | "[" | "(" | "." | ContinuationOf<DialectFact<Db, "typeNameWords">, Lowercase<W1>>
-					? ParamDefault<ReadSignatureType<R1, Db, W1>, Db, Fn, M, null>
+					? ParamAfterType<R1, Db, Fn, M, null, W1>
 					: SkipToken<R1> extends infer R2 extends ParserMonad
-						? ParamDefault<ReadSignatureType<R2, Db, W2>, Db, Fn, M, W1>
+						? ParamAfterType<R2, Db, Fn, M, W1, W2>
 						: never
-				: ParamDefault<ReadSignatureType<R1, Db, W1>, Db, Fn, M, null>
+				: ParamAfterType<R1, Db, Fn, M, null, W1>
 			: never
 		: [Tokens, FormatError<Errors["EXPECTED_TYPE_NAME"], [""]>]
 
@@ -165,22 +165,35 @@ type Classified<Db extends JsqlDatabaseShape, X, Fn extends string> = X extends 
 
 type TextOf<X> = X extends { untyped: infer U extends string } ? U : TypeText<X>
 
-/** An optional `DEFAULT <expr>` / `= <expr>` (not checked, FN-48) after the type `Read` (`[rest, type]`). */
-type ParamDefault<
-	Read,
+/** The type whose first word is `W` (`Tokens` is after it), then the optional default. */
+type ParamAfterType<
+	Tokens extends ParserMonad,
 	Db extends JsqlDatabaseShape,
 	Fn extends string,
 	M extends ParamMode,
 	Name extends string | null,
-> = Read extends [infer Tokens extends ParserMonad, infer X]
-	? X extends SqlTypeShape | { untyped: string }
-		? WordOf<PeekToken<Tokens>> extends "default" | "="
-			? SkipBracketedUntil<SkipToken<Tokens>, TokenKey<"," | ")">> extends [infer R extends ParserMonad, unknown]
-				? [R, { mode: M; name: Name; type: Classified<Db, X, Fn>; text: TextOf<X>; dflt: true }]
-				: never
-			: [Tokens, { mode: M; name: Name; type: Classified<Db, X, Fn>; text: TextOf<X>; dflt: false }]
-		: [Tokens, X]
-	: never
+	W extends string,
+> =
+	ReadSignatureType<Tokens, Db, W> extends [infer R extends ParserMonad, infer X]
+		? X extends SqlTypeShape | { untyped: string }
+			? ParamDefault<R, Db, Fn, M, Name, X>
+			: [R, X]
+		: never
+
+/** An optional `DEFAULT <expr>` / `= <expr>` (not checked, FN-48) after the type `X`. */
+type ParamDefault<
+	Tokens extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Fn extends string,
+	M extends ParamMode,
+	Name extends string | null,
+	X,
+> =
+	WordOf<PeekToken<Tokens>> extends "default" | "="
+		? SkipBracketedUntil<SkipToken<Tokens>, TokenKey<"," | ")">> extends [infer R extends ParserMonad, unknown]
+			? [R, { mode: M; name: Name; type: Classified<Db, X, Fn>; text: TextOf<X>; dflt: true }]
+			: never
+		: [Tokens, { mode: M; name: Name; type: Classified<Db, X, Fn>; text: TextOf<X>; dflt: false }]
 
 /** FN-52: the identity of a signature: its IN, INOUT and VARIADIC types, `text, integer`. */
 export type ParamsKey<Ps extends readonly FunctionParam[], Acc extends string = ""> = Ps extends readonly [
