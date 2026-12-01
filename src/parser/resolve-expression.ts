@@ -30,7 +30,7 @@ import type {
 } from "./resolve-expression-compare.ts"
 import type { LookupParam, LookupPositionalParam, ResolveIdentChainValue } from "./resolve-expression-ident.ts"
 import type { CollectParamProbes } from "../core/param-probe.ts"
-import type { ApplyOperandNullability, ParamProbeAt } from "./resolve-expression-params.ts"
+import type { ApplyOperandNullability, LeafOperandResult, ParamProbeAt } from "./resolve-expression-params.ts"
 import type { NullTestedParam, ResolveNullTest } from "./resolve-expression-dynamic.ts"
 import type { ResolveFunctionCall, ResolveWindowFunction, WindowSpecResolveError } from "./resolve-function.ts"
 import type {
@@ -380,12 +380,20 @@ export type ResolveExpressionAST<
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape = EmptyExpressionParams,
 > = Ast extends { kind: infer K extends keyof ExpressionResolvers<any, any, any, any> }
-	? ParamProbeAt<Ast, Db, Scope, Params> extends infer Probed
-		? [Probed] extends [never]
-			? ApplyOperandNullability<Ast, ExpressionResolvers<Ast, Db, Scope, Params>[K], Db, Scope, Params>
-			: Probed
-		: never
+	? [K] extends [LeafAstKind]
+		? LeafOperandResult<ExpressionResolvers<Ast, Db, Scope, Params>[K], Db>
+		: ParamProbeAt<Ast, Db, Scope, Params> extends infer Probed
+			? [Probed] extends [never]
+				? ApplyOperandNullability<Ast, ExpressionResolvers<Ast, Db, Scope, Params>[K], Db, Scope, Params>
+				: Probed
+			: never
 	: never
+
+/**
+ * Nodes without operands. No position inside them types a parameter (`ParamProbeAt` is `never`) and they have no
+ * operand nullability to take over, so they skip both walks; most nodes of a query are of these kinds (#231).
+ */
+type LeafAstKind = "true" | "false" | "sql_null" | "string" | "number" | "param" | "positional-param" | "col"
 
 export type { SameComparisonClass } from "./resolve-expression-compare.ts"
 export type { LookupParam, LookupPositionalParam } from "./resolve-expression-ident.ts"

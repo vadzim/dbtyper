@@ -1,7 +1,7 @@
+import type { AstCall, AstLeaf, AstString, AstWindowCall, WindowSpecAst } from "./parse-expression-ast.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { AsIdent, TokenEot, TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
-import type { WindowSpecAst } from "./parse-expression-ast.ts"
 import type {
 	ExprParseEnv,
 	ParseOrScalarUntyped,
@@ -48,7 +48,7 @@ export type ParseCallArgs<Tokens extends ParserMonad, Parts, Env extends ExprPar
 	? AsIdent<PeekToken<Tokens>> extends TokenIdent<infer Field extends string>
 		? SkipToken<Tokens> extends infer R1 extends ParserMonad
 			? PeekToken<R1> extends TokenKey<"from">
-				? ParseCallArgsTail<SkipToken<R1>, Env, readonly [{ kind: "string"; value: Field }], "from">
+				? ParseCallArgsTail<SkipToken<R1>, Env, readonly [AstString<Field>], "from">
 				: SkipFailedExpressionWithEnv<R1, FormatError<Errors["UNEXPECTED_TOKEN"], ["EXTRACT"]>, Env>
 			: never
 		: SkipFailedExpressionWithEnv<Tokens, FormatError<Errors["UNEXPECTED_TOKEN"], ["EXTRACT"]>, Env>
@@ -121,7 +121,7 @@ type ParseFunctionArgs<Tokens extends ParserMonad, Env extends ExprParseEnv> =
 	PeekToken<Tokens> extends TokenKey<"*">
 		? SkipToken<Tokens> extends infer R1 extends ParserMonad
 			? PeekToken<R1> extends TokenKey<")">
-				? [SkipToken<R1>, readonly [{ kind: "star" }], Env]
+				? [SkipToken<R1>, readonly [AstLeaf<"star">], Env]
 				: SkipFailedExpressionWithEnv<R1, FormatError<Errors["EXPECTED_CLOSE_PAREN_AFTER_STAR"], []>, Env>
 			: never
 		: PeekToken<Tokens> extends TokenKey<")">
@@ -161,7 +161,7 @@ type ParseOverAfterFilter<
 						infer Env2 extends ExprParseEnv,
 					]
 					? Spec extends WindowSpecAst
-						? [R2, { kind: "window_function"; name: FnName; args: Args; over: Spec }, Env2]
+						? [R2, AstWindowCall<FnName, Args, Spec>, Env2]
 						: [R2, Spec, Env2]
 					: never
 				: PeekToken<R1> extends TokenIdent<infer W extends string>
@@ -184,7 +184,7 @@ type ParseOverAfterFilter<
 						]
 					: SkipFailedExpressionWithEnv<R1, FormatError<Errors["EXPECTED_OPEN_PAREN_AFTER_OVER"], []>, Env>
 			: never
-		: [Tokens, { kind: "function_call"; name: FnName; args: Args }, Env]
+		: [Tokens, AstCall<FnName, Args>, Env]
 
 /**
  * SQLT-51: `FILTER (WHERE <expr>)` after an aggregate call. Returns `[rest, error or null, env]`. The condition is parsed; it does not change the result type.

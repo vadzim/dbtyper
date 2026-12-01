@@ -1,9 +1,19 @@
+import type {
+	AstBinary,
+	AstCast,
+	AstCol,
+	AstCustomOp,
+	AstString,
+	AstUnary,
+	ExprParseEnv,
+	ScalarExprAst,
+	ScalarIdentParts,
+} from "./parse-expression-ast.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenIdent, TokenKey, TokenString } from "../lexer/sql-lexer.ts"
 import type { MaximalIdentChain } from "./resolve-expression.ts"
 import type { SkipFailedExpressionWithEnv } from "./skip-statement.ts"
-import type { ExprParseEnv, ScalarIdentParts, ScalarExprAst } from "./parse-expression-ast.ts"
 import type { ParsePgCastSuffixTail } from "./parse-expression-cast.ts"
 import type { ParseAddScalarUntyped } from "./parse-expression-predicates.ts"
 import type { FinishChain, PushChainOperand } from "./parse-expression-chain.ts"
@@ -17,11 +27,11 @@ import type {
 /** PGT-30: type names that start a typed literal (`interval '1 day'`, `date '2020-01-01'`). */
 export type TypedLiteralName = "interval" | "date" | "timestamp" | "timestamptz" | "time"
 
-type TypedLiteralCast<TypeName extends string, Lit extends string> = {
-	kind: "pg_cast"
-	expr: { kind: "string"; value: Lit }
-	type_parts: readonly [TypeName]
-}
+type TypedLiteralCast<TypeName extends string, Lit extends string> = AstCast<
+	"pg_cast",
+	AstString<Lit>,
+	readonly [TypeName]
+>
 
 /** After a typed literal: the cast, and the arithmetic that follows it. */
 export type TypedLiteralTail<
@@ -43,8 +53,8 @@ export type TryColumnOperandScalarUntyped<Tokens extends ParserMonad, Env extend
 				: PeekToken<Rm> extends TokenString<infer Lit extends string>
 					? Parts extends readonly [infer TypeName extends TypedLiteralName]
 						? [SkipToken<Rm>, TypedLiteralCast<TypeName, Lit>, Env]
-						: [Rm, { kind: "col"; parts: Parts; written: W }, Env]
-					: [Rm, { kind: "col"; parts: Parts; written: W }, Env]
+						: [Rm, AstCol<Parts, W>, Env]
+					: [Rm, AstCol<Parts, W>, Env]
 			: SkipFailedExpressionWithEnv<Rm, FormatError<Errors["UNEXPECTED_TOKEN"], ["*"]>, Env>
 		: never
 
@@ -59,7 +69,7 @@ type ParseUnaryScalarUntyped<Tokens extends ParserMonad, Env extends ExprParseEn
 				? U extends DbtyperErrorShape
 					? SkipFailedExpressionWithEnv<Ru, U, EnvU>
 					: U extends ScalarExprAst
-						? [Ru, { kind: "neg"; inner: U }, EnvU]
+						? [Ru, AstUnary<"neg", U>, EnvU]
 						: never
 				: never
 			: never
@@ -97,7 +107,7 @@ type ParseMulLoopAfterFirstScalarUntyped<
 					? E1 extends DbtyperErrorShape
 						? SkipFailedExpressionWithEnv<R2, E1, Env1>
 						: E1 extends ScalarExprAst
-							? ParseMulLoopAfterFirstScalarUntyped<R2, { kind: "mod"; left: Acc; right: E1 }, Env1>
+							? ParseMulLoopAfterFirstScalarUntyped<R2, AstBinary<"mod", Acc, E1>, Env1>
 							: never
 					: never
 				: never
@@ -142,7 +152,7 @@ type ParseExpLoop<Tokens extends ParserMonad, Acc extends ScalarExprAst, Env ext
 				? E1 extends DbtyperErrorShape
 					? SkipFailedExpressionWithEnv<R2, E1, Env1>
 					: E1 extends ScalarExprAst
-						? ParseExpLoop<R2, { kind: "exp"; left: Acc; right: E1 }, Env1>
+						? ParseExpLoop<R2, AstBinary<"exp", Acc, E1>, Env1>
 						: never
 				: never
 			: never
@@ -251,7 +261,7 @@ type ParseOtherOpLoop<Tokens extends ParserMonad, Acc extends ScalarExprAst, Env
 							? Rhs extends DbtyperErrorShape
 								? SkipFailedExpressionWithEnv<R2, Rhs, Env2>
 								: Rhs extends ScalarExprAst
-									? ParseOtherOpLoop<R2, { kind: "custom_op"; op: Op; left: Acc; right: Rhs }, Env2>
+									? ParseOtherOpLoop<R2, AstCustomOp<Op, Acc, Rhs>, Env2>
 									: never
 							: never
 						: never
@@ -427,8 +437,8 @@ type ParseAddLoopAfterMinusScalarUntyped<
 		: never
 
 type MergeScalarAstAddSub<Op extends "add" | "sub", L extends ScalarExprAst, R extends ScalarExprAst> = Op extends "add"
-	? { kind: "add"; left: L; right: R }
-	: { kind: "sub"; left: L; right: R }
+	? AstBinary<"add", L, R>
+	: AstBinary<"sub", L, R>
 
 /**
  * `-` is not associative, so a chain of `-` (and `+` runs between them) stays left-nested: about 25 levels fit

@@ -1,3 +1,4 @@
+import type { AstString } from "./parse-expression-ast.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenEot } from "../lexer/sql-lexer.ts"
@@ -53,7 +54,7 @@ export type ParseDefaultValue<
 									true,
 							  ]
 							? // #195, SQLite: `DEFAULT standard` is the text 'standard'
-								DefaultValueFits<R, { kind: "string"; value: N }, Db, Type, Name>
+								DefaultValueFits<R, AstString<N>, Db, Type, Name>
 							: // SQLite: an expression other than a literal must be in parentheses (`DEFAULT (now())`)
 								DbDialectOnlyError<Db, "pg-default-expression"> extends infer OnlyErr extends
 										DbtyperErrorShape

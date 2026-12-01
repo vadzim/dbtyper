@@ -1,3 +1,4 @@
+import type { AstBinary, AstLeaf, AstUnary } from "./parse-expression-ast.ts"
 /**
  * The dynamic-query idioms (PARAM-20 … PARAM-25, EXPR-31, #221): parameter typing beyond the plain CORE-6 positions.
  *
@@ -273,21 +274,21 @@ export type CaseWhenLiterals<W, Db extends JsqlDatabaseShape, Params extends Exp
 			: CaseWhenLiterals<R, Db, Params> extends infer R2
 				? R2 extends DbtyperErrorShape
 					? R2
-					: { kind: K; left: L2; right: R2 }
+					: AstBinary<K, L2, R2>
 				: never
 		: never
 	: W extends { kind: "not"; inner: infer I }
 		? CaseWhenLiterals<I, Db, Params> extends infer I2
 			? I2 extends DbtyperErrorShape
 				? I2
-				: { kind: "not"; inner: I2 }
+				: AstUnary<"not", I2>
 			: never
 		: W extends { kind: "cmp"; op: "eq"; left: infer L; right: infer R }
 			? (L extends ParamAst ? CaseParamEq<L, R, Db, Params> : CaseParamEq<R, L, Db, Params>) extends infer Res
 				? [Res] extends [never]
 					? W
 					: Res extends "ok"
-						? { kind: "true" }
+						? AstLeaf<"true">
 						: Res
 				: never
 			: W

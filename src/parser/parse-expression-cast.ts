@@ -1,9 +1,9 @@
+import type { AstCast, ExprParseEnv, ScalarExprAst } from "./parse-expression-ast.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { SkipFailedExpression, SkipFailedExpressionWithEnv } from "./skip-statement.ts"
 import type { ParseSqlTypeNameWords } from "./parse-sql-type-words.ts"
-import type { ExprParseEnv, ScalarExprAst } from "./parse-expression-ast.ts"
 import type { ParseOrScalarUntyped } from "./parse-expression-bool.ts"
 
 /** True when `C` has exactly one own key (one projected column). */
@@ -93,7 +93,7 @@ export type ParsePgCastSuffixTail<Tokens extends ParserMonad, Acc extends Scalar
 					: Parts extends readonly []
 						? SkipFailedExpression<R1, FormatError<Errors["EXPECTED_TYPE_NAME"], ["after ::"]>>
 						: Parts extends readonly string[]
-							? ParsePgCastSuffixTail<R1, { kind: "pg_cast"; expr: Acc; type_parts: Parts }, Db>
+							? ParsePgCastSuffixTail<R1, AstCast<"pg_cast", Acc, Parts>, Db>
 							: never
 				: never
 			: never

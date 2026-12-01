@@ -1,3 +1,21 @@
+import type {
+	AstAliasStar,
+	AstArrayCtor,
+	AstArrayIndex,
+	AstBlob,
+	AstCall,
+	AstCol,
+	AstLeaf,
+	AstNumber,
+	AstParam,
+	AstPositionalParamAt,
+	AstQualifiedStar,
+	AstScalarSubquery,
+	AstString,
+	ExprParseEnv,
+	ScalarExprAst,
+	ScalarIdentParts,
+} from "./parse-expression-ast.ts"
 import type { JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
 import type { Dec, MaxPositionalParams, OverParamLimit, ParseNumber } from "../core/type-utils.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
@@ -17,7 +35,6 @@ import type { ParseParenScalarSelect } from "./parse-select-subquery.ts"
 import type { CastGivesText, SqlCastTypeNorm } from "./resolve-cast.ts"
 import type { MaximalIdentChain } from "./resolve-expression.ts"
 import type { SkipBracketedUntil, SkipFailedExpressionWithEnv } from "./skip-statement.ts"
-import type { ExprParseEnv, ScalarIdentParts, ScalarExprAst } from "./parse-expression-ast.ts"
 import type { ParseCastKeywordOperand, ParsePgCastSuffixTail } from "./parse-expression-cast.ts"
 import type { ParseCaseAfterCaseKw } from "./parse-expression-predicates.ts"
 import type { ParseOrAfterOperand, ParseOrScalarUntyped } from "./parse-expression-bool.ts"
@@ -103,7 +120,7 @@ type ParseArrayCtorAfterArrayKw<Tokens extends ParserMonad, Env extends ExprPars
 	PeekToken<Tokens> extends TokenKey<"[">
 		? SkipToken<Tokens> extends infer R1 extends ParserMonad
 			? PeekToken<R1> extends TokenKey<"]">
-				? [SkipToken<R1>, { kind: "array_ctor"; elements: readonly [] }, Env]
+				? [SkipToken<R1>, AstArrayCtor<readonly []>, Env]
 				: ParseArrayCtorElementsAccum<R1, readonly [], Env> extends [
 							infer R2 extends ParserMonad,
 							infer Out,
@@ -112,7 +129,7 @@ type ParseArrayCtorAfterArrayKw<Tokens extends ParserMonad, Env extends ExprPars
 					? Out extends DbtyperErrorShape
 						? SkipFailedExpressionWithEnv<R2, Out, Env2>
 						: Out extends readonly ScalarExprAst[]
-							? [R2, { kind: "array_ctor"; elements: Out }, Env2]
+							? [R2, AstArrayCtor<Out>, Env2]
 							: never
 					: never
 			: never
@@ -134,11 +151,7 @@ export type ParsePostfixArrayIndexTail<
 					? SkipFailedExpressionWithEnv<Rj, Idx, EnvIdx>
 					: Idx extends ScalarExprAst
 						? PeekToken<Rj> extends TokenKey<"]">
-							? ParsePostfixArrayIndexTail<
-									SkipToken<Rj>,
-									{ kind: "array_index"; base: Acc; index: Idx },
-									EnvIdx
-								>
+							? ParsePostfixArrayIndexTail<SkipToken<Rj>, AstArrayIndex<Acc, Idx>, EnvIdx>
 							: SkipFailedExpressionWithEnv<
 									Rj,
 									FormatError<Errors["EXPECTED_CLOSE_BRACKET_AFTER_ARRAY_SUBSCRIPT"], []>,
@@ -270,7 +283,7 @@ type ParseParenCollapsed<Tokens extends ParserMonad, Opened extends readonly unk
 					? SkipFailedExpressionWithEnv<Rk, Sub, Env>
 					: Sub extends JsqlSelectStatementResult
 						? Opened extends readonly [unknown, ...infer Rest]
-							? ContinueAfterGroup<Rk, { kind: "scalar_subquery"; sel: Sub }, Env> extends [
+							? ContinueAfterGroup<Rk, AstScalarSubquery<Sub>, Env> extends [
 									infer R2 extends ParserMonad,
 									infer E2,
 									infer EnvC extends ExprParseEnv,
@@ -307,7 +320,7 @@ type TryParenOperandScalarUntyped<Tokens extends ParserMonad, Env extends ExprPa
 					? Sub extends DbtyperErrorShape
 						? SkipFailedExpressionWithEnv<Rk, Sub, Env>
 						: Sub extends JsqlSelectStatementResult
-							? [Rk, { kind: "scalar_subquery"; sel: Sub }, Env]
+							? [Rk, AstScalarSubquery<Sub>, Env]
 							: never
 					: never
 				: PeekToken<Ri> extends TokenKey<"with">
@@ -318,7 +331,7 @@ type TryParenOperandScalarUntyped<Tokens extends ParserMonad, Env extends ExprPa
 						? Subw extends DbtyperErrorShape
 							? SkipFailedExpressionWithEnv<Rw, Subw, Env>
 							: Subw extends JsqlSelectStatementResult
-								? [Rw, { kind: "scalar_subquery"; sel: Subw }, Env]
+								? [Rw, AstScalarSubquery<Subw>, Env]
 								: never
 						: never
 					: PeekToken<Ri> extends TokenKey<"(">
@@ -358,26 +371,26 @@ export type TryOperandScalarUntyped<Tokens extends ParserMonad, Env extends Expr
 					? TryParenOperandScalarUntyped<Tokens, Env>
 					: PeekToken<Tokens> extends TokenKey<"current_timestamp" | "current_date" | "current_time">
 						? PeekToken<Tokens> extends TokenKey<infer Word extends string>
-							? [SkipToken<Tokens>, { kind: "function_call"; name: Word; args: readonly [] }, Env]
+							? [SkipToken<Tokens>, AstCall<Word, readonly []>, Env]
 							: never
 						: PeekToken<Tokens> extends TokenKey<"true">
-							? [SkipToken<Tokens>, { kind: "true" }, Env]
+							? [SkipToken<Tokens>, AstLeaf<"true">, Env]
 							: PeekToken<Tokens> extends TokenKey<"false">
-								? [SkipToken<Tokens>, { kind: "false" }, Env]
+								? [SkipToken<Tokens>, AstLeaf<"false">, Env]
 								: PeekToken<Tokens> extends TokenKey<"null">
-									? [SkipToken<Tokens>, { kind: "sql_null" }, Env]
+									? [SkipToken<Tokens>, AstLeaf<"sql_null">, Env]
 									: PeekToken<Tokens> extends TokenString<infer Str>
 										? [
 												SkipToken<Tokens>,
 												PeekToken<Tokens> extends { blob: true }
-													? { kind: "string"; value: Str; blob: true }
-													: { kind: "string"; value: Str },
+													? AstBlob<Str>
+													: AstString<Str>,
 												Env,
 											]
 										: PeekToken<Tokens> extends TokenNumber<infer Raw>
-											? [SkipToken<Tokens>, { kind: "number"; raw: Raw }, Env]
+											? [SkipToken<Tokens>, AstNumber<Raw>, Env]
 											: PeekToken<Tokens> extends TokenParam<infer P>
-												? [SkipToken<Tokens>, { kind: "param"; name: P }, Env]
+												? [SkipToken<Tokens>, AstParam<P>, Env]
 												: PeekToken<Tokens> extends TokenIndexedParam<infer Index>
 													? OverParamLimit<ParseNumber<Index>> extends true
 														? // #167, #180: `$200`, `?250` are past the most positional parameters a statement may have
@@ -391,10 +404,7 @@ export type TryOperandScalarUntyped<Tokens extends ParserMonad, Env extends Expr
 															>
 														: [
 																SkipToken<Tokens>,
-																{
-																	kind: "positional-param"
-																	index: Dec<ParseNumber<Index>>
-																},
+																AstPositionalParamAt<Dec<ParseNumber<Index>>>,
 																Env,
 															]
 													: AsIdent<PeekToken<Tokens>> extends TokenIdent<string>
@@ -465,91 +475,99 @@ export type ParseCallAfterName<
 					: never
 			: never
 
+/** A token after an identifier chain that makes it more than a plain name: a call, a typed literal, a cast, an operator, COLLATE. */
+type IdentChainTailToken = TokenKey<"("> | TokenKey<"::"> | TokenString<string> | ArithOpToken | TokenIdent<"collate">
+
+/**
+ * An expression that starts with an identifier chain. The common case, a plain name followed by none of
+ * {@link IdentChainTailToken}, is answered first (#231: the long chain of tests cost every column reference).
+ */
 export type ParseScalarExprUntypedFromIdent<Tokens extends ParserMonad, Env extends ExprParseEnv> =
 	MaximalIdentChain<Tokens> extends [infer Rm extends ParserMonad, infer Parts, infer W extends string]
-		? Parts extends readonly ["__ats__", infer Al extends string]
-			? PeekToken<Rm> extends TokenKey<"(">
-				? SkipBracketedUntil<SkipToken<Rm>, TokenKey<")">> extends [infer After extends ParserMonad, infer Rs]
-					? Rs extends DbtyperErrorShape
-						? SkipFailedExpressionWithEnv<After, FormatError<Errors["UNBALANCED_PARENTHESES"], []>, Env>
-						: SkipFailedExpressionWithEnv<
-								SkipToken<After>,
-								FormatError<Errors["UNSUPPORTED_PARENTHESIZED_EXPRESSION"], []>,
-								Env
-							>
-					: never
-				: [Rm, { kind: "alias_table_star"; alias: Al }, Env]
-			: Parts extends readonly ["__qts__", infer Sch extends string, infer Tab extends string]
-				? PeekToken<Rm> extends TokenKey<"(">
-					? SkipBracketedUntil<SkipToken<Rm>, TokenKey<")">> extends [
-							infer After extends ParserMonad,
-							infer Rs,
-						]
-						? Rs extends DbtyperErrorShape
-							? SkipFailedExpressionWithEnv<After, FormatError<Errors["UNBALANCED_PARENTHESES"], []>, Env>
-							: SkipFailedExpressionWithEnv<
-									SkipToken<After>,
-									FormatError<Errors["UNSUPPORTED_PARENTHESIZED_EXPRESSION"], []>,
-									Env
-								>
-						: never
-					: [Rm, { kind: "qualified_table_star"; schema: Sch; table: Tab }, Env]
+		? PeekToken<Rm> extends IdentChainTailToken
+			? ParseIdentChainTail<Rm, Parts, W, Env>
+			: Parts extends readonly ["__ats__" | "__qts__", ...unknown[]]
+				? ParseIdentChainTail<Rm, Parts, W, Env>
 				: Parts extends ScalarIdentParts
-					? PeekToken<Rm> extends TokenKey<"(">
-						? ParseCallAfterName<Rm, Parts, Env, true>
-						: PeekToken<Rm> extends infer Pa
-							? Pa extends TokenString<infer Lit extends string>
-								? Parts extends readonly [infer TypeName extends TypedLiteralName]
-									? TypedLiteralTail<SkipToken<Rm>, TypeName, Lit, Env>
-									: [Rm, { kind: "col"; parts: Parts; written: W }, Env]
-								: Pa extends TokenKey<"::">
-									? ParsePgCastSuffixTail<
-											Rm,
-											{ kind: "col"; parts: Parts; written: W },
-											Env["db"]
-										> extends [infer Rcast extends ParserMonad, infer Casted extends ScalarExprAst]
-										? PeekToken<Rcast> extends ArithOpToken
-											? ParseArithTailAfterFirstScalarUntyped<Rcast, Casted, Env>
-											: PeekToken<Rcast> extends TokenIdent<"collate"> // `s::text collate "C"`
-												? ParseCollateTail<Rcast, Casted, Env> extends [
-														infer Rcc extends ParserMonad,
-														infer CastC,
-														infer EnvCc extends ExprParseEnv,
-													]
-													? CastC extends ScalarExprAst
-														? PeekToken<Rcc> extends ArithOpToken
-															? ParseArithTailAfterFirstScalarUntyped<Rcc, CastC, EnvCc>
-															: [Rcc, CastC, EnvCc]
-														: [Rcc, CastC, EnvCc]
-													: never
-												: [Rcast, Casted, Env]
-										: never
-									: Pa extends ArithOpToken
-										? ParseArithTailAfterFirstScalarUntyped<
-												Rm,
-												{ kind: "col"; parts: Parts; written: W },
-												Env
-											>
-										: Pa extends TokenIdent<"collate">
-											? ParseCollateTail<
-													Rm,
-													{ kind: "col"; parts: Parts; written: W },
-													Env
-												> extends [
-													infer Rcl extends ParserMonad,
-													infer Col,
-													infer EnvCl extends ExprParseEnv,
-												]
-												? Col extends ScalarExprAst
-													? PeekToken<Rcl> extends ArithOpToken
-														? ParseArithTailAfterFirstScalarUntyped<Rcl, Col, EnvCl>
-														: [Rcl, Col, EnvCl]
-													: [Rcl, Col, EnvCl]
-												: never
-											: [Rm, { kind: "col"; parts: Parts; written: W }, Env]
-							: never
+					? [Rm, AstCol<Parts, W>, Env]
 					: never
 		: never
+
+type ParseIdentChainTail<
+	Rm extends ParserMonad,
+	Parts,
+	W extends string,
+	Env extends ExprParseEnv,
+> = Parts extends readonly ["__ats__", infer Al extends string]
+	? PeekToken<Rm> extends TokenKey<"(">
+		? SkipBracketedUntil<SkipToken<Rm>, TokenKey<")">> extends [infer After extends ParserMonad, infer Rs]
+			? Rs extends DbtyperErrorShape
+				? SkipFailedExpressionWithEnv<After, FormatError<Errors["UNBALANCED_PARENTHESES"], []>, Env>
+				: SkipFailedExpressionWithEnv<
+						SkipToken<After>,
+						FormatError<Errors["UNSUPPORTED_PARENTHESIZED_EXPRESSION"], []>,
+						Env
+					>
+			: never
+		: [Rm, AstAliasStar<Al>, Env]
+	: Parts extends readonly ["__qts__", infer Sch extends string, infer Tab extends string]
+		? PeekToken<Rm> extends TokenKey<"(">
+			? SkipBracketedUntil<SkipToken<Rm>, TokenKey<")">> extends [infer After extends ParserMonad, infer Rs]
+				? Rs extends DbtyperErrorShape
+					? SkipFailedExpressionWithEnv<After, FormatError<Errors["UNBALANCED_PARENTHESES"], []>, Env>
+					: SkipFailedExpressionWithEnv<
+							SkipToken<After>,
+							FormatError<Errors["UNSUPPORTED_PARENTHESIZED_EXPRESSION"], []>,
+							Env
+						>
+				: never
+			: [Rm, AstQualifiedStar<Sch, Tab>, Env]
+		: Parts extends ScalarIdentParts
+			? PeekToken<Rm> extends TokenKey<"(">
+				? ParseCallAfterName<Rm, Parts, Env, true>
+				: PeekToken<Rm> extends infer Pa
+					? Pa extends TokenString<infer Lit extends string>
+						? Parts extends readonly [infer TypeName extends TypedLiteralName]
+							? TypedLiteralTail<SkipToken<Rm>, TypeName, Lit, Env>
+							: [Rm, AstCol<Parts, W>, Env]
+						: Pa extends TokenKey<"::">
+							? ParsePgCastSuffixTail<Rm, AstCol<Parts, W>, Env["db"]> extends [
+									infer Rcast extends ParserMonad,
+									infer Casted extends ScalarExprAst,
+								]
+								? PeekToken<Rcast> extends ArithOpToken
+									? ParseArithTailAfterFirstScalarUntyped<Rcast, Casted, Env>
+									: PeekToken<Rcast> extends TokenIdent<"collate"> // `s::text collate "C"`
+										? ParseCollateTail<Rcast, Casted, Env> extends [
+												infer Rcc extends ParserMonad,
+												infer CastC,
+												infer EnvCc extends ExprParseEnv,
+											]
+											? CastC extends ScalarExprAst
+												? PeekToken<Rcc> extends ArithOpToken
+													? ParseArithTailAfterFirstScalarUntyped<Rcc, CastC, EnvCc>
+													: [Rcc, CastC, EnvCc]
+												: [Rcc, CastC, EnvCc]
+											: never
+										: [Rcast, Casted, Env]
+								: never
+							: Pa extends ArithOpToken
+								? ParseArithTailAfterFirstScalarUntyped<Rm, AstCol<Parts, W>, Env>
+								: Pa extends TokenIdent<"collate">
+									? ParseCollateTail<Rm, AstCol<Parts, W>, Env> extends [
+											infer Rcl extends ParserMonad,
+											infer Col,
+											infer EnvCl extends ExprParseEnv,
+										]
+										? Col extends ScalarExprAst
+											? PeekToken<Rcl> extends ArithOpToken
+												? ParseArithTailAfterFirstScalarUntyped<Rcl, Col, EnvCl>
+												: [Rcl, Col, EnvCl]
+											: [Rcl, Col, EnvCl]
+										: never
+									: [Rm, AstCol<Parts, W>, Env]
+					: never
+			: never
 
 export type ParseScalarExprUntypedNonIdent<Tokens extends ParserMonad, Env extends ExprParseEnv> =
 	ParseMulScalarUntypedEntry<Tokens, Env> extends [

@@ -4,6 +4,7 @@
  * {@link ResolveSetAssignments}: UPDATE resolves them once its FROM sources are known, DO UPDATE SET at the end of the
  * list. The two kinds differ only in the clause name, the error codes and the tokens that end the list ({@link SetKinds}).
  */
+import type { ExprEnvOf } from "./parse-expression-ast.ts"
 import type { WithErrorClause } from "./resolve-column-ref.ts"
 import type { JsqlDatabaseShape, JsqlDataShape } from "../core/jsql-shapes.ts"
 import type { PeekToken, SkipToken, ParserMonad } from "../lexer/parser-monad.ts"
@@ -73,7 +74,7 @@ export type ParseSetAssignments<
 								]
 							: PeekToken<R1> extends TokenKey<"=">
 								? SkipToken<R1> extends infer R2 extends ParserMonad
-									? ParseExpressionAST<R2, { db: Db; params: Params; outerScope: Scope }> extends [
+									? ParseExpressionAST<R2, ExprEnvOf<Db, Params, Scope>> extends [
 											infer R3 extends ParserMonad,
 											infer Ast,
 											infer _UpdatedEnv,

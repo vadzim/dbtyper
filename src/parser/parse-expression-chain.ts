@@ -1,3 +1,4 @@
+import type { AstBinary, AstCustomOp } from "./parse-expression-ast.ts"
 /**
  * `a + b + c …`, `a * b * c …` and `a || b || c …` (#174): the operands of one run of the same operator are
  * collected tail-recursively, then folded into a tree whose depth stays small, as AND / OR chains are (#105,
@@ -15,10 +16,10 @@ type ChainChunk = 8
 type ChainKind = "add" | "mul" | "concat"
 
 type ChainNode<K extends ChainKind, L, R> = K extends "add"
-	? { kind: "add"; left: L; right: R }
+	? AstBinary<"add", L, R>
 	: K extends "mul"
-		? { kind: "mul"; left: L; right: R }
-		: { kind: "custom_op"; op: "||"; left: L; right: R }
+		? AstBinary<"mul", L, R>
+		: AstCustomOp<"||", L, R>
 
 /** `[a, b, c]` becomes `(a ⊕ b) ⊕ c`. */
 type FoldChainLeft<K extends ChainKind, Items extends readonly unknown[]> = Items extends readonly [infer A, ...infer T]
