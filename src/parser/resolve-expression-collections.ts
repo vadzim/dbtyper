@@ -1,5 +1,5 @@
 import type { JsqlDatabaseShape, JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
-import type { ParamProbeFound } from "../core/param-probe.ts"
+import type { ParamProbeFound, ParamUnresolved } from "../core/param-probe.ts"
 import type { ComparisonClassesOf } from "../core/dialect.ts"
 import type { NonNull, Nullable, SqlArray, SqlBoolean, SqlTypeShape, SqlUnknown } from "../core/sql-type-shape.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
@@ -176,7 +176,11 @@ export type ResolveAnyAllSomeOp<
 type NullableWhen<N> = N extends true ? Nullable<SqlBoolean> : SqlBoolean
 
 /** `x = ANY($1)`: the parameter is an array of the type of `x`; nothing when `x` has no type itself. */
-type ArrayParamProbe<K extends string | number, Lv extends SqlTypeShape> = Lv["type"] extends
-	"null" | "param-probe" | "param-unused" | "unknown"
-	? FormatError<Errors["ANY_ALL_SOME_REQUIRES_ARRAY_OR_SUBQUERY"], []>
-	: ParamProbeFound<K, SqlArray<NonNull<Lv>>>
+type ArrayParamProbe<K extends string | number, Lv extends SqlTypeShape> = Lv extends {
+	type: "param-probe"
+	arg: infer LK extends string | number
+}
+	? ParamUnresolved<LK> // CORE-7 (PARAM-21 Check): `:a = ANY(:ids)`, unless another position types `:a`
+	: Lv["type"] extends "null" | "param-unused" | "unknown"
+		? FormatError<Errors["ANY_ALL_SOME_REQUIRES_ARRAY_OR_SUBQUERY"], []>
+		: ParamProbeFound<K, SqlArray<NonNull<Lv>>>
