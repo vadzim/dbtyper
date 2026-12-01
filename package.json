@@ -1,7 +1,7 @@
 {
 	"name": "dbtyper",
 	"version": "0.0.4",
-	"description": "Compile-time SQL parsing and schema typing for TypeScript.",
+	"description": "No database, no codegen, no CI step: just tsc. Plain SQL with fully typed rows, parsed in the TypeScript type system.",
 	"keywords": [
 		"sql",
 		"typescript",
