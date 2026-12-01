@@ -1,0 +1,126 @@
+import type { ComparisonClassesOf } from "../core/dialect.ts"
+import type { JsqlDatabaseShape, JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
+import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { TokenKey } from "../lexer/sql-lexer.ts"
+import type { ParserMonad } from "../lexer/parser-monad.ts"
+import type { FormatError, Errors, DbtyperError, DbtyperErrorShape } from "../dbtyper-error.ts"
+import type { ExpressionParamsShape } from "./parse-expression.ts"
+import type { ScopeMap } from "./parser-scope.ts"
+import type { SkipFailedExpression } from "./skip-statement.ts"
+import type { MergeSetOperation } from "./set-operation-types.ts"
+import type { ParseParenEnclosedSelect } from "./parse-select-subquery.ts"
+import type { ParseSelectArm } from "./parse-select.ts"
+import type { SelectOutputNames, ParseSelectTrailingClauses } from "./parse-select-finish.ts"
+
+type SetOperationKeyword<T> =
+	T extends TokenKey<"union">
+		? "UNION"
+		: T extends TokenKey<"intersect">
+			? "INTERSECT"
+			: T extends TokenKey<"except">
+				? "EXCEPT"
+				: never
+
+export type ParseSetOperationTail<
+	Tokens extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Left extends JsqlSelectStatementResult,
+	Params extends ExpressionParamsShape,
+	CteBase extends ScopeMap,
+	OuterScope extends ScopeMap,
+	Chained extends boolean = false,
+> = [SetOperationKeyword<PeekToken<Tokens>>] extends [never]
+	? Chained extends true
+		? ParseCompoundTrailing<Tokens, Db, Left, Params>
+		: [Tokens, Db, Left]
+	: ParseSetOperationRightArm<SkipToken<Tokens>, Db, Params, CteBase, OuterScope> extends [
+				infer R extends ParserMonad,
+				infer Right,
+		  ]
+		? Right extends DbtyperErrorShape
+			? [R, Db, Right]
+			: Right extends JsqlSelectStatementResult
+				? MergeSetOperation<
+						Left,
+						Right,
+						SetOperationKeyword<PeekToken<Tokens>>,
+						ComparisonClassesOf<Db>
+					> extends infer Merged
+					? Merged extends JsqlSelectStatementResult
+						? ParseSetOperationTail<
+								R,
+								Db,
+								Merged & ArmUserTypes<Left> & ArmUserTypes<Right>, // #210: a view reads the types of both arms
+								Params,
+								CteBase,
+								OuterScope,
+								true
+							>
+						: [R, Db, Merged]
+					: never
+				: never
+		: never
+
+/** The `user_types` of a CREATE VIEW's select arms (#207), which a set operation's merged result keeps. */
+type ArmUserTypes<Arm> = Arm extends { user_types: infer U } ? { user_types: U } : {}
+
+/** After the set operator keyword: optional `ALL` / `DISTINCT`, then `SELECT …`. Returns `[Tokens, Result | error]`. */
+export type ParseSetOperationRightArm<
+	Tokens extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Params extends ExpressionParamsShape,
+	CteBase extends ScopeMap,
+	OuterScope extends ScopeMap,
+> =
+	PeekToken<Tokens> extends TokenKey<"all"> | TokenKey<"distinct">
+		? SkipToken<Tokens> extends infer R0 extends ParserMonad
+			? ParseSetOperationSelect<R0, Db, Params, CteBase, OuterScope>
+			: never
+		: ParseSetOperationSelect<Tokens, Db, Params, CteBase, OuterScope>
+
+/**
+ * `ORDER BY` / paging after the last arm of a set operation belong to the whole compound and see only its output
+ * names (SEL-30, SEL-31, CORE-8; #160). Returns `[Tokens, Db, Result | error]`.
+ */
+export type ParseCompoundTrailing<
+	Tokens extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Res,
+	Params extends ExpressionParamsShape,
+> =
+	ParseSelectTrailingClauses<Tokens, Db, {}, Params, SelectOutputNames<Res>> extends [
+		infer Rt extends ParserMonad,
+		infer Te,
+	]
+		? Te extends DbtyperErrorShape
+			? [Rt, Db, CompoundOrderByError<Te>]
+			: [Rt, Db, Res]
+		: never
+
+/** CORE-8: an ORDER BY term after a set operation that is not an output column gets its own code, not the generic 2300. */
+type CompoundOrderByError<E> =
+	E extends DbtyperError<Errors["UNKNOWN_COLUMN"]["code"], `Unknown column ${string} in ORDER BY`>
+		? FormatError<Errors["COMPOUND_ORDER_BY_NOT_AN_OUTPUT_COLUMN"], []>
+		: E
+
+type ParseSetOperationSelect<
+	R0 extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Params extends ExpressionParamsShape,
+	CteBase extends ScopeMap,
+	OuterScope extends ScopeMap,
+> =
+	PeekToken<R0> extends TokenKey<"(">
+		? // #157: a parenthesised arm `UNION (SELECT …)`
+			ParseParenEnclosedSelect<SkipToken<R0>, Db, Params, OuterScope, CteBase>
+		: PeekToken<R0> extends TokenKey<"select">
+			? SkipToken<R0> extends infer R1 extends ParserMonad
+				? ParseSelectArm<R1, Db, Params, CteBase, OuterScope, false> extends [
+						infer R extends ParserMonad,
+						infer _Db2,
+						infer Res,
+					]
+					? [R, Res]
+					: never
+				: never
+			: SkipFailedExpression<R0, FormatError<Errors["EXPECTED_SELECT_AFTER_SET_OPERATOR"], []>>

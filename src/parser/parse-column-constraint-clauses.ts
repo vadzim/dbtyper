@@ -5,15 +5,13 @@ import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
 import type { DialectFact } from "../core/dialect.ts"
 import type { SkipFailedStatement } from "./skip-statement.ts"
+import type { HasPrimaryKey, MultiplePrimaryKeys, PkKind } from "./parse-create-table.ts"
 import type {
-	HasPrimaryKey,
-	MultiplePrimaryKeys,
-	PkKind,
 	WithPendingConstraint,
 	WithPendingConstraintColumns,
 	WithPendingConstraintRefs,
 	WithPendingDefaultConstraint,
-} from "./parse-create-table.ts"
+} from "./parse-create-table-pending.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { JsqlDbAddDefaultConstraint, JsqlDbSetConstraintColumns, JsqlDbSetProp } from "../core/jsql-utils.ts"
 import type { SingleName } from "../core/jsql-constraint-names.ts"

@@ -15,7 +15,7 @@ import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts
 import type { TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { ExprEnvOf, WindowSpecAst } from "./parse-expression-ast.ts"
 import type { ExpressionParamsShape, ScalarExprAst } from "./parse-expression.ts"
-import type { ParseWindowSpec } from "./parse-function-call.ts"
+import type { ParseWindowSpec } from "./parse-window-spec.ts"
 import type { MergeViewReads, ViewReads } from "./parse-select-resolve.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { ResolveExpressionAST } from "./resolve-expression.ts"

@@ -19,7 +19,7 @@ import type { ParseParenEnclosedSelect } from "./parse-select-subquery.ts"
 import type { SkipFailedExpressionWithEnv } from "./skip-statement.ts"
 import type { ParseOrScalarUntyped } from "./parse-expression-bool.ts"
 import type { ParseScalarExprUntypedFromIdent, ParseScalarExprUntypedNonIdent } from "./parse-expression-primary.ts"
-import type { ParseOtherOpScalarUntyped } from "./parse-expression-arith.ts"
+import type { ParseOtherOpScalarUntyped } from "./parse-expression-other-op.ts"
 
 /** Additive / multiplicative / unary-minus / primary (no `AND`/`OR`/`NOT`/comparisons at this level). */
 export type ParseAddScalarUntyped<Tokens extends ParserMonad, Env extends ExprParseEnv> =

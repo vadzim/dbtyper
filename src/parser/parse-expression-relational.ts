@@ -25,7 +25,7 @@ import type {
 	ParseNotPostfix,
 } from "./parse-expression-predicates.ts"
 import type { ParseOrScalarUntyped } from "./parse-expression-bool.ts"
-import type { ParseOtherOpScalarUntyped } from "./parse-expression-arith.ts"
+import type { ParseOtherOpScalarUntyped } from "./parse-expression-other-op.ts"
 
 type ParseAfterIsUntyped<Tokens extends ParserMonad, L extends ScalarExprAst, Env extends ExprParseEnv> =
 	PeekToken<Tokens> extends TokenKey<"not">

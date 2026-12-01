@@ -3,13 +3,23 @@ import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts
 import type { ExpressionParamsShape, ScalarExprAst, ScalarIdentParts } from "./parse-expression.ts"
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
 import type { ReadParam } from "./resolve-expression-ident.ts"
-import type { ScopeEntry, ScopeMap, VisibleColumnsOf, RowidResultKey } from "./parser-scope.ts"
+import type { ScopeEntry, ScopeMap, RowidResultKey } from "./parser-scope.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
-import type { FirstDuplicateName, UnionToStringTuple } from "./set-operation-types.ts"
-import type { JsqlColumnResultKey, JsqlDbGetData } from "../core/jsql-utils.ts"
-import type { DialectFact } from "../core/dialect.ts"
+import type { FirstDuplicateName } from "./set-operation-types.ts"
 import type { ItemAs, RawSelectItem } from "./parse-select.ts"
 import type { OutNameFromParts, ScopeEntryOfSingle, SingleAliasScope } from "./parse-select-returning.ts"
+import type { ItemUserTypes, AllUserTypes, AstUserTypes } from "./parse-select-user-types.ts"
+import type {
+	KeyDb,
+	NamesDb,
+	StarColumns,
+	StarNames,
+	ColumnRefKey,
+	IsSingleItem,
+	IsPositionalSelect,
+	PositionalName,
+	SelectItemNames,
+} from "./parse-select-names.ts"
 
 /**
  * SEL-6: a bare `*` is resolved against the FROM items of this query level only (never the outer
@@ -127,247 +137,6 @@ export type AddJoinReads<Res, Db, Scope extends ScopeMap> = Db extends { pending
 		: Res
 	: Res
 
-/** The user types an item reads (distributes over a union of items). */
-type ItemUserTypes<H, Db, FromScope extends ScopeMap, Scope extends ScopeMap> = H extends { kind: "star" }
-	? ScopeEntryOfSingle<FromScope> extends infer E extends ScopeEntry
-		? AllUserTypes<EntryData<Db, E>>
-		: never
-	: H extends { kind: "expr"; ast: infer Ast }
-		? Ast extends {
-				kind: "qualified_table_star"
-				schema: infer Sch extends string
-				table: infer Tab extends string
-			}
-			? AllUserTypes<EntryData<Db, ScopeEntryForQualifiedName<Scope, Sch, Tab>>>
-			: Ast extends { kind: "alias_table_star"; alias: infer Al extends string }
-				? Al extends keyof Scope
-					? AllUserTypes<EntryData<Db, Scope[Al]>>
-					: never
-				: AstUserTypes<Ast, Db, Scope>
-		: never
-
-/** Every user type of a relation (a table's columns, a view's or a subquery's types). */
-type AllUserTypes<Data> = Data extends { user_types: infer U } ? U[keyof U] & string : never
-
-/** The user types an expression reads: its column references, and the subqueries in it (their own `user_types`). */
-type AstUserTypes<A, Db, Scope extends ScopeMap> = A extends { kind: "col"; parts: infer P extends ScalarIdentParts }
-	? ColumnUserType<EntryData<Db, ColumnRefEntry<Scope, P, LastPart<P>>>, LastPart<P>>
-	: A extends { kind: "select" }
-		? AllUserTypes<A>
-		: A extends readonly (infer E)[]
-			? AstUserTypes<E, Db, Scope>
-			: A extends object
-				? { [K in keyof A]: K extends "kind" ? never : AstUserTypes<A[K], Db, Scope> }[keyof A]
-				: never
-
-type LastPart<P extends ScalarIdentParts> = P extends readonly [...unknown[], infer L extends string] ? L : never
-
-/**
- * The user type of column `Col` of a table (a domain or composite type by its `user_types`, an enum by its column type,
- * #214), or every one of a view, CTE or subquery (it may read it anywhere).
- */
-type ColumnUserType<Data, Col extends string> = Data extends { kind: "view" } | { schema: "__subquery__" | "__cte__" }
-	? AllUserTypes<Data>
-	: Data extends { user_types: infer U }
-		? Col extends keyof U
-			? U[Col] & string
-			: ColumnEnumType<Data, Col>
-		: ColumnEnumType<Data, Col>
-
-/** TYPE-18 for enums (#214): `schema.name` of an enum column (or an array of one), else `never`. */
-type ColumnEnumType<Data, Col extends string> = Data extends { columns: infer Cols }
-	? Col extends keyof Cols
-		? EnumTypeName<Cols[Col]>
-		: never
-	: never
-
-type EnumTypeName<C> = C extends { type: "enum"; arg: readonly [infer N extends string, infer S extends string] }
-	? `${S}.${N}`
-	: C extends { type: "array"; arg: infer E }
-		? EnumTypeName<E>
-		: never
-
-/**
- * The database the result keys are looked up in: only where names match case-insensitively (SQLite, fact `foldQuoted`)
- * can a key differ from the name in the scope, so elsewhere it is `null` and the name helpers below stay shared between
- * statements (they are keyed by their type arguments). `*` order (#150) is the exception: it reads the database always.
- */
-type KeyDb<Db extends JsqlDatabaseShape> = DialectFact<Db, "lexer">["foldQuoted"] extends true ? Db : null
-
-/** {@link KeyDb}, or the database when the list has an `alias.*`, whose names come in the table's order (#150). */
-type NamesDb<Db extends JsqlDatabaseShape, Items extends readonly RawSelectItem[]> = [
-	Extract<Items[number], { kind: "expr"; ast: { kind: "qualified_table_star" | "alias_table_star" } }>,
-] extends [never]
-	? KeyDb<Db>
-	: Db
-
-/**
- * What a scope entry reads: the table or view, or for a CTE or subquery the entry itself, which carries its output
- * order and SQLite spellings (`OutputRelation`). `null` for a table when `Db` is `null` ({@link KeyDb}).
- */
-type EntryData<Db, E> = E extends { schema: "__subquery__" | "__cte__" }
-	? E
-	: Db extends JsqlDatabaseShape
-		? E extends { schema: infer S extends string; table: infer T extends string }
-			? JsqlDbGetData<Db, S, T>
-			: null
-		: null
-
-/** `Names` that are keys of `Keys`, in order. */
-type NamesIn<Names extends readonly string[], Keys> = Names extends readonly [
-	infer H extends string,
-	...infer R extends readonly string[],
-]
-	? H extends Keys
-		? [H, ...NamesIn<R, Keys>]
-		: NamesIn<R, Keys>
-	: []
-
-/**
- * The columns `*` / `alias.*` give: the visible columns, keyed by their declared spelling where the table has one
- * (SQLite, SQLT-28, #151: the drivers return the declared name).
- */
-type StarColumns<Db, E extends ScopeEntry> =
-	EntryData<Db, E> extends { spelled: infer Sp }
-		? VisibleColumnsOf<E> extends infer V extends Record<string, SqlTypeShape>
-			? { [K in keyof V as K extends keyof Sp ? Sp[K] & string : K]: V[K] } extends infer R extends Record<
-					string,
-					SqlTypeShape
-				>
-				? R
-				: never
-			: never
-		: VisibleColumnsOf<E>
-
-/**
- * Output column names of `*` in position order (CORE-8 matches set-operation arms by position, CORE-11): the declared
- * order of the table or view (#150), or the output order of a CTE or subquery (DML-20); without one (a FROM function),
- * the keys are taken in the order TypeScript lists them.
- */
-type StarNames<Db, E extends ScopeEntry> =
-	EntryData<Db, E> extends infer Data
-		? Data extends { order: infer O extends readonly string[] }
-			? string[] extends O
-				? UnionToStringTuple<keyof StarColumns<Db, E> & string>
-				: ResultKeysOf<Data, NamesIn<O, keyof VisibleColumnsOf<E>>>
-			: UnionToStringTuple<keyof StarColumns<Db, E> & string>
-		: never
-
-type ResultKeysOf<Data, Names extends readonly string[], Acc extends readonly string[] = []> = Names extends readonly [
-	infer H extends string,
-	...infer R extends readonly string[],
-]
-	? ResultKeysOf<Data, R, [...Acc, JsqlColumnResultKey<Data, H>]>
-	: Acc
-
-/**
- * SQLT-28, #151: the result key of a plain column reference where names match case-insensitively (SQLite, fact
- * `foldQuoted`): the declared spelling of the column it reads, else its (lower-case) key. Other dialects: `Key`.
- */
-type ColumnRefKey<
-	Db,
-	Scope extends ScopeMap,
-	P extends ScalarIdentParts,
-	Key extends string,
-> = Db extends JsqlDatabaseShape
-	? DialectFact<Db, "lexer">["foldQuoted"] extends true
-		? JsqlColumnResultKey<EntryData<Db, ColumnRefEntry<Scope, P, Key>>, Key>
-		: Key
-	: Key
-
-/** The scope entry a column reference reads (the innermost level first for a bare name). */
-type ColumnRefEntry<Scope extends ScopeMap, P extends ScalarIdentParts, Key extends string> = P extends readonly [
-	infer Sch extends string,
-	infer Tab extends string,
-	string,
-]
-	? ScopeEntryForQualifiedName<Scope, Sch, Tab>
-	: P extends readonly [infer T extends string, string]
-		? T extends keyof Scope
-			? Scope[T]
-			: never
-		: {
-					[K in keyof Scope]: Key extends keyof Scope[K]["columns"]
-						? Scope[K] extends { outerDepth: readonly [1, ...1[]] }
-							? never
-							: Scope[K]
-						: never
-			  }[keyof Scope] extends infer Inner
-			? [Inner] extends [never]
-				? { [K in keyof Scope]: Key extends keyof Scope[K]["columns"] ? Scope[K] : never }[keyof Scope]
-				: Inner
-			: never
-
-/** A list of one item (an unaliased expression is then named `?column?`). */
-type IsSingleItem<Items extends readonly RawSelectItem[]> = Items extends readonly [RawSelectItem] ? true : false
-
-/** `INSERT … SELECT` (#166): the SELECT list needs no output names. */
-type IsPositionalSelect<Db> = Db extends { positionalSelect: true } ? true : false
-
-/** The synthetic output name of an unnamed expression of a positional SELECT: unique by the number of items before it. */
-type PositionalName<Positional extends boolean, Before extends readonly 1[]> = Positional extends true
-	? `__col${Before["length"]}`
-	: never
-
-/**
- * The output names of a select list, in order. The loop counts the items with `Before` and reads `Items[Before["length"]]`
- * instead of splitting the tuple, and hands each item to a helper alias as a type argument (#179 item 2): splitting a
- * tuple costs one instantiation per element, a conditional type that infers from an item inside the loop costs a few
- * hundred more per item and step, so a list of N items was quadratic (3.76M instantiations at 320 items).
- */
-export type SelectItemNames<
-	Items extends readonly RawSelectItem[],
-	Scope extends ScopeMap,
-	Single extends boolean = IsSingleItem<Items>,
-	Acc extends readonly string[] = [],
-	Positional extends boolean = false,
-	Db = null,
-	Before extends readonly 1[] = [],
-> = Before["length"] extends Items["length"]
-	? Acc
-	: ItemNames<Items[Before["length"]], Items, Scope, Single, Acc, Positional, Db, Before>
-
-/** The names of the item `H` after `Acc`, then the rest of the list; the names end at an item that gives no name. */
-type ItemNames<
-	H,
-	Items extends readonly RawSelectItem[],
-	Scope extends ScopeMap,
-	Single extends boolean,
-	Acc extends readonly string[],
-	Positional extends boolean,
-	Db,
-	Before extends readonly 1[],
-> = H extends { kind: "param"; param: infer P extends string; as?: infer As }
-	? SelectItemNames<Items, Scope, Single, [...Acc, As extends string ? As : P], Positional, Db, [...Before, 1]>
-	: H extends { kind: "expr"; ast: infer Ast extends ScalarExprAst }
-		? Ast extends {
-				kind: "qualified_table_star"
-				schema: infer Sch extends string
-				table: infer Tab extends string
-			}
-			? ScopeEntryForQualifiedName<Scope, Sch, Tab> extends infer E extends ScopeEntry
-				? StarNames<Db, E> extends infer T extends readonly string[]
-					? SelectItemNames<Items, Scope, Single, [...Acc, ...T], Positional, Db, [...Before, 1]>
-					: Acc
-				: Acc
-			: Ast extends { kind: "alias_table_star"; alias: infer Al extends string }
-				? Al extends keyof Scope
-					? StarNames<Db, Scope[Al]> extends infer T extends readonly string[]
-						? SelectItemNames<Items, Scope, Single, [...Acc, ...T], Positional, Db, [...Before, 1]>
-						: Acc
-					: Acc
-				: OutNameFromExprAst<
-							Ast,
-							ItemAs<H>,
-							Single,
-							Scope,
-							PositionalName<Positional, Before>,
-							Db
-					  > extends infer O extends string
-					? SelectItemNames<Items, Scope, Single, [...Acc, O], Positional, Db, [...Before, 1]>
-					: Acc
-		: Acc
-
 /**
  * The select-list accumulator is a union of `[name, type]` entries (a bare `*` adds one entry per column), turned into
  * the result record once at the end. Merging a record per item rebuilt the whole record each time, so a long list cost
@@ -404,7 +173,7 @@ type ParamSelectOut<As, P extends string, Sql extends SqlTypeShape> = As extends
 	? { out: As; sql: Sql }
 	: { out: P; sql: Sql }
 
-type OutNameFromExprAst<
+export type OutNameFromExprAst<
 	Ast extends ScalarExprAst,
 	As,
 	Single extends boolean,
@@ -429,7 +198,7 @@ type OutNameFromExprAst<
 						: Pos
 
 /** First scope entry whose bound table matches `schema.table`. */
-type ScopeEntryForQualifiedName<Scope extends ScopeMap, Sch extends string, Tab extends string> = {
+export type ScopeEntryForQualifiedName<Scope extends ScopeMap, Sch extends string, Tab extends string> = {
 	[K in keyof Scope]: Scope[K]["schema"] extends Sch ? (Scope[K]["table"] extends Tab ? Scope[K] : never) : never
 }[keyof Scope]
 
