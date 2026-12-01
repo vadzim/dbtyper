@@ -5,16 +5,15 @@ import type { DialectFact } from "../core/dialect.ts"
 import type {
 	JsqlDbGetTable,
 	JsqlDbOmitProps,
-	JsqlDbReplaceColumn,
 	JsqlDbSetPrimaryKey,
 	JsqlPrimaryKey,
 	JsqlTablePrimaryKey,
 } from "../core/jsql-utils.ts"
 import type { MultiplePrimaryKeys, PendingPkName } from "./parse-create-table.ts"
-import type { SqlTypeShape } from "../core/sql-type-shape.ts"
+import type { SqlTypeOf } from "../core/sql-type-shape.ts"
 import type { FinishAlterStatement, ParseAlterActions } from "./parse-alter-table.ts"
-import type { OneCol } from "./parse-create-table-merge.ts"
-import type { ColumnEntry, ColumnFail } from "./parse-column-constraint-clauses.ts"
+import type { JsqlColumnFactsOf, JsqlDbAddColumn } from "../core/jsql-add-column.ts"
+import type { ColumnFail } from "./parse-column-constraint-clauses.ts"
 import type { ColumnCtx, ColumnState } from "./parse-column-constraints.ts"
 
 /**
@@ -40,30 +39,28 @@ type AlterColumnStore<Tokens extends ParserMonad, C extends ColumnCtx, S extends
 	JsqlTablePrimaryKey<JsqlDbGetTable<C["db"], C["schema"], C["table"]>>,
 ] extends ["single", JsqlPrimaryKey]
 	? MultiplePrimaryKeys<Tokens, C["db"], C["table"]>
-	: OneCol<ColumnEntry<C, S>> extends { cols: infer Cols; facts: infer Facts }
-		? AlterColumnFinish<
-				Tokens,
-				C,
-				JsqlDbReplaceColumn<
-					S["pk"] extends false
-						? C["db"]
-						: JsqlDbSetPrimaryKey<
-								C["db"] extends { pendingPkName: string }
-									? JsqlDbOmitProps<C["db"], "pendingPkName">
-									: C["db"],
-								C["schema"],
-								C["table"],
-								{ columns: C["name"]; name: PendingPkName<C["db"], C["table"]> }
-							>,
-					C["schema"],
-					C["table"],
-					C["name"],
-					{
-						type: C["name"] extends keyof Cols ? Cols[C["name"]] & SqlTypeShape : SqlTypeShape
-					} & (C["name"] extends keyof Facts ? Facts[C["name"]] : {})
-				>
+	: AlterColumnFinish<
+			Tokens,
+			C,
+			JsqlDbAddColumn<
+				S["pk"] extends false
+					? C["db"]
+					: JsqlDbSetPrimaryKey<
+							C["db"] extends { pendingPkName: string }
+								? JsqlDbOmitProps<C["db"], "pendingPkName">
+								: C["db"],
+							C["schema"],
+							C["table"],
+							{ columns: C["name"]; name: PendingPkName<C["db"], C["table"]> }
+						>,
+				C["schema"],
+				C["table"],
+				C["name"],
+				// CORE-1: NOT NULL by a constraint makes the type non-null
+				SqlTypeOf<C["type"]["type"], C["type"]["arg"], S["nn"] extends true ? false : C["type"]["nullable"]>,
+				JsqlColumnFactsOf<S["nn"], S["def"], S["gen"]>
 			>
-		: never
+		>
 
 /** Full `ADD COLUMN` (PGT-19, fact `addColumn`): it takes the full column definition and may be followed by `, <action>`. */
 export type FullAddColumn<C extends ColumnCtx> = DialectFact<C["db"], "addColumn"> extends "full" ? true : never
