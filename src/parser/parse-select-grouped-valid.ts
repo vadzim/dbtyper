@@ -153,7 +153,7 @@ export type ExprValidInsideGroupedSelection<
 																	>
 																>
 															: Ast extends {
-																		kind: "is_null" | "is_not_null"
+																		kind: "is_null" | "is_not_null" | "bool_test"
 																		expr: infer En extends ScalarExprAst
 																  }
 																? ExprValidInsideGroupedSelection<

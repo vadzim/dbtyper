@@ -87,6 +87,13 @@ export interface AstNullTest<K, E> {
 	kind: K
 	expr: E
 }
+/** EXPR-34: `x IS [NOT] TRUE|FALSE|UNKNOWN`. */
+export interface AstBoolTest<E, Word, Negated> {
+	kind: "bool_test"
+	expr: E
+	word: Word
+	negated: Negated
+}
 /** `any_op`, `all_op`, `some_op`. */
 export interface AstQuantified<K, Op, L, R> {
 	kind: K
@@ -230,6 +237,7 @@ export type ScalarExprAst =
 	/** SQLite `a IS [NOT] [DISTINCT FROM] b`: null-safe comparison (SQLT-33). */
 	| { kind: "is_cmp"; left: ScalarExprAst; right: ScalarExprAst }
 	| { kind: "is_null"; expr: ScalarExprAst }
+	| { kind: "bool_test"; expr: ScalarExprAst; word: "true" | "false" | "unknown"; negated: boolean }
 	| { kind: "is_not_null"; expr: ScalarExprAst }
 	| { kind: "in_list"; expr: ScalarExprAst; items: readonly ScalarExprAst[] }
 	| { kind: "in_subquery"; expr: ScalarExprAst; sub: JsqlSelectStatementResult }
@@ -280,6 +288,8 @@ export type ScalarExprAst =
 			from?: true
 			/** FN-54: the terms of an aggregate ORDER BY; FN-55: the FILTER condition. Resolved with the call. */
 			order?: readonly { expr: ScalarExprAst; direction: "asc" | "desc" | null }[]
+			/** PGT-51: the ORDER BY terms of WITHIN GROUP. */
+			within?: readonly { expr: ScalarExprAst; direction: "asc" | "desc" | null }[]
 			filter?: ScalarExprAst
 	  }
 	| {

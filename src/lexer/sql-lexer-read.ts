@@ -186,7 +186,12 @@ type ReadWord<Word extends string, Tail extends string, Syntax extends string, L
 			: ReadPlainWord<Word, Tail, Syntax, L>
 		: L extends "at"
 			? ReadAtWord<Word, Tail, Syntax, LexerFact<Syntax, "atTimeZone">>
-			: ReadPlainWord<Word, Tail, Syntax, L>
+			: L extends "unknown"
+				? MarkBare<ReadPlainWord<Word, Tail, Syntax, L>>
+				: ReadPlainWord<Word, Tail, Syntax, L>
+
+/** EXPR-34, EXPR-Q9: the unquoted word `unknown` is tagged `bare`, so `IS UNKNOWN` can be told from `IS "unknown"` (a column). */
+type MarkBare<R> = R extends Return<infer T, infer Rest> ? Return<T & { bare: true }, Rest> : R
 
 /**
  * #250: `AT TIME ZONE` and `AT LOCAL` are one key token each (lexer fact `atTimeZone`), so the expression parser sees

@@ -64,6 +64,10 @@ export type PostgresFunctions = {
 	jsonb_agg: ["jsonb", "null", "aggregate", null, null]
 	json_object_agg: ["json", "null", "aggregate", null, null]
 	jsonb_object_agg: ["jsonb", "null", "aggregate", null, null]
+	// PGT-51: ordered-set aggregates; the result comes from the WITHIN GROUP term (ResolveCallTail), `f` is a double
+	percentile_cont: ["arg", "null", "aggregate", null, [SqlType<"double precision">]]
+	percentile_disc: ["arg", "null", "aggregate", null, [SqlType<"double precision">]]
+	mode: ["arg", "null", "aggregate", null, null]
 	// PGT-28 text
 	length: ["integer", "args", "scalar", null, [SqlText]]
 	char_length: ["integer", "args", "scalar", null, [SqlText]]

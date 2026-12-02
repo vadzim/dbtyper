@@ -221,7 +221,10 @@ type UsesErrors<A, Defs extends WindowDefs, Db> = A extends { kind: "expr"; ast:
 				? UsesErrors<X, Defs, Db>
 				: A extends { left: infer L; right: infer R }
 					? UsesErrors<L, Defs, Db> | UsesErrors<R, Defs, Db>
-					: A extends { kind: "pg_cast" | "sql_cast" | "is_null" | "is_not_null"; expr: infer X }
+					: A extends {
+								kind: "pg_cast" | "sql_cast" | "is_null" | "is_not_null" | "bool_test"
+								expr: infer X
+						  }
 						? UsesErrors<X, Defs, Db>
 						: A extends readonly (infer E)[]
 							? UsesErrors<E, Defs, Db>

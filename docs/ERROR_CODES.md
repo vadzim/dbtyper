@@ -2,7 +2,7 @@
 
 <!-- Generated from src/dbtyper-error.ts by scripts/gen-error-codes.ts (npm run gen-error-codes). Do not edit by hand. -->
 
-dbtyper has **359 active error codes** and 72 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
+dbtyper has **363 active error codes** and 72 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
 
 A code is never reused. A removed error stays in the registry as `OBSOLETE_<code>_<name>` (see the end of this page), because codes are used in online help.
 
@@ -25,7 +25,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 2300-2399 | Resolution/Column             |            4 |
 | 2400-2499 | Resolution/Other              |            6 |
 | 2500-2599 | Type/Compatibility            |           14 |
-| 2600-2699 | Type/Boolean                  |            9 |
+| 2600-2699 | Type/Boolean                  |           10 |
 | 2700-2799 | Type/NULL Handling            |            5 |
 | 2800-2899 | Type/Text Operations          |            5 |
 | 2900-2999 | Type/Numeric Operations       |            1 |
@@ -35,7 +35,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 3300-3399 | Semantic/Constraint           |            9 |
 | 3400-3499 | Semantic/SELECT               |           17 |
 | 3500-3599 | Semantic/Statement            |           11 |
-| 3600-3699 | Semantic/Function             |           23 |
+| 3600-3699 | Semantic/Function             |           26 |
 | 3700-3799 | DDL/CREATE SCHEMA             |            3 |
 | 3800-3899 | DDL/DROP SCHEMA               |            2 |
 | 3900-3999 | DDL/CREATE VIEW               |            9 |
@@ -306,6 +306,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 2606 | `NULL_NOT_VALID_BOOLEAN_OPERAND`        | NULL is not a valid boolean operand (use IS NULL)                                                                                                                                                                                |
 | 2607 | `ROW_VALUE_ONLY_IN_COMPARISON`          | A row value \`(a, b, …)\` is only allowed compared with another row value or a subquery (\`=\`, \`\<\`, \`IN\`, \`IS DISTINCT FROM\`) or, in PostgreSQL, tested with \`IS \[NOT\] NULL\`; compare its items one by one elsewhere |
 | 2608 | `ROW_VALUES_DIFFER_IN_LENGTH`           | Row values in a comparison must have the same number of elements: … and …                                                                                                                                                        |
+| 2609 | `IS_TRUE_NEEDS_BOOLEAN`                 | IS TRUE needs a boolean operand, got …                                                                                                                                                                                           |
 
 ## 2700-2799: Type/NULL Handling
 
@@ -450,7 +451,10 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 3619 | `UNKNOWN_FUNCTION`                            | Unknown function: …                                                             |
 | 3620 | `WINDOW_FUNCTION_REQUIRES_OVER_CLAUSE`        | Window function \`…\` needs an OVER clause                                      |
 | 3640 | `UNKNOWN_NAMED_ARGUMENT`                      | \`…\` is no parameter name dbtyper knows for …(); pass the argument by position |
+| 3641 | `WITHIN_GROUP_NOT_ORDERED_SET`                | WITHIN GROUP is only for percentile\_cont, percentile\_disc and mode            |
+| 3642 | `ORDERED_SET_AGGREGATE_NEEDS_WITHIN_GROUP`    | … needs WITHIN GROUP (ORDER BY \<one expression\>) and takes no OVER            |
 | 3643 | `NOT_AN_AGGREGATE_FUNCTION`                   | … is not an aggregate function                                                  |
+| 3644 | `ORDERED_SET_AGGREGATE_ARGUMENT_TYPE`         | …: …                                                                            |
 | 3645 | `AGGREGATE_ORDER_BY_IN_WINDOW_CALL`           | Aggregate ORDER BY is not allowed with OVER; order inside the window            |
 
 ## 3700-3799: DDL/CREATE SCHEMA

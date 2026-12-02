@@ -130,9 +130,9 @@ type ParseAggregateOrderBy<
 
 /**
  * What follows a call's arguments and belongs to the call, collected as fields of one object so a new part is one
- * more field: `order` (FN-54, from the arguments), `filter` (FN-55). `{}` when there is none.
+ * more field: `order` (FN-54, from the arguments), `within` (PGT-51), `filter` (FN-55). `{}` when there is none.
  */
-export type CallTail = { order?: unknown; filter?: unknown }
+export type CallTail = { order?: unknown; within?: unknown; filter?: unknown }
 
 /**
  * The arguments of a call after `(`: the SQL forms `extract(<field> FROM <expr>)` (the field becomes a string
@@ -231,6 +231,60 @@ export type ParseOptionalOverClause<
 	Env extends ExprParseEnv,
 	Tail extends CallTail = {},
 > =
+	AsIdent<PeekToken<Tokens>> extends TokenIdent<"within">
+		? ParseWithinGroup<Tokens, Env> extends [
+				infer RW extends ParserMonad,
+				infer Terms,
+				infer EnvW extends ExprParseEnv,
+			]
+			? Terms extends DbtyperErrorShape
+				? SkipFailedExpressionWithEnv<RW, Terms, EnvW>
+				: ParseFilterThenOver<RW, FnName, Args, EnvW, Tail & { within: Terms }>
+			: never
+		: ParseFilterThenOver<Tokens, FnName, Args, Env, Tail>
+
+/**
+ * PGT-51: `WITHIN GROUP (ORDER BY <terms>)` after an ordered-set aggregate's arguments (`Tokens` is at `WITHIN`).
+ * Returns `[rest, terms or error, env]`; the call is checked with its terms (resolve-function.ts). PostgreSQL only.
+ */
+type ParseWithinGroup<Tokens extends ParserMonad, Env extends ExprParseEnv> =
+	DbDialectOnlyError<Env["db"], "pg-within-group"> extends infer OnlyErr extends DbtyperErrorShape
+		? [SkipToken<Tokens>, OnlyErr, Env]
+		: SkipToken<Tokens> extends infer R1 extends ParserMonad
+			? PeekToken<R1> extends TokenKey<"group">
+				? SkipToken<R1> extends infer R2 extends ParserMonad
+					? PeekToken<R2> extends TokenKey<"(">
+						? SkipToken<R2> extends infer R3 extends ParserMonad
+							? PeekToken<R3> extends TokenKey<"order">
+								? SkipToken<R3> extends infer R4 extends ParserMonad
+									? PeekToken<R4> extends TokenKey<"by">
+										? ParseWindowOrderByList<SkipToken<R4>, Env> extends [
+												infer R5 extends ParserMonad,
+												infer Terms,
+												infer Env5 extends ExprParseEnv,
+											]
+											? Terms extends DbtyperErrorShape
+												? [R5, Terms, Env5]
+												: PeekToken<R5> extends TokenKey<")">
+													? [SkipToken<R5>, Terms, Env5]
+													: [R5, FormatError<Errors["EXPECTED_CLOSE_PAREN"], []>, Env5]
+											: never
+										: [R4, FormatError<Errors["EXPECTED_BY_AFTER_ORDER"], []>, Env]
+									: never
+								: [R3, FormatError<Errors["UNEXPECTED_TOKEN"], ["WITHIN GROUP"]>, Env]
+							: never
+						: [R2, FormatError<Errors["UNEXPECTED_TOKEN"], ["WITHIN GROUP"]>, Env]
+					: never
+				: [R1, FormatError<Errors["UNEXPECTED_TOKEN"], ["WITHIN GROUP"]>, Env]
+			: never
+
+type ParseFilterThenOver<
+	Tokens extends ParserMonad,
+	FnName extends string,
+	Args extends readonly (ScalarExprAst | { kind: "star" })[],
+	Env extends ExprParseEnv,
+	Tail extends CallTail,
+> =
 	AsIdent<PeekToken<Tokens>> extends TokenIdent<"filter">
 		? ParseFilterClause<Tokens, Env> extends [
 				infer RF extends ParserMonad,
@@ -257,42 +311,48 @@ type ParseOverAfterFilter<
 		? SkipToken<Tokens> extends infer R1 extends ParserMonad
 			? "order" extends keyof Tail
 				? SkipFailedExpressionWithEnv<R1, FormatError<Errors["AGGREGATE_ORDER_BY_IN_WINDOW_CALL"], []>, Env> // FN-54
-				: PeekToken<R1> extends TokenKey<"(">
-					? ParseWindowSpec<SkipToken<R1>, Env> extends [
-							infer R2 extends ParserMonad,
-							infer Spec,
-							infer Env2 extends ExprParseEnv,
-						]
-						? Spec extends WindowSpecAst
-							? [R2, CallNode<AstWindowCall<FnName, Args, Spec>, Tail>, Env2]
-							: [R2, Spec, Env2]
-						: never
-					: PeekToken<R1> extends TokenIdent<infer W extends string>
-						? // FN-31: `OVER w` uses the named window `w` as it is (checked when the SELECT's WINDOW clause is read)
-							[
-								SkipToken<R1>,
-								CallNode<
-									{
-										kind: "window_function"
-										name: FnName
-										args: Args
-										over: {
-											ref: W
-											bare: true
-											partition_by: readonly []
-											order_by: readonly []
-											frame: null
-										}
-									},
-									Tail
-								>,
-								Env,
+				: "within" extends keyof Tail
+					? SkipFailedExpressionWithEnv<
+							R1,
+							FormatError<Errors["ORDERED_SET_AGGREGATE_NEEDS_WITHIN_GROUP"], [FnName]>,
+							Env
+						> // PGT-51: WITHIN GROUP with OVER
+					: PeekToken<R1> extends TokenKey<"(">
+						? ParseWindowSpec<SkipToken<R1>, Env> extends [
+								infer R2 extends ParserMonad,
+								infer Spec,
+								infer Env2 extends ExprParseEnv,
 							]
-						: SkipFailedExpressionWithEnv<
-								R1,
-								FormatError<Errors["EXPECTED_OPEN_PAREN_AFTER_OVER"], []>,
-								Env
-							>
+							? Spec extends WindowSpecAst
+								? [R2, CallNode<AstWindowCall<FnName, Args, Spec>, Tail>, Env2]
+								: [R2, Spec, Env2]
+							: never
+						: PeekToken<R1> extends TokenIdent<infer W extends string>
+							? // FN-31: `OVER w` uses the named window `w` as it is (checked when the SELECT's WINDOW clause is read)
+								[
+									SkipToken<R1>,
+									CallNode<
+										{
+											kind: "window_function"
+											name: FnName
+											args: Args
+											over: {
+												ref: W
+												bare: true
+												partition_by: readonly []
+												order_by: readonly []
+												frame: null
+											}
+										},
+										Tail
+									>,
+									Env,
+								]
+							: SkipFailedExpressionWithEnv<
+									R1,
+									FormatError<Errors["EXPECTED_OPEN_PAREN_AFTER_OVER"], []>,
+									Env
+								>
 			: never
 		: [Tokens, CallNode<AstCall<FnName, Args>, Tail>, Env]
 

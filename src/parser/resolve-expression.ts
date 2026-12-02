@@ -42,6 +42,7 @@ import type {
 import type {
 	MergeBoolBinary,
 	MergeBoolNot,
+	MergeBoolTest,
 	NumberLiteralType,
 	ResolveCustomOp,
 	ResolveScalarExprAstNeg,
@@ -269,6 +270,11 @@ type ExpressionResolvers<
 		: never
 	is_null: Ast extends { kind: "is_null"; expr: infer E0 extends ScalarExprAst }
 		? ResolveNullTest<E0, Db, Scope, Params>
+		: never
+	bool_test: Ast extends { kind: "bool_test"; expr: infer Eb extends ScalarExprAst }
+		? ResolveExpressionAST<Eb, Db, Scope, Params> extends infer Vb
+			? MergeBoolTest<Db, Vb>
+			: never
 		: never
 	is_not_null: Ast extends { kind: "is_not_null"; expr: infer E1 extends ScalarExprAst }
 		? ResolveNullTest<E1, Db, Scope, Params>

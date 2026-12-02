@@ -117,6 +117,22 @@ export type MergeBoolNot<Db, V> = V extends DbtyperErrorShape
 				: ConditionProbeOr<Db, V, FormatError<Errors["NOT_REQUIRES_BOOLEAN_OPERAND"], []>>
 		: FormatError<Errors["NOT_REQUIRES_BOOLEAN_OPERAND"], []>
 
+/**
+ * EXPR-34: `x IS [NOT] TRUE|FALSE|UNKNOWN` is never null. Where the dialect's `boolTestOperand` fact is `boolean`
+ * the operand is a condition (a NULL literal and a parameter fit, CORE-6) else 2609; `any` takes every type (SQLite).
+ */
+export type MergeBoolTest<Db, V> = V extends DbtyperErrorShape
+	? V
+	: V extends SqlTypeShape
+		? DialectFact<Db, "boolTestOperand"> extends "any"
+			? DialectBoolean<Db>
+			: V["type"] extends "null"
+				? DialectBoolean<Db>
+				: IsConditionType<Db, V> extends true
+					? DialectBoolean<Db>
+					: ConditionProbeOr<Db, V, FormatError<Errors["IS_TRUE_NEEDS_BOOLEAN"], [V["type"]]>>
+		: FormatError<Errors["IS_TRUE_NEEDS_BOOLEAN"], ["unknown"]>
+
 type BoolBinaryErrors = {
 	AND_OPERANDS_MUST_BE_BOOLEAN: FormatError<Errors["AND_OPERANDS_MUST_BE_BOOLEAN"], []>
 	OR_OPERANDS_MUST_BE_BOOLEAN: FormatError<Errors["OR_OPERANDS_MUST_BE_BOOLEAN"], []>

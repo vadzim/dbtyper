@@ -9,7 +9,7 @@ const db = sqlMigrations({ driver: mockDriver })
 	.database()
 
 // ❌ ERROR: IS NOT with non-NULL operand
-const query = `select users.id from users where users.name is not true;` as const
+const query = `select users.id from users where users.name is not 2;` as const
 
 // @ts-expect-error
 await db.query(query)

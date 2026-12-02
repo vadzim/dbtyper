@@ -160,7 +160,7 @@ export type DialectName = keyof Dialects
  * expression parser, as function rows over `[left, right]` (`SqliteOperators`: `||`, `->`, `->>`; `PostgresOperators`, #281); `globRegexp`: the `GLOB` and `REGEXP`
  * operators exist (`REGEXP` is always error 1917 until users can declare functions, SQLT-34, FN-Q1); `isOperand`: what may follow `IS [NOT]`
  * ("null" = only NULL as in the shared parser, "value" = any value or `DISTINCT FROM`, null-safe, SQLT-33); `rowNullTest`:
- * a row value may be tested with `IS [NOT] NULL` (#281; SQLite: "row value misused"); `limitComma`:
+ * `boolTestOperand`: the operand of `IS [NOT] TRUE|FALSE` must be `"boolean"` or may be `"any"` type (EXPR-34); a row value may be tested with `IS [NOT] NULL` (#281; SQLite: "row value misused"); `limitComma`:
  * `LIMIT offset, count` (SQLT-37); `bareDmlAlias`: the alias of an UPDATE / DELETE target may omit `AS` (SQLite: needs it, error 1309; DML-ALIAS).
  * Query facts (SQLT-28, #101): `groupByRule`: a grouped SELECT may only use grouped columns or aggregates outside
  * aggregates (PostgreSQL; SQLite allows bare columns next to an aggregate); `exprKeys` "name" = an unaliased function
@@ -257,6 +257,7 @@ export type Dialects = {
 		booleanType: "boolean"
 		datetimeArithmetic: true
 		isOperand: "null"
+		boolTestOperand: "boolean"
 		rowNullTest: true
 		limitComma: false
 		bareDmlAlias: true
@@ -339,6 +340,7 @@ export type Dialects = {
 		booleanType: "integer"
 		datetimeArithmetic: false
 		isOperand: "value"
+		boolTestOperand: "any"
 		rowNullTest: false
 		limitComma: true
 		bareDmlAlias: false

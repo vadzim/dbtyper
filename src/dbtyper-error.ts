@@ -1113,6 +1113,10 @@ const errors = {
 		code: 2608,
 		msg: ["Row values in a comparison must have the same number of elements: ", " and ", ""],
 	},
+	IS_TRUE_NEEDS_BOOLEAN: {
+		code: 2609,
+		msg: ["IS TRUE needs a boolean operand, got ", ""],
+	},
 
 	// NULL Handling
 	NULL_NOT_ALLOWED_NOT_NULL_COLUMN: {
@@ -1549,6 +1553,18 @@ const errors = {
 	AGGREGATE_ORDER_BY_IN_WINDOW_CALL: {
 		code: 3645,
 		msg: ["Aggregate ORDER BY is not allowed with OVER; order inside the window"],
+	},
+	WITHIN_GROUP_NOT_ORDERED_SET: {
+		code: 3641,
+		msg: ["WITHIN GROUP is only for percentile_cont, percentile_disc and mode"],
+	},
+	ORDERED_SET_AGGREGATE_NEEDS_WITHIN_GROUP: {
+		code: 3642,
+		msg: ["", " needs WITHIN GROUP (ORDER BY <one expression>) and takes no OVER"],
+	},
+	ORDERED_SET_AGGREGATE_ARGUMENT_TYPE: {
+		code: 3644,
+		msg: ["", ": ", ""],
 	},
 
 	// DDL-Specific Errors
