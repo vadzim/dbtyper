@@ -38,6 +38,7 @@ Each file holds one concern (MOD-1); a long concern is split into `name-*.ts` fi
 **Elsewhere**
 
 - `src/postgres`, `src/sqlite`: drivers (`dbtyper/postgres`, `dbtyper/sqlite`): run-time adapters plus the type-level driver config (type map, dialect). `bind-colon-named-params-for-pg.ts` binds `:name`.
+- `src/import`: prototype of the migration import (spec #34, held): `import-history.ts` reads Prisma, drizzle-kit, golang-migrate and Flyway directories, `import-split.ts` cuts statements, `import-chain.ts` renders the chain file; `scripts/import-proto.ts` is its CLI and probe.
 - `src/dbtyper-error.ts`: every error code with its message; codes are never reused (unused ones become `OBSOLETE_*`).
 - `src/index.ts`: the package entry.
 - `scripts`: `find-unused-exports.ts` (with `unused-exports-baseline.json`, which may only shrink), `gen-error-codes.ts` (writes `docs/ERROR_CODES.md` from the registry; `npm run gen-error-codes`), `gen-param-stress.mjs`, `bench-editor.ts` and `bench-per-query.ts` (`npm run bench:editor`, `npm run bench:query`: editor latency and the per-query type cost, #219, #231), `create-pr.sh`.

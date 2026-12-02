@@ -3,3 +3,4 @@
 .worktree/
 session-*.md
 folder_context.md
+test/runtime/import-proto/expected-chain.ts
