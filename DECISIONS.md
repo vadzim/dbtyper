@@ -2,6 +2,12 @@
 
 Technical choices made while implementing the spec. Newest first. Each entry names its issue and spec IDs.
 
+## 2026-12-02 Tests and docs of the track A review (#281 batch 7, track A; EDIT-12)
+
+- **Spec IDs in tests (E1).** The test files that cited no spec ID or only a SPEC-Q name now cite the IDs the spec has: EXPR-1 (`E'…'` strings), PGT-48 (`ALTER TYPE … RENAME TO`, also the wide-table stress test), SQLT-80 (`sqlite_master`), EXPR-33 (row comparison). This issue's own tests named IDs that do not exist in the spec (DML-21, FN-26, TYPE-18 from older code comments); they now cite DML-7, PGT-45 and PGT-48.
+- **Completion cost (E2).** `test/runtime/edit-12-sql-completion-cost.test.ts` had one limit of 200,000 instantiations against measured 35…9,725, so a 20-fold regression passed. Each case now has its own limit, about 1.5 times its measured count on TS 7.0.2 (query 360 → 550, with parameters 9,709 → 15,000, stream 358 → 550, with parameters 9,613 → 15,000, apply 35 → 60).
+- **Stale text (F).** The #252 note that RENAME TO is not parsed, the #268 heading (date and track), the instantiation count of the completion comment in sql-database.ts (12.97M, DECISIONS #279), `dialect-system-tables.ts` on the ARCHITECTURE map, and the line count of the not-split registry. The two misleading names (F4: `ParseCteColumnNames`, `ParseCollateTail`) were renamed in batch 6.
+
 ## 2026-12-02 Parser cleanups and messages (#281 batch 6, track A; CORE-9, SQLT-27, PGT-19, PGT-30)
 
 - **`ONLY` (C3).** One step reads the optional `ONLY` before the ALTER TABLE name (`ParseAlterTableNameAfterOnly`, src/parser/parse-alter-table.ts) for both forms, with and without IF EXISTS; the two copies are gone.
@@ -913,7 +919,7 @@ Follow-up (#225): both real SQLite drivers return `SqliteDriverConfig<_, true>` 
 
 - **What.** Pure moves, no type changed: parse-select.ts (560 to 285: `-set-op`, `-finish`), parse-select-resolve.ts (541: `-names`, `-user-types`), parse-expression-primary.ts (593: `-paren`), parse-expression-arith.ts (489: `-other-op`), parse-function-call.ts (472: `parse-window-spec.ts`), parse-sql-statement.ts (456: `-other`), parse-create-table.ts (428: `-pending`), sql-lexer.ts (463: `sql-lexer-read.ts`), dialect.ts (472: `dialect-lookup.ts`), jsql-utils.ts (689: `jsql-constraints.ts`, `jsql-type-refs.ts`), jsql-columns.ts (465: `jsql-columns-db.ts`). Parser files that were split are not re-exported from: their importers import from the new file, since the monad check (monad.invalidMonadUsageContext) does not follow an `export type { … } from` re-export of a type whose first parameter is the token state. dialect.ts and jsql-utils.ts keep re-exporting (their types take a database, not tokens), so their many importers did not change.
 - **Cut lines.** Along the alias groups that already existed (one concern, whole alias families), never inside an alias, so no alias changed its nesting depth. tsconfig.test.json instantiations and `npm run bench:query` are unchanged (22,717,683 and 11461 / 15878 / 10835 / 8148 before and after).
-- **Not split: src/dbtyper-error.ts (1992 lines).** It is one `errors` object (the registry, EREG-2 / EREG-3) read as text or as a value by scripts/gen-error-codes.ts, test/infra and the duplicate-code check that runs at import; cutting it by code range means a spread of several `as const` objects and a change to each of those. It is data, not logic; left for an issue of its own if the lead wants the rule applied to it.
+- **Not split: src/dbtyper-error.ts (1992 lines then; 2032 on 2026-12-02, #281, still one registry).** It is one `errors` object (the registry, EREG-2 / EREG-3) read as text or as a value by scripts/gen-error-codes.ts, test/infra and the duplicate-code check that runs at import; cutting it by code range means a spread of several `as const` objects and a change to each of those. It is data, not logic; left for an issue of its own if the lead wants the rule applied to it.
 
 ## 2026-12-02 One pass for parameters (#234, track A)
 
@@ -995,7 +1001,7 @@ Follow-up (#225): both real SQLite drivers return `SqliteDriverConfig<_, true>` 
 - **Cost.** tsconfig.test.json without the new test: 21,721,355 → 21,705,008 instantiations (−0.08%).
 - **Type map too.** The driver's type map and the comparison classes are looked up by the name as is (`sql-to-ts-conversion.ts`, `comparison-classes.ts`), so a composite `"Date"` is not `date` and `"TEXT"` (no such type in PostgreSQL) is 3506, not `string` (found by the spec-compliance review).
 - **Side effect.** A quoted built-in name in upper case (`"INT"`) is no longer `int` in PostgreSQL (it is not there either); `"int4"` still is.
-- **Not covered.** `ALTER TYPE … RENAME TO` is not parsed (1814), quoted or not; a separate gap. SQLite folds quoted names in the lexer (SQLT-27): unchanged.
+- **Not covered.** `ALTER TYPE … RENAME TO` is not parsed (1814), quoted or not; a separate gap (parsed since #252). SQLite folds quoted names in the lexer (SQLT-27): unchanged.
 
 ## 2026-12-02 Common PostgreSQL built-ins in the function catalog (#249, track A; SPEC-Q FN-26)
 
@@ -1042,7 +1048,7 @@ Follow-up (#225): both real SQLite drivers return `SqliteDriverConfig<_, true>` 
 - **Codes.** 1818, 2607, 2608, 3215.
 - **Cost.** tsconfig.test.json without the new test: 22,048,538 → 22,069,528 instantiations (+0.10%).
 
-## #268 EXPR-33 row comparisons on SQLite
+## 2026-12-02 EXPR-33 row comparisons on SQLite (#268, track A)
 
 No source change was needed: the PostgreSQL row-comparison code (#252) already types `(a, b) op (c, d)` on SQLite (comparison is `number` there, nullable if an element is; 2607/2608 as in the spec). Added `test/sqlite/expr-33-row-comparison.test-d.ts` and a real-SQLite check on both drivers (`test/runtime/expr-33-row-comparison-sqlite.test.ts`: results 0/1/null; SQLite itself rejects mismatched lengths and a bare row, matching 2608/2607). No spec difference except that SQLite's boolean is 0/1.
 

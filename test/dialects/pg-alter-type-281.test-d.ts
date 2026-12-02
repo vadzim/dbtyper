@@ -1,10 +1,10 @@
-// #281 (PGT-13, TYPE-18; SPEC-Q TYPE-RENAME-TO): ALTER TYPE … RENAME TO keeps an enum label that looks like the type's
+// #281 (PGT-13, PGT-48; SPEC-Q TYPE-RENAME-TO): ALTER TYPE … RENAME TO keeps an enum label that looks like the type's
 // name, and a domain or composite type gets an error that says what it is (3216), not "does not exist" (3207).
 import { sqlMigrations, type GetApplyError } from "../../src/core/sql-database.ts"
 import { mockDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
 
-// TYPE-18: the label 'public.mood' is a label, not a mark of the type
+// PGT-48: the label 'public.mood' is a label, not a mark of the type
 const db = sqlMigrations({ driver: mockDriver })
 	.apply(
 		`create type mood as enum ('public.mood', 'ok');

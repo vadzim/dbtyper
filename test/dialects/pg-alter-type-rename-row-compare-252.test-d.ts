@@ -1,5 +1,5 @@
-// #252 (PostgreSQL): `ALTER TYPE … RENAME TO` (TYPE "Not yet" list; SPEC-Q TYPE-RENAME-TO) and row-value comparison
-// `(a, b) op (c, d)` (SPEC-Q EXPR-ROW-COMPARE); both as PostgreSQL documents them.
+// #252 (PostgreSQL): `ALTER TYPE … RENAME TO` (PGT-48; SPEC-Q TYPE-RENAME-TO) and row-value comparison
+// `(a, b) op (c, d)` (EXPR-33; SPEC-Q EXPR-ROW-COMPARE); both as PostgreSQL documents them.
 import { sqlMigrations, type GetApplyError, type GetQueryError } from "../../src/core/sql-database.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import { mockDriver } from "../test-utils/test-databases.ts"
