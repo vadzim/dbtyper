@@ -2,6 +2,7 @@ import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts
 import type { LastOf } from "../core/type-utils.ts"
 import type { Nullable, SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { AffinityCommonType } from "../core/comparison-classes.ts"
+import type { JsonArgUnion } from "../core/json-shape-union.ts"
 import type { SameComparisonClass } from "./resolve-expression.ts"
 
 /** Keys of a union as a tuple (declaration order in practice; best effort, the type system gives no guarantee). */
@@ -60,7 +61,11 @@ type CommonSqlType<L extends SqlTypeShape, R extends SqlTypeShape, Classes = {}>
 						? WiderType<L, R>
 						: AffinityCommonType<L, R, Classes>
 			  ) extends infer W extends SqlTypeShape
-			? { type: W["type"]; arg: W["arg"]; nullable: L["nullable"] extends true ? true : R["nullable"] }
+			? {
+					type: W["type"]
+					arg: W["type"] extends "json" | "jsonb" ? JsonArgUnion<L, R> : W["arg"] // JSON-8: a union of the JSON shapes
+					nullable: L["nullable"] extends true ? true : R["nullable"]
+				}
 			: never
 
 type MergeColumns<
@@ -70,26 +75,34 @@ type MergeColumns<
 	RRet extends Record<string, SqlTypeShape>,
 	Op extends string,
 	Classes,
+	All extends boolean,
 	Acc extends Record<string, SqlTypeShape> = {},
 > = LNames extends readonly [infer Ln extends string, ...infer LRest extends readonly string[]]
 	? RNames extends readonly [infer Rn extends string, ...infer RRest extends readonly string[]]
 		? SameComparisonClass<LRet[Ln], RRet[Rn], never, never, Classes> extends true
-			? MergeColumns<
-					LRest,
-					RRest,
-					LRet,
-					RRet,
-					Op,
-					Classes,
-					Acc & Record<Ln, CommonSqlType<LRet[Ln], RRet[Rn], Classes>>
-				>
+			? // JSON-8: `UNION`, `INTERSECT` and `EXCEPT` without `ALL` over a `json` column: PostgreSQL has no equality for json
+				("json" extends LRet[Ln]["type"] | RRet[Rn]["type"] ? All : true) extends true
+				? MergeColumns<
+						LRest,
+						RRest,
+						LRet,
+						RRet,
+						Op,
+						Classes,
+						All,
+						Acc & Record<Ln, CommonSqlType<LRet[Ln], RRet[Rn], Classes>>
+					>
+				: FormatError<
+						Errors["SET_OPERATION_INCOMPATIBLE_TYPES"],
+						[Op, `${Ln} (json has no equality operator, use UNION ALL or jsonb)`]
+					>
 			: FormatError<Errors["SET_OPERATION_INCOMPATIBLE_TYPES"], [Op, Ln]>
 		: never
 	: { [K in keyof Acc]: Acc[K] }
 
 /**
  * CORE-8: result of `Left <Op> Right`: names from the left, common types, nullable when either side is.
- * `Op` is the keyword text for error messages (`UNION`, `INTERSECT`, `EXCEPT`). `Classes`: the dialect's
+ * `All`: written with `ALL` (JSON-8: `UNION` over a `json` column is 3409). `Op` is the keyword text for error messages (`UNION`, `INTERSECT`, `EXCEPT`). `Classes`: the dialect's
  * `comparisonClasses` fact (`ComparisonClassesOf<Db>`): SQLite NUMERIC with TEXT is `number | string` (#205).
  */
 export type MergeSetOperation<
@@ -97,11 +110,12 @@ export type MergeSetOperation<
 	Right extends { returning: Record<string, SqlTypeShape> },
 	Op extends string,
 	Classes = {},
+	All extends boolean = false,
 > =
 	OutputOrder<Left> extends infer LNames extends readonly string[]
 		? OutputOrder<Right> extends infer RNames extends readonly string[]
 			? LNames["length"] extends RNames["length"]
-				? MergeColumns<LNames, RNames, Left["returning"], Right["returning"], Op, Classes> extends infer M
+				? MergeColumns<LNames, RNames, Left["returning"], Right["returning"], Op, Classes, All> extends infer M
 					? M extends DbtyperErrorShape
 						? M
 						: M extends Record<string, SqlTypeShape>

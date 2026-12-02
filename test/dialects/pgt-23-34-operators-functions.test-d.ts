@@ -122,16 +122,20 @@ expectType<typeof _sum>(
 const _agg = await db.query(
 	`select bool_and(ok) as a, bool_or(ok) as b, every(ok) as c, string_agg(name, ',') as d, array_agg(name) as e, json_agg(name) as f, jsonb_agg(name) as g, json_object_agg(name, age) as h, jsonb_object_agg(name, age) as i from t`,
 )
-expectType<Omit<Row<typeof _agg>, "f" | "g" | "h" | "i">>(
+// JSON-5 (#274): json_agg / json_object_agg have structural types
+expectType<Row<typeof _agg>>(
 	toBe<{
 		a: boolean | null
 		b: boolean | null
 		c: boolean | null
 		d: string | null
 		e: readonly string[] | null
+		f: readonly string[] | null
+		g: readonly string[] | null
+		h: { [key: string]: number | null } | null
+		i: { [key: string]: number | null } | null
 	}>(),
 )
-expectType<IsJson<Row<typeof _agg>["f" | "g" | "h" | "i"]>>(toBe<true>())
 
 // PGT-28: the whole Check line (t: name text not null, nick text, age integer, at timestamptz not null).
 // concat is never null; concat_ws and format are nullable only through their first argument (#111, #113 stay open: the code already does this).
@@ -202,15 +206,15 @@ expectType<GetQueryError<typeof db, typeof extractGhost>>(
 	toBe<DbtyperError<2300, "Unknown column ghost in SELECT list">>(),
 )
 
-// PGT-31
+// PGT-31 (updated by JSON-3, JSON-4, JSON-7): the JSON-building functions have structural types; the spec's `[number]`
+// is `readonly [number]` (JSON-4, SPEC-Q PGT-31 of #273)
 const _jsonFn = await db.query(
-	`select to_jsonb(name) as a, json_build_object('a', 1) as b, jsonb_build_array(1) as c, json_array_length(js) as d, jsonb_typeof(data) as e from t`,
+	`select to_jsonb(name) as a, json_build_object('a', 1) as b, jsonb_build_array(1) as c, json_array_length(js) as d, jsonb_typeof(data) as e, jsonb_strip_nulls(data) as f from t`,
 )
-// JSON-3, JSON-4 (#273): json_build_object / jsonb_build_array have structural JSON types; to_jsonb is #274
-expectType<Omit<Row<typeof _jsonFn>, "a">>(
-	toBe<{ b: { a: number }; c: readonly [number]; d: number; e: string | null }>(),
+expectType<Omit<Row<typeof _jsonFn>, "f">>(
+	toBe<{ a: string; b: { a: number }; c: readonly [number]; d: number; e: string | null }>(),
 )
-expectType<IsJson<Row<typeof _jsonFn>["a"]>>(toBe<true>())
+expectType<IsJson<Row<typeof _jsonFn>["f"]>>(toBe<true>())
 
 // PGT-32
 const _other = await db.query(

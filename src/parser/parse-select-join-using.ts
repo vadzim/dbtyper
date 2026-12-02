@@ -14,6 +14,7 @@ type NullableScopeEntry<E extends ScopeEntry> = {
 		[C in keyof E["columns"]]: { type: E["columns"][C]["type"]; arg: E["columns"][C]["arg"]; nullable: true }
 	}
 	hidden?: HiddenColumnsOf<E>
+	optional: E
 }
 
 /**

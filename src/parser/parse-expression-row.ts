@@ -28,6 +28,19 @@ export type ParseRowItems<
 		: never
 
 /**
+ * JSON-7: `ROW(a, b, …)` after `ROW`: the same node as `(a, b, …)`, also for one item and for none. Read only where an
+ * expression is expected and `row` is a keyword, so no other query pays for it.
+ */
+export type ParseRowCtor<Tokens extends ParserMonad, Env extends ExprParseEnv> =
+	PeekToken<Tokens> extends TokenKey<"(">
+		? SkipToken<Tokens> extends infer R1 extends ParserMonad
+			? PeekToken<R1> extends TokenKey<")">
+				? [SkipToken<R1>, AstRow<readonly []>, Env]
+				: ParseRowItems<R1, readonly [], Env>
+			: never
+		: SkipFailedExpressionWithEnv<Tokens, FormatError<Errors["UNEXPECTED_TOKEN"], ["ROW"]>, Env>
+
+/**
  * `L op Rhs` after both operands: a comparison, or for two rows the comparison PostgreSQL makes of them
  * (https://www.postgresql.org/docs/current/functions-comparisons.html#ROW-WISE-COMPARISON): `=` every pair equal,
  * `<>` some pair different, `<` `<=` `>` `>=` element by element (`(a, b) < (c, d)` is `a < c OR (a = c AND b < d)`).

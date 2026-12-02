@@ -31,7 +31,7 @@ import type { ParseCaseAfterCaseKw } from "./parse-expression-predicates.ts"
 import type { ParseOrAfterOperand, ParseOrScalarUntyped } from "./parse-expression-bool.ts"
 import type { TryColumnOperandScalarUntyped } from "./parse-expression-arith.ts"
 import type { ParseArrayCtorAfterArrayKw, ParsePostfixArrayIndexTail } from "./parse-expression-primary.ts"
-import type { ParseRowItems } from "./parse-expression-row.ts"
+import type { ParseRowCtor, ParseRowItems } from "./parse-expression-row.ts"
 
 /**
  * How many parentheses, function calls and CASE expressions may nest in each other before the parser gives up with
@@ -271,10 +271,18 @@ export type TryOperandScalarUntyped<Tokens extends ParserMonad, Env extends Expr
 															]
 													: AsIdent<PeekToken<Tokens>> extends TokenIdent<string>
 														? TryColumnOperandScalarUntyped<Tokens, Env>
-														: PeekToken<Tokens> extends TokenType<infer _Kind, infer Value>
-															? SkipFailedExpressionWithEnv<
-																	Tokens,
-																	FormatError<Errors["UNEXPECTED_TOKEN"], [Value]>,
-																	Env
-																>
-															: never
+														: PeekToken<Tokens> extends TokenKey<"row">
+															? ParseRowCtor<SkipToken<Tokens>, Env> // JSON-7: `ROW(a, b)`
+															: PeekToken<Tokens> extends TokenType<
+																		infer _Kind,
+																		infer Value
+																  >
+																? SkipFailedExpressionWithEnv<
+																		Tokens,
+																		FormatError<
+																			Errors["UNEXPECTED_TOKEN"],
+																			[Value]
+																		>,
+																		Env
+																	>
+																: never

@@ -11,6 +11,8 @@ export type ScopeEntry = {
 	columns: JsqlDataShape["columns"]
 	/** CORE-9: columns merged away by `JOIN … USING` / `NATURAL JOIN`: hidden from unqualified lookup and `alias.*`. */
 	hidden?: string
+	/** JSON-6: the optional side of an outer join: the item as it was before its columns were made nullable; a whole-row reference to it is `| null`. */
+	optional?: ScopeEntry
 	/** A CTE or subquery: its output names where they differ from the keys (SQLite, {@link OutputRelation}). */
 	spelled?: unknown
 	/** A CTE or subquery: its output order (DML-20), which `*` follows. */

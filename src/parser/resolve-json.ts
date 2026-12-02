@@ -16,7 +16,7 @@ import type { Errors, FormatError } from "../dbtyper-error.ts"
  * driver's column type), `| null` when the value is nullable. `Ast`: the value's expression, so that a bare string
  * literal keeps its literal type (`'dark'` → `"dark"`).
  */
-type SqlJsonType<Db, S extends SqlTypeShape, Ast = null> = S["nullable"] extends true
+export type SqlJsonType<Db, S extends SqlTypeShape, Ast = null> = S["nullable"] extends true
 	? JsonTypeNonNull<Db, S, Ast> | null
 	: JsonTypeNonNull<Db, S, Ast>
 
@@ -65,11 +65,40 @@ export type JsonBuildResult<
 			: never
 		: Build extends "array"
 			? SqlJson<Base, JsonTupleOf<Db, Args, Res>, N>
-			: Res extends readonly [infer A extends SqlTypeShape, ...unknown[]] // `array_to_json(arr)`
-				? A["type"] extends "array"
-					? SqlJson<Base, JsonTypeNonNull<Db, A, null>, N>
+			: JsonOneArgResult<Db, Base, Build, Args, Res, N>
+
+/**
+ * The calls that read their first argument (and, for `object-agg`, the second): `agg` (`json_agg(x)`, JSON-5) is
+ * `readonly X[]`, `object-agg` (`json_object_agg(k, v)`) `{ [key: string]: V }`, `to` (`to_json(x)`, `row_to_json(r)`,
+ * JSON-7) the JSON type of `x`, `of-array` (`array_to_json(arr)`) the element's array. Arguments after those read
+ * (the `ORDER BY` terms inside an aggregate, the `pretty` flag of `row_to_json`) do not matter.
+ */
+type JsonOneArgResult<
+	Db,
+	Base extends string,
+	Build extends string,
+	Args extends readonly unknown[],
+	Res extends readonly SqlTypeShape[],
+	N extends boolean,
+> = Res extends readonly [infer A extends SqlTypeShape, ...infer Rest extends readonly SqlTypeShape[]]
+	? Args extends readonly [infer AstA, ...infer AstRest]
+		? Build extends "agg"
+			? SqlJson<Base, readonly SqlJsonType<Db, A, AstA>[], N>
+			: Build extends "object-agg"
+				? Rest extends readonly [infer V extends SqlTypeShape, ...unknown[]]
+					? SqlJson<Base, { [key: string]: SqlJsonType<Db, V, AstRest[0 & keyof AstRest]> }, N>
 					: SqlTypeOf<Base, null, N>
-				: SqlTypeOf<Base, null, N>
+				: Build extends "to"
+					? A["arg"] extends { json: unknown }
+						? SqlJson<Base, JsonTypeNonNull<Db, A, AstA>, N>
+						: A["type"] extends "json" | "jsonb"
+							? SqlTypeOf<Base, null, N> // `JsonValue` in, `JsonValue` out
+							: SqlJson<Base, JsonTypeNonNull<Db, A, AstA>, N>
+					: A["type"] extends "array" // `array_to_json(arr)`
+						? SqlJson<Base, JsonTypeNonNull<Db, A, null>, N>
+						: SqlTypeOf<Base, null, N>
+		: SqlTypeOf<Base, null, N>
+	: SqlTypeOf<Base, null, N>
 
 /** JSON-4: `json_build_array(a, b, …)` → `readonly [A, B, …]`. */
 type JsonTupleOf<

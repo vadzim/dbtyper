@@ -11,7 +11,8 @@ import type { SqlBigint, SqlInteger, SqlText, SqlType } from "../core/sql-type-s
  *   (PGT-27), `array-of-arg` an array of the first argument's type, `text[]` an array of text, `numeric-or-double`
  *   `numeric` when an argument is `numeric`, else `double precision` (`power`, `sqrt`, `sign`; #153), `at-time-zone`
  *   the type `AT TIME ZONE` gives for the second argument (#250), `<base>/<build>` a JSON-building call typed by
- *   src/parser/resolve-json.ts (`json/object`, `json/array`, `json/of-array`; JSON-3, JSON-4).
+ *   src/parser/resolve-json.ts (`json/object`, `json/array`, `json/of-array`, `json/to`; JSON-3, JSON-4, JSON-7); with kind "json-aggregate" `json/agg`,
+ *   `json/object-agg` (JSON-5).
  * `nulls` (CORE-2): the names of {@link IsResultNullable}: `args` nullable when any argument is; `non-null`; `null`
  *   always nullable; `agg-rows` / `agg-values` the two aggregate classes of CORE-30 (nullable unless grouped); `all` nullable only when every argument is (`greatest`,
  *   `coalesce`); `lag` for `lag`/`lead`.
@@ -41,10 +42,10 @@ export type PostgresFunctions = {
 	every: ["boolean", "agg-values", "aggregate", null, null]
 	string_agg: ["text", "agg-values", "aggregate", null, null]
 	array_agg: ["array-of-arg", "agg-rows", "aggregate", null, null]
-	json_agg: ["json", "agg-rows", "aggregate", null, null]
-	jsonb_agg: ["jsonb", "agg-rows", "aggregate", null, null]
-	json_object_agg: ["json", "agg-rows", "aggregate", null, null]
-	jsonb_object_agg: ["jsonb", "agg-rows", "aggregate", null, null]
+	json_agg: ["json/agg", "agg-rows", "json-aggregate", null, null] // JSON-5
+	jsonb_agg: ["jsonb/agg", "agg-rows", "json-aggregate", null, null]
+	json_object_agg: ["json/object-agg", "agg-rows", "json-aggregate", null, null]
+	jsonb_object_agg: ["jsonb/object-agg", "agg-rows", "json-aggregate", null, null]
 	// PGT-28 text
 	length: ["integer", "args", "scalar", null, [SqlText]]
 	char_length: ["integer", "args", "scalar", null, [SqlText]]
@@ -118,8 +119,8 @@ export type PostgresFunctions = {
 	gen_random_uuid: ["uuid", "non-null", "scalar", "noArgs", null]
 	uuid_generate_v4: ["uuid", "non-null", "scalar", "noArgs", null]
 	// PGT-31 JSON
-	to_json: ["json", "args", "scalar", null, null]
-	to_jsonb: ["jsonb", "args", "scalar", null, null]
+	to_json: ["json/to", "args", "json", null, null] // JSON-7
+	to_jsonb: ["jsonb/to", "args", "json", null, null]
 	json_build_object: ["json/object", "non-null", "json", null, null]
 	jsonb_build_object: ["jsonb/object", "non-null", "json", null, null]
 	json_build_array: ["json/array", "non-null", "json", null, null]
@@ -169,7 +170,7 @@ export type PostgresFunctions = {
 	jsonb_path_query_first: ["jsonb", "null", "scalar", null, null]
 	jsonb_pretty: ["text", "args", "scalar", null, null]
 	jsonb_insert: ["jsonb", "args", "scalar", null, null]
-	row_to_json: ["json", "args", "scalar", null, null]
+	row_to_json: ["json/to", "args", "json", null, null] // JSON-7: row_to_json(r[, pretty])
 	// #249 other cheap built-ins
 	exp: ["numeric-or-double", "args", "scalar", null, null]
 	ln: ["numeric-or-double", "args", "scalar", null, null]

@@ -70,8 +70,17 @@ type CastOperandType<
 
 /** PGT-14: a string literal cast to an enum must be one of its labels; `Cast` otherwise. */
 type WithCastLabelCheck<Db, Cast, Ast> = Cast extends SqlTypeShape
-	? WithEnumCheck<EnumCastCheck<Db, Cast, Ast>, Cast>
+	? Cast["type"] extends "json" | "jsonb"
+		? JsonLiteralCast<Cast, Ast>
+		: WithEnumCheck<EnumCastCheck<Db, Cast, Ast>, Cast>
 	: Cast
+
+/** JSON-5: the literals `'[]'` and `'{}'` cast to json / jsonb are the empty array and object (`coalesce(json_agg(x), '[]'::jsonb)`). */
+type JsonLiteralCast<Cast extends SqlTypeShape, Ast> = Ast extends { kind: "string"; value: "[]" }
+	? SqlTypeOf<Cast["type"], { json: readonly [] }, Cast["nullable"]>
+	: Ast extends { kind: "string"; value: "{}" }
+		? SqlTypeOf<Cast["type"], { json: {} }, Cast["nullable"]>
+		: Cast
 
 /**
  * `CAST` / `::` result typing for SqlTypeShape: one rule over the type-name table of the chain's dialect (DLCT-5,
