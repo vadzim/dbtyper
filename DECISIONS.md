@@ -849,3 +849,8 @@ Follow-up (#225): both real SQLite drivers return `SqliteDriverConfig<_, true>` 
 
 - **What.** A PostgreSQL chain reads `E'…'` / `e'…'` (no space before the quote) as one string where a backslash escapes the next character, as the run-time scanner (`sql-text-scanner.ts`) already did. A lexer fact `escapeStrings` (PostgreSQL true, SQLite false; DLCT-4), not a dialect-name test. The token's value decodes `\'`, `\\`, `''`, `\n` `\t` `\r` `\b` `\f`; any other escaped character (octal, `\x`, `\u`) is kept as the character after the backslash: the value only matters for literal comparisons (enum CHECKs), where such escapes do not occur in practice.
 - **Source.** [PostgreSQL, String Constants With C-Style Escapes](https://www.postgresql.org/docs/current/sql-syntax-lexical.html#SQL-SYNTAX-STRINGS-ESCAPE). Found by the corpus-pg run (lemmy).
+
+## 2026-12-02 `INSERT OR` is SQLite's only before a conflict action (#239, track A)
+
+- **What.** The other-dialect phrase `insert or` (DSEL-6) became the three phrases `insert or abort|fail|rollback` (beside `insert or replace|ignore`), so `CREATE TRIGGER … AFTER INSERT OR UPDATE|DELETE|TRUNCATE` in a PostgreSQL chain is skipped (PGT-21) instead of failing the whole `apply` with 1901. Data rows in `src/core/dialect-constructs.ts` only.
+- **Not chosen.** Turning the phrase detector off inside skipped statements: the detector reads tokens without statement context, and a skipped statement can still carry a real other-dialect construct the user should hear about. The narrower phrase fixes every corpus case (atuin, lemmy: 47 statements) without that change.
