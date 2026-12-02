@@ -1164,3 +1164,8 @@ No source change was needed: the PostgreSQL row-comparison code (#252) already t
 - **Why `code/node_modules/.bin/tsc`, not `npx tsc`.** The checker's cwd is the run directory; `npx` there would download a TypeScript. The linked checkout's tsc is used by path.
 - **Not researched.** No design choice here beyond plumbing; the compose file of examples/typed-postgres uses the same image family.
 - **Flags.** `done-check run --spec <spec dir with product/ and verification/> --ids <IDS> --code <repo> --rev <sha containing the script> --link node_modules=<repo>/node_modules --start "scripts/done-check-start.sh --run {run}" --ready "{run}/ready" --ready-timeout 300 --allow "code/node_modules/.bin/tsc --noEmit -p done-check/scratch" --allow "node done-check/scratch/" --allow sqlite3 --allow psql`
+
+## 2026-12-02 README facts from xata's fact-check (#266 follow-up, track A; docs only)
+
+- **What.** (1) The README example now shows `name: string | null` (tsc prints `{ email: string; id: string; name: string | null; }[]` for `display_name as name` from `auth.users`, checked with examples/typed-postgres). (2) TypeSQL check time re-measured on `dc27482c` with xata's sql-bench (copy, `node_modules/dbtyper` linked to the worktree), TypeScript 7.1.0-beta, alternating tools, 5 runs each: dbtyper median 0.304 s (0.299-0.320), 895,860 instantiations; TypeSQL 9.2.1 median 0.213 s (0.196-0.219), 638,730; the README states the numbers with the run count and the ±20-30% session noise (xata saw 0.33 vs 0.23 s on `8c2c442`). The hover figures were not re-run and say so. (3) docs/SUPPORTED-SQL.md says precisely that triggers are skipped (PGT-21, SQLT-23); no text claimed they were unsupported.
+- **Not researched.** Docs only, no design choice.
