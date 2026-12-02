@@ -60,7 +60,8 @@ export type ResolveSelectListFrom<
 						NamesDb<Db, Items>
 					> extends infer Names extends readonly string[]
 					? IsPositionalSelect<Db> extends true
-						? Res & { order: Names } // #166: matched by position, a repeated name is fine
+						? // #166, #248: matched by position (INSERT … SELECT, a later set-operation arm), a repeated name is fine
+							WithViewUserTypes<Res & { order: Names }, Items, Db, FromScope, Scope>
 						: FirstDuplicateName<Names> extends infer Dup
 							? [Dup] extends [never]
 								? WithViewUserTypes<Res & { order: Names }, Items, Db, FromScope, Scope>

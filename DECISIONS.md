@@ -2,6 +2,12 @@
 
 Technical choices made while implementing the spec. Newest first. Each entry names its issue and spec IDs.
 
+## 2026-12-02 A later set-operation arm needs no aliases (#248, track A; bug; CORE-8, SEL-7)
+
+- **Cause.** Every arm of `UNION` / `INTERSECT` / `EXCEPT` was named like a standalone SELECT, so an unaliased expression in a later arm (`… union all select id, null::int from t`, emitted by lemmy's `CREATE TABLE … AS SELECT … UNION ALL …`) was 3402, although the output names come from the first arm only (CORE-8) and PostgreSQL and SQLite accept it.
+- **Fix.** `ParseSetOperationRightArm` (parse-select-set-op.ts) parses a later arm with `positionalSelect`, the mode `INSERT … SELECT` already uses (#166): unnamed items get positional names, there is no duplicate-name check, and `MergeSetOperation` matches columns by position as before. The recursive arm of a recursive CTE goes through the same path. The positional path now also keeps a CREATE VIEW arm's `user_types` (`WithViewUserTypes`), so #210's CASCADE through a later arm is unchanged.
+- **Cost.** `tsc -p tsconfig.test.json --extendedDiagnostics`: 20,943,021 before; 20,955,047 after without the new test file (+0.06%); 21,036,789 with it.
+
 ## 2026-12-02 Dynamic-query spec analyze fixes (#236, track A; SEL-38, PARAM-20, PARAM-25, SEL-41, EXPR-31; dbtyper-spec#31 @ 4639215, #19 @ dcaf382)
 
 - SEL-42 was removed as a duplicate of SEL-38 (paging parameters) and PARAM-25 (the coalesce default): tests, docs and the test file name (`sel-41-expr-31-...`) are retagged, no behaviour change.

@@ -64,7 +64,11 @@ export type ParseSetOperationTail<
 /** The `user_types` of a CREATE VIEW's select arms (#207), which a set operation's merged result keeps. */
 type ArmUserTypes<Arm> = Arm extends { user_types: infer U } ? { user_types: U } : {}
 
-/** After the set operator keyword: optional `ALL` / `DISTINCT`, then `SELECT …`. Returns `[Tokens, Result | error]`. */
+/**
+ * After the set operator keyword: optional `ALL` / `DISTINCT`, then `SELECT …`. Returns `[Tokens, Result | error]`.
+ * The output names come from the first arm (CORE-8), so a later arm is matched by position like `INSERT … SELECT`
+ * (#166): its unaliased expressions need no `AS` (SEL-7's 3402 is for the first arm only, #248).
+ */
 export type ParseSetOperationRightArm<
 	Tokens extends ParserMonad,
 	Db extends JsqlDatabaseShape,
@@ -74,9 +78,9 @@ export type ParseSetOperationRightArm<
 > =
 	PeekToken<Tokens> extends TokenKey<"all"> | TokenKey<"distinct">
 		? SkipToken<Tokens> extends infer R0 extends ParserMonad
-			? ParseSetOperationSelect<R0, Db, Params, CteBase, OuterScope>
+			? ParseSetOperationSelect<R0, Db & { positionalSelect: true }, Params, CteBase, OuterScope>
 			: never
-		: ParseSetOperationSelect<Tokens, Db, Params, CteBase, OuterScope>
+		: ParseSetOperationSelect<Tokens, Db & { positionalSelect: true }, Params, CteBase, OuterScope>
 
 /**
  * `ORDER BY` / paging after the last arm of a set operation belong to the whole compound and see only its output
