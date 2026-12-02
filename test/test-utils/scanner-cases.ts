@@ -17,4 +17,5 @@ export const scannerCases = [
 	{ dialect: "postgres", sql: "select /* :p /* :p */ :p */ :p", params: 1 },
 	{ dialect: "postgres", sql: "select $$ :p $$, $t$ :p $$ :p $t$, :p", params: 1 },
 	{ dialect: "postgres", sql: "select 'it''s :p', :p", params: 1 },
+	{ dialect: "postgres", sql: "select E'it\\'s :p', :p", params: 1 },
 ] as const
