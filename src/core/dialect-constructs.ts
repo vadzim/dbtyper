@@ -73,6 +73,11 @@ export type DialectOnlyConstructs = {
 		name: "A parenthesized query after CREATE VIEW … AS"
 		hint: "Drop the parentheses"
 	}
+	"pg-constraint-action": {
+		only: "postgres"
+		name: "RENAME / ALTER / VALIDATE CONSTRAINT"
+		hint: "Rebuild the table (create, copy, drop, rename)"
+	}
 	"pg-alter-table-only": { only: "postgres"; name: "ALTER TABLE ONLY"; hint: "Use ALTER TABLE" }
 	"pg-alter-table-owner": { only: "postgres"; name: "OWNER TO / ROW LEVEL SECURITY"; hint: "" }
 	"pg-column-if-exists": { only: "postgres"; name: "IF [NOT] EXISTS on a column"; hint: "" }

@@ -875,3 +875,9 @@ Follow-up (#225): both real SQLite drivers return `SqliteDriverConfig<_, true>` 
 
 - **What.** A parenthesized query after `AS` is typed like the query without the parentheses, set operations included; one parser for it, `ParseParenQuery` (src/parser/parse-select-set-op.ts), now shared with the parenthesized statement of #157. PostgreSQL accepts the form ([CREATE VIEW](https://www.postgresql.org/docs/current/sql-createview.html): the query is any `select_with_parens`); SQLite rejects it (`near "(": syntax error`, checked on better-sqlite3), so there it is the other-dialect error 1900 (data row `pg-paren-view-query`, DSEL-5). Found by corpus-pg (lemmy, 4 views).
 - **Not covered.** `AS (WITH … SELECT …)`: the parenthesized-query parser reads `SELECT` only, as for #157.
+
+## 2026-12-02 ALTER TABLE constraint actions (#245, track A)
+
+- **What.** `RENAME CONSTRAINT old TO new` renames the constraint fact: its name (PGT-25, `ON CONFLICT ON CONSTRAINT`), the columns it involves, its FOREIGN KEY references and, for the PRIMARY KEY, the key's name (`JsqlDbRenameConstraintName`, src/core/jsql-constraints.ts). A name the table does not have changes nothing, like DROP CONSTRAINT (the state does not know every constraint name). `ALTER CONSTRAINT …` and `VALIDATE CONSTRAINT name` change no type and are skipped to `,` / `;`. `ADD … NOT VALID` then `VALIDATE CONSTRAINT` is the zero-downtime pattern ([PostgreSQL, ALTER TABLE](https://www.postgresql.org/docs/current/sql-altertable.html), "VALIDATE CONSTRAINT"); corpus-pg: lemmy 48 statements, supabase/auth 1.
+- **SQLite.** None of the three exists there: the other-dialect error 1900 (data row `pg-constraint-action`, DSEL-5).
+- **New codes.** 5409 "Expected constraint name … in RENAME CONSTRAINT", 5410 "Expected TO in RENAME CONSTRAINT" (the RENAME COLUMN codes 5400–5402 name the wrong statement).

@@ -254,24 +254,45 @@ export type ParseAlterColumnAfterAlterKw<
 > =
 	PeekToken<Tokens> extends TokenKey<"alter">
 		? SkipToken<Tokens> extends infer R0 extends ParserMonad
-			? ParseAlterAfterOptionalColumnKw<R0> extends [infer R1 extends ParserMonad, null]
-				? PeekToken<R1> extends infer Tcol
-					? SkipToken<R1> extends infer R2 extends ParserMonad
-						? AsIdent<Tcol> extends TokenIdent<infer Col extends string>
-							? AlterColumnFormError<PeekToken<R2>, Db> extends infer FormErr extends DbtyperErrorShape
-								? SkipFailedStatement<R2, Db, FormErr>
-								: JsqlDbGetColumnType<Db, Sch, Tab, Col> extends null
-									? // SCHEMA-23, #154: a missing column is an error (it used to drop the table from the schema)
-										SkipFailedStatement<R2, Db, FormatError<Errors["COLUMN_DOES_NOT_EXIST"], [Col]>>
-									: ParseAlterColumnAfterIdent<R2, Db, Sch, Tab, Col>
-							: SkipFailedExpression<
-										R2,
-										FormatError<Errors["EXPECTED_COLUMN_NAME"], ["after ALTER COLUMN"]>
-								  > extends [infer Rest extends ParserMonad, infer Err]
-								? [Rest, Db, Err]
-								: never
+			? PeekToken<R0> extends TokenKey<"constraint">
+				? ParseAlterConstraintSkip<R0, Db, Sch, Tab>
+				: ParseAlterAfterOptionalColumnKw<R0> extends [infer R1 extends ParserMonad, null]
+					? PeekToken<R1> extends infer Tcol
+						? SkipToken<R1> extends infer R2 extends ParserMonad
+							? AsIdent<Tcol> extends TokenIdent<infer Col extends string>
+								? AlterColumnFormError<PeekToken<R2>, Db> extends infer FormErr extends
+										DbtyperErrorShape
+									? SkipFailedStatement<R2, Db, FormErr>
+									: JsqlDbGetColumnType<Db, Sch, Tab, Col> extends null
+										? // SCHEMA-23, #154: a missing column is an error (it used to drop the table from the schema)
+											SkipFailedStatement<
+												R2,
+												Db,
+												FormatError<Errors["COLUMN_DOES_NOT_EXIST"], [Col]>
+											>
+										: ParseAlterColumnAfterIdent<R2, Db, Sch, Tab, Col>
+								: SkipFailedExpression<
+											R2,
+											FormatError<Errors["EXPECTED_COLUMN_NAME"], ["after ALTER COLUMN"]>
+									  > extends [infer Rest extends ParserMonad, infer Err]
+									? [Rest, Db, Err]
+									: never
+							: never
 						: never
 					: never
-				: never
 			: never
 		: never
+
+/**
+ * #245: `ALTER CONSTRAINT …` and `VALIDATE CONSTRAINT name` (at `CONSTRAINT` / `VALIDATE`) change no type;
+ * PostgreSQL only (DSEL-5).
+ */
+export type ParseAlterConstraintSkip<
+	Tokens extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Sch extends string,
+	Tab extends string,
+> =
+	DbDialectOnlyError<Db, "pg-constraint-action"> extends infer OnlyErr extends DbtyperErrorShape
+		? SkipFailedStatement<Tokens, Db, OnlyErr>
+		: ParseAlterSkipAction<Tokens, Db, Sch, Tab>

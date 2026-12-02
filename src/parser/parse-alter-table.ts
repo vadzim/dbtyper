@@ -11,7 +11,7 @@ import type { SkipFailedStatement } from "./skip-statement.ts"
 import type { DbDialectOnlyError } from "../core/dialect.ts"
 import type { SkipBracketedUntil } from "./skip-statement.ts"
 import type { ParseAlterAddColumn, ParseAlterDropColumn } from "./parse-alter-table-add-drop.ts"
-import type { ParseAlterColumnAfterAlterKw } from "./parse-alter-table-alter-column.ts"
+import type { ParseAlterColumnAfterAlterKw, ParseAlterConstraintSkip } from "./parse-alter-table-alter-column.ts"
 import type { ParseAlterRenameColumn } from "./parse-alter-table-rename.ts"
 
 export type SkipUntilCommaOrSemi<Tokens extends ParserMonad> = SkipBracketedUntil<
@@ -82,14 +82,20 @@ type ParseAlterOneAction<
 					? ParseAlterRenameColumn<Tokens, Db, Sch, Tab>
 					: PeekToken<Tokens> extends TokenKey<"alter">
 						? ParseAlterColumnAfterAlterKw<Tokens, Db, Sch, Tab>
-						: PeekToken<Tokens> extends
-									TokenIdent<"enable" | "disable" | "force" | "owner"> | TokenKey<"no">
-							? // PGT-21: row level security and ownership change no type; SQLite has neither
-								DbDialectOnlyError<Db, "pg-alter-table-owner"> extends infer OnlyErr extends
-									DbtyperErrorShape
-								? SkipFailedStatement<Tokens, Db, OnlyErr>
-								: ParseAlterSkipAction<Tokens, Db, Sch, Tab>
-							: SkipFailedStatement<Tokens, Db, FormatError<Errors["UNSUPPORTED_ALTER_TABLE_ACTION"], []>>
+						: PeekToken<Tokens> extends TokenIdent<"validate">
+							? ParseAlterConstraintSkip<Tokens, Db, Sch, Tab>
+							: PeekToken<Tokens> extends
+										TokenIdent<"enable" | "disable" | "force" | "owner"> | TokenKey<"no">
+								? // PGT-21: row level security and ownership change no type; SQLite has neither
+									DbDialectOnlyError<Db, "pg-alter-table-owner"> extends infer OnlyErr extends
+										DbtyperErrorShape
+									? SkipFailedStatement<Tokens, Db, OnlyErr>
+									: ParseAlterSkipAction<Tokens, Db, Sch, Tab>
+								: SkipFailedStatement<
+										Tokens,
+										Db,
+										FormatError<Errors["UNSUPPORTED_ALTER_TABLE_ACTION"], []>
+									>
 		: JsqlDbGetData<Db, Sch, Tab> extends null
 			? [Tokens, Db, FormatError<Errors["TABLE_KEY_MISMATCH_IN_ALTER_TABLE"], []>]
 			: SkipFailedStatement<Tokens, Db, FormatError<Errors["ALTER_TABLE_APPLIES_ONLY_TO_BASE_TABLES"], []>>
