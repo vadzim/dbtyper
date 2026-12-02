@@ -50,6 +50,44 @@ export type PartitionGuard<
 				: null
 		: null
 
+/**
+ * PGT-49: `Db` after column `Old` of `Sch.Tab` was renamed to `New`: the partition key of the table and of its
+ * partitions (sub-partitioned ones) names `New`. The key is stored by column name.
+ */
+export type RenamePartitionKeyColumn<
+	Db extends JsqlDatabaseShape,
+	Sch extends string,
+	Tab extends string,
+	Old extends string,
+	New extends string,
+> =
+	JsqlDbGetData<Db, Sch, Tab> extends infer D extends JsqlDataShape<"table">
+		? RenameKeyIn<D, Old, New> extends infer D2 extends JsqlDataShape<"table">
+			? JsqlDbReplaceData<Db, Sch, Tab, D2> extends infer Db2 extends JsqlDatabaseShape
+				? RenameKeyInChildren<Db2, PartitionsOf<D>, Old, New>
+				: Db
+			: Db
+		: Db
+
+type RenameKeyIn<D extends JsqlDataShape<"table">, Old extends string, New extends string> = D extends {
+	partition_key: infer K
+}
+	? WithProp<D, "partition_key", K extends Old ? New : K>
+	: D
+
+type RenameKeyInChildren<
+	Db extends JsqlDatabaseShape,
+	Children extends readonly string[],
+	Old extends string,
+	New extends string,
+> = Children extends readonly [infer H extends string, ...infer T extends readonly string[]]
+	? H extends `${infer S}.${infer N}`
+		? RenamePartitionKeyColumn<Db, S, N, Old, New> extends infer Db2 extends JsqlDatabaseShape
+			? RenameKeyInChildren<Db2, T, Old, New>
+			: Db
+		: RenameKeyInChildren<Db, T, Old, New>
+	: Db
+
 type ParentColumnNotNull<
 	Db extends JsqlDatabaseShape,
 	Parent extends string,

@@ -90,3 +90,19 @@ const _attached = detached.apply(
 expectType<Code<GetApplyError<typeof _attached, `alter table ev_2026 drop column kind;`>>>(toBe<3217>())
 expectType<Code<GetApplyError<typeof _attached, `alter table ev detach partition ghost;`>>>(toBe<2200>())
 expectType<Code<GetApplyError<typeof _attached, `alter table ev attach partition ghost default;`>>>(toBe<2200>())
+
+// PGT-49 review fix: RENAME COLUMN of a key column renames the key (3218 under the new name), in the sub-partition keys too
+const renamed = base.apply(`alter table ev rename column at to at2;`)
+const _r = await renamed.database().query(`select at2 from ev_2026`)
+expectType<typeof _r>(toBe<Array<{ at2: Date }>>())
+const _r2 = await renamed.database().query(`select at2, kind from ev_rest`)
+expectType<typeof _r2>(toBe<Array<{ at2: Date; kind: string | null }>>())
+type RenamedApply<S extends string> = Code<GetApplyError<typeof renamed, S>>
+expectType<RenamedApply<`alter table ev alter column at2 type date;`>>(toBe<3218>())
+expectType<RenamedApply<`alter table ev drop column at2;`>>(toBe<3218>())
+expectType<RenamedApply<`alter table ev drop column kind;`>>(toBe<null>())
+const hashRenamed = hash.apply(`alter table h rename column name to nm;`)
+type HashRenamedApply<S extends string> = Code<GetApplyError<typeof hashRenamed, S>>
+expectType<HashRenamedApply<`alter table h drop column nm;`>>(toBe<null>())
+expectType<HashRenamedApply<`alter table h1 drop column nm;`>>(toBe<3217>())
+expectType<HashRenamedApply<`alter table h rename column id to id2; alter table h drop column id2;`>>(toBe<3218>())
