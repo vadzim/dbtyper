@@ -792,6 +792,10 @@ const errors = {
 		code: 1817,
 		msg: ["Expected `exists` after `IF` in DROP TYPE"],
 	},
+	EXPECTED_VALUE_OR_TO_AFTER_RENAME_IN_ALTER_TYPE: {
+		code: 1818,
+		msg: ["Expected `VALUE` or `TO` after `RENAME` in ALTER TYPE"],
+	},
 
 	// Statement Validation
 	INVALID_ALTER_TABLE_NAME: {
@@ -1091,6 +1095,14 @@ const errors = {
 		code: 2606,
 		msg: ["NULL is not a valid boolean operand (use IS NULL)"],
 	},
+	ROW_VALUE_ONLY_IN_COMPARISON: {
+		code: 2607,
+		msg: ["A row value `(a, b, …)` is only allowed in a comparison with another row value"],
+	},
+	ROW_VALUES_DIFFER_IN_LENGTH: {
+		code: 2608,
+		msg: ["Row values in a comparison must have the same number of elements: ", " and ", ""],
+	},
 
 	// NULL Handling
 	NULL_NOT_ALLOWED_NOT_NULL_COLUMN: {
@@ -1248,6 +1260,10 @@ const errors = {
 	TABLE_IS_REFERENCED_BY_A_FOREIGN_KEY: {
 		code: 3214,
 		msg: ["Table ", " is referenced by the foreign key ", "; drop the constraint first or use CASCADE (SCHEMA-32)"],
+	},
+	TYPE_ALREADY_EXISTS: {
+		code: 3215,
+		msg: ["Type ", " already exists"],
 	},
 
 	// Constraint Violations

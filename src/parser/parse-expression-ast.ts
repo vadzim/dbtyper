@@ -146,6 +146,11 @@ export interface AstCast<K, E, Parts> {
 	expr: E
 	type_parts: Parts
 }
+/** #252: a row value `(a, b, …)`; only a comparison with another row reads it (parse-expression-row.ts). */
+export interface AstRow<Items> {
+	kind: "row"
+	items: Items
+}
 export interface AstArrayCtor<Els> {
 	kind: "array_ctor"
 	elements: Els
@@ -257,6 +262,7 @@ export type ScalarExprAst =
 			else_: ScalarExprAst | null
 	  }
 	| { kind: "custom_op"; op: string; left: ScalarExprAst; right: ScalarExprAst }
+	| { kind: "row"; items: readonly ScalarExprAst[] }
 	| { kind: "exp"; left: ScalarExprAst; right: ScalarExprAst }
 	| { kind: "mod"; left: ScalarExprAst; right: ScalarExprAst }
 	| {
