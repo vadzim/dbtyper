@@ -2,7 +2,13 @@
 
 Technical choices made while implementing the spec. Newest first. Each entry names its issue and spec IDs.
 
-## 2026-12-01 Dynamic-query idioms typed (#221, track A; PARAM-20…PARAM-25, SEL-41, SEL-42, EXPR-31; design dbtyper-spec#31 @ 7f8c4be)
+## 2026-12-02 Dynamic-query spec analyze fixes (#236, track A; SEL-38, PARAM-20, PARAM-25, SEL-41, EXPR-31; dbtyper-spec#31 @ 4639215, #19 @ dcaf382)
+
+- SEL-42 was removed as a duplicate of SEL-38 (paging parameters) and PARAM-25 (the coalesce default): tests, docs and the test file name (`sel-41-expr-31-...`) are retagged, no behaviour change.
+- PARAM-20 casts in every parameter style (`$n`, `?NNN`, `@x`) already worked through `NullTestedParam`; tests added for `cast($1 as integer)`, `cast(?1 as integer)`, `cast(@min as integer)` and the plain `@min`.
+- SEL-41 runtime rows are now (1,'a'), (2,'c'), (3,'b'): `sort: name` gives ids 1,3,2, `sort: id` 3,2,1; `dir` asc 1,3,2, desc 2,3,1.
+
+## 2026-12-01 Dynamic-query idioms typed (#221, track A; PARAM-20…PARAM-25, SEL-38, SEL-41, EXPR-31; design dbtyper-spec#31 @ 7f8c4be)
 
 - **Where.** The new rules live in `src/parser/resolve-expression-dynamic.ts`; the hooks are one line each: `ParamProbeAt` (strip literals, coalesce), `ProbeFromPeers` (column), the simple and searched CASE resolvers, `ArrayParamProbe` (`:a = ANY(:ids)` is now CORE-7, not 3001), the IN-subquery parser, the ORDER BY term parser (2514). New codes 2512 `PARAMETER_TAKES_ONE_VALUE_NOT_ARRAY`, 2513 `INCOMPATIBLE_TYPES_IN_CASE_WHEN_VALUE`, 2514 `PARAMETER_IN_ORDER_BY` (spec); the 2512 hint is the dialect row `listParamHint`.
 - **PARAM-20 casts.** `NullTestedParam` sees through `::t` / `CAST(… AS t)` to the parameter and makes its own bound type nullable.
