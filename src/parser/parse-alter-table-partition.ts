@@ -9,7 +9,7 @@ import type { DbDialectOnlyError } from "../core/dialect.ts"
 import type { ParseNameParts } from "./parse-qualified-name.ts"
 import type { SkipFailedStatement } from "./skip-statement.ts"
 import type { ParseAlterActions, ParseAlterSkipAction, SkipUntilCommaOrSemi } from "./parse-alter-table.ts"
-import type { PartitionsOf, WithProp, WithoutProp } from "./parse-create-table-partition.ts"
+import type { PartitionsOf, SkipGroup, WithProp, WithoutProp } from "./parse-create-table-partition.ts"
 
 /**
  * ALTER TABLE on partitioned tables and storage options (PGT-49, PGT-50): the checks 3217 / 3218 on the column actions
@@ -350,18 +350,15 @@ export type ParseAlterStorageOptions<
 	PeekToken<Tokens> extends TokenKey<"("> | TokenIdent<"tablespace">
 		? DbDialectOnlyError<Db, "pg-alter-table-set-options"> extends infer OnlyErr extends DbtyperErrorShape
 			? SkipFailedStatement<Tokens, Db, OnlyErr>
-			: StorageOptionsMissing<PeekToken<Tokens>, PeekToken<SkipToken<Tokens>>> extends infer Missing extends
-						DbtyperErrorShape
-				? SkipFailedStatement<Tokens, Db, Missing>
-				: ParseAlterSkipAction<Tokens, Db, Sch, Tab>
+			: PeekToken<Tokens> extends TokenKey<"(">
+				? SkipGroup<Tokens> extends [infer R extends ParserMonad, infer E]
+					? E extends DbtyperErrorShape
+						? SkipFailedStatement<R, Db, E> // `()` has no option
+						: ParseAlterSkipAction<R, Db, Sch, Tab>
+					: never
+				: SkipToken<Tokens> extends infer R1 extends ParserMonad
+					? AsIdent<PeekToken<R1>> extends TokenIdent<string>
+						? ParseAlterSkipAction<R1, Db, Sch, Tab>
+						: SkipFailedStatement<R1, Db, FormatError<Errors["EXPECTED_NAME"], []>> // TABLESPACE without a name
+					: never
 		: SkipFailedStatement<Tokens, Db, FormatError<Errors["UNSUPPORTED_ALTER_TABLE_ACTION"], []>>
-
-/** PGT-50: `()` without an option, `TABLESPACE` without a name (`null` otherwise). */
-type StorageOptionsMissing<First, Second> =
-	First extends TokenKey<"(">
-		? Second extends TokenKey<")">
-			? FormatError<Errors["EXPECTED_NAME"], []>
-			: null
-		: AsIdent<Second> extends TokenIdent<string>
-			? null
-			: FormatError<Errors["EXPECTED_NAME"], []>
