@@ -20,19 +20,44 @@ export type JsqlDbRenameEnum<Db extends JsqlDatabaseShape, Sch extends string, O
 			: Db
 		: Db
 
-type RenameIn<T, Sch extends string, Old extends string, New extends string> = T extends {
+/**
+ * `Marks`: inside a `user_types` object, whose values are `schema.type` marks; only there a string is a type name
+ * (#281: an enum label `'public.mood'` elsewhere is no mark and stays as written).
+ */
+type RenameIn<
+	T,
+	Sch extends string,
+	Old extends string,
+	New extends string,
+	Marks extends boolean = false,
+> = T extends {
 	type: "enum"
 	arg: readonly [Old, Sch]
 }
 	? ReplaceProp<T, "arg", readonly [New, Sch]>
 	: T extends string
-		? T extends `${Sch}.${Old}`
-			? `${Sch}.${New}`
+		? Marks extends true
+			? T extends `${Sch}.${Old}`
+				? `${Sch}.${New}`
+				: T
 			: T
 		: T extends readonly unknown[]
-			? RenameInTuple<T, Sch, Old, New>
+			? RenameInTuple<T, Sch, Old, New, Marks>
 			: T extends object
-				? FromEntries<{ [P in keyof T]-?: [P, RenameIn<T[P], Sch, Old, New>] }[keyof T]>
+				? FromEntries<
+						{
+							[P in keyof T]-?: [
+								P,
+								RenameIn<
+									T[P],
+									Sch,
+									Old,
+									New,
+									Marks extends true ? true : P extends "user_types" ? true : false
+								>,
+							]
+						}[keyof T]
+					>
 				: T
 
 /**
@@ -41,6 +66,12 @@ type RenameIn<T, Sch extends string, Old extends string, New extends string> = T
  * level per element: a table of ~35 columns put the walk past the depth limit of 100 under the parser's own stack
  * (raw TS2589 with no position; lemmy renames an enum after `community` has 40+ columns).
  */
-type RenameInTuple<T extends readonly unknown[], Sch extends string, Old extends string, New extends string> = {
-	[K in keyof T]: RenameIn<T[K], Sch, Old, New>
+type RenameInTuple<
+	T extends readonly unknown[],
+	Sch extends string,
+	Old extends string,
+	New extends string,
+	Marks extends boolean,
+> = {
+	[K in keyof T]: RenameIn<T[K], Sch, Old, New, Marks>
 }

@@ -2,6 +2,13 @@
 
 Technical choices made while implementing the spec. Newest first. Each entry names its issue and spec IDs.
 
+## 2026-12-02 ALTER TYPE: the rename walk, and errors that say what to do (#281 batch 4, track A; PGT-13, TYPE-18)
+
+- **Rename walk (A4).** `JsqlDbRenameEnum` rewrote every string of the schema equal to `schema.old`, so an enum label `'public.mood'` became `'public.mood2'` after `ALTER TYPE mood RENAME TO mood2`. A string is now renamed only inside a `user_types` object (the `schema.type` marks of TYPE-18); enum column shapes are matched by their `arg` as before.
+- **Not an enum (A8).** `ALTER TYPE <domain or composite> …` was 3207 "Type does not exist or is not an enum; use IF EXISTS": the type exists and IF EXISTS does not help (with IF EXISTS it was even skipped silently). Now such a type is the new 3216 "Type x is not an enum; ALTER TYPE changes enums only here: drop the type and create it again", with or without IF EXISTS; 3207 is for an absent type only and says "Type does not exist; use IF EXISTS". PostgreSQL can rename a composite type ([ALTER TYPE](https://www.postgresql.org/docs/current/sql-altertype.html)); dbtyper does not yet, hence the drop-and-create hint.
+- **3215 (D3)** now names the next step: "pick another name or drop that type first".
+- **Codes.** 3216 (free on every `origin/feat/*` registry and in reserved-codes.txt).
+
 ## 2026-12-02 PostgreSQL's operators as rows; bare `current_schema`; `*_array_elements_text` nullable (#281 batch 3, track A; DLCT-4, PGT-24, FN-1, FN-26)
 
 - **Operators (C1).** PostgreSQL's `->`, `#>`, `->>`, `#>>`, `@>`, `<@`, `?`, `?|`, `?&`, `&&`, `||` and jsonb `-` were conditional code in the shared resolver (`ResolveBuiltinCustomOp`, `JsonbConcat` / `JsonbDelete`), and PostgreSQL's `operatorRows` fact was `{}`. They are now rows (`PostgresOperators`, src/parser/postgres-functions.ts) of the same grammar as `SqliteOperators`, read by the one resolver; their rules are named result codes `op-json-path`, `op-contains`, `op-key-test`, `op-concat`, `op-jsonb-delete` (src/parser/function-catalog-operators.ts, which replaces resolve-operators-jsonb.ts). `-` is a row too: the arithmetic resolver reads the dialect's `-` row only when neither the numeric nor the datetime rule applies, so SQLite (no row) gives 2501 as before. A string-literal operand is passed as `untyped` (#242: `jsonb || '{…}'` is jsonb). An operator no row lists is `unknown`, as before. No result changes.
