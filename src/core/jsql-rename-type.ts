@@ -7,7 +7,7 @@ import type { JsqlDbGetType, JsqlDbReplaceType } from "./jsql-utils.ts"
  * use of it follows, as in PostgreSQL (a column refers to the type, not to its name): enum column shapes
  * (`{ type: "enum"; arg: [Old, Sch] }`, arrays of them, domains over it) and the `Sch.Old` marks of `user_types`
  * (views, TYPE-18). One walk over the schemas; a rename is rare, so its cost does not matter. Objects are rebuilt from
- * their pairs and tuples element by element, so the new state does not point at the old one (#192).
+ * their pairs and tuples by a mapped type (#271), so the new state does not point at the old one (#192).
  */
 export type JsqlDbRenameEnum<Db extends JsqlDatabaseShape, Sch extends string, Old extends string, New extends string> =
 	JsqlDbGetType<Db, Sch, Old> extends infer T extends JsqlTypeShape
@@ -35,13 +35,12 @@ type RenameIn<T, Sch extends string, Old extends string, New extends string> = T
 				? FromEntries<{ [P in keyof T]-?: [P, RenameIn<T[P], Sch, Old, New>] }[keyof T]>
 				: T
 
-type RenameInTuple<
-	T extends readonly unknown[],
-	Sch extends string,
-	Old extends string,
-	New extends string,
-> = T extends [infer H, ...infer R]
-	? [RenameIn<H, Sch, Old, New>, ...RenameInTuple<R, Sch, Old, New>]
-	: T extends readonly [infer H, ...infer R]
-		? readonly [RenameIn<H, Sch, Old, New>, ...RenameInTuple<R, Sch, Old, New>]
-		: T
+/**
+ * #271: tuples (the column `order`, enum `values`, pairs) are mapped element by element with a homomorphic mapped
+ * type, which TypeScript resolves to a fresh tuple in one instantiation level. A head/tail recursion here nested one
+ * level per element: a table of ~35 columns put the walk past the depth limit of 100 under the parser's own stack
+ * (raw TS2589 with no position; lemmy renames an enum after `community` has 40+ columns).
+ */
+type RenameInTuple<T extends readonly unknown[], Sch extends string, Old extends string, New extends string> = {
+	[K in keyof T]: RenameIn<T[K], Sch, Old, New>
+}
