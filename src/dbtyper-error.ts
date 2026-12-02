@@ -1951,6 +1951,15 @@ const errors = {
 		code: 5408,
 		msg: ["Expected `,`, WHERE, or end after ON CONFLICT SET"],
 	},
+	// #245: `ALTER TABLE … RENAME CONSTRAINT old TO new`
+	EXPECTED_CONSTRAINT_NAME_IN_RENAME_CONSTRAINT: {
+		code: 5409,
+		msg: ["Expected constraint name ", " in RENAME CONSTRAINT"],
+	},
+	EXPECTED_TO_IN_RENAME_CONSTRAINT: {
+		code: 5410,
+		msg: ["Expected TO in RENAME CONSTRAINT"],
+	},
 
 	// Migration/Untyped step Errors (SCHEMA-35)
 	UNTYPED_EFFECT_DATA_STATEMENT: {

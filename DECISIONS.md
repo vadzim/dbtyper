@@ -2,6 +2,38 @@
 
 Technical choices made while implementing the spec. Newest first. Each entry names its issue and spec IDs.
 
+## 2026-12-02 JOIN … USING with a mixed-case column (#254, track A; bug; CORE-9, SQLT-27)
+
+- **Cause.** The `USING (…)` list was read by the CTE column-list parser, which keeps a SQLite name as written (SQLT-67: a CTE column is an output name), so `using (noteId)` looked for the key `noteId` while SQLite keys columns in lower case (Trilium).
+- **Fix.** `ParseCteColumnNames` takes `Written` (default true); the USING list passes false and gets the name as a column reference reads it: folded in SQLite (`noteId`, `NOTEID`, `"noteId"` all match), in PostgreSQL an unquoted name folded and a quoted one kept. The 3411 message now shows that key.
+- **Cost.** `tsc -p tsconfig.test.json --extendedDiagnostics`: 21,367,992 before; 21,368,661 after without the new test file; 21,411,631 with it.
+
+## 2026-12-02 PostgreSQL assignment coercions into text and enum (#243, track A; bug; DML-16, DML-9, PGT-14, CORE-16)
+
+- **Cause.** INSERT VALUES, INSERT … SELECT, UPDATE SET and DEFAULT used the `=` class rules only, so `gen_random_uuid()` or `now()` into a text column (Prisma / drizzle text ids, lemmy) was 2507 / 2508, and `INSERT … SELECT 'x'` into an enum column was 2508 while `VALUES ('x')` passed (the SELECT result kept no AST for the label check).
+- **Rule.** One `AssignmentFits` (parser-validate-mutation-value.ts) for all four: the class rules, plus a value of a class in the new dialect fact `textAssignable` into a text column. PostgreSQL lists uuid, date/time and enum (its I/O conversion to a string type is an assignment cast); numbers and booleans into text stay errors, because Check DML-9 (`set id = 1` into text → 2507) and the DML-16 tests require it. SQLite lists none (SQLT-43). SPEC-Q DML-16 (options on #243; took the narrowed A; C = follow PostgreSQL fully and change Check DML-9).
+- **Enum literal in INSERT … SELECT.** A positional select (INSERT … SELECT, a later set-operation arm) records its string literal items by output name as `literal_asts`; the INSERT check passes that AST to `EnumAssignmentCheck` and the class rule, so a label passes and a non-label is 2511 as in VALUES. A missing literal is `null`, not `never` (a `never` AST makes the enum check vanish).
+- **Tests changed.** core-16-default-mismatch-now / -uuid now use an integer column (into text they are accepted).
+- **Cost.** `tsc -p tsconfig.test.json --extendedDiagnostics`: 21,181,340 before; 21,188,356 after without the new test file (+0.03%); 21,282,111 with it.
+
+## 2026-12-02 jsonb concatenation and deletion (#242, track A; bug; PGT-24)
+
+- **Cause.** `||` knew text and arrays only (2800) and `-` numbers and date/time only (2501), so `metadata || jsonb_build_object(…)` and `data - 'k'` (river, harbor, dokploy) failed.
+- **Fix** (src/parser/resolve-operators-jsonb.ts). `jsonb || jsonb` is jsonb; an untyped string literal on the other side counts as jsonb (PostgreSQL resolves `data || '{"b":2}'` to `jsonb || jsonb`); `jsonb || <text column>` stays text (EXPR-Q6, PostgreSQL's `anynonarray || text`). `jsonb - text | integer | text[]` is jsonb. Both are nullable if either operand is. `json` (not jsonb) has neither operator, as in PostgreSQL. The rules key on the operand type `jsonb`, which exists only in PostgreSQL chains, so no dialect fact is needed. SPEC-Q PGT-24 (options on #242; took A).
+- **Cost.** `tsc -p tsconfig.test.json --extendedDiagnostics`: 21,139,423 before; 21,139,550 after without the new test file; 21,180,578 with it.
+
+## 2026-12-02 An empty ARRAY[] under a cast to an array type (#240, track A; bug; FN-16)
+
+- **Cause.** FN-16 makes an empty `ARRAY[]` error 3000; the cast around it was resolved after its operand, so `ARRAY[]::text[]` (Prisma's `String[] @default([])`, drizzle-kit's `.default([])`) was 3000 too, although PostgreSQL takes the element type from the cast.
+- **Fix.** `pg_cast` and `sql_cast` share one resolver, `ResolveCastAst` (resolve-cast.ts); its `CastOperandType` gives an empty `array_ctor` under a cast to `T[]` the operand type `unknown[]`, and the ordinary array cast rule makes it `T[]`. A bare `ARRAY[]` and `ARRAY[]::text` stay 3000. Column DEFAULTs and ADD COLUMN go through the same resolver. SPEC-Q FN-16 (options on #240; took A: a cast to an array type gives that type).
+- **Cost.** `tsc -p tsconfig.test.json --extendedDiagnostics`: 21,036,552 before; 21,041,821 after without the new test file (+0.03%); 21,075,012 with it.
+
+## 2026-12-02 A later set-operation arm needs no aliases (#248, track A; bug; CORE-8, SEL-7)
+
+- **Cause.** Every arm of `UNION` / `INTERSECT` / `EXCEPT` was named like a standalone SELECT, so an unaliased expression in a later arm (`… union all select id, null::int from t`, emitted by lemmy's `CREATE TABLE … AS SELECT … UNION ALL …`) was 3402, although the output names come from the first arm only (CORE-8) and PostgreSQL and SQLite accept it.
+- **Fix.** `ParseSetOperationRightArm` (parse-select-set-op.ts) parses a later arm with `positionalSelect`, the mode `INSERT … SELECT` already uses (#166): unnamed items get positional names, there is no duplicate-name check, and `MergeSetOperation` matches columns by position as before. The recursive arm of a recursive CTE goes through the same path. The positional path now also keeps a CREATE VIEW arm's `user_types` (`WithViewUserTypes`), so #210's CASCADE through a later arm is unchanged.
+- **Cost.** `tsc -p tsconfig.test.json --extendedDiagnostics`: 20,943,021 before; 20,955,047 after without the new test file (+0.06%); 21,036,789 with it.
+
 ## 2026-12-02 Dynamic-query spec analyze fixes (#236, track A; SEL-38, PARAM-20, PARAM-25, SEL-41, EXPR-31; dbtyper-spec#31 @ 4639215, #19 @ dcaf382)
 
 - SEL-42 was removed as a duplicate of SEL-38 (paging parameters) and PARAM-25 (the coalesce default): tests, docs and the test file name (`sel-41-expr-31-...`) are retagged, no behaviour change.
@@ -841,3 +873,48 @@ Follow-up (#225): both real SQLite drivers return `SqliteDriverConfig<_, true>` 
 - **Tried and dropped.** Testing for a space run before `SkipSpaces` (+2.6 per token: most single spaces are already dropped with the word before them). Reading the word and building the token in one loop (+17 per token: the extra parameters are handed on at every character). Two characters per step (−1 per token, but the check is against a union of 3,969 two-character templates).
 - **Result.** Lexer probe 164.6 → 126 instantiations per token (−23%), tsc 6 check −12%. `npm run bench:query` (tsc 7 / tsc 6 agree ±12): select + positional parameter 9,299 → 8,696 (−6.5%), left join + named parameter 12,856 → 11,752 (−8.6%), insert returning 9,126 → 8,268 (−9.4%), select without parameters 8,177 → 7,580 (−7.3%). `bench:editor` (tsc 7 instantiations, PostgreSQL / SQLite): 5,333,420 → 4,904,727 / 5,782,353 → 5,306,355 (−8%); hover after an edit, TS 7 LSP, 3 runs on a machine at load 50: 2546 → 2078 / 2919 → 2482 ms. The PostgreSQL chain alone (schema file, tsc 6, interleaved medians): 1.76M → 1.64M instantiations, 7.72 → 7.31 s; 300 mixed queries: 3.00M → 2.85M, 13.0 → 11.3 s (same load). tsconfig.test.json: 25,350,155 → 20,886,629 instantiations (of which ~2.9M the moved test), 2.30 → 1.97 GB; stress half 1: 36.34M → 35.28M; half 2: 30.62M → 31.58M (with the moved test), 2.71 → 2.73 GB.
 - **Research.** [TypeScript wiki, Performance](https://github.com/microsoft/TypeScript/wiki/Performance) (fewer, flatter conditional types; name sub-results); [Kysely, excessively deep types](https://kysely.dev/docs/recipes/excessively-deep-types); type-level parsers (kuindji/typed-sql, cited in #234) read text character by character and hit the same per-character cost; none take a keyword up to the next space in one step. The nesting cost is TypeScript's `getConditionalFlowTypeOfType` / substitution types (see #227).
+
+## 2026-12-02 README comparison: TypeSQL (#238, track A)
+
+- **Verified mechanism** (source and docs of [ismailkarsli/TypeSQL](https://github.com/ismailkarsli/TypeSQL), `@typesql/core` 9.2.1): types come from the type system. [Introduction, "How it works"](https://typesql.karsli.net/guide/introduction): "written in TypeScript's type system ... no generated file and no build step"; at runtime `sql("...")` only builds `{ text, values }`. There is no compiler plugin, transformer or fork. Its only "compilation" is the ordinary TypeScript check (`tsc`, or the editor), and that is what dbtyper needs too. So the owner's correction ("TypeSQL needs a compilation step") holds only in that sense, and then it is no difference from dbtyper: both are "just the compiler". The real differences are the TypeScript version and the schema source.
+- **What "needs TS 7.1" means.** `typescript >=7.1.0-0` is a peer dependency of `@typesql/core` ([package.json](https://github.com/ismailkarsli/TypeSQL/blob/main/packages/core/package.json)); [limits](https://typesql.karsli.net/guide/limits) says "the native compiler (`7.1.0-beta` works)", and the editor completions use APIs new in 7.1 ([VS Code guide](https://typesql.karsli.net/guide/vscode)). Neither page gives the reason for the type-checking itself, so the README says only what is declared.
+- **Schema.** A `DB` type: by hand, from Kysely/Drizzle/Prisma, `typesql introspect` (a live database, a generator), or [TypeScript migrations](https://typesql.karsli.net/guide/migrations) (`db.ddl("...")`, schema read with `SchemaOf<typeof m>`, no generation needed; directory mode with `typesql migrate` can also write a `db.ts`, using the TypeScript 7.1 API). The README row lists these, so the "needs" column is not read as "a generate step is required".
+- **Fairness.** TypeSQL's own [comparison with Prisma TypedSQL](https://typesql.karsli.net/compared-to/prisma-typedsql) says "no generate step"; the README does not contradict it. It also names TypeSQL's MySQL/MariaDB support and the VS Code extension. Research for the choice (launch notes of the owner's research file) is not quoted here.
+
+## 2026-12-02 `E'…'` strings in the lexer (#246, track A)
+
+- **What.** A PostgreSQL chain reads `E'…'` / `e'…'` (no space before the quote) as one string where a backslash escapes the next character, as the run-time scanner (`sql-text-scanner.ts`) already did. A lexer fact `escapeStrings` (PostgreSQL true, SQLite false; DLCT-4), not a dialect-name test. The token's value decodes `\'`, `\\`, `''`, `\n` `\t` `\r` `\b` `\f`; any other escaped character (octal, `\x`, `\u`) is kept as the character after the backslash: the value only matters for literal comparisons (enum CHECKs), where such escapes do not occur in practice.
+- **Source.** [PostgreSQL, String Constants With C-Style Escapes](https://www.postgresql.org/docs/current/sql-syntax-lexical.html#SQL-SYNTAX-STRINGS-ESCAPE). Found by the corpus-pg run (lemmy).
+
+## 2026-12-02 `INSERT OR` is SQLite's only before a conflict action (#239, track A)
+
+- **What.** The other-dialect phrase `insert or` (DSEL-6) became the three phrases `insert or abort|fail|rollback` (beside `insert or replace|ignore`), so `CREATE TRIGGER … AFTER INSERT OR UPDATE|DELETE|TRUNCATE` in a PostgreSQL chain is skipped (PGT-21) instead of failing the whole `apply` with 1901. Data rows in `src/core/dialect-constructs.ts` only.
+- **Not chosen.** Turning the phrase detector off inside skipped statements: the detector reads tokens without statement context, and a skipped statement can still carry a real other-dialect construct the user should hear about. The narrower phrase fixes every corpus case (atuin, lemmy: 47 statements) without that change.
+
+## 2026-12-02 `ALTER TABLE [IF EXISTS] ONLY t` (#241, track A)
+
+- **What.** `ONLY` before the table name of ALTER TABLE is read and dropped: it only stops recursion to inheritance children ([PostgreSQL, ALTER TABLE](https://www.postgresql.org/docs/current/sql-altertable.html)), which dbtyper does not model, so the table changes as without it. pg_dump writes every constraint as `ALTER TABLE ONLY` (corpus-pg: supabase/auth, lemmy). In a SQLite chain the phrase `alter table only` is the other-dialect error 1900 (a data row `pg-alter-table-only`, DSEL-5).
+
+## 2026-12-02 `CREATE VIEW v AS (SELECT …)` (#247, track A)
+
+- **What.** A parenthesized query after `AS` is typed like the query without the parentheses, set operations included; one parser for it, `ParseParenQuery` (src/parser/parse-select-set-op.ts), now shared with the parenthesized statement of #157. PostgreSQL accepts the form ([CREATE VIEW](https://www.postgresql.org/docs/current/sql-createview.html): the query is any `select_with_parens`); SQLite rejects it (`near "(": syntax error`, checked on better-sqlite3), so there it is the other-dialect error 1900 (data row `pg-paren-view-query`, DSEL-5). Found by corpus-pg (lemmy, 4 views).
+- **Not covered.** `AS (WITH … SELECT …)`: the parenthesized-query parser reads `SELECT` only, as for #157.
+
+## 2026-12-02 `sqlite_master` / `sqlite_schema` as built-in tables (#255, track A)
+
+- **What.** A new dialect fact `systemTables` (data in `src/core/dialect-system-tables.ts`, read through `DialectFact` by FROM only, DLCT-4): SQLite has `sqlite_master`, `sqlite_schema`, `sqlite_temp_master`, `sqlite_temp_schema` with the real columns `type`, `name`, `tbl_name` (TEXT), `rootpage` (INTEGER), `sql` (TEXT, nullable) ([SQLite schema table](https://www.sqlite.org/schematab.html)); PostgreSQL has `{}`. A user table of the same name wins; `main.` / `temp.` qualify; INSERT/UPDATE/DELETE do not look there, so writing stays the unknown-table error (the table is read-only).
+- **Why not an `initialSchemas` table.** Every `.apply()` of a SQLite chain would carry it; #102 shows such additions cost instantiations per step. A lookup on a FROM miss costs nothing for chains that never name it.
+- **SPEC-Q SQLT-Q-SYSTEM-TABLES.** The spec has no line on built-in catalog tables. Options: A) built-in read-only table with its real columns in every SQLite chain; B) leave to `queryUntyped`; took A.
+- **Research.** Query builders do not type it: [rwsdk's Kysely-derived introspector](https://app.unpkg.com/rwsdk@1.5.7/files/dist/runtime/lib/db/DOSqliteIntrospector.js) hand-writes `sqlite_master` queries; Kysely has `db.introspection` instead of a typed table.
+- **Not covered.** `pragma_table_info(...)` table-valued functions (remainder: needs argument parsing and per-pragma column rows).
+
+## 2026-12-02 ALTER TABLE constraint actions (#245, track A)
+
+- **What.** `RENAME CONSTRAINT old TO new` renames the constraint fact: its name (PGT-25, `ON CONFLICT ON CONSTRAINT`), the columns it involves, its FOREIGN KEY references and, for the PRIMARY KEY, the key's name (`JsqlDbRenameConstraintName`, src/core/jsql-constraints.ts). A name the table does not have changes nothing, like DROP CONSTRAINT (the state does not know every constraint name). `ALTER CONSTRAINT …` and `VALIDATE CONSTRAINT name` change no type and are skipped to `,` / `;`. `ADD … NOT VALID` then `VALIDATE CONSTRAINT` is the zero-downtime pattern ([PostgreSQL, ALTER TABLE](https://www.postgresql.org/docs/current/sql-altertable.html), "VALIDATE CONSTRAINT"); corpus-pg: lemmy 48 statements, supabase/auth 1.
+- **SQLite.** None of the three exists there: the other-dialect error 1900 (data row `pg-constraint-action`, DSEL-5).
+- **New codes.** 5409 "Expected constraint name … in RENAME CONSTRAINT", 5410 "Expected TO in RENAME CONSTRAINT" (the RENAME COLUMN codes 5400–5402 name the wrong statement).
+
+## 2026-12-02 INSERT … SELECT gaps (#244, track A)
+
+- **What.** (1) `INSERT INTO t (cols) (SELECT …)` reads the parenthesized query with the one parser of #157/#247 (`ParseParenQuery`, which now also takes the CTE scope of `WITH … INSERT`). (2) A SELECT without FROM may be followed by `RETURNING` or `ON` (`ON CONFLICT`): the select list ends there and the INSERT reads the rest, as after VALUES (DML-21). A plain `SELECT 1 RETURNING …` stays an error (1105, the statement expects `;`). Corpus-pg: harbor, documenso (parenthesized), river (`insert … select unnest(@a::bigint[]) returning …`, a common bulk-insert idiom).
+- **Not covered.** `INSERT INTO t (SELECT …)` without a column list: the `(` is read as the column list.

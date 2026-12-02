@@ -11,12 +11,11 @@ import type { TokenIdent } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
-import type { JsqlDatabaseShape, JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
+import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { ParseDelete } from "./parse-delete.ts"
 import type { ParseInsert } from "./parse-insert.ts"
 import type { ParseSelectStatement } from "./parse-select.ts"
-import type { ParseSetOperationTail } from "./parse-select-set-op.ts"
-import type { ParseParenEnclosedSelect } from "./parse-select-subquery.ts"
+import type { ParseParenQuery } from "./parse-select-set-op.ts"
 import type { ParseUpdate } from "./parse-update.ts"
 import type { ParseWithStatement } from "./parse-select-cte.ts"
 import type { SkipFailedStatement } from "./skip-statement.ts"
@@ -225,20 +224,10 @@ type ParseParenthesizedQuery<
 	Db extends JsqlDatabaseShape,
 	Params extends ExpressionParamsShape,
 > =
-	ParseParenEnclosedSelect<Tokens, Db, Params> extends [infer R1 extends ParserMonad, infer Res]
-		? Res extends DbtyperErrorShape
-			? [R1, Db, Res]
-			: Res extends JsqlSelectStatementResult
-				? ParseSetOperationTail<R1, Db, Res, Params, {}, {}, true> extends [
-						infer R2 extends ParserMonad,
-						infer _Db,
-						infer Res2,
-					]
-					? Res2 extends DbtyperErrorShape
-						? [R2, Db, Res2]
-						: PeekToken<R2> extends TokenKey<";"> | TokenEot
-							? [SkipToken<R2>, Db, Res2]
-							: SkipFailedStatement<R2, Db, FormatError<Errors["EXPECTED_SEMICOLON"], ["SELECT"]>>
-					: never
-				: never
+	ParseParenQuery<Tokens, Db, Params> extends [infer R2 extends ParserMonad, infer _Db, infer Res2]
+		? Res2 extends DbtyperErrorShape
+			? [R2, Db, Res2]
+			: PeekToken<R2> extends TokenKey<";"> | TokenEot
+				? [SkipToken<R2>, Db, Res2]
+				: SkipFailedStatement<R2, Db, FormatError<Errors["EXPECTED_SEMICOLON"], ["SELECT"]>>
 		: never

@@ -6,8 +6,8 @@ import type { DbtyperError } from "../../../src/dbtyper-error.ts"
 
 const db = sqlMigrations({ driver: mockDriver }).database()
 
-// ❌ ERROR: DEFAULT value type mismatch - UUID function requires uuid column
-const query = `create table items (id text default gen_random_uuid());` as const
+// ❌ ERROR: DEFAULT value type mismatch - UUID function requires uuid column (an integer column: into text it is an assignment cast, #243)
+const query = `create table items (id integer default gen_random_uuid());` as const
 
 // @ts-expect-error
 await db.query(query)
