@@ -101,8 +101,8 @@ type RenamedApply<S extends string> = Code<GetApplyError<typeof renamed, S>>
 expectType<RenamedApply<`alter table ev alter column at2 type date;`>>(toBe<3218>())
 expectType<RenamedApply<`alter table ev drop column at2;`>>(toBe<3218>())
 expectType<RenamedApply<`alter table ev drop column kind;`>>(toBe<null>())
-const hashRenamed = hash.apply(`alter table h rename column name to nm;`)
-type HashRenamedApply<S extends string> = Code<GetApplyError<typeof hashRenamed, S>>
+const _hashRenamed = hash.apply(`alter table h rename column name to nm;`)
+type HashRenamedApply<S extends string> = Code<GetApplyError<typeof _hashRenamed, S>>
 expectType<HashRenamedApply<`alter table h drop column nm;`>>(toBe<null>())
 expectType<HashRenamedApply<`alter table h1 drop column nm;`>>(toBe<3217>())
 expectType<HashRenamedApply<`alter table h rename column id to id2; alter table h drop column id2;`>>(toBe<3218>())

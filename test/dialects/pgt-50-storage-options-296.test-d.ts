@@ -30,9 +30,9 @@ type Apply<S extends string> = Code<GetApplyError<typeof _base, S>>
 expectType<Apply<`alter table s alter column id set statistics 100;`> extends null ? true : false>(toBe<false>())
 expectType<Apply<`alter table s set (fillfactor = 70);`>>(toBe<null>())
 
-const chain = sqlMigrations({ driver: mockDriver }).apply(`create table s (id integer not null);`)
+const _chain = sqlMigrations({ driver: mockDriver }).apply(`create table s (id integer not null);`)
 // PGT-50 review fix: malformed storage syntax is a syntax error (4101 Expected name), as PostgreSQL rejects it
-type MalformedApply<S extends string> = Code<GetApplyError<typeof chain, S>>
+type MalformedApply<S extends string> = Code<GetApplyError<typeof _chain, S>>
 expectType<MalformedApply<`create table s9 (id int) with ();`>>(toBe<4101>())
 expectType<MalformedApply<`create table s9 (id int) partition by list (id) with ();`>>(toBe<4101>())
 expectType<MalformedApply<`alter table s reset ();`>>(toBe<4101>())
