@@ -13,11 +13,12 @@ import type { ScopeMap } from "./parser-scope.ts"
 import type { SkipFailedExpression } from "./skip-statement.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { NarrowTargets } from "./narrow-not-null.ts"
+import type { GroupingContext, GroupingPlacementError } from "./parse-select-grouping.ts"
 
 /**
  * WHERE predicate: tuple `[rest, error | null]` (not monad-registered; use from statement parsers). With `Narrow`, a
  * valid condition gives `[rest, { reads, targets }]`, `targets` the columns it proves non-null (CORE-24, `NarrowTargets`;
- * read them with `ReadsOf` and `TargetsOf`).
+ * read them with `ReadsOf` and `TargetsOf`). `Grp` (PGT-52, `GroupingContext`, `null` by default): a `grouping` call is 3419 in a WHERE, and in a HAVING when an argument is not a key.
  */
 export type ParseWhereExpression<
 	Tokens extends ParserMonad,
@@ -26,6 +27,7 @@ export type ParseWhereExpression<
 	Params extends ExpressionParamsShape = EmptyExpressionParams,
 	Clause extends string = "WHERE",
 	Narrow extends boolean = false,
+	Grp extends GroupingContext | null = null,
 > =
 	ParseExpressionAST<Tokens, ExprEnvOf<Db, Params, Scope>> extends [
 		infer Rw extends ParserMonad,
@@ -34,17 +36,21 @@ export type ParseWhereExpression<
 	]
 		? Ast extends DbtyperErrorShape
 			? SkipFailedExpression<Rw, Ast>
-			: ConditionError<Ast, Db, Scope, Params, Clause> extends infer E
-				? E extends DbtyperErrorShape
-					? ConditionProbes<E, Ast, Db, Scope, Params, Clause, E> extends infer Found
-						? Found extends readonly unknown[]
-							? ValidCondition<SkipToken<Rw, Found>, Ast, Db, Scope, Narrow>
-							: Found extends DbtyperErrorShape
-								? SkipFailedExpression<Rw, Found>
-								: never
-						: never
-					: ValidCondition<Rw, Ast, Db, Scope, Narrow>
-				: never
+			: (
+						Grp extends GroupingContext ? GroupingPlacementError<Db, Ast, Scope, Grp> : null
+				  ) extends infer Ge extends DbtyperErrorShape
+				? SkipFailedExpression<Rw, Ge> // PGT-52
+				: ConditionError<Ast, Db, Scope, Params, Clause> extends infer E
+					? E extends DbtyperErrorShape
+						? ConditionProbes<E, Ast, Db, Scope, Params, Clause, E> extends infer Found
+							? Found extends readonly unknown[]
+								? ValidCondition<SkipToken<Rw, Found>, Ast, Db, Scope, Narrow>
+								: Found extends DbtyperErrorShape
+									? SkipFailedExpression<Rw, Found>
+									: never
+							: never
+						: ValidCondition<Rw, Ast, Db, Scope, Narrow>
+					: never
 		: never
 
 type ValidCondition<

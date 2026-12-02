@@ -1,11 +1,11 @@
-import type { FormatError, Errors } from "../dbtyper-error.ts"
+import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
 import type { ScalarExprAst, ScalarIdentParts } from "./parse-expression.ts"
 import type { DialectFact } from "../core/dialect.ts"
 import type { RawSelectItem } from "./parse-select.ts"
 import type { SelectGroupClauseMeta } from "./parse-select-group-by.ts"
 import type { SelectItemsNeedGroupedProjRules } from "./parse-select-grouped-aggregate.ts"
 import type { ExprValidInsideGroupedSelection } from "./parse-select-grouped-valid.ts"
-import type { HasGroupingCall } from "./parse-select-grouping.ts"
+import type { HasGroupingCall, UngroupedGroupingError } from "./parse-select-grouping.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { JsqlDbGetTable, JsqlTablePrimaryKey } from "../core/jsql-utils.ts"
@@ -115,7 +115,18 @@ type ValidateGroupedSelectItemsAgainstKeys<
 				: R
 		: never
 
-export type GroupedProjValidationOutcome<
+/** The GROUP BY keys as the select-list rule reads them: positions resolved, a covered primary key added. */
+export type GroupKeysForCheck<
+	Db,
+	Items extends readonly RawSelectItem[],
+	Scope extends ScopeMap,
+	Keys extends readonly ScalarExprAst[],
+> =
+	GroupKeysWithPositionsResolved<Keys, Items> extends infer K extends readonly ScalarExprAst[]
+		? WithPkGroupedColumns<Db, Scope, K>
+		: never
+
+type GroupedProjRulesOutcome<
 	Db,
 	Items extends readonly RawSelectItem[],
 	Meta extends SelectGroupClauseMeta,
@@ -129,6 +140,22 @@ export type GroupedProjValidationOutcome<
 				? ValidateGroupedSelectItemsAgainstKeys<Db, Items, WithPkGroupedColumns<Db, Scope, Keys>>
 				: never
 			: true
+
+/**
+ * The error of the select list against the GROUP BY rules, `true` when it is fine. PGT-52: a `grouping` call in the list
+ * of a SELECT without GROUP BY is 3419 first (`Grouping`: the text of the select names the word).
+ */
+export type GroupedProjValidationOutcome<
+	Db,
+	Items extends readonly RawSelectItem[],
+	Meta extends SelectGroupClauseMeta,
+	Scope extends ScopeMap,
+	Grouping extends boolean,
+> = Grouping extends true
+	? UngroupedGroupingError<Items, Meta> extends infer E extends DbtyperErrorShape
+		? E
+		: GroupedProjRulesOutcome<Db, Items, Meta, Scope>
+	: GroupedProjRulesOutcome<Db, Items, Meta, Scope>
 
 /**
  * SEL-27 (PostgreSQL): when every column of a FROM table's PRIMARY KEY is a GROUP BY key, each column of that table

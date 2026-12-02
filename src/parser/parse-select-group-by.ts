@@ -116,13 +116,20 @@ type ParseOptionalHavingClauseAfterGroupTerms<
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
 	Gbs extends readonly ScalarExprAst[],
+	Items extends readonly RawSelectItem[],
+	G extends boolean,
 > =
 	PeekToken<R2> extends TokenKey<"having">
 		? SkipToken<R2> extends infer Rh extends ParserMonad
-			? ParseWhereExpression<Rh, Db, Scope, Params, "HAVING", true> extends [
-					infer Rhw extends ParserMonad,
-					infer He,
-				]
+			? ParseWhereExpression<
+					Rh,
+					Db,
+					Scope,
+					Params,
+					"HAVING",
+					true,
+					G extends true ? readonly [Items, Gbs] : null
+				> extends [infer Rhw extends ParserMonad, infer He]
 				? He extends DbtyperErrorShape
 					? readonly [
 							Rhw,
@@ -160,10 +167,20 @@ type ParseOptionalHavingWithoutGroupClause<
 	Db extends JsqlDatabaseShape,
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
+	Items extends readonly RawSelectItem[],
+	G extends boolean,
 > =
 	PeekToken<Tokens> extends TokenKey<"having">
 		? SkipToken<Tokens> extends infer Rh extends ParserMonad
-			? ParseWhereExpression<Rh, Db, Scope, Params, "HAVING"> extends [infer Rhw extends ParserMonad, infer He]
+			? ParseWhereExpression<
+					Rh,
+					Db,
+					Scope,
+					Params,
+					"HAVING",
+					false,
+					G extends true ? readonly [Items, readonly []] : null
+				> extends [infer Rhw extends ParserMonad, infer He]
 				? He extends DbtyperErrorShape
 					? readonly [
 							Rhw,
@@ -206,11 +223,13 @@ type ParseGroupTailAfterTerms<
 	Db extends JsqlDatabaseShape,
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
+	Items extends readonly RawSelectItem[],
+	G extends boolean,
 	Outcome,
 > = Outcome extends { readonly error: infer Ge extends DbtyperErrorShape }
 	? readonly [R2, Ge, EmptyGroupClauseMetaPlain]
 	: Outcome extends { readonly keys: infer Gbs extends readonly ScalarExprAst[] }
-		? ParseOptionalHavingClauseAfterGroupTerms<R2, Db, Scope, Params, Gbs> extends readonly [
+		? ParseOptionalHavingClauseAfterGroupTerms<R2, Db, Scope, Params, Gbs, Items, G> extends readonly [
 				infer R3 extends ParserMonad,
 				infer He,
 				infer Meta extends SelectGroupClauseMeta,
@@ -225,6 +244,7 @@ export type ParseOptionalGroupHaving<
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
 	Items extends readonly RawSelectItem[] = readonly [],
+	G extends boolean = false,
 > =
 	PeekToken<Tokens> extends TokenKey<"group">
 		? SkipToken<Tokens> extends infer R0 extends ParserMonad
@@ -234,9 +254,9 @@ export type ParseOptionalGroupHaving<
 							infer R2 extends ParserMonad,
 							infer Outcome,
 						]
-						? ParseGroupTailAfterTerms<R2, Db, Scope, Params, Outcome>
+						? ParseGroupTailAfterTerms<R2, Db, Scope, Params, Items, G, Outcome>
 						: never
 					: never
 				: readonly [R0, FormatError<Errors["EXPECTED_BY_AFTER_GROUP"], []>, EmptyGroupClauseMetaPlain]
 			: never
-		: ParseOptionalHavingWithoutGroupClause<Tokens, Db, Scope, Params>
+		: ParseOptionalHavingWithoutGroupClause<Tokens, Db, Scope, Params, Items, G>

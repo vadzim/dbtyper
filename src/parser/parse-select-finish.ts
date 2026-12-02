@@ -14,6 +14,7 @@ import type { ParseOptionalOrderByTokens, ParseOptionalPagingTokens } from "./pa
 import type { ParseOptionalWindowClause, WindowDefs, WindowUsesError } from "./parse-select-window.ts"
 import type { HavingKeyTargets, NarrowSelect, NarrowSelectByPairs, ReadsOf, TargetsOf } from "./narrow-not-null.ts"
 import type { RawSelectItem } from "./parse-select.ts"
+import type { GroupingContext } from "./parse-select-grouping.ts"
 
 type SelectAfterWhereAndGroupHaving<
 	Tokens extends ParserMonad,
@@ -25,15 +26,16 @@ type SelectAfterWhereAndGroupHaving<
 	Trailing extends boolean,
 	NFrom extends ScopeMap,
 	NScope extends ScopeMap,
+	Grouping extends boolean,
 > =
-	ParseOptionalGroupHaving<Tokens, Db, Scope, Params, Items> extends readonly [
+	ParseOptionalGroupHaving<Tokens, Db, Scope, Params, Items, Grouping> extends readonly [
 		infer T1 extends ParserMonad,
 		infer Gh,
 		infer Meta extends SelectGroupClauseMeta,
 	]
 		? Gh extends DbtyperErrorShape
 			? [T1, Db, Gh]
-			: GroupedProjValidationOutcome<Db, Items, Meta, Scope> extends infer V
+			: GroupedProjValidationOutcome<Db, Items, Meta, Scope, Grouping> extends infer V
 				? V extends DbtyperErrorShape
 					? [T1, Db, V]
 					: ParseOptionalWindowClause<T1, Db, Scope, Params> extends [infer Tw extends ParserMonad, infer Wc]
@@ -80,7 +82,10 @@ type SelectAfterWhereAndGroupHaving<
 															Scope,
 															Params,
 															SelectOutputNames<Res>,
-															Wins
+															Wins,
+															Grouping extends true
+																? readonly [Items, Meta["group_key_asts"]]
+																: null
 													  > extends [infer Rt extends ParserMonad, infer Te, ...infer Rest]
 													? Te extends DbtyperErrorShape
 														? [Rt, Db, Te]
@@ -143,8 +148,9 @@ export type ParseSelectTrailingClauses<
 	Params extends ExpressionParamsShape,
 	OutNames extends string,
 	Wins extends WindowDefs = {},
+	Grp extends GroupingContext | null = null,
 > =
-	ParseOptionalOrderByTokens<Tokens, Db, Scope, Params, OutNames, Wins> extends [
+	ParseOptionalOrderByTokens<Tokens, Db, Scope, Params, OutNames, Wins, Grp> extends [
 		infer T1 extends ParserMonad,
 		infer E1,
 	]
@@ -168,13 +174,19 @@ export type FinishSelectStatement<
 	Items extends readonly RawSelectItem[],
 	Trailing extends boolean,
 	From extends ScopeMap,
+	Grouping extends boolean = false,
 > =
 	PeekToken<Tokens> extends TokenKey<"where">
 		? SkipToken<Tokens> extends infer Rw0 extends ParserMonad
-			? ParseWhereExpression<Rw0, Db, Scope, Params, "WHERE", true> extends [
-					infer Rw extends ParserMonad,
-					infer We,
-				]
+			? ParseWhereExpression<
+					Rw0,
+					Db,
+					Scope,
+					Params,
+					"WHERE",
+					true,
+					Grouping extends true ? readonly [Items, null] : null
+				> extends [infer Rw extends ParserMonad, infer We]
 				? We extends DbtyperErrorShape
 					? [Rw, Db, We]
 					: // CORE-24: the WHERE's top-level tests narrow the FROM items' columns
@@ -192,9 +204,10 @@ export type FinishSelectStatement<
 								Items,
 								Trailing,
 								NFrom,
-								NScope
+								NScope,
+								Grouping
 							>
 						: never
 				: never
 			: never
-		: SelectAfterWhereAndGroupHaving<Tokens, Db, Res, Scope, Params, Items, Trailing, From, Scope>
+		: SelectAfterWhereAndGroupHaving<Tokens, Db, Res, Scope, Params, Items, Trailing, From, Scope, Grouping>

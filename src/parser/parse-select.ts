@@ -143,6 +143,7 @@ type SelectFromClause<
 	OnAsts extends readonly ScalarExprAst[],
 	Trailing extends boolean,
 	Items extends readonly RawSelectItem[],
+	Grouping extends boolean,
 > =
 	// DML-21: a subquery of a `WITH … UPDATE | DELETE | INSERT` sees the CTEs of the outer scope in FROM
 	ParseFromJoinScope<AfterFrom, Db, MergeScope<CteBase, CteDefsOnly<OuterScope>>, Params> extends [
@@ -155,7 +156,7 @@ type SelectFromClause<
 				? [R, Db, Mid]
 				: never
 			: Mid extends null
-				? SelectAfterFromItems<R, Db, Params, CteBase, OuterScope, OnAsts, Trailing, Items, Tail>
+				? SelectAfterFromItems<R, Db, Params, CteBase, OuterScope, OnAsts, Trailing, Items, Tail, Grouping>
 				: never
 		: never
 
@@ -170,6 +171,7 @@ type SelectAfterFromItems<
 	Trailing extends boolean,
 	Items extends readonly RawSelectItem[],
 	Tail,
+	Grouping extends boolean,
 > = [JoinScopeOnly<Tail>] extends [never]
 	? never
 	: JoinScopeOnly<Tail> extends ScopeMap
@@ -200,7 +202,8 @@ type SelectAfterFromItems<
 								Params,
 								Items,
 								Trailing,
-								FromItemsOnly<JoinScopeOnly<Tail>>
+								FromItemsOnly<JoinScopeOnly<Tail>>,
+								Grouping
 							>
 				: never
 			: never
@@ -215,8 +218,9 @@ type ParseSelectAfterDistinct<
 	OnAsts extends readonly ScalarExprAst[] = readonly [],
 	Trailing extends boolean = true,
 > =
-	MergeScope<CteBase, MarkOuterScope<OuterScope>> extends infer MergedOuterScope extends ScopeMap
-		? ParseRawSelectList<Tokens, Db, Params, MergedOuterScope> extends [
+	// PGT-52: the current token of `Tagged` says whether the select (or a later clause) names `grouping`
+	SkipToken<Tokens, "mentions grouping"> extends infer Tagged extends ParserMonad
+		? ParseRawSelectList<Tagged, Db, Params, MergeScope<CteBase, MarkOuterScope<OuterScope>>> extends [
 				infer AfterList extends ParserMonad,
 				infer Items,
 			]
@@ -232,7 +236,8 @@ type ParseSelectAfterDistinct<
 								OuterScope,
 								OnAsts,
 								Trailing,
-								Items
+								Items,
+								PeekToken<Tagged> extends { mentions: true } ? true : false // PGT-52: the select list or a later clause may call `grouping`
 							>
 						: PeekToken<AfterList> extends
 									| TokenKey<";">
@@ -266,7 +271,8 @@ type ParseSelectAfterDistinct<
 													Params,
 													Items,
 													Trailing,
-													{}
+													{},
+													PeekToken<Tagged> extends { mentions: true } ? true : false
 												>
 									: never
 								: never
