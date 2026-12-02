@@ -80,6 +80,7 @@ describe("CORE-30 (property): a non-null aggregate column holds no NULL (SQLite)
 			expectType<NonNullKeys<(typeof view)[number]>>(toBe<(typeof viewKeys)[number]>())
 			assertNoNull(view, viewKeys, "view")
 
+			// the Check's `json_group_object(title, id)` with a NULL label is a run-time error in SQLite, so the label is coalesced
 			for (const groupBy of ["", " group by user_id"]) {
 				const json = await db.query(
 					`select json_group_array(title) as j, json_group_object(coalesce(title, 'x'), id) as o from posts${groupBy}`,
