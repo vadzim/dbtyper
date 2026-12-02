@@ -68,6 +68,11 @@ export type DialectOnlyConstructs = {
 	"pg-unlogged-table": { only: "postgres"; name: "UNLOGGED TABLE"; hint: "Use CREATE TABLE" }
 	"pg-domain": { only: "postgres"; name: "DOMAIN"; hint: "Use the base type with a CHECK constraint" }
 	"pg-alter-table-if-exists": { only: "postgres"; name: "ALTER TABLE IF EXISTS"; hint: "" }
+	"pg-paren-view-query": {
+		only: "postgres"
+		name: "A parenthesized query after CREATE VIEW … AS"
+		hint: "Drop the parentheses"
+	}
 	"pg-alter-table-only": { only: "postgres"; name: "ALTER TABLE ONLY"; hint: "Use ALTER TABLE" }
 	"pg-alter-table-owner": { only: "postgres"; name: "OWNER TO / ROW LEVEL SECURITY"; hint: "" }
 	"pg-column-if-exists": { only: "postgres"; name: "IF [NOT] EXISTS on a column"; hint: "" }
