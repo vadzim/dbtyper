@@ -64,3 +64,16 @@ expectType<Code<GetQueryError<typeof lt, `select *, 1 as one`>>>(toBe<3401>())
 expectType<"OBSOLETE_3400_SELECT_STAR_MUST_BE_THE_ONLY_PROJECTION_IN_THE_LIST" extends keyof Errors ? true : false>(
 	toBe<true>(),
 )
+
+// SEL-46 / SEL-27 review fix: a bare `*` next to an aggregate or GROUP BY follows the grouped-select rule (3403),
+// except when the GROUP BY keys cover every column it yields (the table's primary key counts).
+expectType<Code<GetQueryError<typeof pg, `select *, count(*) as c from users`>>>(toBe<3403>())
+expectType<Code<GetQueryError<typeof pg, `select *, sum(id) as s from users group by name`>>>(toBe<3403>())
+expectType<Code<GetQueryError<typeof pg, `select *, max(id) from users having true`>>>(toBe<3403>())
+expectType<Code<GetQueryError<typeof pg, `select users.*, count(*) as c from users`>>>(toBe<3403>())
+const _g1 = await pg.query(`select *, count(*) as c from users group by id`)
+expectType<typeof _g1>(toBe<{ id: number; name: string; c: string }[]>())
+const _g2 = await pg.query(`select u.*, count(*) as c from users u group by u.id`)
+expectType<typeof _g2>(toBe<{ id: number; name: string; c: string }[]>())
+const _g3 = await pg.query(`select * from users group by id, name`)
+expectType<typeof _g3>(toBe<{ id: number; name: string }[]>())
