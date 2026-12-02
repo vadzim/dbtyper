@@ -932,3 +932,10 @@ Follow-up (#225): both real SQLite drivers return `SqliteDriverConfig<_, true>` 
 - **`current_schema()`** is non-null here although PostgreSQL gives NULL with an empty search_path (rare); `current_setting(name, true)` can be NULL, so it is nullable only by argument nullability (known gap).
 - **SPEC-Q FN-26.** No FN- line names these functions (FN-1 only says unlisted ones give 3619). Options: A) PostgreSQL's documented signatures as catalog rows; B) wait for a spec list. Took A.
 - **Cost.** tsconfig.test.json: 21,812,977 → 21,853,781 instantiations (+0.19%, incl. the new test).
+
+## 2026-12-02 README comparison: TypeSQL facts (#266, track A)
+
+- **What.** Corrected #238: the README presented "TypeSQL needs TS 7.1" as a difference. A local head-to-head found TypeSQL 9.2.1 type-checks the same benchmark with identical diagnostics on TS 5.9.3 and 7.0.2; the peer dependency is declared, not enforced. The comparison now says so, and leads with what dbtyper does better (5/5 mistakes caught with codes, against 3/5; migrations as the schema source), then lists where TypeSQL wins with numbers (coverage 30/30 against 28/30, exactness, check time 0.23 s against 0.34 s, hover 85 ms against 140 ms).
+- **Why.** A comparison that overclaims costs trust; no "faster" or "more precise" claim for dbtyper is made, because the benchmark shows the opposite. Sources for the other tools' needs stay the ones of #238 ([TypeSQL docs](https://typesql.karsli.net/guide/introduction), [SafeQL](https://safeql.dev/guide/getting-started.html)).
+- **Limits stated in the README.** One schema, PostgreSQL only, 43 queries, one machine, TypeSQL from npm and dbtyper from an unreleased branch, scripted hover client. The benchmark source is local, not published.
+- **Not claimed.** Spec PR #16 (correlated subqueries, LATERAL) is not mentioned in the README until it lands.
