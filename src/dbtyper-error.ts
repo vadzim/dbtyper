@@ -1722,13 +1722,15 @@ const errors = {
 		code: 4502,
 		msg: ["Expected AS in CAST"],
 	},
+	// EXPR-32: boolean to smallint, bigint, numeric or a float type (canonical name); `integer` casts are accepted
 	CANNOT_CAST_BOOLEAN_TO_INTEGER: {
 		code: 4503,
-		msg: ["Cannot cast boolean to integer"],
+		msg: ["Cannot cast boolean to ", ""],
 	},
+	// EXPR-32: smallint, bigint, numeric or a float type to boolean
 	CANNOT_CAST_INTEGER_TO_BOOLEAN: {
 		code: 4504,
-		msg: ["Cannot cast integer to boolean"],
+		msg: ["Cannot cast ", " to boolean"],
 	},
 
 	// Window Functions

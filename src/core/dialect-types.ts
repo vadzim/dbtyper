@@ -108,33 +108,39 @@ export type DialectColumnTypeName<Db, T extends string> =
 
 /**
  * DLCT-5: a CAST row of a `named` dialect: `[type of the result, guard]`. A name that is not listed is its own type
- * with no guard. Guards: "no-boolean" = a boolean value cannot be cast (CANNOT_CAST_BOOLEAN_TO_INTEGER), "no-number" =
- * a number cannot be cast (CANNOT_CAST_INTEGER_TO_BOOLEAN), "none".
+ * with no guard. Guards (EXPR-32, PostgreSQL's `pg_cast`: only `integer` and `boolean` cast to each other):
+ * "no-boolean" = a boolean value cannot be cast (CANNOT_CAST_BOOLEAN_TO_INTEGER, 4503), "no-number" = a value of
+ * {@link NoBooleanCastTypes} cannot be cast (CANNOT_CAST_INTEGER_TO_BOOLEAN, 4504), "none".
  */
 type NamedCastRows = {
 	text: ["text", "none"]
 	varchar: ["text", "none"]
 	char: ["text", "none"]
-	integer: ["integer", "no-boolean"]
+	integer: ["integer", "none"]
 	smallint: ["integer", "no-boolean"]
 	bigint: ["bigint", "no-boolean"]
 	boolean: ["boolean", "no-number"]
-	real: ["real", "none"]
-	"double precision": ["double precision", "none"]
-	numeric: ["numeric", "none"]
+	real: ["real", "no-boolean"]
+	"double precision": ["double precision", "no-boolean"]
+	numeric: ["numeric", "no-boolean"]
 }
 
+/** EXPR-32: the number types PostgreSQL has no cast to `boolean` from (`integer` has one). */
+export type NoBooleanCastTypes = "smallint" | "bigint" | "numeric" | "real" | "double precision"
+
 /**
- * DLCT-5: the CAST row of a written type name in the chain's dialect: `[type name of the result, guard]`. A `named`
- * dialect reads {@link NamedCastRows}, keyed by the canonical name ({@link NormalizeSqlTypeName}); an `affinity` dialect gives the type of the name's affinity (SQLT-6), from any value.
+ * DLCT-5: the CAST row of a written type name in the chain's dialect: `[type name of the result, guard, canonical
+ * name]`. A `named` dialect reads {@link NamedCastRows}, keyed by the canonical name ({@link NormalizeSqlTypeName},
+ * which messages use: `int8` reads `bigint`, EXPR-32); an `affinity` dialect gives the type of the name's affinity
+ * (SQLT-6), from any value.
  */
 export type DialectCastRow<Db, N extends string> =
 	DialectFact<Db, "declaredTypes"> extends "affinity"
-		? [SqliteTypeKey<N>, "none"]
+		? [SqliteTypeKey<N>, "none", N]
 		: NormalizeSqlTypeName<N> extends infer Norm extends string
 			? Norm extends keyof NamedCastRows
-				? NamedCastRows[Norm]
-				: [N, "none"]
+				? [...NamedCastRows[Norm], Norm]
+				: [N, "none", N]
 			: never
 
 /**
