@@ -73,13 +73,19 @@ export type DataBase<Db extends JsqlDatabaseShape, Config extends DriverConfig> 
 	__db(): { [K in keyof Db]: Db[K] }
 	__config(): { [K in keyof Config]: Config[K] }
 
+	// The check types of query, stream and apply sit in NoInfer (#279): `Stmt` is inferred from the argument alone.
+	// Without it a completion request inside the string makes TypeScript infer from the parameter type into itself
+	// and walk the whole generic parser (12.97M instantiations, 15-20 s on tsserver 6; DECISIONS #279).
+
 	/**
 	 * Execute any valid SQL statement. Returns typed array for SELECT/RETURNING, `[]` for other statements (CORE-13).
 	 */
 	query<Stmt extends string>(
-		statement: Stmt extends CheckSqlValid<ParamsDriverConfig<Config, null>, Db, Stmt, EmptyExpressionParams>
+		statement: Stmt extends NoInfer<
+			CheckSqlValid<ParamsDriverConfig<Config, null>, Db, Stmt, EmptyExpressionParams>
+		>
 			? RequireLiteralSql<Stmt> // RUN-51
-			: CheckSqlValid<ParamsDriverConfig<Config, null>, Db, Stmt, EmptyExpressionParams>,
+			: NoInfer<CheckSqlValid<ParamsDriverConfig<Config, null>, Db, Stmt, EmptyExpressionParams>>,
 	): Promise<QueryReturnType<ParamsDriverConfig<Config, null>, Db, Stmt, EmptyExpressionParams>>
 
 	query<
@@ -87,18 +93,22 @@ export type DataBase<Db extends JsqlDatabaseShape, Config extends DriverConfig> 
 		V extends ParamPrimitive,
 		ParamsValues extends Record<string, V | object> | readonly (V | object)[] | readonly [],
 	>(
-		statement: Stmt extends CheckSqlValid<
-			ParamsDriverConfig<Config, ParamsValues>,
-			Db,
-			Stmt,
-			QueryParams<Config, Db, Stmt, ParamsValues>
+		statement: Stmt extends NoInfer<
+			CheckSqlValid<
+				ParamsDriverConfig<Config, ParamsValues>,
+				Db,
+				Stmt,
+				QueryParams<Config, Db, Stmt, ParamsValues>
+			>
 		>
 			? RequireLiteralSql<Stmt> // RUN-51
-			: CheckSqlValid<
-					ParamsDriverConfig<Config, ParamsValues>,
-					Db,
-					Stmt,
-					QueryParams<Config, Db, Stmt, ParamsValues>
+			: NoInfer<
+					CheckSqlValid<
+						ParamsDriverConfig<Config, ParamsValues>,
+						Db,
+						Stmt,
+						QueryParams<Config, Db, Stmt, ParamsValues>
+					>
 				>,
 		params: ParamsValues,
 	): Promise<
@@ -111,14 +121,11 @@ export type DataBase<Db extends JsqlDatabaseShape, Config extends DriverConfig> 
 	 * Row-by-row iteration. Requires SELECT or RETURNING statements.
 	 */
 	stream<Stmt extends string>(
-		statement: Stmt extends CheckSqlValidForStream<
-			ParamsDriverConfig<Config, null>,
-			Db,
-			Stmt,
-			EmptyExpressionParams
+		statement: Stmt extends NoInfer<
+			CheckSqlValidForStream<ParamsDriverConfig<Config, null>, Db, Stmt, EmptyExpressionParams>
 		>
 			? RequireLiteralSql<Stmt> // RUN-51
-			: CheckSqlValidForStream<ParamsDriverConfig<Config, null>, Db, Stmt, EmptyExpressionParams>,
+			: NoInfer<CheckSqlValidForStream<ParamsDriverConfig<Config, null>, Db, Stmt, EmptyExpressionParams>>,
 	): Promise<AsyncIterable<SqlSelectRowObject<ParamsDriverConfig<Config, null>, Db, Stmt, EmptyExpressionParams>>>
 
 	stream<
@@ -126,18 +133,22 @@ export type DataBase<Db extends JsqlDatabaseShape, Config extends DriverConfig> 
 		V extends ParamPrimitive,
 		ParamsValues extends Record<string, V | object> | readonly (V | object)[] | readonly [],
 	>(
-		statement: Stmt extends CheckSqlValidForStream<
-			ParamsDriverConfig<Config, ParamsValues>,
-			Db,
-			Stmt,
-			QueryParams<Config, Db, Stmt, ParamsValues>
+		statement: Stmt extends NoInfer<
+			CheckSqlValidForStream<
+				ParamsDriverConfig<Config, ParamsValues>,
+				Db,
+				Stmt,
+				QueryParams<Config, Db, Stmt, ParamsValues>
+			>
 		>
 			? RequireLiteralSql<Stmt> // RUN-51
-			: CheckSqlValidForStream<
-					ParamsDriverConfig<Config, ParamsValues>,
-					Db,
-					Stmt,
-					QueryParams<Config, Db, Stmt, ParamsValues>
+			: NoInfer<
+					CheckSqlValidForStream<
+						ParamsDriverConfig<Config, ParamsValues>,
+						Db,
+						Stmt,
+						QueryParams<Config, Db, Stmt, ParamsValues>
+					>
 				>,
 		params: ParamsValues,
 	): Promise<

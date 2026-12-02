@@ -28,8 +28,10 @@
 
 import type { Errors } from "../dbtyper-error.ts"
 import type {
+	PostgresFromFunctions,
 	PostgresFunctions,
 	PostgresNamedParams,
+	PostgresOperators,
 	PostgresSqliteOnlyFunctions,
 } from "../parser/postgres-functions.ts"
 import type {
@@ -39,7 +41,7 @@ import type {
 	SqliteTableFunctions,
 } from "../parser/sqlite-functions.ts"
 import type { PostgresSkippedForms, SqliteSkippedForms } from "../parser/statement-keywords.ts"
-import type { PostgresTypeNameWords } from "./dialect-types.ts"
+import type { PostgresNumericOrder, PostgresTypeNameWords, SqliteNumericOrder } from "./dialect-types.ts"
 import type { SqliteSystemTables } from "./dialect-system-tables.ts"
 
 /** Words that start a skipped statement of both dialects (STMT-18; second words of CREATE/ALTER/DROP: `skippedForms`). */
@@ -62,12 +64,6 @@ type CommonSkippedStatementKeywords = readonly [
 	"values",
 ]
 
-/** PostgreSQL's numeric types, widest first (PGT-35: `integer + bigint` is `bigint`, `integer * numeric` is `numeric`). */
-type PostgresNumericOrder = readonly ["double precision", "real", "numeric", "bigint", "integer", "smallint"]
-
-/** SQLT-35: with any REAL operand the result is REAL, else a NUMERIC operand makes it NUMERIC, else it is an integer. */
-type SqliteNumericOrder = readonly ["real", "numeric", "integer", "bigint"]
-
 /** The function data of a dialect (the `functionCatalog` fact of {@link Dialects}). */
 export type FunctionCatalogFacts = {
 	rows: object
@@ -78,6 +74,7 @@ export type FunctionCatalogFacts = {
 	sum: { else: string }
 	numericOrder: readonly string[]
 	namedParams: object
+	fromFunctions: object
 }
 
 /** Words that start a skipped statement of PostgreSQL only (STMT-18); in a SQLite chain they are the 1900 error (DSEL-7). */
@@ -161,11 +158,13 @@ export type DialectName = keyof Dialects
  * none), `anyType` the type name that stands for "any type", `unlikeTypes` what the common type of two unlike,
  * non-numeric types is ("first" = the first one, "any" = `anyType`), `sum` the result of `sum` per argument type
  * (`else` for the types not listed), `numericOrder` the dialect's {@link Dialects} fact of that name, `namedParams` the
- * parameter names a function takes in named notation (`name => value`, #251; a function not listed takes none).
+ * parameter names a function takes in named notation (`name => value`, #251; a function not listed takes none),
+ * `fromFunctions` the one-column set-returning FROM functions with their column's name (PostgresFromFunctions, #286).
  * Operator and DML facts (SQLT-30…SQLT-43, #73): `operatorRows`: the operators whose result is not that of the shared
- * expression parser, as function rows over `[left, right]` (`SqliteOperators`: `||`, `->`, `->>`); `globRegexp`: the `GLOB` and `REGEXP`
+ * expression parser, as function rows over `[left, right]` (`SqliteOperators`: `||`, `->`, `->>`; `PostgresOperators`, #281); `globRegexp`: the `GLOB` and `REGEXP`
  * operators exist (`REGEXP` is always error 1917 until users can declare functions, SQLT-34, FN-Q1); `isOperand`: what may follow `IS [NOT]`
- * ("null" = only NULL as in the shared parser, "value" = any value or `DISTINCT FROM`, null-safe, SQLT-33); `limitComma`:
+ * ("null" = only NULL as in the shared parser, "value" = any value or `DISTINCT FROM`, null-safe, SQLT-33); `rowNullTest`:
+ * a row value may be tested with `IS [NOT] NULL` (#281; SQLite: "row value misused"); `limitComma`:
  * `LIMIT offset, count` (SQLT-37); `bareDmlAlias`: the alias of an UPDATE / DELETE target may omit `AS` (SQLite: needs it, error 1309; DML-ALIAS).
  * Query facts (SQLT-28, #101): `groupByRule`: a grouped SELECT may only use grouped columns or aggregates outside
  * aggregates (PostgreSQL; SQLite allows bare columns next to an aggregate); `exprKeys` "name" = an unaliased function
@@ -197,6 +196,9 @@ export type DialectName = keyof Dialects
  * `keepWritten`: an identifier remembers how it was written, and every token its source text (SQLT-28, result keys);
  * `callableJoinWords`: `left(`/`right(` are function calls, not join keywords (PGT-28); `dollarStrings`: `$$…$$` strings exist; `nestedComments`: a block comment may hold another (PostgreSQL), else it ends at the first close (SQLite);
  * `escapeStrings`: `E'…'` strings exist, where a backslash escapes the next character (#246);
+ * `atTimeZone`: `at time zone` and `at local` are one key token each (#250); without it `at` is always a word, and
+ * `at time zone` tags it with the other-dialect construct `pg-at-time-zone` (#281: `select at local from e` is the
+ * column `at` with the alias `local` there);
  * `nameKeywords`: keywords of the lexer that are also unquoted names in this dialect, beyond the words PostgreSQL does
  * not reserve (SQLite's fallback keywords, #253); `reservedNames`: words this dialect does not take as unquoted names
  * though PostgreSQL does (SQLite: `syntax error`, #253). The token carries the mark ({@link NameMark}); `AsIdent` reads it.
@@ -207,7 +209,7 @@ export type DialectName = keyof Dialects
  * keywords and PostgreSQL reserves; each checked in real SQLite as a column name in CREATE TABLE and a SELECT list.
  * `cast` is left out: SQLite takes it in CREATE TABLE only.
  */
-type SqliteNameKeywords = "row" | "rows" | "column" | "window" | "over" | "offset" | "do" | "like" | "end"
+type SqliteNameKeywords = "row" | "column" | "window" | "over" | "offset" | "do" | "like" | "end"
 
 export type Dialects = {
 	postgres: {
@@ -254,14 +256,16 @@ export type Dialects = {
 			}
 			numericOrder: PostgresNumericOrder
 			namedParams: PostgresNamedParams
+			fromFunctions: PostgresFromFunctions
 		}
-		operatorRows: {}
+		operatorRows: PostgresOperators
 		globRegexp: false
 		numericOrder: PostgresNumericOrder
 		numberLiterals: { fraction: "numeric"; big: "bigint" }
 		booleanType: "boolean"
 		datetimeArithmetic: true
 		isOperand: "null"
+		rowNullTest: true
 		limitComma: false
 		bareDmlAlias: true
 		groupByRule: true
@@ -295,6 +299,7 @@ export type Dialects = {
 			dollarStrings: true
 			nestedComments: true
 			escapeStrings: true
+			atTimeZone: true
 			nameKeywords: never
 			reservedNames: never
 		}
@@ -337,6 +342,7 @@ export type Dialects = {
 			sum: { integer: "integer"; bigint: "integer"; else: "real" }
 			numericOrder: SqliteNumericOrder
 			namedParams: {}
+			fromFunctions: {}
 		}
 		operatorRows: SqliteOperators
 		globRegexp: true
@@ -345,6 +351,7 @@ export type Dialects = {
 		booleanType: "integer"
 		datetimeArithmetic: false
 		isOperand: "value"
+		rowNullTest: false
 		limitComma: true
 		bareDmlAlias: false
 		groupByRule: false
@@ -378,6 +385,7 @@ export type Dialects = {
 			dollarStrings: false
 			nestedComments: false
 			escapeStrings: false
+			atTimeZone: false
 			nameKeywords: SqliteNameKeywords
 			reservedNames: "index" | "transaction" | "nothing" | "collate"
 		}

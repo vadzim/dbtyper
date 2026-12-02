@@ -1,4 +1,4 @@
-// EXPR-33 on SQLite (#268): row comparison `(a, b) op (c, d)` is boolean, nullable if any element is; different lengths 2608; a row elsewhere 2607
+// EXPR-33 on SQLite (#268): row comparison `(a, b) op (c, d)` is boolean, nullable if any element is; different lengths 2608; a row outside the row forms 2607
 import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import { sqliteMockDriver } from "../test-utils/test-databases.ts"
@@ -22,4 +22,4 @@ await db.query(`select id from t where (a, b, id) >= (?, ?, ?)`, [1, 2, 3])
 // EXPR-33: rows of different lengths are 2608, a row anywhere else 2607
 expectType<Code<GetQueryError<typeof db, `select id from t where (a, b) = (1, 2, 3)`>>>(toBe<2608>())
 expectType<Code<GetQueryError<typeof db, `select (a, b) as r from t`>>>(toBe<2607>())
-expectType<Code<GetQueryError<typeof db, `select id from t where (a, name) in ((1, 'a'))`>>>(toBe<2607>())
+// a row IN a list of rows is typed since #281 (test/dialects/expr-33-row-values-281.test-d.ts)

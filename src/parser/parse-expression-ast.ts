@@ -108,6 +108,11 @@ export interface AstScalarSubquery<Sel> {
 	kind: "scalar_subquery"
 	sel: Sel
 }
+/** #284: PostgreSQL `ARRAY(subquery)`, an array of the subquery's one column. */
+export interface AstArraySubquery<Sel> {
+	kind: "array_subquery"
+	sel: Sel
+}
 export interface AstExists<Sub> {
 	kind: "exists_subquery"
 	sub: Sub
@@ -230,6 +235,8 @@ export type ScalarExprAst =
 	| { kind: "in_subquery"; expr: ScalarExprAst; sub: JsqlSelectStatementResult }
 	| { kind: "scalar_subquery"; sel: JsqlSelectStatementResult }
 	| { kind: "exists_subquery"; sub: JsqlSelectStatementResult }
+	/** #284: PostgreSQL `ARRAY(subquery)`. */
+	| { kind: "array_subquery"; sel: JsqlSelectStatementResult }
 	/** PostgreSQL `= ANY(array_expr)` or `= ANY(subquery)` */
 	| { kind: "any_op"; op: string; left: ScalarExprAst; right: ScalarExprAst | JsqlSelectStatementResult }
 	/** PostgreSQL `= ALL(array_expr)` or `= ALL(subquery)` */

@@ -108,10 +108,10 @@ type ParseOrLoopScalarUntyped<
  * A whole expression. The first operand is parsed by the operator level directly (`ParseOtherOpScalarUntyped`), and
  * comparison, `AND` and `OR` follow it one after the other, not nested in each other: every nested parser level is
  * one more level of TypeScript's instantiation depth per parenthesis, function call or CASE an expression nests
- * (#174, #180). Only `NOT` and `EXISTS` first go the long way (`ParseNotScalarUntyped`).
+ * (#174, #180). Only `NOT` first goes the long way (`ParseNotScalarUntyped`).
  */
 export type ParseOrScalarUntyped<Tokens extends ParserMonad, Env extends ExprParseEnv> =
-	PeekToken<Tokens> extends TokenKey<"not" | "exists">
+	PeekToken<Tokens> extends TokenKey<"not">
 		? ParseAndScalarUntyped<Tokens, Env> extends [
 				infer R0 extends ParserMonad,
 				infer E0,

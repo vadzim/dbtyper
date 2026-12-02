@@ -136,8 +136,8 @@ export type NoBooleanCastTypes = "smallint" | "bigint" | "numeric" | "real" | "d
 /**
  * DLCT-5: the CAST row of a written type name in the chain's dialect: `[type name of the result, guard, canonical
  * name]`. A `named` dialect reads {@link NamedCastRows}, keyed by the canonical name ({@link NormalizeSqlTypeName},
- * which messages use: `int8` reads `bigint`, EXPR-32); an `affinity` dialect gives the type of the name's affinity
- * (SQLT-6), from any value.
+ * which messages use: `int8` reads `bigint`, EXPR-32), which an unlisted name gives as its type; an `affinity` dialect
+ * gives the type of the name's affinity (SQLT-6), from any value.
  */
 export type DialectCastRow<Db, N extends string> =
 	DialectFact<Db, "declaredTypes"> extends "affinity"
@@ -145,7 +145,7 @@ export type DialectCastRow<Db, N extends string> =
 		: NormalizeSqlTypeName<N> extends infer Norm extends string
 			? Norm extends keyof NamedCastRows
 				? [...NamedCastRows[Norm], Norm]
-				: [N, "none", N]
+				: [Norm, "none", Norm] // #282: the canonical name (`timestamptz` is `timestamp with time zone`)
 			: never
 
 /**
@@ -162,3 +162,9 @@ export type SqliteStrictTypeNames = "int" | "integer" | "real" | "text" | "blob"
 
 /** SQLT-15: the names of the rowid pseudo-columns. */
 export type SqliteRowidNames = "rowid" | "oid" | "_rowid_"
+
+/** PostgreSQL's numeric types, widest first (PGT-35: `integer + bigint` is `bigint`, `integer * numeric` is `numeric`). */
+export type PostgresNumericOrder = readonly ["double precision", "real", "numeric", "bigint", "integer", "smallint"]
+
+/** SQLT-35: with any REAL operand the result is REAL, else a NUMERIC operand makes it NUMERIC, else it is an integer. */
+export type SqliteNumericOrder = readonly ["real", "numeric", "integer", "bigint"]

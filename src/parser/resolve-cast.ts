@@ -1,6 +1,6 @@
 import type { DialectCastRow, NoBooleanCastTypes } from "../core/dialect-types.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
-import type { SqlArray, SqlNull, SqlText, SqlType, SqlTypeShape, SqlUnknown } from "../core/sql-type-shape.ts"
+import type { NonNull, Nullable, SqlArray, SqlText, SqlType, SqlTypeShape, SqlUnknown } from "../core/sql-type-shape.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { ExpressionParamsShape, ScalarExprAst } from "./parse-expression.ts"
 import type { ScopeMap } from "./parser-scope.ts"
@@ -70,15 +70,15 @@ type WithCastLabelCheck<Db, Cast, Ast> = Cast extends SqlTypeShape
  * {@link DialectCastRow}); SQLT-6, SQLT-12: where the names only decide an affinity, the cast gives that affinity's type.
  */
 type ResolveCastForDialect<Db, Ev extends SqlTypeShape, N extends string> = N extends `${infer Element}[]`
-	? CastToArray<ResolveCastForDialect<Db, ArrayCastSource<Ev>, Element>>
+	? CastToArray<ResolveCastForDialect<Db, ArrayCastSource<Ev>, Element>, Ev>
 	: N extends `${infer Sch}.${infer Tn}`
 		? CastToNamedType<Db, Ev, Sch, Tn>
 		: CastToNamedType<Db, Ev, DefaultSchemaOf<Db>, N>
 
 /** PGT-12 (#163): a cast to `T[]` is an array of what a cast to `T` gives. */
-type CastToArray<Element> = Element extends SqlTypeShape
-	? Element["type"] extends "null"
-		? SqlNull
+type CastToArray<Element, Ev extends SqlTypeShape> = Element extends SqlTypeShape
+	? Ev["type"] extends "null"
+		? Nullable<SqlArray<NonNull<Element>>> // #290: `NULL::T[]` is a NULL array
 		: SqlArray<Element>
 	: Element
 
@@ -91,7 +91,7 @@ type ArrayCastSource<Ev extends SqlTypeShape> = Ev["type"] extends "null"
 
 /** The type a cast to the written name gives a parameter (CORE-6): the built-in cast row, an array of it for `T[]`. */
 export type CastTargetShape<Db, Ev extends SqlTypeShape, N extends string> = N extends `${infer Element}[]`
-	? CastToArray<CastTargetShape<Db, Ev, Element>>
+	? CastToArray<CastTargetShape<Db, Ev, Element>, Ev>
 	: ResolveCastFromShape<Db, Ev, N>
 
 /** PGT-13, PGT-22: a cast to a type name: an enum or a domain of the chain, else the dialect's built-in type. */
@@ -99,14 +99,18 @@ type CastToNamedType<Db, Ev extends SqlTypeShape, Schema extends string, N exten
 	ResolveUserType<Db, Schema, SqlType<N>> extends [infer U extends SqlTypeShape, boolean, string]
 		? U["type"] extends N
 			? ResolveCastFromShape<Db, Ev, N>
-			: U
+			: Ev["type"] extends "null"
+				? Nullable<U> // #290
+				: U
 		: ResolveCastFromShape<Db, Ev, N>
 
 type DefaultSchemaOf<Db> = Db extends { defaultSchema: infer D extends string } ? D : ""
 
 /** The built-in cast of a value to a written type name: the row of the dialect's table, its guard against the value. */
 type ResolveCastFromShape<Db, Ev extends SqlTypeShape, N extends string> = Ev["type"] extends "null"
-	? SqlNull
+	? DialectCastRow<Db, N> extends [infer T extends string, string, string]
+		? Nullable<SqlType<T>> // #290: `NULL::T` is a NULL of type T
+		: never
 	: DialectCastRow<Db, N> extends [infer T extends string, infer Guard extends string, infer Name extends string]
 		? Guard extends "no-boolean"
 			? Ev["type"] extends "boolean"
