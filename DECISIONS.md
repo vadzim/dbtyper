@@ -7,6 +7,7 @@ Technical choices made while implementing the spec. Newest first. Each entry nam
 - **INSERT (A7).** After the target, `(` followed by `SELECT` or `WITH` is a parenthesized query with no column list (`INSERT INTO t (SELECT …)` was 1206 "Expected column name in INSERT column list"); a column name can be neither word, as both are reserved in both engines. `((SELECT …))` is not covered.
 - **`WITH` in parentheses (A7).** One reader of the query inside parentheses (`ParseInnerQuery`, src/parser/parse-select-subquery.ts) takes `SELECT …` or `WITH [RECURSIVE] … SELECT …` for every parenthesized query: `CREATE VIEW v AS (WITH …)` (was 1101 "Expected SELECT in subquery"), a scalar subquery, `IN (WITH …)`, `EXISTS (WITH …)`, a set-operation arm. The scalar-subquery branch of the expression parser tested `with` as a keyword token, which the lexer never makes (`with` is a word): that branch was dead; it reads the word now.
 - **Literal items (C2).** `LiteralItemAsts` (#243) derived the output name of a string literal item a second time; it now takes the names the list computed (`Names`, by position), so the two cannot drift.
+- **Cost** (`--singleThreaded`, tsconfig.test.json, without the new test file): 20,442,311 → 20,445,214 (+0.01%).
 - **SPEC-Q DML-21.** `INSERT INTO t (SELECT …)` and `WITH` in a parenthesized query have no spec line. Options: A) the engines' behaviour (accepted, typed as without the parentheses); B) keep the errors. Took A.
 
 ## 2026-12-02 ALTER TYPE: the rename walk, and errors that say what to do (#281 batch 4, track A; PGT-13, TYPE-18)
