@@ -154,8 +154,8 @@ type ParseCollateTail<Tokens extends ParserMonad, Acc extends ScalarExprAst, Env
 				? ParseCollateTail<SkipToken<R1>, Acc, Env>
 				: SkipFailedExpressionWithEnv<R1, FormatError<Errors["EXPECTED_COLLATION_NAME"], []>, Env>
 			: never
-		: PeekToken<Tokens> extends TokenIdent<"at">
-			? ParseAtTimeZone<SkipToken<Tokens>, Acc, Env> extends [
+		: PeekToken<Tokens> extends TokenKey<"at time zone" | "at local">
+			? ParseAtTimeZone<Tokens, Acc, Env> extends [
 					infer R2 extends ParserMonad,
 					infer A2,
 					infer Env2 extends ExprParseEnv,
@@ -163,11 +163,11 @@ type ParseCollateTail<Tokens extends ParserMonad, Acc extends ScalarExprAst, Env
 				? A2 extends ScalarExprAst
 					? ParseCollateTail<R2, A2, Env2>
 					: [R2, A2, Env2]
-				: [Tokens, Acc, Env]
+				: never
 			: [Tokens, Acc, Env]
 
 /** A token that starts a postfix of {@link ParseCollateTail}. */
-type PostfixWordToken = TokenIdent<"collate" | "at">
+type PostfixWordToken = TokenIdent<"collate"> | TokenKey<"at time zone" | "at local">
 
 /** A function call (`Call`) and what may follow it: `::type`, `COLLATE`, an arithmetic tail (#235: nesting depth). */
 type CallSuffixes<

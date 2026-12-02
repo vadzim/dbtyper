@@ -22,6 +22,12 @@ const _cols = await db.query(
 )
 expectType<typeof _cols>(toBe<{ a: Date; b: Date | null; c: Date; d: string; e: Date }[]>())
 
+// any case and spacing, a comment between the words, and chained
+const _spaced = await db.query(
+	`select ts AT  TIME\n\tZONE 'utc' as a, ts at /* c */ time zone 'utc' at time zone 'utc' as b from t`,
+)
+expectType<typeof _spaced>(toBe<{ a: Date; b: Date }[]>())
+
 // in WHERE, in arithmetic, inside a call, after a column in SET, and the zone as a parameter
 await db.query(`select id from t where ts at time zone 'utc' > now() at time zone 'utc' - interval '1 day'`)
 const _call = await db.query(`select date_trunc('day', ts at time zone $1) as d from t`, ["utc"])
