@@ -1,3 +1,4 @@
+import type { JsonbConcat, JsonbDelete, SqlJsonb } from "./resolve-operators-jsonb.ts"
 import type { SqlComparisonClass } from "../core/comparison-classes.ts"
 import type { DialectFact } from "../core/dialect.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
@@ -58,7 +59,7 @@ export type ResolveCustomOp<
 												DialectFact<Db, "operatorRows">[Op],
 												[Lv, Rv]
 											>
-										: ResolveBuiltinCustomOp<Op, Lv, Rv>
+										: ResolveBuiltinCustomOp<Op, Lv, Rv, L, R>
 									: Probe
 								: never
 							: never
@@ -68,8 +69,13 @@ export type ResolveCustomOp<
 
 type PgJsonTypes = "json" | "jsonb"
 
-type ResolveBuiltinCustomOp<Op extends string, Lv extends SqlTypeShape, Rv extends SqlTypeShape> = Op extends
-	"->" | "#>"
+type ResolveBuiltinCustomOp<
+	Op extends string,
+	Lv extends SqlTypeShape,
+	Rv extends SqlTypeShape,
+	L = never,
+	R = never,
+> = Op extends "->" | "#>"
 	? Lv["type"] extends PgJsonTypes
 		? Nullable<{ type: Lv["type"]; arg: null; nullable: false }> // PGT-24: the operand's json type, NULL when the key is missing
 		: SqlUnknown
@@ -84,20 +90,22 @@ type ResolveBuiltinCustomOp<Op extends string, Lv extends SqlTypeShape, Rv exten
 			: Op extends "&&"
 				? SqlBoolean
 				: Op extends "||"
-					? Lv["type"] extends "array"
-						? IsSqlTextType<Rv> extends true
-							? FormatError<Errors["CANNOT_CONCATENATE_ARRAY_WITH_TEXT"], []>
-							: Lv
-						: Rv["type"] extends "array"
-							? IsSqlTextType<Lv> extends true
-								? FormatError<Errors["CANNOT_CONCATENATE_TEXT_WITH_ARRAY"], []>
-								: Rv
-							: // EXPR-Q6: text || <any non-array type> (either order) is text
-								IsSqlTextType<Lv> extends true
-								? SqlText
-								: IsSqlTextType<Rv> extends true
+					? JsonbConcat<Lv, Rv, L, R> extends true
+						? PgNullableIfEither<Lv, Rv, SqlJsonb>
+						: Lv["type"] extends "array"
+							? IsSqlTextType<Rv> extends true
+								? FormatError<Errors["CANNOT_CONCATENATE_ARRAY_WITH_TEXT"], []>
+								: Lv
+							: Rv["type"] extends "array"
+								? IsSqlTextType<Lv> extends true
+									? FormatError<Errors["CANNOT_CONCATENATE_TEXT_WITH_ARRAY"], []>
+									: Rv
+								: // EXPR-Q6: text || <any non-array type> (either order) is text
+									IsSqlTextType<Lv> extends true
 									? SqlText
-									: FormatError<Errors["CONCAT_REQUIRES_AT_LEAST_ONE_TEXT_OPERAND"], []>
+									: IsSqlTextType<Rv> extends true
+										? SqlText
+										: FormatError<Errors["CONCAT_REQUIRES_AT_LEAST_ONE_TEXT_OPERAND"], []>
 					: SqlUnknown
 
 export type IsSqlNumericType<Sql extends string | SqlTypeShape> = Sql extends SqlTypeShape
@@ -285,7 +293,7 @@ export type ResolveScalarExprAstPair<
 type DatetimeArithmeticOr<Db, Op extends string, Lv extends SqlTypeShape, Rv extends SqlTypeShape> =
 	PgDatetimeArithmetic<Db, Op, Lv, Rv> extends infer Dt
 		? [Dt] extends [never]
-			? FormatError<Errors["INCOMPATIBLE_TYPES_IN_ARITHMETIC"], []>
+			? JsonbDelete<Op, Lv, Rv>
 			: Dt
 		: never
 
@@ -334,7 +342,7 @@ type PgDatetimeArithmetic<Db, Op extends string, Lv extends SqlTypeShape, Rv ext
 				: never
 		: never
 
-type PgNullableIfEither<
+export type PgNullableIfEither<
 	Lv extends SqlTypeShape,
 	Rv extends SqlTypeShape,
 	Result extends SqlTypeShape,

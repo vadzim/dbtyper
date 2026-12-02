@@ -154,6 +154,8 @@ type SelectListEnd =
 	| TokenKey<"union">
 	| TokenKey<"intersect">
 	| TokenKey<"except">
+	| TokenKey<"returning">
+	| TokenKey<"on">
 	| TokenEot
 
 /**

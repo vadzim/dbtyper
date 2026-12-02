@@ -60,7 +60,14 @@ export type ResolveSelectListFrom<
 						NamesDb<Db, Items>
 					> extends infer Names extends readonly string[]
 					? IsPositionalSelect<Db> extends true
-						? Res & { order: Names } // #166: matched by position, a repeated name is fine
+						? // #166, #248: matched by position (INSERT … SELECT, a later set-operation arm), a repeated name is fine
+							WithViewUserTypes<
+								Res & { order: Names } & LiteralItemAsts<Items>,
+								Items,
+								Db,
+								FromScope,
+								Scope
+							>
 						: FirstDuplicateName<Names> extends infer Dup
 							? [Dup] extends [never]
 								? WithViewUserTypes<Res & { order: Names }, Items, Db, FromScope, Scope>
@@ -69,6 +76,26 @@ export type ResolveSelectListFrom<
 					: never
 				: never
 		: never
+
+/**
+ * #243: in a positional SELECT, the string literal items by output name (`literal_asts`), so `INSERT … SELECT 'x'`
+ * checks an enum label like VALUES does; `{}` when there are none.
+ */
+type LiteralItemAsts<Items extends readonly RawSelectItem[]> = {
+	[
+		K in keyof Items & `${number}` as Items[K] extends { kind: "expr"; ast: { kind: "string" } }
+			? ItemAs<Items[K]> extends infer As extends string
+				? As
+				: IsSingleItem<Items> extends true
+					? "?column?"
+					: `__col${K}`
+			: never
+	]: Items[K] extends { ast: infer A } ? A : never
+} extends infer M
+	? [keyof M] extends [never]
+		? {}
+		: { literal_asts: M }
+	: never
 
 /**
  * #207 (item 1): in the SELECT of a CREATE VIEW (`pendingView`), the domain and composite types (`schema.name`) the

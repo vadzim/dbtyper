@@ -1,15 +1,17 @@
 import type { JsqlDatabaseShape, JsqlSelectStatementResult, JsqlDataShape } from "../core/jsql-shapes.ts"
-import type { SkipToken } from "../lexer/parser-monad.ts"
+import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { TokenKey } from "../lexer/sql-lexer.ts"
+import type { ParseParenQuery } from "./parse-select-set-op.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
 import type { CteDefsOnly, ScopeMap } from "./parser-scope.ts"
 import type { ExpressionParamsShape } from "./parse-expression.ts"
-import type { SameComparisonClass } from "./resolve-expression.ts"
 import type { ParseSelectExpression } from "./parse-select.ts"
 import type { ParseInsertOptionalTail } from "./parse-insert-on-conflict.ts"
 import type { JsqlDataGetColumnType } from "../core/jsql-utils.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
-import type { ComparisonClassesOf } from "../core/dialect.ts"
+import type { EnumAssignmentCheck, WithEnumCheck } from "./parse-enum-checks.ts"
+import type { AssignmentFits } from "./parser-validate-mutation-value.ts"
 
 export type ParseInsertWithSelect<
 	Tokens extends ParserMonad,
@@ -22,7 +24,7 @@ export type ParseInsertWithSelect<
 	Cols extends readonly string[],
 > =
 	// DML-21: the CTEs of a `WITH … INSERT … SELECT` are FROM items of the SELECT; the target table is not
-	ParseSelectExpression<SkipToken<Tokens>, Db & { positionalSelect: true }, Params, {}, CteDefsOnly<Scope>> extends [
+	ParseInsertQuery<Tokens, Db & { positionalSelect: true }, Params, CteDefsOnly<Scope>> extends [
 		infer RSelect extends ParserMonad,
 		infer _Db2,
 		infer SelectRes,
@@ -30,7 +32,7 @@ export type ParseInsertWithSelect<
 		? SelectRes extends DbtyperErrorShape
 			? [RSelect, Db, SelectRes]
 			: SelectRes extends JsqlSelectStatementResult
-				? ValidateInsertSelectColumns<Tbl, Cols, SelectRes, ComparisonClassesOf<Db>> extends infer ValidationRes
+				? ValidateInsertSelectColumns<Tbl, Cols, SelectRes, Db> extends infer ValidationRes
 					? ValidationRes extends DbtyperErrorShape
 						? [RSelect, Db, ValidationRes]
 						: ValidationRes extends true
@@ -52,16 +54,27 @@ export type ParseInsertWithSelect<
 				: never
 		: never
 
+/** The query at `SELECT`, or at `(` of a parenthesized one (#244, typed as without the parentheses). */
+type ParseInsertQuery<
+	Tokens extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Params extends ExpressionParamsShape,
+	CteBase extends ScopeMap,
+> =
+	PeekToken<Tokens> extends TokenKey<"(">
+		? ParseParenQuery<SkipToken<Tokens>, Db, Params, CteBase>
+		: ParseSelectExpression<SkipToken<Tokens>, Db, Params, {}, CteBase>
+
 type ValidateInsertSelectColumns<
 	Tbl extends JsqlDataShape,
 	InsertCols extends readonly string[],
 	SelectRes extends JsqlSelectStatementResult,
-	Classes,
+	Db,
 > =
 	ValidateInsertSelectColumnCount<InsertCols, SelectRes> extends infer CountCheck
 		? CountCheck extends DbtyperErrorShape
 			? CountCheck
-			: ValidateInsertSelectColumnTypes<Tbl, InsertCols, SelectRes, InsertCols, Classes>
+			: ValidateInsertSelectColumnTypes<Tbl, InsertCols, SelectRes, InsertCols, Db>
 		: never
 
 /** The SELECT's output names in position order (`order`, set by the select parser); without it nothing is checked. */
@@ -86,7 +99,7 @@ type ValidateInsertSelectColumnTypes<
 	InsertCols extends readonly string[],
 	SelectRes extends JsqlSelectStatementResult,
 	AllCols extends readonly string[],
-	Classes,
+	Db,
 	Idx extends readonly unknown[] = [],
 > =
 	SelectOrder<SelectRes> extends infer O extends readonly string[]
@@ -95,19 +108,37 @@ type ValidateInsertSelectColumnTypes<
 				? SelName extends keyof SelectRes["returning"]
 					? SelectRes["returning"][SelName] extends infer SelectType extends SqlTypeShape
 						? JsqlDataGetColumnType<Tbl, Col> extends infer InsertType extends SqlTypeShape
-							? SameComparisonClass<SelectType, InsertType, never, never, Classes> extends true
-								? ValidateInsertSelectColumnTypes<
-										Tbl,
-										RestCols,
-										SelectRes,
-										AllCols,
-										Classes,
-										readonly [...Idx, 0]
-									>
-								: FormatError<Errors["INSERT_SELECT_TYPE_MISMATCH_FOR_COLUMN"], [Col]>
+							? WithEnumCheck<
+									EnumAssignmentCheck<Db, InsertType, LiteralAst<SelectRes, SelName>>,
+									AssignmentFits<Db, SelectType, InsertType, LiteralAst<SelectRes, SelName>>
+								> extends infer Fit
+								? Fit extends true
+									? ValidateInsertSelectColumnTypes<
+											Tbl,
+											RestCols,
+											SelectRes,
+											AllCols,
+											Db,
+											readonly [...Idx, 0]
+										>
+									: Fit extends DbtyperErrorShape
+										? Fit
+										: FormatError<Errors["INSERT_SELECT_TYPE_MISMATCH_FOR_COLUMN"], [Col]>
+								: never
 							: FormatError<Errors["UNKNOWN_COLUMN"], [Col, "INSERT"]>
 						: FormatError<Errors["SELECT_RESULT_MISSING_COLUMN"], []>
 					: FormatError<Errors["SELECT_RESULT_COLUMN_INDEX_OUT_OF_BOUNDS"], []>
 				: FormatError<Errors["SELECT_RESULT_COLUMN_INDEX_OUT_OF_BOUNDS"], []>
 			: true
 		: true
+
+/**
+ * #243: the string literal a SELECT item of `INSERT … SELECT` is (`literal_asts`, recorded by the positional select),
+ * so it goes into an enum column like a VALUES literal does (PGT-14); `null` for any other item (never `never`, which
+ * would make the enum check vanish).
+ */
+type LiteralAst<SelectRes, SelName extends string> = SelectRes extends { literal_asts: infer A }
+	? SelName extends keyof A
+		? A[SelName]
+		: null
+	: null

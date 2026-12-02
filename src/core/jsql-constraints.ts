@@ -134,3 +134,46 @@ export type JsqlDbDropConstraintName<
 /** The table's PRIMARY KEY after `DROP CONSTRAINT Name`: gone when `Name` is its name (CORE-15). */
 type DropPkByName<Tbl, Name extends string> =
 	JsqlTablePrimaryKey<Tbl> extends infer P extends JsqlPrimaryKey ? (Name extends P["name"] ? null : P) : null
+
+/**
+ * #245: `ALTER TABLE … RENAME CONSTRAINT Old TO New`: the name, its columns, its references and the PRIMARY KEY's name
+ * follow. A name the table does not have changes nothing (PostgreSQL's error for it is not modelled).
+ */
+export type JsqlDbRenameConstraintName<
+	Db extends JsqlDatabaseShape,
+	Sch extends string,
+	Tab extends string,
+	Old extends string,
+	New extends string,
+> =
+	JsqlDbGetData<Db, Sch, Tab> extends infer Tbl extends JsqlDataShape
+		? JsqlTableWithPrimaryKey<Tbl, RenamePk<Tbl, Old, New>> extends infer T extends JsqlDataShape
+			? (
+					Old extends JsqlConstraintNames<Tbl>
+						? ReplaceProp<
+								T,
+								"constraints",
+								JsqlConstraints<
+									Exclude<JsqlConstraintNames<Tbl>, Old> | New,
+									RenameKey<ConstraintColumns<Tbl>, Old, New>,
+									RenameKey<JsqlConstraintRefs<Tbl>, Old, New>
+								>
+							>
+						: T
+				) extends infer NewTbl extends JsqlDataShape
+				? JsqlDbReplaceData<Db, Sch, Tab, NewTbl>
+				: Db
+			: Db
+		: Db
+
+type RenamePk<Tbl, Old extends string, New extends string> =
+	JsqlTablePrimaryKey<Tbl> extends infer P extends JsqlPrimaryKey
+		? Old extends P["name"]
+			? { columns: P["columns"]; name: New }
+			: P
+		: null
+
+/** The map `M` with key `Old` moved to `New` (no key `Old`: unchanged). */
+type RenameKey<M, Old extends string, New extends string> = Old extends keyof M
+	? ReplaceProp<OmitProp<M, Old>, New, M[Old]>
+	: M

@@ -2,7 +2,7 @@
 
 <!-- Generated from src/dbtyper-error.ts by scripts/gen-error-codes.ts (npm run gen-error-codes). Do not edit by hand. -->
 
-dbtyper has **345 active error codes** and 72 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
+dbtyper has **347 active error codes** and 72 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
 
 A code is never reused. A removed error stays in the registry as `OBSOLETE_<code>_<name>` (see the end of this page), because codes are used in online help.
 
@@ -52,7 +52,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 5000-5099 | DML/Misc Expression           |           13 |
 | 5100-5199 | Type-Data/VARCHAR-NUMERIC     |            6 |
 | 5300-5399 | Type-Data/FETCH-LIMIT         |            4 |
-| 5400-5499 | Type-Data/Misc                |            9 |
+| 5400-5499 | Type-Data/Misc                |           11 |
 
 ## 1000-1099: Lexer/Tokenization
 
@@ -613,6 +613,8 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 5406 | `UNEXPECTED_END_IN_CREATE_TYPE_ENUM_BODY`            | Unexpected end in CREATE TYPE enum body                              |
 | 5407 | `EXPECTED_COMMA_OR_CLOSE_PAREN_AFTER_DEFAULT_VALUE`  | Expected \`,\` or \`)\` after DEFAULT value                          |
 | 5408 | `EXPECTED_COMMA_WHERE_OR_END_AFTER_ON_CONFLICT_SET`  | Expected \`,\`, WHERE, or end after ON CONFLICT SET                  |
+| 5409 | `EXPECTED_CONSTRAINT_NAME_IN_RENAME_CONSTRAINT`      | Expected constraint name … in RENAME CONSTRAINT                      |
+| 5410 | `EXPECTED_TO_IN_RENAME_CONSTRAINT`                   | Expected TO in RENAME CONSTRAINT                                     |
 
 ## Internal error
 
