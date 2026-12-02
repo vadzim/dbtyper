@@ -209,20 +209,51 @@ export type OutNameFromExprAst<
 	Db = null,
 > = As extends string
 	? As
-	: Ast extends { kind: "col"; parts: infer P extends ScalarIdentParts }
-		? // SQLT-28, #151: a column is keyed by its declared name, as the drivers return it
-			RowidResultKey<P, Scope, ColumnRefKey<Db, Scope, P, OutNameFromParts<P, undefined>>>
-		: Ast extends { kind: "function_call" | "window_function"; name: infer N extends string }
-			? // SEL-8: PostgreSQL names an unaliased function call (aggregate included) by the function name.
-				Lowercase<N>
-			: Ast extends { kind: "pg_cast" | "sql_cast"; expr: infer Inner extends ScalarExprAst }
-				? // EXPR-24: an unaliased cast is named after the cast operand (`id::uuid` -> `id`).
-					OutNameFromExprAst<Inner, undefined, Single, Scope, Pos, Db>
-				: Single extends true
-					? "?column?"
-					: [Pos] extends [never]
-						? "__invalid_select_expr_alias__"
-						: Pos
+	: FigureColname<Ast, Scope, Db> extends infer N extends string
+		? N extends "?column?"
+			? Single extends true
+				? "?column?"
+				: [Pos] extends [never]
+					? "__invalid_select_expr_alias__"
+					: Pos
+			: N
+		: never
+
+/**
+ * SEL-7 (spec 370157e, #293): the name PostgreSQL gives an unaliased item (parse_target.c FigureColnameInternal), or
+ * `?column?` when it gives none.
+ */
+type FigureColname<Ast extends ScalarExprAst, Scope extends ScopeMap, Db> = Ast extends {
+	kind: "col"
+	parts: infer P extends ScalarIdentParts
+}
+	? // SQLT-28, #151: a column is keyed by its declared name, as the drivers return it
+		RowidResultKey<P, Scope, ColumnRefKey<Db, Scope, P, OutNameFromParts<P, undefined>>>
+	: Ast extends { kind: "function_call" | "window_function"; name: infer N extends string }
+		? Lowercase<N> // SEL-8: a function call (aggregate included) by the function name
+		: Ast extends { kind: "pg_cast" | "sql_cast"; expr: infer Inner extends ScalarExprAst }
+			? FigureColname<Inner, Scope, Db> // EXPR-24: after the cast operand (`id::uuid` -> `id`); SEL-Q11 A
+			: Ast extends { kind: keyof NamedExprKinds }
+				? NamedExprKinds[Ast["kind"]]
+				: Ast extends { kind: "scalar_subquery"; sel: { returning: infer R } }
+					? keyof R & string // its single output column
+					: Ast extends { kind: "case_searched" | "case_simple"; else_: infer E }
+						? E extends ScalarExprAst
+							? FigureColname<E, Scope, Db> extends infer En extends string
+								? En extends "?column?"
+									? "case"
+									: En
+								: never
+							: "case"
+						: "?column?"
+
+/** SEL-7: expressions PostgreSQL names by their keyword. */
+type NamedExprKinds = {
+	exists_subquery: "exists"
+	array_ctor: "array"
+	array_subquery: "array"
+	row: "row"
+}
 
 /** First scope entry whose bound table matches `schema.table`. */
 export type ScopeEntryForQualifiedName<Scope extends ScopeMap, Sch extends string, Tab extends string> = {
