@@ -1,4 +1,5 @@
-// Runs the tests that need a real PostgreSQL (TEST-6/7): test/runtime/pgt-35-checks-real-postgres.test.ts and the
+// Runs the tests that need a real PostgreSQL (TEST-6/7, JSON-15): test/runtime/pgt-35-checks-real-postgres.test.ts,
+// test/runtime/json-15-typed-json-real-postgres.test.ts and the
 // integration tests of the two Postgres examples. Needs DBTYPER_PG_URL (a PostgreSQL server, e.g. the CI service
 // container); every suite gets a database of its own on that server so that they cannot see each other's tables.
 // Run: DBTYPER_PG_URL=postgres://postgres:postgres@127.0.0.1:5432/postgres npm run test:postgres
@@ -14,6 +15,7 @@ if (serverUrl === undefined || serverUrl === "") {
 const suites = [
 	{ database: "dbtyper_pgt35", args: ["--test", "test/runtime/pgt-35-checks-real-postgres.test.ts"] },
 	{ database: "dbtyper_run23", args: ["--test", "test/runtime/run-23-driver-value-kinds.test.ts"] },
+	{ database: "dbtyper_json15", args: ["--test", "test/runtime/json-15-typed-json-real-postgres.test.ts"] },
 	{ database: "dbtyper_example_postgres", args: ["--test", "examples/typed-postgres/test/integration.test.ts"] },
 	{ database: "dbtyper_example_nest", args: ["--test", "examples/nest-postgres/test/integration.test.ts"] },
 ]

@@ -97,11 +97,33 @@ type ParseFunctionArgValue<
 						? ParseFunctionArgsAccum<SkipToken<R1>, Env1, readonly [...Acc, E], Name>
 						: PeekToken<R1> extends TokenKey<"=>" | ":">
 							? ParseNamedArgValue<R1, E, Env1, Acc, Name>
-							: SkipFailedExpressionWithEnv<
-									R1,
-									FormatError<Errors["EXPECTED_COMMA_OR_CLOSE_PAREN_IN_ARGUMENT_LIST"], []>,
-									Env1
-								>
+							: E extends AstCol<readonly ["variadic"], unknown>
+								? ParseVariadicArg<R1, Env1, Acc>
+								: SkipFailedExpressionWithEnv<
+										R1,
+										FormatError<Errors["EXPECTED_COMMA_OR_CLOSE_PAREN_IN_ARGUMENT_LIST"], []>,
+										Env1
+									>
+				: never
+		: never
+
+/**
+ * JSON-3: `VARIADIC arr`, the last argument (PostgreSQL reserves the word). It is first read as a column `variadic`
+ * followed by something that is no `,` or `)`, so a valid call without it pays nothing (JSON-16); the value after it
+ * is marked `variadic: true` on its expression.
+ */
+type ParseVariadicArg<
+	R1 extends ParserMonad,
+	Env extends ExprParseEnv,
+	Acc extends readonly (ScalarExprAst | { kind: "star" })[],
+> =
+	ParseOrScalarUntyped<R1, Env> extends [infer R2 extends ParserMonad, infer E, infer Env2 extends ExprParseEnv]
+		? E extends DbtyperErrorShape
+			? SkipFailedExpressionWithEnv<R2, E, Env2>
+			: E extends ScalarExprAst
+				? PeekToken<R2> extends TokenKey<")">
+					? [SkipToken<R2>, readonly [...Acc, E & { variadic: true }], Env2]
+					: SkipFailedExpressionWithEnv<R2, FormatError<Errors["EXPECTED_CLOSE_PAREN"], []>, Env2>
 				: never
 		: never
 

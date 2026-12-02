@@ -4,6 +4,7 @@
  */
 import type { Errors, FormatError } from "../dbtyper-error.ts"
 import type { DbDialectOnlyError, DialectFact } from "./dialect.ts"
+import type { JsonValue } from "./json-value.ts"
 
 /**
  * SQLT-6: the affinity SQLite derives from a declared type name (lower-case, words joined by one space), by its
@@ -151,3 +152,31 @@ export type SqliteStrictTypeNames = "int" | "integer" | "real" | "text" | "blob"
 
 /** SQLT-15: the names of the rowid pseudo-columns. */
 export type SqliteRowidNames = "rowid" | "oid" | "_rowid_"
+
+/**
+ * JSON-1 (the `jsonValues` fact): the TS type a value of a SQL type has inside JSON, as the engine writes it into the
+ * JSON text and `JSON.parse` reads it back, whatever the driver's type map says. PostgreSQL writes only these six
+ * types as JSON numbers, `boolean` as a JSON boolean, and every other type as a string of its text output (`else`);
+ * `unknown` (a value dbtyper cannot type) is `JsonValue`. Enums, arrays, NULL and json values are typed by
+ * src/parser/resolve-json.ts.
+ */
+export type PostgresJsonValues = {
+	smallint: number
+	integer: number
+	bigint: number
+	real: number
+	"double precision": number
+	numeric: number
+	boolean: boolean
+	unknown: JsonValue
+	else: string
+}
+
+/** JSON-13 (#277 refines it): SQLite writes INTEGER and REAL as JSON numbers, TEXT as strings. */
+export type SqliteJsonValues = {
+	integer: number
+	real: number
+	numeric: number
+	any: JsonValue
+	else: string
+}

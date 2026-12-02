@@ -15,6 +15,7 @@ import type { EnumPeerCheck } from "./parse-enum-checks.ts"
 import type { EmptyExpressionParams, ExpressionParamsShape, ScalarExprAst } from "./parse-expression.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
+import type { JsonBuildResult } from "./resolve-json.ts"
 
 type ResolveFunctionArgsList<
 	Args extends readonly (ScalarExprAst | { kind: "star" })[],
@@ -100,8 +101,13 @@ type ResolveCatalogRowCall<
 									: EnumPeerCheck<Db, L, ArgsRes, Args> extends infer Peer extends DbtyperErrorShape
 										? Peer
 										: Windowed extends false
-											? IsWindowOnlyRow<Row> extends true
-												? FormatError<Errors["WINDOW_FUNCTION_REQUIRES_OVER_CLAUSE"], [Name]>
+											? Row extends WindowOrJsonRow // one test for both (JSON-16: no cost for other rows)
+												? IsWindowOnlyRow<Row> extends true
+													? FormatError<
+															Errors["WINDOW_FUNCTION_REQUIRES_OVER_CLAUSE"],
+															[Name]
+														>
+													: CallResult<C, Row, ArgsRes, Grouped, Db, Name, Args>
 												: CatalogRowResult<C, Row, ArgsRes, Grouped>
 											: IsWindowCapableRow<Row> extends true
 												? CatalogRowResult<C, Row, ArgsRes>
@@ -110,6 +116,27 @@ type ResolveCatalogRowCall<
 						: never
 					: never
 			: never
+
+/** A row that needs OVER, or a JSON-building scalar (kind `json`, result code `"<base>/<build>"`). */
+type WindowOrJsonRow = readonly [string, string, "window" | "json", ...unknown[]]
+
+/**
+ * The result of a catalog row for resolved arguments; a JSON-building row (result code `"<base>/<build>"`, e.g.
+ * `"json/object"`) gives a structural JSON type (resolve-json.ts, JSON-3, JSON-4) with the row's nullability.
+ */
+type CallResult<
+	C extends FunctionCatalogFacts,
+	Row,
+	ArgsRes extends readonly SqlTypeShape[],
+	Grouped extends boolean,
+	Db,
+	Name extends string,
+	Args extends readonly unknown[],
+> = Row extends readonly [`${infer Base}/${infer Build}`, ...unknown[]]
+	? CatalogRowResult<C, Row, ArgsRes, Grouped> extends infer R extends SqlTypeShape
+		? JsonBuildResult<Db, Base, Build, Name, Args, ArgsRes, R["nullable"]>
+		: CatalogRowResult<C, Row, ArgsRes, Grouped>
+	: CatalogRowResult<C, Row, ArgsRes, Grouped>
 
 type PgHint<Hint extends string> = Hint extends "" ? "" : `; ${Hint}`
 

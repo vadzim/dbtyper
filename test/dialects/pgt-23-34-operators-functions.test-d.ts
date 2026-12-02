@@ -206,8 +206,11 @@ expectType<GetQueryError<typeof db, typeof extractGhost>>(
 const _jsonFn = await db.query(
 	`select to_jsonb(name) as a, json_build_object('a', 1) as b, jsonb_build_array(1) as c, json_array_length(js) as d, jsonb_typeof(data) as e from t`,
 )
-expectType<Omit<Row<typeof _jsonFn>, "a" | "b" | "c">>(toBe<{ d: number; e: string | null }>())
-expectType<IsJson<Row<typeof _jsonFn>["a" | "b" | "c"]>>(toBe<true>())
+// JSON-3, JSON-4 (#273): json_build_object / jsonb_build_array have structural JSON types; to_jsonb is #274
+expectType<Omit<Row<typeof _jsonFn>, "a">>(
+	toBe<{ b: { a: number }; c: readonly [number]; d: number; e: string | null }>(),
+)
+expectType<IsJson<Row<typeof _jsonFn>["a"]>>(toBe<true>())
 
 // PGT-32
 const _other = await db.query(

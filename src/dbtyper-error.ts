@@ -1515,6 +1515,15 @@ const errors = {
 		msg: ["Window function `", "` needs an OVER clause"],
 	},
 	// 3621…3629 are taken by the user-functions branch (#224)
+	// JSON-3, JSON-13: PostgreSQL rejects both at run time
+	JSON_OBJECT_ODD_ARGUMENTS: {
+		code: 3630,
+		msg: ["", " takes key/value pairs; got ", ""],
+	},
+	JSON_OBJECT_NULL_KEY: {
+		code: 3631,
+		msg: ["", " key must not be NULL"],
+	},
 	UNKNOWN_NAMED_ARGUMENT: {
 		code: 3640,
 		msg: ["`", "` is no parameter name dbtyper knows for ", "(); pass the argument by position"],

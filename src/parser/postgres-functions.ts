@@ -10,7 +10,8 @@ import type { SqlBigint, SqlInteger, SqlText, SqlType } from "../core/sql-type-s
  *   arguments, `first-value` the type of the first argument that is not a NULL literal, `sum`/`avg` per argument type
  *   (PGT-27), `array-of-arg` an array of the first argument's type, `text[]` an array of text, `numeric-or-double`
  *   `numeric` when an argument is `numeric`, else `double precision` (`power`, `sqrt`, `sign`; #153), `at-time-zone`
- *   the type `AT TIME ZONE` gives for the second argument (#250).
+ *   the type `AT TIME ZONE` gives for the second argument (#250), `<base>/<build>` a JSON-building call typed by
+ *   src/parser/resolve-json.ts (`json/object`, `json/array`, `json/of-array`; JSON-3, JSON-4).
  * `nulls` (CORE-2): the names of {@link IsResultNullable}: `args` nullable when any argument is; `non-null`; `null`
  *   always nullable; `agg-rows` / `agg-values` the two aggregate classes of CORE-30 (nullable unless grouped); `all` nullable only when every argument is (`greatest`,
  *   `coalesce`); `lag` for `lag`/`lead`.
@@ -119,10 +120,11 @@ export type PostgresFunctions = {
 	// PGT-31 JSON
 	to_json: ["json", "args", "scalar", null, null]
 	to_jsonb: ["jsonb", "args", "scalar", null, null]
-	json_build_object: ["json", "non-null", "scalar", null, null]
-	jsonb_build_object: ["jsonb", "non-null", "scalar", null, null]
-	json_build_array: ["json", "non-null", "scalar", null, null]
-	jsonb_build_array: ["jsonb", "non-null", "scalar", null, null]
+	json_build_object: ["json/object", "non-null", "json", null, null]
+	jsonb_build_object: ["jsonb/object", "non-null", "json", null, null]
+	json_build_array: ["json/array", "non-null", "json", null, null]
+	jsonb_build_array: ["jsonb/array", "non-null", "json", null, null]
+	array_to_json: ["json/of-array", "args", "json", null, null] // JSON-4
 	jsonb_set: ["jsonb", "args", "scalar", null, null]
 	jsonb_strip_nulls: ["jsonb", "args", "scalar", null, null]
 	json_array_length: ["integer", "args", "scalar", null, null]

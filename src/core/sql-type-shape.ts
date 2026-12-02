@@ -3,7 +3,9 @@
  *
  * All SQL types are now represented as structured objects with:
  * - type: the base type name (lowercase, space-separated)
- * - arg: type-specific argument (null for simple types, number for VARCHAR(n), nested shape for arrays, etc.)
+ * - arg: type-specific argument (null for simple types, number for VARCHAR(n), nested shape for arrays, etc.);
+ *   a `json` / `jsonb` value with a structural JSON type (JSON-2) has `arg: { json: T }`, `T` the TS type of the
+ *   parsed value ({@link SqlJson}); with `arg: null` it is `JsonValue` (PGT-11)
  * - nullable: whether the type allows NULL values
  */
 export type SqlTypeShape = {
@@ -65,4 +67,15 @@ export type SqlArray<Element extends SqlTypeShape> = {
 	type: "array"
 	arg: Element
 	nullable: false
+}
+
+/**
+ * JSON-2: a `json` / `jsonb` value whose structural JSON type is the TS type `T` (what `JSON.parse` of the text
+ * returns, values inside typed per JSON-1). The TS type is computed when the expression is resolved (it does not
+ * depend on the driver's type map: PostgreSQL writes the JSON text) and read unchanged by sql-to-ts-conversion.ts.
+ */
+export type SqlJson<Base extends string, T, N extends boolean = false> = {
+	type: Base
+	arg: { json: T }
+	nullable: N
 }

@@ -991,3 +991,34 @@ No source change was needed: the PostgreSQL row-comparison code (#252) already t
 - **Research.** The opposite mistake is the one users report: a tool typing an aggregate over the optional side of a LEFT JOIN as non-null, and the query failing at run time ([sqlx#3164](https://github.com/launchbadge/sqlx/issues/3164), [sqlc#3688](https://github.com/sqlc-dev/sqlc/issues/3688)). CORE-30 keeps those nullable (an outer join's optional side is a nullable argument, SEL-18); sqlc's maintainers note that nullability inference must be query analysis and they default to nullable when unsure ([sqlc discussion #4204](https://github.com/sqlc-dev/sqlc/discussions/4204)).
 - **Not covered.** The property Check runs on SQLite only (test/runtime/core-30-grouped-aggregates-sqlite.test.ts): the repository has no PostgreSQL server to run it against. `json_agg` is still typed `JsonValue`, whose TS type includes `null` (PGT-11), so the xata bench still counts Q23 as wider.
 - **Cost.** tsconfig.test.json without the new tests: 22,105,117 → 22,167,832 instantiations (+0.28%). `npm run bench:query`: +0…+8 per query shape (none has GROUP BY). xata's bench (ts 5.9): 657,767 → 666,258 instantiations; exact-and-sound columns 90 → 93 (Q09 `max(placed_at)`, Q11 `avg(rating)`, Q25 the view's `sum(…)`).
+
+## 2026-12-02 Typed JSON foundation, json_build_object / json_build_array (#273, part of #272, held for spec PR #41; JSON-1…JSON-4, JSON-15, PGT-11, PGT-Q1)
+
+- **Representation (for #274…#277).** A `json` / `jsonb` value stays a shape `{ type: "json" | "jsonb"; arg; nullable }`. `arg: null` is `JsonValue` (PGT-11). A known shape is `arg: { json: T }` (`SqlJson<Base, T, N>`, src/core/sql-type-shape.ts), where `T` is the final TS type of the parsed value.
+    - **Why a TS type and not a tree of SQL shapes.** What PostgreSQL writes into JSON text does not depend on the driver's type map (JSON-1: `bigint`, `numeric` and `timestamptz` are `number` / `string` inside JSON whatever `{ bigint: true }` says), so nothing is left to decide at the query boundary. A declared column type (JSON-9) is a TS type anyway, and `->` (JSON-12) can index it directly.
+    - **Where it is converted.** `sql-to-ts-conversion.ts` returns `T` unchanged. `JsonValue` moved to src/core/json-value.ts; `dbtyper/postgres` still exports it.
+    - **What carries it.** Shapes are copied whole through subqueries, CTEs, views, set operations and `Nullable`, so JSON-2 needed only one change: a `::json` / `::jsonb` cast keeps `arg` (`resolve-cast.ts`).
+    - **Combining.** UNION ALL keeps the left arm's `arg`. JSON-8's union of shapes is #274.
+- **JSON-1.** `SqlJsonType<Db, Shape, Ast>` (src/parser/resolve-json.ts). A dialect fact `jsonValues` (`PostgresJsonValues` / `SqliteJsonValues`, src/core/dialect-types.ts, DLCT-4) maps the six numeric types to `number`, `boolean` to `boolean`, `unknown` to `JsonValue` and `else` to `string`. Code handles the rest:
+    - NULL → `null`; nullable → `| null`;
+    - a bare string literal → its literal type (from the AST, since a resolved literal is just `text`);
+    - an enum → its labels;
+    - an array → `readonly X[]` per dimension;
+    - a json value → its own `T` or `JsonValue`.
+    - A domain needs no rule: a domain column already resolves to its base shape.
+    - The SQLite row is a placeholder for #277.
+- **JSON-3, JSON-4.** The builders are catalog rows of kind `"json"` with result code `"<base>/<build>"` (`json/object`, `jsonb/object`, `json/array`, `jsonb/array`, `json/of-array` for `array_to_json`). `CallResult` (resolve-function.ts) passes the argument ASTs, the resolved argument shapes and the row's nullability to `JsonBuildResult`.
+    - **Keys.** A repeated key keeps the last value's type (what `JSON.parse` keeps for json, and what jsonb stores). A non-literal key → `{ [key: string]: JsonValue }`.
+    - **Errors.** An odd argument count → 3630; the message names the function, lower-cased, and says "1 argument" / "N arguments". A NULL-literal key → 3631. Both are checked before the non-literal-key widening.
+    - **Parameters.** A bare `$1` as a value stays 2405, because the row types no parameters.
+- **VARIADIC.** `variadic arr` as the last argument marks that expression `variadic: true` → `JsonValue`. The parser first reads `variadic` as a column. It turns it into the keyword only when an expression follows, where a column would have been an error. So a valid call without VARIADIC costs nothing, and a column named `variadic` still works.
+- **JSON-16 cost.** bench:query (tsc 7) is unchanged: 8787 / 11900 / 8322 / 7652 before and after. Over every test file without JSON (tsconfig.test.json minus the two new files, pgt-23-34 and pgt-24): 22,074,876 → 22,075,317 (+441, +0.002%: the cast check +21, the enum/json conversion test +70, the rest in the resolver). Two first tries were dropped:
+    - a VARIADIC peek before every function argument: +7k;
+    - a template-literal row test on every catalog call: +11k.
+    - Instead, the `json` kind is tested in the same conditional as `window`, and the json case shares the `enum` test in the conversion.
+    - The whole tsconfig.test.json: 22,543,062 → 23,559,803 with the two new test files.
+- **SPEC-Q PGT-31.** Check PGT-31 now says `c: [number]` for `jsonb_build_array(1)`, while JSON-4 says `readonly [A, …]`. Options: A) `readonly [number]` as in JSON-4; B) a mutable tuple. Took A; pgt-23-34 asserts `readonly [number]`.
+- **Not covered here.** `to_json`, whole-row refs, `json_agg` and CASE/COALESCE are #274; `jsonTypes` is #275; `->` / `->>` is #276; SQLite is #277. A string-literal key spelled `E'…'` is taken as its value. Key order in the result type follows TS's ordering of mapped keys, not the SQL order; the runtime value keeps the SQL order.
+- **Runtime (JSON-15).** test/runtime/json-15-typed-json-real-postgres.test.ts runs in the real-postgres job (scripts/test-real-postgres.ts, database `dbtyper_json15`). It ran locally against postgres:16-alpine (the CI image): 6/6 pass.
+- **Research.** node-postgres users meet the JSON-1 rule: a `json_build_object` result is one `json` value, so per-type parsers (timestamps → Date) do not reach inside it ([node-postgres, setTypeParser not applied to json_build_object values](https://lightrun.com/answers/brianc-node-postgres-settypeparser-not-applied-to-json_build_object-values)). Kysely types its `jsonBuildObject` helper from the expressions it is given ([Kysely jsonBuildObject](https://jsr.io/@kysely/kysely/doc/helpers/postgres/~/jsonBuildObject)), the same shape-from-arguments approach. TypeSQL's benchmark result is cited in product/json.md.
+- **Codes.** 3630, 3631 (owned by this feature).

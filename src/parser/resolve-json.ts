@@ -1,0 +1,123 @@
+import type { DialectFact } from "../core/dialect.ts"
+import type { JsonValue } from "../core/json-value.ts"
+import type { JsqlEnumLabelUnion } from "../core/jsql-utils.ts"
+import type { SqlJson, SqlTypeOf, SqlTypeShape } from "../core/sql-type-shape.ts"
+import type { Errors, FormatError } from "../dbtyper-error.ts"
+
+/**
+ * Typed JSON (product/json.md). A `json` / `jsonb` value carries its structural JSON type as a TS type in the shape's
+ * `arg` (`{ json: T }`, {@link SqlJson}); `arg: null` is `JsonValue` (PGT-11). This file computes `T`:
+ * {@link SqlJsonType} is the JSON type of any SQL value (JSON-1), {@link JsonBuildResult} the result of the
+ * JSON-building calls, whose catalog rows have the result code `"<base>/<build>"` (`"json/object"`, …).
+ */
+
+/**
+ * JSON-1: the TS type of a SQL value of shape `S` inside JSON (what PostgreSQL writes into the JSON text, not the
+ * driver's column type), `| null` when the value is nullable. `Ast`: the value's expression, so that a bare string
+ * literal keeps its literal type (`'dark'` → `"dark"`).
+ */
+type SqlJsonType<Db, S extends SqlTypeShape, Ast = null> = S["nullable"] extends true
+	? JsonTypeNonNull<Db, S, Ast> | null
+	: JsonTypeNonNull<Db, S, Ast>
+
+type JsonTypeNonNull<Db, S extends SqlTypeShape, Ast> = S["type"] extends "null"
+	? null
+	: Ast extends { kind: "string"; value: infer V extends string }
+		? Ast extends { blob: true }
+			? string
+			: V
+		: S["arg"] extends { json: infer J } // a json value is embedded with its own JSON type (JSON-2)
+			? J
+			: S["type"] extends "json" | "jsonb"
+				? JsonValue
+				: S["type"] extends "array" // PGT-12: nested per dimension
+					? S["arg"] extends SqlTypeShape
+						? readonly SqlJsonType<Db, S["arg"]>[]
+						: readonly JsonValue[]
+					: S["type"] extends "enum" // PGT-13
+						? JsqlEnumLabelUnion<Db, S["arg"]>
+						: DialectFact<Db, "jsonValues"> extends infer T
+							? S["type"] extends keyof T
+								? T[S["type"]]
+								: T["else" & keyof T]
+							: never
+
+/**
+ * The result of a JSON-building call whose catalog row has the result code `Base/Build` (JSON-3, JSON-4):
+ * `Name` the function as written (for messages), `Args` the argument expressions, `Res` their resolved shapes,
+ * `N` the call's nullability from the row. A `VARIADIC` argument gives `JsonValue` (no shape).
+ */
+export type JsonBuildResult<
+	Db,
+	Base extends string,
+	Build extends string,
+	Name extends string,
+	Args extends readonly unknown[],
+	Res extends readonly SqlTypeShape[],
+	N extends boolean,
+> = Args extends readonly [...unknown[], { variadic: true }]
+	? SqlTypeOf<Base, null, N>
+	: Build extends "object"
+		? JsonObjectOf<Db, Name, Args, Res> extends infer T
+			? T extends { __sql_parser_error__: string }
+				? T
+				: SqlJson<Base, T, N>
+			: never
+		: Build extends "array"
+			? SqlJson<Base, JsonTupleOf<Db, Args, Res>, N>
+			: Res extends readonly [infer A extends SqlTypeShape, ...unknown[]] // `array_to_json(arr)`
+				? A["type"] extends "array"
+					? SqlJson<Base, JsonTypeNonNull<Db, A, null>, N>
+					: SqlTypeOf<Base, null, N>
+				: SqlTypeOf<Base, null, N>
+
+/** JSON-4: `json_build_array(a, b, …)` → `readonly [A, B, …]`. */
+type JsonTupleOf<
+	Db,
+	Args extends readonly unknown[],
+	Res extends readonly SqlTypeShape[],
+	Acc extends readonly unknown[] = [],
+> = Args extends readonly [infer A, ...infer AR]
+	? Res extends readonly [infer S extends SqlTypeShape, ...infer RR extends readonly SqlTypeShape[]]
+		? JsonTupleOf<Db, AR, RR, [...Acc, SqlJsonType<Db, S, A>]>
+		: readonly [...Acc]
+	: readonly [...Acc]
+
+type ArgumentCount<N extends number> = N extends 1 ? "1 argument" : `${N} arguments`
+
+/**
+ * JSON-3: `json_build_object(k1, v1, …)` with string-literal keys → `{ k1: V1; … }` (a repeated key keeps the last
+ * value's type); any other key → `{ [key: string]: JsonValue }`. An odd argument count is 3630, a NULL literal key 3631.
+ */
+type JsonObjectOf<
+	Db,
+	Name extends string,
+	Args extends readonly unknown[],
+	Res extends readonly SqlTypeShape[],
+> = `${Args["length"]}` extends `${"" | number}${1 | 3 | 5 | 7 | 9}`
+	? FormatError<Errors["JSON_OBJECT_ODD_ARGUMENTS"], [Lowercase<Name>, ArgumentCount<Args["length"]>]>
+	: JsonObjectPairs<Db, Name, Args, Res, {}, false>
+
+type JsonObjectPairs<
+	Db,
+	Name extends string,
+	Args extends readonly unknown[],
+	Res extends readonly SqlTypeShape[],
+	Acc,
+	Indexed extends boolean,
+> = Args extends readonly [infer K, infer V, ...infer AR]
+	? Res extends readonly [SqlTypeShape, infer VS extends SqlTypeShape, ...infer RR extends readonly SqlTypeShape[]]
+		? K extends { kind: "sql_null" }
+			? FormatError<Errors["JSON_OBJECT_NULL_KEY"], [Lowercase<Name>]>
+			: K extends { kind: "string"; value: infer Key extends string }
+				? JsonObjectPairs<Db, Name, AR, RR, WithKey<Acc, Key, SqlJsonType<Db, VS, V>>, Indexed>
+				: JsonObjectPairs<Db, Name, AR, RR, Acc, true>
+		: never
+	: Indexed extends true
+		? { [key: string]: JsonValue }
+		: { [P in keyof Acc]: Acc[P] }
+
+/** `Acc` with the property `K` set to `V`, in the order written; a repeated key takes the last value (as `JSON.parse`). */
+type WithKey<Acc, K extends string, V> = K extends keyof Acc
+	? { [P in keyof Acc]: P extends K ? V : Acc[P] }
+	: Acc & { [P in K]: V }

@@ -39,7 +39,7 @@ import type {
 	SqliteTableFunctions,
 } from "../parser/sqlite-functions.ts"
 import type { PostgresSkippedForms, SqliteSkippedForms } from "../parser/statement-keywords.ts"
-import type { PostgresTypeNameWords } from "./dialect-types.ts"
+import type { PostgresJsonValues, PostgresTypeNameWords, SqliteJsonValues } from "./dialect-types.ts"
 import type { SqliteSystemTables } from "./dialect-system-tables.ts"
 
 /** Words that start a skipped statement of both dialects (STMT-18; second words of CREATE/ALTER/DROP: `skippedForms`). */
@@ -183,6 +183,7 @@ export type DialectName = keyof Dialects
  * `comparisonClasses`: the type names whose comparison class (src/core/comparison-classes.ts) differs in this dialect:
  * SQLite's NUMERIC affinity (STRING, NUMBER, any unknown type name) holds text as well as numbers, so it is the class
  * "affinity", which compares with and is assigned from every class, and is a LIKE operand (#195).
+ * `jsonValues`: the TS type of a value inside JSON per SQL type (JSON-1; `PostgresJsonValues`, dialect-types.ts).
  * `castHint`: the cast spelling the CORE-14 error (3506) suggests for a type without a TypeScript mapping.
  * `positionalParamSign`: how messages spell positional parameter n: the sign before the number (`$1`, `?1`).
  * `listParamHint`: the list idiom error 2512 suggests (PARAM-23), around the column and the parameter: `[before, between, after]`.
@@ -260,6 +261,7 @@ export type Dialects = {
 		exprKeys: "name"
 		copyFramedWindow: false
 		comparisonClasses: {}
+		jsonValues: PostgresJsonValues
 		castHint: "`::text`"
 		positionalParamSign: "$"
 		listParamHint: ["`", " = ANY(", ")`"]
@@ -339,6 +341,7 @@ export type Dialects = {
 		exprKeys: "text"
 		copyFramedWindow: true
 		comparisonClasses: { numeric: "affinity" }
+		jsonValues: SqliteJsonValues
 		castHint: "`CAST(x AS TEXT)`"
 		positionalParamSign: "?"
 		listParamHint: ["`", " IN (SELECT value FROM json_each(", "))` with JSON text"]

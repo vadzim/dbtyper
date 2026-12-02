@@ -1,5 +1,6 @@
-/** What `json` and `jsonb` columns hold (PGT-11, PGT-Q1 option A). */
-export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue }
+import type { JsonValue } from "../core/json-value.ts"
+
+export type { JsonValue }
 
 /**
  * PostgreSQL scalar type names (normalized identifiers / joined type words) → the TypeScript types the `postgres`

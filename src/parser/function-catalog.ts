@@ -11,11 +11,14 @@ import type { Dec } from "../core/type-utils.ts"
  * - `result`: a type name of the dialect's type map, or a code (`arg` the type of the first argument, `arg2` of the
  *   second, `common` the common type of all arguments, `common-tail` of all but the first, `numeric-or-double` (`numeric` when an argument is, else `double precision`), `at-time-zone` (timestamptz ↔ timestamp, time → timetz, #250), `first-value` the first
  *   argument that is not a NULL literal, `sum`/`avg` per argument type, `array-of-arg`, `text[]`, and the array
- *   functions `array-length`, `array-append`, `array-prepend`, `unnest`, which can give their own error, FN-19…FN-21).
+ *   functions `array-length`, `array-append`, `array-prepend`, `unnest`, which can give their own error, FN-19…FN-21), or `<base>/<build>` (`json/object`,
+ *   `jsonb/array`, …, with kind `"json"`): a JSON-building call with a structural JSON type (resolve-json.ts).
  * - `nulls` (CORE-2): the names of {@link IsResultNullable}.
  * - `kind`: `"scalar"`, `"aggregate"` (also valid before OVER and in a grouped query as an aggregate), `"window"`
  *   (needs OVER) or `"table"` (a table-valued function: a FROM item only, elsewhere unknown as in the engine; its
- *   columns are the `tables` row of the same name, its `result` is unused; SQLT-69…SQLT-72).
+ *   columns are the `tables` row of the same name, its `result` is unused; SQLT-69…SQLT-72), or `"json"` (a JSON-building
+ *   scalar, JSON-3, JSON-4: its `<base>/<build>` result is typed by `JsonBuildResult`; the resolver tests this kind
+ *   together with `"window"`, so other rows pay nothing, JSON-16).
  * - `arity`: `null` (any count) or a key of {@link ArityRules}.
  * - `params`: the SQL type a parameter gets as argument N (CORE-6: a tuple of types by position, or `{ head; cycle }`:
  *   the `head` types, then the `cycle` types repeated, SQLT-75), `"peer"` (the type

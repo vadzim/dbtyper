@@ -1,6 +1,14 @@
 import type { DialectCastRow } from "../core/dialect-types.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
-import type { SqlArray, SqlNull, SqlText, SqlType, SqlTypeShape, SqlUnknown } from "../core/sql-type-shape.ts"
+import type {
+	SqlArray,
+	SqlNull,
+	SqlText,
+	SqlType,
+	SqlTypeOf,
+	SqlTypeShape,
+	SqlUnknown,
+} from "../core/sql-type-shape.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { ExpressionParamsShape, ScalarExprAst } from "./parse-expression.ts"
 import type { ScopeMap } from "./parser-scope.ts"
@@ -116,8 +124,15 @@ type ResolveCastFromShape<Db, Ev extends SqlTypeShape, N extends string> = Ev["t
 				? Ev["type"] extends "integer" | "bigint" | "numeric"
 					? FormatError<Errors["CANNOT_CAST_INTEGER_TO_BOOLEAN"], []>
 					: SqlType<T>
-				: SqlType<T>
+				: Ev["arg"] extends { json: unknown }
+					? CastKeepsJson<Ev, T>
+					: SqlType<T>
 		: never
+
+/** JSON-2: `::json` / `::jsonb` of a value with a structural JSON type keeps it. */
+type CastKeepsJson<Ev extends SqlTypeShape, T extends string> = T extends "json" | "jsonb"
+	? SqlTypeOf<T, Ev["arg"], false>
+	: SqlType<T>
 
 /** True when a cast to the written type name gives text (a cast to a text type is a non-numeric head of `*`). */
 export type CastGivesText<Db, N extends string> = DialectCastRow<Db, N>[0] extends "text" ? true : false

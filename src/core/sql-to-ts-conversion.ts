@@ -42,9 +42,13 @@ type SqlTypeShapeToTsNonNull<
 				Shape["arg"] extends SqlTypeShape
 				? readonly SqlTypeShapeToTs<Shape["arg"], ScalarMap, Db>[]
 				: readonly unknown[]
-			: Shape["type"] extends "enum"
-				? // PGT-13: the union of the labels
-					JsqlEnumLabelUnion<Db, Shape["arg"]>
+			: Shape["type"] extends
+						"enum" | "json" | "jsonb" // one test for both (JSON-16: no cost for other types)
+				? Shape["arg"] extends { json: infer J } // JSON-2: a structural JSON type
+					? J
+					: Shape["type"] extends "enum"
+						? JsqlEnumLabelUnion<Db, Shape["arg"]> // PGT-13: the union of the labels
+						: ScalarMap[Shape["type"] & keyof ScalarMap] // PGT-11: JsonValue
 				: Shape["type"] extends keyof ScalarMap // STMT-2: a quoted "Date" is not date (#258)
 					? ScalarMap[Shape["type"]]
 					: unknown
