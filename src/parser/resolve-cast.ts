@@ -9,7 +9,8 @@ import type { EnumCastCheck, WithEnumCheck } from "./parse-enum-checks.ts"
 import type { ResolveUserType } from "./parse-sql-type-words.ts"
 
 /**
- * The written type name of a cast, lower-case, its words joined by one space. PGT-12 (#163): each `[]` after the name
+ * The written type name of a cast, its words joined by one space, as the lexer gives them (STMT-2: an unquoted word
+ * folded, a quoted one as written, #258). PGT-12 (#163): each `[]` after the name
  * (a `"[]"` part) is kept as a `[]` suffix.
  */
 export type SqlCastTypeNorm<P extends readonly string[]> = P extends readonly [
@@ -17,12 +18,12 @@ export type SqlCastTypeNorm<P extends readonly string[]> = P extends readonly [
 	...infer T extends readonly string[],
 ]
 	? T extends readonly []
-		? Lowercase<H>
+		? H
 		: H extends `${string}.`
-			? `${Lowercase<H>}${SqlCastTypeNorm<T>}` // `schema.type`: the dot joins without a space
+			? `${H}${SqlCastTypeNorm<T>}` // `schema.type`: the dot joins without a space
 			: T extends readonly ["[]", ...string[]]
-				? `${Lowercase<H>}${SqlCastTypeNorm<T>}`
-				: `${Lowercase<H>} ${SqlCastTypeNorm<T>}`
+				? `${H}${SqlCastTypeNorm<T>}`
+				: `${H} ${SqlCastTypeNorm<T>}`
 	: string
 
 /** `expr::type` / `CAST(expr AS type)`: the operand's type, then the cast rule of the dialect and the enum label check. */
