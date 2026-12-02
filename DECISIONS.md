@@ -1099,3 +1099,4 @@ No source change was needed: the PostgreSQL row-comparison code (#252) already t
 ## 2026-12-02 `timestamptz - timestamp` (#291, track A; bug, PGT-30)
 
 - **Cause.** Subtraction of two datetimes was an interval only for the same type name. PostgreSQL casts `timestamp` to `timestamptz` and `date` to `timestamp` implicitly ([datetime operators](https://www.postgresql.org/docs/current/functions-datetime.html#OPERATORS-DATETIME-TABLE)), so `timestamptz - timestamp`, `timestamp - date` and `date - timestamp` are intervals too (src/parser/resolve-operators.ts). Prisma maps DateTime to `timestamp(3)`, which is where `now() - col` met it.
+- **Cost.** tsconfig.test.json without the new test: 22,850,607 → 22,850,421 instantiations (−0.001%).
