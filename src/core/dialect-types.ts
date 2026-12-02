@@ -102,7 +102,7 @@ type SerialTypeNames = "serial" | "bigserial" | "smallserial" | "serial2" | "ser
 export type DialectColumnTypeName<Db, T extends string> =
 	DialectFact<Db, "declaredTypes"> extends "affinity"
 		? T extends SerialTypeNames
-			? DbDialectOnlyError<Db, "pg-serial">
+			? DbDialectOnlyError<Db, "pg-serial", T>
 			: SqliteTypeKey<T>
 		: NormalizeSqlTypeName<T>
 

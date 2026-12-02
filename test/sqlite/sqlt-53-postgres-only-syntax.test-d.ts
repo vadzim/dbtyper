@@ -58,7 +58,9 @@ expectType<M<`create table a (id integer primary key, v json, s string, n number
 expectType<M<`create table a (id integer primary key, v text[]);`>>(
 	toBe<E<"Array type `T[]`", "Use a JSON TEXT column">>(),
 )
-expectType<M<`create table a (id serial primary key);`>>(toBe<E<"SERIAL type", "Use INTEGER PRIMARY KEY">>())
+expectType<M<`create table a (id serial primary key);`>>(
+	toBe<E<"SERIAL", "SQLite has no serial types: use INTEGER PRIMARY KEY">>(),
+)
 expectType<M<`insert into users (id, name) values (1, 'a') on conflict on constraint k do nothing;`>>(
 	toBe<E<"ON CONFLICT ON CONSTRAINT", "Use ON CONFLICT (columns)">>(),
 )

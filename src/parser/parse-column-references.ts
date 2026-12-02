@@ -7,12 +7,14 @@ import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts
 import type { SkipFailedExpression } from "./skip-statement.ts"
 import type { JsqlDbGetSchema, JsqlDbGetTable, UnqualifiedSchema } from "../core/jsql-utils.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
+import type { DialectFact } from "../core/dialect.ts"
 import type { ParseNameList } from "./parse-table-constraints.ts"
 import type { SkipParenGroup } from "./parse-column-constraints.ts"
 
 /**
  * `REFERENCES [schema.]table [(column, …)] [MATCH …] [ON DELETE|UPDATE action …]` after the keyword (CORE-15).
- * The target must exist at this point of the chain, or be the table being created (CORE-17).
+ * The target must exist at this point of the chain, or be the table being created (CORE-17); on SQLite it is never
+ * checked (SQLT-76, the `checkedReferences` fact).
  * Result: `[rest, { refs }]` or `[rest, error]`; `refs` are the referenced columns as `schema.table.column` (#207: a
  * DROP COLUMN … CASCADE of one drops the constraint): the list, or without one the target's PRIMARY KEY (none for
  * the table being created).
@@ -47,17 +49,19 @@ type ReferencesTarget<
 	TTab extends string,
 > = [TSch, TTab] extends [Schema, Table]
 	? ReferencesColumns<Tokens, Record<string, SqlTypeShape>, true, `${TSch}.${TTab}`, never>
-	: JsqlDbGetSchema<Db, TSch> extends JsqlSchemaShape
-		? JsqlDbGetTable<Db, TSch, TTab> extends infer T extends JsqlDataShape<"table">
-			? ReferencesColumns<
-					Tokens,
-					T["columns"],
-					false,
-					`${TSch}.${TTab}`,
-					T extends { primary_key: { columns: infer P extends string } } ? P : never
-				>
-			: SkipFailedExpression<Tokens, FormatError<Errors["UNKNOWN_TABLE"], [TTab, "REFERENCES"]>>
-		: SkipFailedExpression<Tokens, FormatError<Errors["UNKNOWN_SCHEMA"], [TSch, "REFERENCES"]>>
+	: DialectFact<Db, "checkedReferences"> extends false
+		? ReferencesColumns<Tokens, Record<string, SqlTypeShape>, true, `${TSch}.${TTab}`, never>
+		: JsqlDbGetSchema<Db, TSch> extends JsqlSchemaShape
+			? JsqlDbGetTable<Db, TSch, TTab> extends infer T extends JsqlDataShape<"table">
+				? ReferencesColumns<
+						Tokens,
+						T["columns"],
+						false,
+						`${TSch}.${TTab}`,
+						T extends { primary_key: { columns: infer P extends string } } ? P : never
+					>
+				: SkipFailedExpression<Tokens, FormatError<Errors["UNKNOWN_TABLE"], [TTab, "REFERENCES"]>>
+			: SkipFailedExpression<Tokens, FormatError<Errors["UNKNOWN_SCHEMA"], [TSch, "REFERENCES"]>>
 
 /** Optional `(col, …)` of the target (each must exist unless the target is the table itself), then the actions. */
 type ReferencesColumns<

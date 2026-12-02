@@ -117,11 +117,16 @@ type DefaultFits<V, Db, Type extends SqlTypeShape, Name extends string, Ast = ne
 		: V extends SqlTypeShape
 			? V["type"] extends "null"
 				? null
-				: WithEnumCheck<EnumAssignmentCheck<Db, Type, Ast>, AssignmentFits<Db, V, Type, Ast>> extends infer Fit
-					? Fit extends DbtyperErrorShape
-						? Fit
-						: Fit extends true
-							? null
-							: FormatError<Errors["INCOMPATIBLE_VALUE_TYPE_FOR_COLUMN"], [Name]>
-					: never
+				: [V["type"], Type["type"]] extends ["text", DialectFact<Db, "textDefaultTypes">]
+					? null // SQLT-77: SQLite converts a text default by the column's affinity
+					: WithEnumCheck<
+								EnumAssignmentCheck<Db, Type, Ast>,
+								AssignmentFits<Db, V, Type, Ast>
+						  > extends infer Fit
+						? Fit extends DbtyperErrorShape
+							? Fit
+							: Fit extends true
+								? null
+								: FormatError<Errors["INCOMPATIBLE_VALUE_TYPE_FOR_COLUMN"], [Name]>
+						: never
 			: never

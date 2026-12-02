@@ -144,6 +144,11 @@ export type DialectName = keyof Dialects
  * it (PostgreSQL's `<table>_<columns>_key`, `DefaultConstraintName`, #207; SQLite has no named-constraint statements);
  * `dropReferencedColumn`: what dropping a column another table's FOREIGN KEY references does (or a table, SCHEMA-32, #210) ("cascade" = an error
  * without CASCADE, which drops the constraint, PostgreSQL, #207; "keep" = nothing, SQLite).
+ * `checkedReferences`: a `REFERENCES` target table and its columns must exist at that point of the chain (CORE-17;
+ * SQLite: never checked, SQLT-76, since SQLite checks foreign keys only when data changes and drizzle-kit writes tables
+ * in alphabetical order).
+ * `textDefaultTypes`: the column types whose `DEFAULT` may be a TEXT value although an INSERT value may not (SQLite
+ * converts text that looks like a number by the column's affinity, STRICT tables too: SQLT-77).
  * `systemTables`: the built-in read-only tables a FROM may name ({@link SqliteSystemTables}, #255); `{}` = none.
  * Function facts (SQLT-44…SQLT-52, #76; #175): `functionCatalog` is the dialect's function data ({@link FunctionCatalogFacts}):
  * `rows` the table of functions (`PostgresFunctions`, `SqliteFunctions`; grammar and resolver helpers in
@@ -225,6 +230,8 @@ export type Dialects = {
 		bareNameDefault: false
 		defaultConstraintNames: true
 		dropReferencedColumn: "cascade"
+		checkedReferences: true
+		textDefaultTypes: never
 		functionCatalog: {
 			rows: PostgresFunctions
 			tables: {}
@@ -309,6 +316,8 @@ export type Dialects = {
 		bareNameDefault: true
 		defaultConstraintNames: false
 		dropReferencedColumn: "keep"
+		checkedReferences: false
+		textDefaultTypes: "integer" | "real" | "numeric"
 		functionCatalog: {
 			rows: SqliteFunctions
 			tables: SqliteTableFunctions

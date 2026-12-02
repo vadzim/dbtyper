@@ -66,17 +66,11 @@ expectType<typeof _upd>(toBe<[]>())
 const _del = await db.query(`delete from users where id = 1;`)
 expectType<typeof _del>(toBe<[]>())
 
-// CORE-17: a REFERENCES target that does not exist
-const noTable = `create table t (g integer references ghost(id));` as const
-// @ts-expect-error
-migrations.apply(noTable)
-expectType<GetApplyError<typeof migrations, typeof noTable>>(
-	toBe<DbtyperError<2200, "Unknown table ghost in REFERENCES">>(),
-)
-const noColumn =
-	`create table b2 (id integer primary key); create table t (g integer, foreign key (g) references b2 (nope));` as const
-// @ts-expect-error
-migrations.apply(noColumn)
-expectType<GetApplyError<typeof migrations, typeof noColumn>>(
-	toBe<DbtyperError<2300, "Unknown column nope in REFERENCES">>(),
-)
+// CORE-17 does not hold on SQLite (SQLT-76): a REFERENCES target that does not exist is accepted, never checked
+expectType<GetApplyError<typeof migrations, `create table t (g integer references ghost(id));`>>(toBe<null>())
+expectType<
+	GetApplyError<
+		typeof migrations,
+		`create table b2 (id integer primary key); create table t (g integer, foreign key (g) references b2 (nope));`
+	>
+>(toBe<null>())
