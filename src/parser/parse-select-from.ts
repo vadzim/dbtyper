@@ -156,7 +156,13 @@ type ParseFromTableAfterLeadingIdent<
 				: never
 			: never
 		: A extends keyof Scope
-			? ParseAliasAfterCTE<R1, Db, A, CteAsFromEntry<Scope[A]>, Scope>
+			? Scope[A] extends { noReturning: true }
+				? [
+						R1,
+						FormatError<Errors["UNKNOWN_TABLE"], [A, "FROM (WITH query does not have a RETURNING clause)"]>,
+						ParserRefErrorThirdSentinel,
+					]
+				: ParseAliasAfterCTE<R1, Db, A, CteAsFromEntry<Scope[A]>, Scope>
 			: JsqlDbGetData<Db, UnqualifiedSchema<Db, A>, A> extends infer Tbl extends JsqlDataShape
 				? ParseAliasAfterTable<R1, Db, UnqualifiedSchema<Db, A>, A, Tbl, Scope>
 				: SystemTableOf<Db, A> extends infer Sys extends JsqlDataShape
