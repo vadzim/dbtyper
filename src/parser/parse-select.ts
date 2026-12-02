@@ -264,6 +264,8 @@ type ParseSelectAfterDistinct<
 										| TokenKey<"limit">
 										| TokenKey<"offset">
 										| TokenKey<"fetch">
+										| TokenKey<"returning"> // #244: INSERT … SELECT 1 RETURNING …
+										| TokenKey<"on"> // #244: INSERT … SELECT 1 ON CONFLICT …
 										| TokenEot
 								? MergeScope<{}, MarkOuterScope<OuterScope>> extends infer MergedScope extends ScopeMap
 									? ResolveSelectListFrom<Items, Db, {}, MergedScope, Params> extends infer Res
