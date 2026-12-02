@@ -19,6 +19,7 @@ import type { ParseDropType } from "./parse-drop.ts"
 import type { ParseDropView, ParseDropDomain } from "./parse-drop.ts"
 import type { ParseCreateIndex, ParseDropIndex } from "./parse-index.ts"
 import type { ParseSkipStatement, ParseSkipTrigger, SkipBracketedUntil, SkipFailedStatement } from "./skip-statement.ts"
+import type { ParseDoBlock } from "./parse-do-block.ts"
 import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expression.ts"
 import type { RenameUntracked, StatementVerb, UnknownFormError, UnknownStatementError } from "./statement-keywords.ts"
 
@@ -51,7 +52,9 @@ type SkipKnownOrFail<Tokens extends ParserMonad, Db extends JsqlDatabaseShape, K
 		? ParseSkipStatement<Tokens, Db>
 		: PeekToken<Tokens> extends { value: infer Word extends string }
 			? Lowercase<Word> extends Known[number]
-				? ParseSkipStatement<Tokens, Db>
+				? Lowercase<Word> extends "do"
+					? ParseDoBlock<Tokens, Db> // PGT-42
+					: ParseSkipStatement<Tokens, Db>
 				: Lowercase<Word> extends DialectFact<Db, "otherDialectForms">["statements"]
 					? // DSEL-7: a statement of the other engine is not a typo
 						SkipFailedStatement<Tokens, Db, OtherDialectFormError<Db, Uppercase<Word>>>
