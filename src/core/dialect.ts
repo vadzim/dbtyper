@@ -27,7 +27,11 @@
  */
 
 import type { Errors } from "../dbtyper-error.ts"
-import type { PostgresFunctions, PostgresSqliteOnlyFunctions } from "../parser/postgres-functions.ts"
+import type {
+	PostgresFunctions,
+	PostgresNamedParams,
+	PostgresSqliteOnlyFunctions,
+} from "../parser/postgres-functions.ts"
 import type {
 	SqliteFunctions,
 	SqliteOperators,
@@ -73,6 +77,7 @@ export type FunctionCatalogFacts = {
 	unlikeTypes: "first" | "any"
 	sum: { else: string }
 	numericOrder: readonly string[]
+	namedParams: object
 }
 
 /** Words that start a skipped statement of PostgreSQL only (STMT-18); in a SQLite chain they are the 1900 error (DSEL-7). */
@@ -151,7 +156,8 @@ export type DialectName = keyof Dialects
  * SQLite's `json_each` / `json_tree`, SQLT-69…SQLT-72), `hints` the table of names the OTHER dialect has and this one lacks, with a replacement ("" for
  * none), `anyType` the type name that stands for "any type", `unlikeTypes` what the common type of two unlike,
  * non-numeric types is ("first" = the first one, "any" = `anyType`), `sum` the result of `sum` per argument type
- * (`else` for the types not listed), `numericOrder` the dialect's {@link Dialects} fact of that name.
+ * (`else` for the types not listed), `numericOrder` the dialect's {@link Dialects} fact of that name, `namedParams` the
+ * parameter names a function takes in named notation (`name => value`, #251; a function not listed takes none).
  * Operator and DML facts (SQLT-30…SQLT-43, #73): `operatorRows`: the operators whose result is not that of the shared
  * expression parser, as function rows over `[left, right]` (`SqliteOperators`: `||`, `->`, `->>`); `globRegexp`: the `GLOB` and `REGEXP`
  * operators exist (`REGEXP` is always error 1917 until users can declare functions, SQLT-34, FN-Q1); `isOperand`: what may follow `IS [NOT]`
@@ -239,6 +245,7 @@ export type Dialects = {
 				else: "numeric"
 			}
 			numericOrder: PostgresNumericOrder
+			namedParams: PostgresNamedParams
 		}
 		operatorRows: {}
 		globRegexp: false
@@ -317,6 +324,7 @@ export type Dialects = {
 			unlikeTypes: "any"
 			sum: { integer: "integer"; bigint: "integer"; else: "real" }
 			numericOrder: SqliteNumericOrder
+			namedParams: {}
 		}
 		operatorRows: SqliteOperators
 		globRegexp: true

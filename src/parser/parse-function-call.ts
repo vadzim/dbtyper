@@ -1,7 +1,8 @@
 import type { AstCall, AstLeaf, AstString, AstWindowCall, WindowSpecAst } from "./parse-expression-ast.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
-import type { AsIdent, TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
+import type { AsIdent, TokenIdent, TokenKey, TokenNamedArg } from "../lexer/sql-lexer.ts"
+import type { DbDialectOnlyError, DialectFact } from "../core/dialect.ts"
 import type {
 	ExprParseEnv,
 	ParseOrScalarUntyped,
@@ -15,29 +16,54 @@ type ParseFunctionArgsAccum<
 	Tokens extends ParserMonad,
 	Env extends ExprParseEnv,
 	Acc extends readonly (ScalarExprAst | { kind: "star" })[],
+	Name extends string,
 > =
 	PeekToken<Tokens> extends TokenKey<")">
 		? [SkipToken<Tokens>, Acc, Env]
-		: ParseOrScalarUntyped<Tokens, Env> extends [
-					infer R1 extends ParserMonad,
-					infer E,
-					infer Env1 extends ExprParseEnv,
-			  ]
-			? E extends DbtyperErrorShape
-				? SkipFailedExpressionWithEnv<R1, E, Env1>
-				: E extends ScalarExprAst
-					? PeekToken<R1> extends TokenKey<")">
-						? [SkipToken<R1>, readonly [...Acc, E], Env1]
-						: PeekToken<R1> extends
-									TokenKey<"," | "from" | "for"> | TokenIdent<"for"> // `substring(s from 1 for 2)`, `trim(x from y)`
-							? ParseFunctionArgsAccum<SkipToken<R1>, Env1, readonly [...Acc, E]>
-							: SkipFailedExpressionWithEnv<
-									R1,
-									FormatError<Errors["EXPECTED_COMMA_OR_CLOSE_PAREN_IN_ARGUMENT_LIST"], []>,
-									Env1
-								>
-					: never
+		: PeekToken<Tokens> extends TokenNamedArg<infer Param extends string>
+			? NamedArgError<Env["db"], Name, Param> extends infer E extends DbtyperErrorShape
+				? SkipFailedExpressionWithEnv<Tokens, E, Env>
+				: ParseFunctionArgValue<SkipToken<Tokens>, Env, Acc, Name>
+			: ParseFunctionArgValue<Tokens, Env, Acc, Name>
+
+/**
+ * #251: a named argument (`name => value`) is accepted for the parameter names of the dialect's catalog
+ * (`namedParams`) and then typed in the order written; anything else is 3640, and 1900 in SQLite (DSEL-5).
+ */
+type NamedArgError<Db, Name extends string, Param extends string> =
+	DbDialectOnlyError<Db, "pg-named-arg"> extends infer E extends DbtyperErrorShape
+		? E
+		: DialectFact<Db, "functionCatalog">["namedParams"] extends infer P
+			? Lowercase<Name> extends keyof P
+				? Param extends P[Lowercase<Name>]
+					? null
+					: FormatError<Errors["UNKNOWN_NAMED_ARGUMENT"], [Param, Name]>
+				: FormatError<Errors["UNKNOWN_NAMED_ARGUMENT"], [Param, Name]>
 			: never
+
+/** One argument and what follows it: `,` (or `FROM` / `FOR` of the SQL forms) and the next, or `)`. */
+type ParseFunctionArgValue<
+	Tokens extends ParserMonad,
+	Env extends ExprParseEnv,
+	Acc extends readonly (ScalarExprAst | { kind: "star" })[],
+	Name extends string,
+> =
+	ParseOrScalarUntyped<Tokens, Env> extends [infer R1 extends ParserMonad, infer E, infer Env1 extends ExprParseEnv]
+		? E extends DbtyperErrorShape
+			? SkipFailedExpressionWithEnv<R1, E, Env1>
+			: E extends ScalarExprAst
+				? PeekToken<R1> extends TokenKey<")">
+					? [SkipToken<R1>, readonly [...Acc, E], Env1]
+					: PeekToken<R1> extends
+								TokenKey<"," | "from" | "for"> | TokenIdent<"for"> // `substring(s from 1 for 2)`, `trim(x from y)`
+						? ParseFunctionArgsAccum<SkipToken<R1>, Env1, readonly [...Acc, E], Name>
+						: SkipFailedExpressionWithEnv<
+								R1,
+								FormatError<Errors["EXPECTED_COMMA_OR_CLOSE_PAREN_IN_ARGUMENT_LIST"], []>,
+								Env1
+							>
+				: never
+		: never
 
 /**
  * The arguments of a call after `(`: the SQL forms `extract(<field> FROM <expr>)` (the field becomes a string
@@ -65,7 +91,7 @@ export type ParseCallArgs<Tokens extends ParserMonad, Parts, Env extends ExprPar
 					? PeekToken<R1> extends TokenKey<"in">
 						? ParseCallArgsTail<SkipToken<R1>, Env1, readonly [First], "in">
 						: PeekToken<R1> extends TokenKey<",">
-							? ParseFunctionArgsAccum<SkipToken<R1>, Env1, readonly [First]>
+							? ParseFunctionArgsAccum<SkipToken<R1>, Env1, readonly [First], "position">
 							: SkipFailedExpressionWithEnv<
 									R1,
 									FormatError<Errors["EXPECTED_COMMA_OR_CLOSE_PAREN_IN_ARGUMENT_LIST"], []>,
@@ -75,27 +101,27 @@ export type ParseCallArgs<Tokens extends ParserMonad, Parts, Env extends ExprPar
 			: never
 		: Parts extends readonly ["trim"]
 			? PeekToken<Tokens> extends TokenIdent<"both" | "leading" | "trailing"> // `trim(both 'x' from s)`
-				? ParseFunctionArgs<SkipToken<Tokens>, Env>
-				: ParseFunctionArgs<Tokens, Env>
+				? ParseFunctionArgs<SkipToken<Tokens>, Env, "trim">
+				: ParseFunctionArgs<Tokens, Env, "trim">
 			: Parts extends readonly [infer Name extends string]
 				? Lowercase<Name> extends DistinctAggregateName
-					? ParseAggregateArgs<Tokens, Env>
-					: ParseFunctionArgs<Tokens, Env>
-				: ParseFunctionArgs<Tokens, Env>
+					? ParseAggregateArgs<Tokens, Env, Name>
+					: ParseFunctionArgs<Tokens, Env, Name>
+				: ParseFunctionArgs<Tokens, Env, "">
 
 /** Aggregates that take `DISTINCT` before their arguments (`count(DISTINCT x)`); the result type is the same without it. */
 type DistinctAggregateName =
 	"count" | "sum" | "avg" | "min" | "max" | "total" | "group_concat" | "string_agg" | "array_agg"
 
 /** `[DISTINCT] args)` of an aggregate; `DISTINCT *` is not SQL. */
-type ParseAggregateArgs<Tokens extends ParserMonad, Env extends ExprParseEnv> =
+type ParseAggregateArgs<Tokens extends ParserMonad, Env extends ExprParseEnv, Name extends string> =
 	PeekToken<Tokens> extends TokenKey<"distinct">
 		? SkipToken<Tokens> extends infer R1 extends ParserMonad
 			? PeekToken<R1> extends TokenKey<"*">
 				? SkipFailedExpressionWithEnv<R1, FormatError<Errors["UNEXPECTED_TOKEN"], ["DISTINCT *"]>, Env>
-				: ParseFunctionArgs<R1, Env>
+				: ParseFunctionArgs<R1, Env, Name>
 			: never
-		: ParseFunctionArgs<Tokens, Env>
+		: ParseFunctionArgs<Tokens, Env, Name>
 
 /** One more expression and the closing `)` of a `FROM` / `IN` call form. */
 type ParseCallArgsTail<
@@ -118,7 +144,7 @@ type ParseCallArgsTail<
 				: never
 		: never
 
-type ParseFunctionArgs<Tokens extends ParserMonad, Env extends ExprParseEnv> =
+type ParseFunctionArgs<Tokens extends ParserMonad, Env extends ExprParseEnv, Name extends string> =
 	PeekToken<Tokens> extends TokenKey<"*">
 		? SkipToken<Tokens> extends infer R1 extends ParserMonad
 			? PeekToken<R1> extends TokenKey<")">
@@ -127,7 +153,7 @@ type ParseFunctionArgs<Tokens extends ParserMonad, Env extends ExprParseEnv> =
 			: never
 		: PeekToken<Tokens> extends TokenKey<")">
 			? [SkipToken<Tokens>, readonly [], Env]
-			: ParseFunctionArgsAccum<Tokens, Env, readonly []>
+			: ParseFunctionArgsAccum<Tokens, Env, readonly [], Name>
 
 export type ParseOptionalOverClause<
 	Tokens extends ParserMonad,
