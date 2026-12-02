@@ -89,10 +89,10 @@ export type SqliteFunctions = {
 	current_date: ["text", "non-null", "scalar", null, null]
 	current_time: ["text", "non-null", "scalar", null, null]
 	current_timestamp: ["text", "non-null", "scalar", null, null]
-	// SQLT-49 JSON
+	// SQLT-49 JSON (#305, #306: `json_array`, `json_object`, `json_quote` never give NULL: `json_array(null)` is `[null]`, `json_quote(null)` is `null`)
 	json: ["text", "args", "scalar", null, [SqlText]]
-	json_array: ["text", "args", "scalar", null, JsonValues]
-	json_object: ["text", "args", "scalar", null, JsonLabelValue]
+	json_array: ["text", "non-null", "scalar", null, JsonValues]
+	json_object: ["text", "non-null", "scalar", null, JsonLabelValue]
 	json_insert: ["text", "args", "scalar", null, JsonSet]
 	json_replace: ["text", "args", "scalar", null, JsonSet]
 	json_set: ["text", "args", "scalar", null, JsonSet]
@@ -107,7 +107,7 @@ export type SqliteFunctions = {
 	jsonb_set: ["blob", "args", "scalar", null, JsonSet]
 	jsonb_remove: ["blob", "args", "scalar", null, JsonPaths]
 	jsonb_patch: ["blob", "args", "scalar", null, [SqlText, SqlText]]
-	json_quote: ["text", "args", "scalar", null, [JsonValue]]
+	json_quote: ["text", "non-null", "scalar", null, [JsonValue]]
 	json_group_array: ["text", "args", "aggregate", null, [JsonValue]]
 	json_group_object: ["text", "args", "aggregate", null, [SqlText, JsonValue]]
 	json_array_length: ["integer", "args", "scalar", null, [SqlText, SqlText]]

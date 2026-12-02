@@ -1140,6 +1140,23 @@ No source change was needed: the PostgreSQL row-comparison code (#252) already t
 - **SQLite** keys by the expression text (SQLT-28): unchanged.
 - **Cost.** tsconfig.test.json without the new test: 23,138,450 → 23,159,354 instantiations (+0.09%; every unaliased item goes through the longer naming chain).
 
+## 2026-12-02 A derived table sees the CTEs of its statement (#304, track A; bug, SEL-19, SEL-20)
+
+- **Finding.** The issue's query (`with c as (select 1 as x) select id from t where exists (select 1 from c)`) was already typed on 718de6f in both dialects (#211); probing nearby shapes found the real gap: a derived table `(select … from c) s` was parsed with no CTEs in scope (`ParseParenDerivedSelect` passed `{}`), so it was 2200 at the top level, in a JOIN, in `UPDATE … FROM` and inside an EXISTS subquery. Both engines make a WITH query visible in every sub-SELECT of its statement ([PostgreSQL WITH queries](https://www.postgresql.org/docs/current/queries-with.html), [SQLite WITH clause](https://www.sqlite.org/lang_with.html)).
+- **Fix.** `ParseParenDerivedSelect` (src/parser/parse-select-subquery.ts) passes `CteDefsOnly<OuterScope>` as the inner SELECT's CTE base: the CTE definitions only, never the outer FROM items (SEL-19: no LATERAL; a derived table's entries are `__subquery__`, so an earlier derived table is not visible by name either). Tests: test/full/cte-visible-in-exists-304.test-d.ts.
+- **Not changed.** A comma-separated FROM list (`from c, u`) is 1115 with or without CTEs; `DELETE … USING (select …) s` is 1120.
+- **Cost.** tsconfig.test.json without the new test: 23,415,102 → 23,416,088 (+0.004%).
+
+## 2026-12-02 SQLite json_array / json_object never null (#305, track A; bug, SQLT-49)
+
+- **Fix.** The rows `json_array` and `json_object` of src/parser/sqlite-functions.ts are `non-null` (were `args`, nullable when an argument is): SQLite gives `[null]`, `{"a":null}`, `[]`, `{}` for `json_array(null)`, `json_object('a', null)` and the empty calls (checked on node:sqlite), as the SQLT-49 Check types them. The other json rows keep `args`. The held #42 branch (SQLT-82) already makes the `jsonb_` twins non-null; its SPEC-Q SQLT-82 option A for the json rows is now built.
+- **Not changed.** `json_quote(null)` gives the text `null` in SQLite but stays `args` (no spec line or issue says otherwise).
+- **Cost.** tsconfig.test.json without the new test: 23,611,758 → 23,611,500.
+
+## 2026-12-02 SQLite json_quote never null (#306, track A; SQLT-49)
+
+- **Fix.** The row `json_quote` of src/parser/sqlite-functions.ts is `non-null` (was `args`), as for `json_array` / `json_object` (#305): `json_quote(null)` is the text `null` in SQLite, as the SQLT-49 Check types it (`select json_quote(nick) as q from t` → `{ q: string }`). One catalog row; test: test/sqlite/sqlt-49-json-array-object-non-null-305.test-d.ts.
+
 ## 2026-12-02 Partitioned tables and storage options (#296, PGT-49, PGT-50, SQLT-18, SQLT-53; PGT-Q12 A; held, spec PR #42)
 
 - **Research.** Tools that read the schema trip over partitions: [kysely-codegen#76](https://polar.sh/RobinBlomberg/kysely-codegen/issues/76) (200+ partitions, the parent is what gets queried), [drizzle discussion 2093](https://github.imc.re/drizzle-team/drizzle-orm/discussions/2093) (querying partitions works, declaring them does not), [prisma#1708](https://github.com/prisma/prisma/issues/1708). Nobody types a partition as a table that follows its parent, so PGT-Q12 A is built.
