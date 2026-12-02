@@ -1073,3 +1073,9 @@ No source change was needed: the PostgreSQL row-comparison code (#252) already t
 - **CTE without RETURNING.** `WITH x AS (UPDATE … ) …` failed on the `)` after the SET list (now an end of the SET list; elsewhere the statement end reports it, 1105), and an UPDATE or DELETE without RETURNING had no `returning` for the CTE: the CTE now has no columns then (PGT-26).
 - **SPEC-Q PGT-ARRAY-SUBQUERY.** No spec line for `ARRAY(subquery)`. Options: A) PostgreSQL's behaviour (non-null array of the column type); B) an error naming the unsupported construct. Took A.
 - **Cost.** tsconfig.test.json without the new test: 22,492,859 → 22,491,305 instantiations (−0.01%).
+
+## 2026-12-02 STMT-3 leftovers: `ON CONFLICT (key)`, a CTE named `view`, `AS rows` (#288, track A; bug)
+
+- **What.** Three places still read only plain identifiers where STMT-3 wants every word PostgreSQL does not reserve: the `ON CONFLICT (…)` column list (1206) and the CTE name of `WITH` (1111) now read the name through `AsIdent`, like the FROM item and the CTE column list already did; `rows` (unreserved in PostgreSQL, [Appendix C, SQL key words](https://www.postgresql.org/docs/current/sql-keywords-appendix.html)) joins `NonReservedWords` and leaves SQLite's `nameKeywords` row, which only lists words beyond those. The window frame and `FETCH … ROWS` read the raw token, so they are unchanged.
+- **Not covered.** Other lexer words PostgreSQL does not reserve (`add`, `by`, `drop`, `if`, `over`, `return`, `returns`, `set`) and the column-name-only ones (`between`, `exists`, `row`, `values`) stay keywords in PostgreSQL: several of them end a FROM item or start a clause, so each needs its own check of where a bare alias would swallow it.
+- **Cost.** tsconfig.test.json without the new test: 22,599,924 → 22,600,387 instantiations (+0.002%).
