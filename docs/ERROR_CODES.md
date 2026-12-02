@@ -2,7 +2,7 @@
 
 <!-- Generated from src/dbtyper-error.ts by scripts/gen-error-codes.ts (npm run gen-error-codes). Do not edit by hand. -->
 
-dbtyper has **347 active error codes** and 72 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
+dbtyper has **351 active error codes** and 72 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
 
 A code is never reused. A removed error stays in the registry as `OBSOLETE_<code>_<name>` (see the end of this page), because codes are used in online help.
 
@@ -11,7 +11,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | Range     | Category                      | Active codes |
 | --------- | ----------------------------- | -----------: |
 | 1000-1099 | Lexer/Tokenization            |           11 |
-| 1100-1199 | Parser/SELECT Statement       |           25 |
+| 1100-1199 | Parser/SELECT Statement       |           26 |
 | 1200-1299 | Parser/INSERT Statement       |           18 |
 | 1300-1399 | Parser/UPDATE Statement       |            4 |
 | 1400-1499 | Parser/DELETE Statement       |            2 |
@@ -19,12 +19,12 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 1600-1699 | Parser/ALTER TABLE            |            7 |
 | 1700-1799 | Parser/DROP TABLE             |            4 |
 | 1800-1899 | Parser/CREATE/ALTER/DROP TYPE |           11 |
-| 1900-1999 | Other-dialect syntax          |           21 |
+| 1900-1999 | Other-dialect syntax          |           22 |
 | 2100-2199 | Validation/Statement          |           11 |
 | 2200-2299 | Resolution/Table-Schema       |            5 |
 | 2300-2399 | Resolution/Column             |            4 |
 | 2400-2499 | Resolution/Other              |            6 |
-| 2500-2599 | Type/Compatibility            |           14 |
+| 2500-2599 | Type/Compatibility            |           15 |
 | 2600-2699 | Type/Boolean                  |            7 |
 | 2700-2799 | Type/NULL Handling            |            5 |
 | 2800-2899 | Type/Text Operations          |            5 |
@@ -33,7 +33,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 3100-3199 | Type/Subquery                 |            4 |
 | 3200-3299 | Semantic/Duplicate-Existence  |           15 |
 | 3300-3399 | Semantic/Constraint           |            9 |
-| 3400-3499 | Semantic/SELECT               |           17 |
+| 3400-3499 | Semantic/SELECT               |           18 |
 | 3500-3599 | Semantic/Statement            |           11 |
 | 3600-3699 | Semantic/Function             |           20 |
 | 3700-3799 | DDL/CREATE SCHEMA             |            3 |
@@ -99,6 +99,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 1122 | `EXPECTED_INDEX_NAME_AFTER_INDEXED_BY`            | Expected index name after INDEXED BY                        |
 | 1123 | `EXPECTED_OPEN_PAREN_IN_VALUES`                   | Expected \`(\` before a VALUES row                          |
 | 1124 | `EXPECTED_COMMA_OR_CLOSE_PAREN_IN_VALUES_ROW`     | Expected \`,\` or \`)\` in a VALUES row                     |
+| 1126 | `EXPECTED_LOCK_STRENGTH_AFTER_FOR`                | Expected … after …                                          |
 
 ## 1200-1299: Parser/INSERT Statement
 
@@ -201,29 +202,30 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 
 ## 1900-1999: Other-dialect syntax
 
-| Code | Name                                         | Message                                                                                                                      |
-| ---- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| 1900 | `POSTGRES_ONLY_SYNTAX`                       | … is PostgreSQL-only; this database is ……                                                                                    |
-| 1901 | `SQLITE_ONLY_SYNTAX`                         | … is SQLite-only; this database is ……                                                                                        |
-| 1910 | `STRICT_TABLE_TYPE_NOT_ALLOWED`              | STRICT tables allow only INT, INTEGER, REAL, TEXT, BLOB, ANY                                                                 |
-| 1911 | `AUTOINCREMENT_NEEDS_INTEGER_PRIMARY_KEY`    | AUTOINCREMENT is allowed only on a column declared INTEGER PRIMARY KEY                                                       |
-| 1912 | `EXPECTED_TABLE_OPTION_IN_CREATE_TABLE`      | Expected STRICT or WITHOUT ROWID                                                                                             |
-| 1913 | `WITHOUT_ROWID_NEEDS_PRIMARY_KEY`            | WITHOUT ROWID tables need a PRIMARY KEY                                                                                      |
-| 1914 | `SQLITE_ADD_COLUMN_RESTRICTED`               | SQLite cannot ADD COLUMN with …                                                                                              |
-| 1915 | `SQLITE_NO_SCHEMAS`                          | SQLite has no schemas; drop the schema qualifier, or use main or temp                                                        |
-| 1916 | `SQLITE_UNSUPPORTED_STATEMENT`               | … is not supported in migrations                                                                                             |
-| 1917 | `REGEXP_NEEDS_FUNCTION`                      | REGEXP needs a user function regexp(pattern, text); register one or use LIKE or GLOB                                         |
-| 1918 | `EXPECTED_CONFLICT_ACTION_AFTER_OR`          | Expected ABORT, FAIL, IGNORE, REPLACE or ROLLBACK after OR                                                                   |
-| 1919 | `TOO_MANY_STATEMENTS`                        | A script may have at most … statements; split it into several migrations                                                     |
-| 1920 | `UNKNOWN_CONFLICT_ACTION`                    | Expected ROLLBACK, ABORT, FAIL, IGNORE or REPLACE after ON CONFLICT                                                          |
-| 1930 | `UNKNOWN_STATEMENT`                          | Unknown statement keyword …. If this is SQL dbtyper does not know, run it with queryUntyped or streamUntyped                 |
-| 1931 | `UNKNOWN_STATEMENT_DID_YOU_MEAN`             | Unknown statement keyword …; did you mean …? If this is SQL dbtyper does not know, run it with queryUntyped or streamUntyped |
-| 1932 | `MULTIPLE_STATEMENTS_IN_QUERY`               | This driver runs only the first statement of a text; send one statement per query or stream call                             |
-| 1933 | `UNKNOWN_STATEMENT_FORM_DID_YOU_MEAN`        | Unknown statement … …; did you mean … …? If this is SQL dbtyper does not know, run it with queryUntyped or streamUntyped     |
-| 1934 | `EXPECTED_STATEMENT_FORM`                    | Expected what to … (TABLE, VIEW, INDEX, …)                                                                                   |
-| 1935 | `UNTRACKED_SCHEMA_CHANGE`                    | … is not supported: dbtyper cannot follow the schema change it makes. …                                                      |
-| 1936 | `UNKNOWN_STATEMENT_FORM`                     | Unknown statement … …. If this is SQL dbtyper does not know, run it with queryUntyped or streamUntyped                       |
-| 1937 | `JSON_TABLE_FUNCTION_TAKES_1_OR_2_ARGUMENTS` | … takes 1 or 2 arguments: json \[, path\]                                                                                    |
+| Code | Name                                         | Message                                                                                                                                                             |
+| ---- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1900 | `POSTGRES_ONLY_SYNTAX`                       | … is PostgreSQL-only; this database is ……                                                                                                                           |
+| 1901 | `SQLITE_ONLY_SYNTAX`                         | … is SQLite-only; this database is ……                                                                                                                               |
+| 1910 | `STRICT_TABLE_TYPE_NOT_ALLOWED`              | STRICT tables allow only INT, INTEGER, REAL, TEXT, BLOB, ANY                                                                                                        |
+| 1911 | `AUTOINCREMENT_NEEDS_INTEGER_PRIMARY_KEY`    | AUTOINCREMENT is allowed only on a column declared INTEGER PRIMARY KEY                                                                                              |
+| 1912 | `EXPECTED_TABLE_OPTION_IN_CREATE_TABLE`      | Expected STRICT or WITHOUT ROWID                                                                                                                                    |
+| 1913 | `WITHOUT_ROWID_NEEDS_PRIMARY_KEY`            | WITHOUT ROWID tables need a PRIMARY KEY                                                                                                                             |
+| 1914 | `SQLITE_ADD_COLUMN_RESTRICTED`               | SQLite cannot ADD COLUMN with …                                                                                                                                     |
+| 1915 | `SQLITE_NO_SCHEMAS`                          | SQLite has no schemas; drop the schema qualifier, or use main or temp                                                                                               |
+| 1916 | `SQLITE_UNSUPPORTED_STATEMENT`               | … is not supported in migrations                                                                                                                                    |
+| 1917 | `REGEXP_NEEDS_FUNCTION`                      | REGEXP needs a user function regexp(pattern, text); register one or use LIKE or GLOB                                                                                |
+| 1918 | `EXPECTED_CONFLICT_ACTION_AFTER_OR`          | Expected ABORT, FAIL, IGNORE, REPLACE or ROLLBACK after OR                                                                                                          |
+| 1919 | `TOO_MANY_STATEMENTS`                        | A script may have at most … statements; split it into several migrations                                                                                            |
+| 1920 | `UNKNOWN_CONFLICT_ACTION`                    | Expected ROLLBACK, ABORT, FAIL, IGNORE or REPLACE after ON CONFLICT                                                                                                 |
+| 1930 | `UNKNOWN_STATEMENT`                          | Unknown statement keyword …. If this is SQL dbtyper does not know, run it with queryUntyped or streamUntyped                                                        |
+| 1931 | `UNKNOWN_STATEMENT_DID_YOU_MEAN`             | Unknown statement keyword …; did you mean …? If this is SQL dbtyper does not know, run it with queryUntyped or streamUntyped                                        |
+| 1932 | `MULTIPLE_STATEMENTS_IN_QUERY`               | This driver runs only the first statement of a text; send one statement per query or stream call                                                                    |
+| 1933 | `UNKNOWN_STATEMENT_FORM_DID_YOU_MEAN`        | Unknown statement … …; did you mean … …? If this is SQL dbtyper does not know, run it with queryUntyped or streamUntyped                                            |
+| 1934 | `EXPECTED_STATEMENT_FORM`                    | Expected what to … (TABLE, VIEW, INDEX, …)                                                                                                                          |
+| 1935 | `UNTRACKED_SCHEMA_CHANGE`                    | … is not supported: dbtyper cannot follow the schema change it makes. …                                                                                             |
+| 1936 | `UNKNOWN_STATEMENT_FORM`                     | Unknown statement … …. If this is SQL dbtyper does not know, run it with queryUntyped or streamUntyped                                                              |
+| 1937 | `JSON_TABLE_FUNCTION_TAKES_1_OR_2_ARGUMENTS` | … takes 1 or 2 arguments: json \[, path\]                                                                                                                           |
+| 1938 | `DO_BLOCK_CHANGES_SCHEMA`                    | DO block changes the schema (…); dbtyper cannot follow it. Run it with applyUntyped(sql, { effect }) and state its effect, or state the schema with declare(effect) |
 
 ## 2100-2199: Validation/Statement
 
@@ -289,6 +291,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 2512 | `PARAMETER_TAKES_ONE_VALUE_NOT_ARRAY`    | Parameter … takes one value, not an array; for a list use …                                                |
 | 2513 | `INCOMPATIBLE_TYPES_IN_CASE_WHEN_VALUE`  | Incompatible types in CASE WHEN value                                                                      |
 | 2514 | `PARAMETER_IN_ORDER_BY`                  | A parameter in ORDER BY sorts by a constant value; to choose a column use CASE … WHEN 'name' THEN name END |
+| 2515 | `BOOLEAN_LITERAL_INVALID`                | '…' is not a boolean value; use true or false                                                              |
 
 ## 2600-2699: Type/Boolean
 
@@ -399,6 +402,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 3414 | `COMPOUND_ORDER_BY_NOT_AN_OUTPUT_COLUMN`                                      | ORDER BY after UNION, INTERSECT or EXCEPT can only use the output columns of the result: name one by its name or position |
 | 3416 | `ORDER_OR_LIMIT_BEFORE_SET_OPERATOR`                                          | ORDER BY, LIMIT, OFFSET and FETCH go after the last SELECT of a UNION, INTERSECT or EXCEPT, not before it                 |
 | 3417 | `VALUES_ROW_LENGTH_MISMATCH`                                                  | All VALUES rows must have the same number of values                                                                       |
+| 3418 | `LOCKING_CLAUSE_NOT_ALLOWED`                                                  | … is not allowed with …                                                                                                   |
 
 ## 3500-3599: Semantic/Statement
 
@@ -519,8 +523,8 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 4500 | `EXPECTED_OPEN_PAREN_AFTER_CAST`       | Expected \`(\` after CAST      |
 | 4501 | `EXPECTED_CLOSE_PAREN_AFTER_CAST_TYPE` | Expected \`)\` after CAST type |
 | 4502 | `EXPECTED_AS_IN_CAST`                  | Expected AS in CAST            |
-| 4503 | `CANNOT_CAST_BOOLEAN_TO_INTEGER`       | Cannot cast boolean to integer |
-| 4504 | `CANNOT_CAST_INTEGER_TO_BOOLEAN`       | Cannot cast integer to boolean |
+| 4503 | `CANNOT_CAST_BOOLEAN_TO_INTEGER`       | Cannot cast boolean to …       |
+| 4504 | `CANNOT_CAST_INTEGER_TO_BOOLEAN`       | Cannot cast … to boolean       |
 
 ## 4600-4699: DML/Window Function
 

@@ -240,6 +240,14 @@ const errors = {
 		code: 1937,
 		msg: ["", " takes 1 or 2 arguments: json [, path]"],
 	},
+	// PGT-43: a DO block (not of the PGT-42 shape) with schema DDL; applyUntyped / declare come with #32
+	DO_BLOCK_CHANGES_SCHEMA: {
+		code: 1938,
+		msg: [
+			"DO block changes the schema (",
+			"); dbtyper cannot follow it. Run it with applyUntyped(sql, { effect }) and state its effect, or state the schema with declare(effect)",
+		],
+	},
 	UNKNOWN_STATEMENT_FORM_DID_YOU_MEAN: {
 		code: 1933,
 		msg: [
