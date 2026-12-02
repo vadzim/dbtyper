@@ -1,0 +1,7 @@
+{
+	// Check LIM-3 (#237): the two 500-step chains, alone in one config because TypeScript 6 needs about 1.1 GB for each.
+	// `npm run typecheck:stress:3` runs it with TypeScript 7, `npm run typecheck:stress:3:ts6` with TypeScript 6.
+	"extends": "./tsconfig.json",
+	"include": ["test/stress/chain-500-steps-*.test-d.ts"],
+	"exclude": []
+}
