@@ -1,5 +1,5 @@
 // SQLT-44 … SQLT-51, SQLT-81: result types of SQLite functions; SQLT-52: other functions are unknown (FN-1).
-import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
+import { sqlMigrations, type GetQueryError, type JsonText } from "../../src/core/sql-database.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import { sqliteDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
@@ -117,15 +117,23 @@ expectType<typeof _date2>(
 	>(),
 )
 
-// SQLT-49
+// SQLT-49 (JSON-13: json_array / json_object are JsonText<S>, assignable to string)
 const _json = await db.query(
 	`select json_array(1, 2) as a, json_object('a', name) as b, json_array_length(nick) as c, json_valid(name) as d, json_extract(nick, '$.a') as e, json_type(name) as f from t`,
 )
 expectType<typeof _json>(
 	toBe<
-		Array<{ a: string; b: string; c: number | null; d: number; e: string | number | Uint8Array | null; f: string }>
+		Array<{
+			a: JsonText<readonly [number, number]>
+			b: JsonText<{ a: string }>
+			c: number | null
+			d: number
+			e: string | number | Uint8Array | null
+			f: string
+		}>
 	>(),
 )
+const _jsonStr: string = _json[0]!.a + _json[0]!.b
 
 // SQLT-50
 const _other = await db.query(

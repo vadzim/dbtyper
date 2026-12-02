@@ -1076,6 +1076,11 @@ const errors = {
 			" WHEN 'name' THEN name END",
 		],
 	},
+	// JSON-13 (SPEC-Q: the spec says 2500, which is the comparison error): SQLite's JSON functions reject a BLOB value
+	JSON_BLOB_VALUE: {
+		code: 2515,
+		msg: ["", " cannot hold a BLOB value"],
+	},
 
 	// Boolean Type Errors
 	EXPRESSION_MUST_BE_BOOLEAN: {

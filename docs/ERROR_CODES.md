@@ -2,7 +2,7 @@
 
 <!-- Generated from src/dbtyper-error.ts by scripts/gen-error-codes.ts (npm run gen-error-codes). Do not edit by hand. -->
 
-dbtyper has **356 active error codes** and 72 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
+dbtyper has **357 active error codes** and 72 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
 
 A code is never reused. A removed error stays in the registry as `OBSOLETE_<code>_<name>` (see the end of this page), because codes are used in online help.
 
@@ -24,7 +24,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 2200-2299 | Resolution/Table-Schema       |            5 |
 | 2300-2399 | Resolution/Column             |            5 |
 | 2400-2499 | Resolution/Other              |            7 |
-| 2500-2599 | Type/Compatibility            |           14 |
+| 2500-2599 | Type/Compatibility            |           15 |
 | 2600-2699 | Type/Boolean                  |            9 |
 | 2700-2799 | Type/NULL Handling            |            5 |
 | 2800-2899 | Type/Text Operations          |            5 |
@@ -292,6 +292,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 2512 | `PARAMETER_TAKES_ONE_VALUE_NOT_ARRAY`    | Parameter … takes one value, not an array; for a list use …                                                |
 | 2513 | `INCOMPATIBLE_TYPES_IN_CASE_WHEN_VALUE`  | Incompatible types in CASE WHEN value                                                                      |
 | 2514 | `PARAMETER_IN_ORDER_BY`                  | A parameter in ORDER BY sorts by a constant value; to choose a column use CASE … WHEN 'name' THEN name END |
+| 2515 | `JSON_BLOB_VALUE`                        | … cannot hold a BLOB value                                                                                 |
 
 ## 2600-2699: Type/Boolean
 

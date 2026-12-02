@@ -1,4 +1,4 @@
-import type { JsonKeyType, JsonLiteralKey, JsonOf, JsonOperandName } from "./resolve-json-lookup.ts"
+import type { JsonTextKey, PgJsonKey } from "./resolve-json-key.ts"
 import type { JsonbConcat, JsonbDelete, SqlJsonb } from "./resolve-operators-jsonb.ts"
 import type { SqlComparisonClass } from "../core/comparison-classes.ts"
 import type { DialectFact } from "../core/dialect.ts"
@@ -55,10 +55,15 @@ export type ResolveCustomOp<
 							? [Op extends "||" ? ConcatParamProbe<Lv, Rv> : never] extends [infer Probe]
 								? [Probe] extends [never]
 									? Op extends keyof DialectFact<Db, "operatorRows">
-										? CatalogRowResult<
-												DialectFact<Db, "functionCatalog">,
-												DialectFact<Db, "operatorRows">[Op],
-												[Lv, Rv]
+										? JsonTextKey<
+												Op,
+												Lv,
+												R,
+												CatalogRowResult<
+													DialectFact<Db, "functionCatalog">,
+													DialectFact<Db, "operatorRows">[Op],
+													[Lv, Rv]
+												>
 											>
 										: ResolveBuiltinCustomOp<Op, Lv, Rv, L, R>
 									: Probe
@@ -108,41 +113,6 @@ type ResolveBuiltinCustomOp<
 										? SqlText
 										: FormatError<Errors["CONCAT_REQUIRES_AT_LEAST_ONE_TEXT_OPERAND"], []>
 					: SqlUnknown
-
-/**
- * JSON-12: `->` / `->>` with a literal key on a typed JSON operand (`arg: { json: T }`); anything else is `Fallback`
- * (PGT-24). The key lookup and 2309 are in resolve-json-lookup.ts.
- */
-type PgJsonKey<Op extends string, Lv extends SqlTypeShape, R, Fallback> = Op extends "->" | "->>"
-	? Lv["arg"] extends { json: infer T }
-		? [unknown] extends [T]
-			? Fallback
-			: JsonLiteralKey<R> extends infer K extends string | number
-				? [K] extends [never]
-					? Fallback
-					: JsonKeyType<T, K, JsonOperandName<Lv>> extends infer V
-						? [V] extends [DbtyperErrorShape]
-							? V
-							: PgJsonKeyResult<Op, Lv, V>
-						: never
-				: Fallback
-		: Fallback
-	: Fallback
-
-/** `V`: the property's type, with `null` where it may be absent. `->` is json again, `->>` its text. */
-type PgJsonKeyResult<Op extends string, Lv extends SqlTypeShape, V> = [
-	Lv["nullable"] | (null extends V ? true : false),
-] extends [infer N extends boolean]
-	? Exclude<V, null> extends infer P
-		? Op extends "->"
-			? JsonOf<Lv["type"], [P] extends [never] ? null : P, JsonOperandName<Lv>, N>
-			: [P] extends [string]
-				? [string] extends [P]
-					? { type: "text"; arg: null; nullable: N }
-					: { type: "text"; arg: { literals: P }; nullable: N } // a string-literal union stays a union
-				: { type: "text"; arg: null; nullable: N }
-		: never
-	: never
 
 export type IsSqlNumericType<Sql extends string | SqlTypeShape> = Sql extends SqlTypeShape
 	? SqlComparisonClass<Sql["type"]> extends "numeric"

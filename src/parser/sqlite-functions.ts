@@ -90,18 +90,21 @@ export type SqliteFunctions = {
 	current_date: ["text", "non-null", "scalar", null, null]
 	current_time: ["text", "non-null", "scalar", null, null]
 	current_timestamp: ["text", "non-null", "scalar", null, null]
-	// SQLT-49 JSON (`json_group_array` / `json_group_object` give `[]` / `{}` for no rows: never null, CORE-30)
-	json: ["text", "args", "scalar", null, [SqlText]]
-	json_array: ["text", "args", "scalar", null, JsonValues]
-	json_object: ["text", "args", "scalar", null, JsonLabelValue]
-	json_insert: ["text", "args", "scalar", null, JsonSet]
-	json_replace: ["text", "args", "scalar", null, JsonSet]
-	json_set: ["text", "args", "scalar", null, JsonSet]
-	json_remove: ["text", "args", "scalar", null, JsonPaths]
-	json_patch: ["text", "args", "scalar", null, [SqlText, SqlText]]
-	json_quote: ["text", "args", "scalar", null, [JsonValue]]
-	json_group_array: ["text", "non-null", "aggregate", null, [JsonValue]]
-	json_group_object: ["text", "non-null", "aggregate", null, [SqlText, JsonValue]]
+	// SQLT-49 JSON (`json_group_array` / `json_group_object` give `[]` / `{}` for no rows: never null, CORE-30).
+	// JSON-13: the calls whose result SQLite embeds as JSON in another JSON function have kind `json` (or
+	// `json-aggregate`) and the result code `text/<build>` (resolve-json.ts): `object`, `array`, `agg`, `object-agg` give
+	// a structural type (`JsonText<S>` in rows), `parse` (`json(x)`) keeps its argument's, `edit` none.
+	json: ["text/parse", "args", "json", null, [SqlText]]
+	json_array: ["text/array", "non-null", "json", null, JsonValues]
+	json_object: ["text/object", "non-null", "json", null, JsonLabelValue]
+	json_insert: ["text/edit", "args", "json", null, JsonSet]
+	json_replace: ["text/edit", "args", "json", null, JsonSet]
+	json_set: ["text/edit", "args", "json", null, JsonSet]
+	json_remove: ["text/edit", "args", "json", null, JsonPaths]
+	json_patch: ["text/edit", "args", "json", null, [SqlText, SqlText]]
+	json_quote: ["text/edit", "args", "json", null, [JsonValue]]
+	json_group_array: ["text/agg", "non-null", "json-aggregate", null, [JsonValue]]
+	json_group_object: ["text/object-agg", "non-null", "json-aggregate", null, [SqlText, JsonValue]]
 	json_array_length: ["integer", "args", "scalar", null, [SqlText, SqlText]]
 	json_valid: ["integer", "args", "scalar", null, [SqlText]]
 	json_type: ["text", "args", "scalar", null, [SqlText, SqlText]]

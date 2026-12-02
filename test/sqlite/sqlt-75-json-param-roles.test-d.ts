@@ -1,5 +1,6 @@
 // SQLT-75: a parameter that is an argument of a JSON function takes its type from the argument's role.
-import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
+import { sqlMigrations, type GetQueryError, type JsonText } from "../../src/core/sql-database.ts"
+import type { JsonValue } from "../../src/core/json-value.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import { sqliteDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
@@ -65,7 +66,16 @@ const _obj = await db.query(`select json_object(:k, :v, 'b', 2) as o, json_array
 	a: "x",
 	q: null,
 })
-expectType<typeof _obj>(toBe<Array<{ o: string; a: string; q: string }>>())
+// JSON-13: a value parameter is any SQLite value but a blob inside the JSON text; a parameter label gives an index signature
+expectType<typeof _obj>(
+	toBe<
+		Array<{
+			o: JsonText<{ [key: string]: JsonValue }>
+			a: JsonText<readonly [string | number | null, number]>
+			q: string
+		}>
+	>(),
+)
 await db.query(`select json_object(:k, :v, :k2, :v2) as o`, { k: "a", v: 1, k2: "b", v2: 2n })
 // @ts-expect-error a label is a string
 await db.query(`select json_object(:k, :v) as o`, { k: 1, v: 1 })
@@ -75,7 +85,14 @@ const _grp = await db.query(`select json_group_object(name, :g) as go, json_grou
 	g: 1,
 	h: "x",
 })
-expectType<typeof _grp>(toBe<Array<{ go: string; ga: string }>>())
+expectType<typeof _grp>(
+	toBe<
+		Array<{
+			go: JsonText<{ [key: string]: string | number | null }>
+			ga: JsonText<readonly (string | number | null)[]>
+		}>
+	>(),
+)
 // @ts-expect-error
 await db.query(`select json_group_array(:h) as ga from users`, { h: true })
 // @ts-expect-error a label is a string

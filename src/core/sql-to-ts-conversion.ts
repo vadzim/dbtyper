@@ -12,6 +12,7 @@ import type { SqlTypeShape } from "./sql-type-shape.ts"
 import type { Errors, FormatError } from "../dbtyper-error.ts"
 import type { Dialects } from "./dialect.ts"
 import type { JsqlEnumLabelUnion } from "./jsql-utils.ts"
+import type { JsonText } from "./json-types.ts"
 
 /**
  * Maps a SqlTypeShape to its corresponding TypeScript type using the scalarTypes map.
@@ -33,8 +34,12 @@ type SqlTypeShapeToTsNonNull<
 	Shape extends SqlTypeShape,
 	ScalarMap extends Record<string, unknown>,
 	Db,
-> = Shape["type"] extends "null" // CORE-5: the literal NULL alone is typed `null`
-	? null
+> = Shape["arg"] extends null // most values: one lookup (JSON-16: the tests below cost nothing for them)
+	? Shape["type"] extends keyof ScalarMap // STMT-2: a quoted "Date" is not date (#258)
+		? ScalarMap[Shape["type"]]
+		: Shape["type"] extends "null" // CORE-5: the literal NULL alone is typed `null`
+			? null
+			: unknown
 	: Shape["arg"] extends { literals: infer L } // PARAM-24: a parameter compared only with literals in a CASE
 		? L
 		: Shape["type"] extends "array"
@@ -50,7 +55,11 @@ type SqlTypeShapeToTsNonNull<
 						? JsqlEnumLabelUnion<Db, Shape["arg"]> // PGT-13: the union of the labels
 						: ScalarMap[Shape["type"] & keyof ScalarMap] // PGT-11: JsonValue
 				: Shape["type"] extends keyof ScalarMap // STMT-2: a quoted "Date" is not date (#258)
-					? ScalarMap[Shape["type"]]
+					? Shape["arg"] extends { json: infer J } // JSON-13: SQLite JSON text in a row (not a parameter)
+						? ScalarMap extends { json_text: true }
+							? JsonText<J>
+							: ScalarMap[Shape["type"]]
+						: ScalarMap[Shape["type"]]
 					: unknown
 
 /**
@@ -141,13 +150,15 @@ type FirstUnmappedSqlType<
 	[K in keyof SqlColumns]: UnmappedTypeName<SqlColumns[K], ScalarMap>
 }[keyof SqlColumns]
 
-type UnmappedTypeName<Shape extends SqlTypeShape, ScalarMap extends Record<string, unknown>> = Shape["type"] extends
-	"null" | "enum"
+type UnmappedTypeName<
+	Shape extends SqlTypeShape,
+	ScalarMap extends Record<string, unknown>,
+> = Shape["type"] extends keyof ScalarMap // most columns: one test (JSON-16)
 	? never
-	: Shape["type"] extends "array"
-		? Shape["arg"] extends SqlTypeShape
-			? UnmappedTypeName<Shape["arg"], ScalarMap>
-			: never
-		: Shape["type"] extends keyof ScalarMap
-			? never
+	: Shape["type"] extends "null" | "enum"
+		? never
+		: Shape["type"] extends "array"
+			? Shape["arg"] extends SqlTypeShape
+				? UnmappedTypeName<Shape["arg"], ScalarMap>
+				: never
 			: Shape["type"]

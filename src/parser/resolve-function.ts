@@ -19,7 +19,8 @@ import type { JsonBuildResult } from "./resolve-json.ts"
 import type { JsonRowArg } from "./resolve-json-rows.ts"
 
 /** A catalog row of a JSON-building call or JSON aggregate, whose arguments may be whole rows (JSON-6, JSON-7). */
-type JsonCallRow = readonly [string, string, "json" | "json-aggregate", ...unknown[]]
+/** A PostgreSQL JSON call (base `json` / `jsonb`): it may take whole rows (JSON-6); SQLite's (base `text`) may not. */
+type JsonCallRow = readonly [`json${string}/${string}`, string, "json" | "json-aggregate", ...unknown[]]
 
 /**
  * {@link ResolveFunctionArgsList} for the arguments of a JSON call, tried when the plain list gave an error: an

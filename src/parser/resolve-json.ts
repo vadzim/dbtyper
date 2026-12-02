@@ -1,4 +1,5 @@
 import type { DialectFact } from "../core/dialect.ts"
+import type { CatalogRow } from "./function-catalog.ts"
 import type { JsonValue } from "../core/json-value.ts"
 import type { JsqlEnumLabelUnion } from "../core/jsql-utils.ts"
 import type { SqlJson, SqlTypeOf, SqlTypeShape } from "../core/sql-type-shape.ts"
@@ -27,7 +28,11 @@ type JsonTypeNonNull<Db, S extends SqlTypeShape, Ast> = S["type"] extends "null"
 			? string
 			: V
 		: S["arg"] extends { json: infer J } // a json value is embedded with its own JSON type (JSON-2)
-			? J
+			? S["type"] extends "text" // JSON-13: JSON text, embedded only straight from a JSON call or `->`
+				? EmbedsJsonText<Db, Ast> extends true
+					? J
+					: string
+				: J
 			: S["type"] extends "json" | "jsonb"
 				? JsonValue
 				: S["type"] extends "array" // PGT-12: nested per dimension
@@ -36,11 +41,33 @@ type JsonTypeNonNull<Db, S extends SqlTypeShape, Ast> = S["type"] extends "null"
 						: readonly JsonValue[]
 					: S["type"] extends "enum" // PGT-13
 						? JsqlEnumLabelUnion<Db, S["arg"]>
-						: DialectFact<Db, "jsonValues"> extends infer T
-							? S["type"] extends keyof T
-								? T[S["type"]]
-								: T["else" & keyof T]
-							: never
+						: S["type"] extends "text"
+							? EmbedsJsonText<Db, Ast> extends true
+								? JsonValue // JSON-13: `json('…')`, `json_set(…)`: JSON of no known shape
+								: string
+							: DialectFact<Db, "jsonValues"> extends infer T
+								? S["type"] extends keyof T
+									? T[S["type"]]
+									: T["else" & keyof T]
+								: never
+
+/**
+ * JSON-13: whether JSON text is embedded as JSON (SQLite keeps the JSON subtype only on a value that comes straight
+ * from a JSON function or `->`), not as a quoted string: the expression is a call whose catalog row is a JSON call
+ * (kind `json` / `json-aggregate`) or a `->`. A column, a subquery, a CTE or view column has lost the subtype.
+ */
+type EmbedsJsonText<Db, Ast> = Ast extends { kind: "custom_op"; op: "->" }
+	? true
+	: Ast extends { kind: "function_call"; name: infer N extends string; args: infer A extends readonly unknown[] }
+		? CatalogRow<DialectFact<Db, "functionCatalog">, Lowercase<N>, A["length"]> extends readonly [
+				string,
+				string,
+				"json" | "json-aggregate",
+				...unknown[],
+			]
+			? true
+			: false
+		: false
 
 /**
  * The result of a JSON-building call whose catalog row has the result code `Base/Build` (JSON-3, JSON-4):
@@ -57,15 +84,48 @@ export type JsonBuildResult<
 	N extends boolean,
 > = Args extends readonly [...unknown[], { variadic: true }]
 	? SqlTypeOf<Base, null, N>
-	: Build extends "object"
-		? JsonObjectOf<Db, Name, Args, Res> extends infer T
-			? T extends { __sql_parser_error__: string }
-				? T
-				: SqlJson<Base, T, N>
-			: never
-		: Build extends "array"
-			? SqlJson<Base, JsonTupleOf<Db, Args, Res>, N>
-			: JsonOneArgResult<Db, Base, Build, Args, Res, N>
+	: Base extends "text"
+		? JsonTextBuildResult<Db, Build, Name, Args, Res, N>
+		: JsonValueBuildResult<Db, Base, Build, Name, Args, Res, N>
+
+/**
+ * JSON-13: a SQLite JSON call (base `text`: the result is JSON text). A BLOB value is 2515 (SQLite rejects it); `parse`
+ * (`json(x)`) keeps the JSON type its argument has, `edit` (`json_set`, …) has none; the rest as on PostgreSQL.
+ */
+type JsonTextBuildResult<
+	Db,
+	Build extends string,
+	Name extends string,
+	Args extends readonly unknown[],
+	Res extends readonly SqlTypeShape[],
+	N extends boolean,
+> = Build extends "parse" | "edit"
+	? Build extends "parse"
+		? Res extends readonly [{ arg: { json: infer J } }, ...unknown[]]
+			? SqlJson<"text", J, N>
+			: SqlTypeOf<"text", null, N>
+		: SqlTypeOf<"text", null, N>
+	: "blob" extends Res[number]["type"]
+		? FormatError<Errors["JSON_BLOB_VALUE"], [Lowercase<Name>]>
+		: JsonValueBuildResult<Db, "text", Build, Name, Args, Res, N>
+
+type JsonValueBuildResult<
+	Db,
+	Base extends string,
+	Build extends string,
+	Name extends string,
+	Args extends readonly unknown[],
+	Res extends readonly SqlTypeShape[],
+	N extends boolean,
+> = Build extends "object"
+	? JsonObjectOf<Db, Name, Args, Res> extends infer T
+		? T extends { __sql_parser_error__: string }
+			? T
+			: SqlJson<Base, T, N>
+		: never
+	: Build extends "array"
+		? SqlJson<Base, JsonTupleOf<Db, Args, Res>, N>
+		: JsonOneArgResult<Db, Base, Build, Args, Res, N>
 
 /**
  * The calls that read their first argument (and, for `object-agg`, the second): `agg` (`json_agg(x)`, JSON-5) is

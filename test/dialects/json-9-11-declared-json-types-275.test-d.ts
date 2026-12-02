@@ -81,7 +81,8 @@ expectType<ThisParameterType<typeof renamed.database>>(
 renamed.database()
 expectType<ThisParameterType<typeof chain.database>>(toBe<unknown>())
 
-// Check JSON-10: SQLite, 2408 on a column not declared JSON; with only "s.a" the row (JsonText<…> is #277: still string)
+// Check JSON-10: SQLite, 2408 on a column not declared JSON; with only "s.a" the row (the mock map has no
+// json_text, so string; JsonText<T> with a real SQLite driver: json-13-14-sqlite-json-text-277.test-d.ts)
 const _lite = sqlMigrations({
 	driver: sqliteMockDriver,
 	jsonTypes: { "s.a": jsonType<{ x: number }>(), "s.b": jsonType<{ x: number }>() },
