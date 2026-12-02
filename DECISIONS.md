@@ -870,3 +870,8 @@ Follow-up (#225): both real SQLite drivers return `SqliteDriverConfig<_, true>` 
 ## 2026-12-02 `ALTER TABLE [IF EXISTS] ONLY t` (#241, track A)
 
 - **What.** `ONLY` before the table name of ALTER TABLE is read and dropped: it only stops recursion to inheritance children ([PostgreSQL, ALTER TABLE](https://www.postgresql.org/docs/current/sql-altertable.html)), which dbtyper does not model, so the table changes as without it. pg_dump writes every constraint as `ALTER TABLE ONLY` (corpus-pg: supabase/auth, lemmy). In a SQLite chain the phrase `alter table only` is the other-dialect error 1900 (a data row `pg-alter-table-only`, DSEL-5).
+
+## 2026-12-02 `CREATE VIEW v AS (SELECT …)` (#247, track A)
+
+- **What.** A parenthesized query after `AS` is typed like the query without the parentheses, set operations included; one parser for it, `ParseParenQuery` (src/parser/parse-select-set-op.ts), now shared with the parenthesized statement of #157. PostgreSQL accepts the form ([CREATE VIEW](https://www.postgresql.org/docs/current/sql-createview.html): the query is any `select_with_parens`); SQLite rejects it (`near "(": syntax error`, checked on better-sqlite3), so there it is the other-dialect error 1900 (data row `pg-paren-view-query`, DSEL-5). Found by corpus-pg (lemmy, 4 views).
+- **Not covered.** `AS (WITH … SELECT …)`: the parenthesized-query parser reads `SELECT` only, as for #157.
