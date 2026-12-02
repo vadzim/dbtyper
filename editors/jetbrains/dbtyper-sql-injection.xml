@@ -1,0 +1,8 @@
+<application>
+  <component name="LanguageInjectionConfiguration">
+    <injection language="SQL" injector-id="javascript">
+      <display-name>dbtyper: first argument of query, stream, apply and migration</display-name>
+      <place><![CDATA[jsLiteralExpression().withParent(psiElement(JSArgumentList.class).withFirstChild(psiElement(JSLiteralExpression.class)).withParent(psiElement(JSCallExpression.class).withChild(or(psiElement(JSReferenceExpression.class).withLastChild(psiElement().withText(string().oneOf("query", "queryUntyped", "stream", "streamUntyped", "apply", "applyUntyped"))), psiElement(JSReferenceExpression.class).withText("migration")))))]]></place>
+    </injection>
+  </component>
+</application>

@@ -3,3 +3,4 @@
 .worktree/
 session-*.md
 folder_context.md
+editors/vscode/test/fixtures/

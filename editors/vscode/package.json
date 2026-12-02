@@ -1,0 +1,49 @@
+{
+	"name": "dbtyper-sql",
+	"displayName": "dbtyper SQL",
+	"description": "Colors the SQL inside dbtyper query strings and templates. Highlighting only: no language server, no TypeScript plugin.",
+	"version": "0.0.1",
+	"private": true,
+	"publisher": "dbtyper",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/vadzim/dbtyper.git",
+		"directory": "editors/vscode"
+	},
+	"engines": {
+		"vscode": "^1.80.0"
+	},
+	"categories": [
+		"Programming Languages"
+	],
+	"contributes": {
+		"grammars": [
+			{
+				"scopeName": "inline.dbtyper-sql",
+				"path": "./syntaxes/dbtyper-sql.tmLanguage.json",
+				"injectTo": [
+					"source.ts",
+					"source.tsx",
+					"source.js",
+					"source.js.jsx"
+				],
+				"embeddedLanguages": {
+					"meta.embedded.block.sql": "sql"
+				}
+			}
+		]
+	},
+	"scripts": {
+		"build-grammar": "node scripts/build-grammar.mjs",
+		"test": "node --test test/*.test.mjs"
+	},
+	"devDependencies": {
+		"tm-grammars": "^1.32.22",
+		"tree-sitter-wasms": "0.1.12",
+		"vscode-oniguruma": "^2.0.1",
+		"vscode-textmate": "^9.2.0",
+		"vscode-tmgrammar-test": "^0.1.3",
+		"web-tree-sitter": "0.24.7"
+	}
+}

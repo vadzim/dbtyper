@@ -40,6 +40,7 @@ Each file holds one concern (MOD-1); a long concern is split into `name-*.ts` fi
 - `src/postgres`, `src/sqlite`: drivers (`dbtyper/postgres`, `dbtyper/sqlite`): run-time adapters plus the type-level driver config (type map, dialect). `bind-colon-named-params-for-pg.ts` binds `:name`.
 - `src/dbtyper-error.ts`: every error code with its message; codes are never reused (unused ones become `OBSOLETE_*`).
 - `src/index.ts`: the package entry.
+- `editors/vscode`: the "dbtyper SQL" extension (a TextMate injection grammar, highlighting only; held for spec PR #38), `editors/jetbrains` its JetBrains injection rule; `docs/editors.md` the setup of every editor.
 - `scripts`: `find-unused-exports.ts` (with `unused-exports-baseline.json`, which may only shrink), `gen-error-codes.ts` (writes `docs/ERROR_CODES.md` from the registry; `npm run gen-error-codes`), `gen-param-stress.mjs`, `bench-editor.ts` and `bench-per-query.ts` (`npm run bench:editor`, `npm run bench:query`: editor latency and the per-query type cost, #219, #231), `create-pr.sh`.
 
 A migration is parsed by `ApplyStatements`, which walks statements with `ParseSqlStatement` and threads the schema type; a query is parsed against the final schema.
