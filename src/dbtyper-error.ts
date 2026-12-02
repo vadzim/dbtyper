@@ -1498,6 +1498,11 @@ const errors = {
 		code: 3620,
 		msg: ["Window function `", "` needs an OVER clause"],
 	},
+	// 3621…3629 are taken by the user-functions branch (#224)
+	UNKNOWN_NAMED_ARGUMENT: {
+		code: 3640,
+		msg: ["`", "` is no parameter name dbtyper knows for ", "(); pass the argument by position"],
+	},
 
 	// DDL-Specific Errors
 	// CREATE SCHEMA

@@ -38,6 +38,7 @@ type IsOtherOp<T> =
 					| "~*"
 					| "!~"
 					| "!~*"
+					| "=>" // #251: named notation `name => value`, no operator (parse-function-call.ts)
 				? false
 				: true
 			: false
