@@ -17,6 +17,7 @@ import type {
 	TokenStreamHead,
 } from "./sql-lexer.ts"
 import type { Whitespace } from "./sql-lexer-chars.ts"
+import type { NameMark } from "./sql-lexer-words.ts"
 
 export type CreateParserMonad<Query extends string, Syntax extends string = LexerFeatures> = ReadToken<
 	Query,
@@ -153,7 +154,7 @@ type TokenBuffer<
 				Rec
 			>
 		: Buffer<WithSource<Token, From, Syntax>, Rest, Syntax, Counters, Rec>
-	: Buffer<WithSource<WithDialectError<Token, Rec>, From, Syntax>, Rest, Syntax, Counters, Rec>
+	: Buffer<WithSource<NameMark<WithDialectError<Token, Rec>, Syntax>, From, Syntax>, Rest, Syntax, Counters, Rec>
 
 /** SQLite chains only: the token remembers the text it was read from (see {@link SourceSpan}). */
 type WithSource<Token, From extends string, Syntax extends string> =

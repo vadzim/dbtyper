@@ -1,4 +1,5 @@
 import type { TokenIdent, TokenKey } from "./sql-lexer-tokens.ts"
+import type { LexerFact } from "../core/dialect.ts"
 
 type ServiceWordsMap = {
 	add: true
@@ -145,5 +146,29 @@ type NonReservedWords =
 	| "view"
 	| "virtual"
 
-/** A keyword token that PostgreSQL does not reserve is seen as an identifier; everything else is unchanged. */
-export type AsIdent<Tok> = Tok extends TokenKey<infer K extends NonReservedWords> ? TokenIdent<K> : Tok
+/**
+ * A token at a name position: a keyword that PostgreSQL does not reserve, or one the chain's dialect takes as a name
+ * (`nameWord`, #253), is seen as an identifier; a word the dialect reserves (`reservedWord`, #253) is no name (a
+ * keyword); everything else is unchanged.
+ */
+export type AsIdent<Tok> = Tok extends { reservedWord: true; value: infer V extends string }
+	? TokenKey<V>
+	: Tok extends TokenKey<infer K extends NonReservedWords>
+		? TokenIdent<K>
+		: Tok extends { nameWord: true; value: infer V extends string }
+			? TokenIdent<V>
+			: Tok
+
+/**
+ * #253: the token with the dialect's mark (the lexer facts `nameKeywords` and `reservedNames`, src/core/dialect.ts):
+ * `nameWord` on a keyword that is also a name there, `reservedWord` on a word that is not.
+ */
+export type NameMark<Token, Syntax extends string> = Token extends { kind: "key" | "ident"; value: infer K }
+	? K extends LexerFact<Syntax, "reservedNames">
+		? Token & { reservedWord: true }
+		: Token extends TokenKey<string>
+			? K extends LexerFact<Syntax, "nameKeywords">
+				? Token & { nameWord: true }
+				: Token
+			: Token
+	: Token

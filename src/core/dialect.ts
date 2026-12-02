@@ -184,9 +184,19 @@ export type DialectName = keyof Dialects
  * lower-cased (SQLT-27); `joinStrings`: adjacent string literals `'a' 'b'` are one string (SQLite: they are not);
  * `keepWritten`: an identifier remembers how it was written, and every token its source text (SQLT-28, result keys);
  * `callableJoinWords`: `left(`/`right(` are function calls, not join keywords (PGT-28); `dollarStrings`: `$$…$$` strings exist; `nestedComments`: a block comment may hold another (PostgreSQL), else it ends at the first close (SQLite);
- * `escapeStrings`: `E'…'` strings exist, where a backslash escapes the next character (#246)
+ * `escapeStrings`: `E'…'` strings exist, where a backslash escapes the next character (#246);
+ * `nameKeywords`: keywords of the lexer that are also unquoted names in this dialect, beyond the words PostgreSQL does
+ * not reserve (SQLite's fallback keywords, #253); `reservedNames`: words this dialect does not take as unquoted names
+ * though PostgreSQL does (SQLite: `syntax error`, #253). The token carries the mark ({@link NameMark}); `AsIdent` reads it.
  * (without a dialect flag, in low-level lexer tests, the PostgreSQL row applies).
  */
+/**
+ * #253: SQLite's fallback keywords (its parser takes them as names when nothing else fits) that the lexer reads as
+ * keywords and PostgreSQL reserves; each checked in real SQLite as a column name in CREATE TABLE and a SELECT list.
+ * `cast` is left out: SQLite takes it in CREATE TABLE only.
+ */
+type SqliteNameKeywords = "row" | "rows" | "column" | "window" | "over" | "offset" | "do" | "like" | "end"
+
 export type Dialects = {
 	postgres: {
 		title: "PostgreSQL"
@@ -267,6 +277,8 @@ export type Dialects = {
 			dollarStrings: true
 			nestedComments: true
 			escapeStrings: true
+			nameKeywords: never
+			reservedNames: never
 		}
 	}
 	sqlite: {
@@ -342,6 +354,8 @@ export type Dialects = {
 			dollarStrings: false
 			nestedComments: false
 			escapeStrings: false
+			nameKeywords: SqliteNameKeywords
+			reservedNames: "index" | "transaction" | "nothing" | "collate"
 		}
 	}
 }
