@@ -6,8 +6,8 @@ import type { DbtyperError } from "../../../src/dbtyper-error.ts"
 
 const db = sqlMigrations({ driver: mockDriver }).database()
 
-// ❌ ERROR: DEFAULT value type mismatch - now() requires timestamp column
-const query = `create table items (id text default now());` as const
+// ❌ ERROR: DEFAULT value type mismatch - now() requires timestamp column (an integer column: into text it is an assignment cast, #243)
+const query = `create table items (id integer default now());` as const
 
 // @ts-expect-error
 await db.query(query)

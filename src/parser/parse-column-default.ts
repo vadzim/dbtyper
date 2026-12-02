@@ -6,10 +6,11 @@ import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
 import type { EnumAssignmentCheck, WithEnumCheck } from "./parse-enum-checks.ts"
-import type { ComparisonClassesOf, DbDialectOnlyError, DialectFact } from "../core/dialect.ts"
+import type { DbDialectOnlyError, DialectFact } from "../core/dialect.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { EmptyExpressionParams, ParseExpressionAST, ScalarExprAst } from "./parse-expression.ts"
-import type { ResolveExpressionAST, SameComparisonClass } from "./resolve-expression.ts"
+import type { ResolveExpressionAST } from "./resolve-expression.ts"
+import type { AssignmentFits } from "./parser-validate-mutation-value.ts"
 import type { ColumnFail, ColumnStateWith } from "./parse-column-constraint-clauses.ts"
 import type { ColumnCtx, ColumnState, ParseColumnConstraints } from "./parse-column-constraints.ts"
 
@@ -116,10 +117,7 @@ type DefaultFits<V, Db, Type extends SqlTypeShape, Name extends string, Ast = ne
 		: V extends SqlTypeShape
 			? V["type"] extends "null"
 				? null
-				: WithEnumCheck<
-							EnumAssignmentCheck<Db, Type, Ast>,
-							SameComparisonClass<V, Type, Ast, never, ComparisonClassesOf<Db>>
-					  > extends infer Fit
+				: WithEnumCheck<EnumAssignmentCheck<Db, Type, Ast>, AssignmentFits<Db, V, Type, Ast>> extends infer Fit
 					? Fit extends DbtyperErrorShape
 						? Fit
 						: Fit extends true

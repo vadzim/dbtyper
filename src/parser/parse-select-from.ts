@@ -15,7 +15,7 @@ import type { IndexNamesOf } from "./parse-index.ts"
 import type { ParserRefErrorThirdSentinel } from "./parser-ref-error-third-sentinel.ts"
 import type { MergeScope, ScopeEntry, ScopeMap, TableScopeColumns } from "./parser-scope.ts"
 import type { WithErrorClause } from "./resolve-column-ref.ts"
-import type { JsqlDbGetData, UnqualifiedSchema } from "../core/jsql-utils.ts"
+import type { JsqlDbGetData, JsqlDbGetSchema, UnqualifiedSchema } from "../core/jsql-utils.ts"
 import type { SqlTypeShape, NonNull } from "../core/sql-type-shape.ts"
 import type { CteAsFromEntry, ParseParenDerivedSelect } from "./parse-select-subquery.ts"
 import type { JoinScopeOnly } from "./parse-select.ts"
@@ -220,11 +220,19 @@ type ParseFromTableAfterLeadingIdent<
 					? AsIdent<TokB> extends TokenIdent<infer B extends string>
 						? JsqlDbGetData<Db, A, B> extends infer Tbl extends JsqlDataShape
 							? ParseAliasAfterTable<R3, Db, A, B, Tbl, Scope>
-							: [
-									R3,
-									FormatError<Errors["UNKNOWN_SCHEMA_OR_TABLE"], [A, "FROM"]>,
-									ParserRefErrorThirdSentinel,
-								]
+							: SystemTableOf<Db, B> extends infer Sys extends JsqlDataShape
+								? [JsqlDbGetSchema<Db, A>] extends [null]
+									? [
+											R3,
+											FormatError<Errors["UNKNOWN_SCHEMA_OR_TABLE"], [A, "FROM"]>,
+											ParserRefErrorThirdSentinel,
+										]
+									: ParseAliasAfterTable<R3, Db, A, B, Sys, Scope>
+								: [
+										R3,
+										FormatError<Errors["UNKNOWN_SCHEMA_OR_TABLE"], [A, "FROM"]>,
+										ParserRefErrorThirdSentinel,
+									]
 						: [
 								R3,
 								FormatError<Errors["EXPECTED_TABLE_NAME"], ["after `.` in FROM"]>,
@@ -237,7 +245,18 @@ type ParseFromTableAfterLeadingIdent<
 			? ParseAliasAfterCTE<R1, Db, A, CteAsFromEntry<Scope[A]>, Scope>
 			: JsqlDbGetData<Db, UnqualifiedSchema<Db, A>, A> extends infer Tbl extends JsqlDataShape
 				? ParseAliasAfterTable<R1, Db, UnqualifiedSchema<Db, A>, A, Tbl, Scope>
-				: [R1, FormatError<Errors["UNKNOWN_TABLE"], [A, "FROM"]>, ParserRefErrorThirdSentinel]
+				: SystemTableOf<Db, A> extends infer Sys extends JsqlDataShape
+					? ParseAliasAfterTable<R1, Db, UnqualifiedSchema<Db, A>, A, Sys, Scope>
+					: [R1, FormatError<Errors["UNKNOWN_TABLE"], [A, "FROM"]>, ParserRefErrorThirdSentinel]
+
+/** #255: a built-in table of the dialect (`systemTables` fact) as a table shape, else `null`; matched case-insensitively. */
+type SystemTableOf<Db, Name extends string> =
+	Lowercase<Name> extends keyof DialectFact<Db, "systemTables">
+		? {
+				kind: "table"
+				columns: DialectFact<Db, "systemTables">[Lowercase<Name> & keyof DialectFact<Db, "systemTables">]
+			}
+		: null
 
 /** Tokens that end a FROM item without an alias (`,`: the join chain reads it, SQLT-72). */
 type FromItemEndToken =

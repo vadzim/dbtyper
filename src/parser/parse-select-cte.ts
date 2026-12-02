@@ -104,13 +104,20 @@ export type ParseWithStatement<
 export type ParseCteColumnList<Tokens extends ParserMonad> =
 	PeekToken<Tokens> extends TokenKey<"("> ? ParseCteColumnNames<SkipToken<Tokens>, []> : [Tokens, null]
 
-export type ParseCteColumnNames<Tokens extends ParserMonad, Acc extends readonly string[]> =
+export type ParseCteColumnNames<
+	Tokens extends ParserMonad,
+	Acc extends readonly string[],
+	Written extends boolean = true,
+> =
 	AsIdent<PeekToken<Tokens>> extends TokenIdent<infer N0 extends string>
-		? // SQLite (SQLT-67): a listed name is an output name, kept as written like an alias
-			(PeekToken<Tokens> extends { written: infer W extends string } ? W : N0) extends infer N extends string
+		? // SQLite (SQLT-67): a listed name is an output name, kept as written like an alias; `Written` false (a
+			// `USING` list, #254): the name as a column reference reads it (SQLT-27: folded in SQLite)
+			(
+				Written extends true ? (PeekToken<Tokens> extends { written: infer W extends string } ? W : N0) : N0
+			) extends infer N extends string
 			? SkipToken<Tokens> extends infer R1 extends ParserMonad
 				? PeekToken<R1> extends TokenKey<",">
-					? ParseCteColumnNames<SkipToken<R1>, [...Acc, N]>
+					? ParseCteColumnNames<SkipToken<R1>, [...Acc, N], Written>
 					: PeekToken<R1> extends TokenKey<")">
 						? [SkipToken<R1>, [...Acc, N]]
 						: SkipFailedExpression<R1, FormatError<Errors["EXPECTED_CTE_NAME_IN_WITH"], []>>

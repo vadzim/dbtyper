@@ -174,7 +174,32 @@ type ReadWord<Word extends string, Tail extends string, Syntax extends string, L
 			? Return<TokenString<Body> & { blob: true }, Rest2>
 			: ReadPlainWord<Word, Tail, Syntax, L>
 		: ReadPlainWord<Word, Tail, Syntax, L>
-	: ReadPlainWord<Word, Tail, Syntax, L>
+	: Word extends "e" | "E"
+		? LexerFact<Syntax, "escapeStrings"> extends true
+			? Tail extends `'${infer Body}`
+				? ReadEscapeString<Body>
+				: ReadPlainWord<Word, Tail, Syntax, L>
+			: ReadPlainWord<Word, Tail, Syntax, L>
+		: ReadPlainWord<Word, Tail, Syntax, L>
+
+/**
+ * The body of an `E'…'` string (#246), after its opening quote: a backslash escapes the next character (`\'` is a
+ * quote, `\\` a backslash, `\n` `\t` `\r` a control character, any other is itself) and `''` is a quote, as in
+ * PostgreSQL. One step per escape: the text up to the first quote is taken at once when it holds no backslash.
+ */
+type ReadEscapeString<S extends string, Acc extends string = ""> = S extends `${infer P}'${infer R}`
+	? P extends `${string}\\${string}`
+		? ReadEscapeStep<S, Acc>
+		: R extends `'${infer R2}`
+			? ReadEscapeString<R2, `${Acc}${P}'`>
+			: Return<TokenString<`${Acc}${P}`>, R>
+	: ReadEscapeStep<S, Acc>
+
+type ReadEscapeStep<S extends string, Acc extends string> = S extends `${infer P}\\${infer C}${infer R}`
+	? ReadEscapeString<R, `${Acc}${P}${C extends keyof EscapedChars ? EscapedChars[C] : C}`>
+	: Return<FormatError<Errors["UNCLOSED_STRING_LITERAL"], []>, S>
+
+type EscapedChars = { n: "\n"; t: "\t"; r: "\r"; b: "\b"; f: "\f" }
 
 /** `L`: the word folded to lower case, ASCII letters only, as both engines fold unquoted names (STMT-25). */
 type ReadPlainWord<Word extends string, Tail extends string, Syntax extends string, L extends string> =
