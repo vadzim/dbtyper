@@ -1,3 +1,4 @@
+import type { ExprEnvOf } from "./parse-expression-ast.ts"
 import type { WithErrorClause } from "./resolve-column-ref.ts"
 import type {
 	JsqlDatabaseShape,
@@ -15,7 +16,8 @@ import type { ExpressionParamsShape, ParseExpressionAST, ScalarExprAst } from ".
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
 import type { SkipFailedExpression, SkipFailedStatement } from "./skip-statement.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
-import type { CollectParamProbes, IsParamProbeFound } from "../core/param-probe.ts"
+import type { CollectParamProbes, IsParamProbeFound, ProbeBindingsOf } from "../core/param-probe.ts"
+import type { BindOnceProbes } from "../core/param-probe-once.ts"
 import type { InsertValuesRowCellsParsedMarker } from "./parse-insert.ts"
 import type { ParseInsertOptionalTail } from "./parse-insert-on-conflict.ts"
 
@@ -98,7 +100,7 @@ type ParseInsertValuesCells<
 	ColsFull extends readonly string[] = Cols,
 	Found = null,
 > = Cols extends readonly [infer C0 extends string, ...infer CR extends readonly string[]]
-	? ParseExpressionAST<Tokens, { db: Db; params: Params; outerScope: Scope }> extends [
+	? ParseExpressionAST<Tokens, ExprEnvOf<Db, Params, Scope>> extends [
 			infer R1 extends ParserMonad,
 			infer Ast,
 			infer _Env,
@@ -109,7 +111,7 @@ type ParseInsertValuesCells<
 				? ResolveExpressionAST<Ast, Db, Scope, Params> extends infer Resolved
 					? Resolved extends DbtyperErrorShape
 						? IsParamProbeFound<Resolved> extends true
-							? ParseInsertValuesCellsNext<
+							? InsertCellAfterProbe<
 									R1,
 									Db,
 									Scope,
@@ -120,14 +122,17 @@ type ParseInsertValuesCells<
 									Cols,
 									CR,
 									ColsFull,
-									FoundWith<Found, Resolved>
+									Found,
+									Ast,
+									C0,
+									Resolved
 								>
 							: [R1, Db, Found extends null ? WithErrorClause<Resolved, "INSERT VALUES"> : Found]
 						: Resolved extends SqlTypeShape
 							? ValidateMutationValueForColumn<Tbl, C0, Resolved, Db, Ast> extends infer V0
 								? V0 extends DbtyperErrorShape
 									? IsParamProbeFound<V0> extends true
-										? ParseInsertValuesCellsNext<
+										? InsertCellAfterProbe<
 												R1,
 												Db,
 												Scope,
@@ -138,7 +143,10 @@ type ParseInsertValuesCells<
 												Cols,
 												CR,
 												ColsFull,
-												FoundWith<Found, V0>
+												Found,
+												Ast,
+												C0,
+												V0
 											>
 										: [R1, Db, Found extends null ? V0 : Found]
 									: V0 extends true
@@ -164,6 +172,98 @@ type ParseInsertValuesCells<
 	: never
 
 type FoundWith<Found, Probe> = Found extends null ? Probe : CollectParamProbes<Found, Probe>
+
+/**
+ * A cell found parameter types (`Probe`). #234, one pass (src/core/param-probe.ts): when they belong to parameters
+ * the text names once, the cell is checked again with them; a valid cell records them on the token stream and the row
+ * goes on as if the parameters had been typed all along. Otherwise the probe joins `Found`, as before.
+ */
+type InsertCellAfterProbe<
+	R1 extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Scope extends ScopeMap,
+	Params extends ExpressionParamsShape,
+	Tbl extends JsqlDataShape,
+	Sch extends string,
+	Tab extends string,
+	Cols extends readonly string[],
+	CR extends readonly string[],
+	ColsFull extends readonly string[],
+	Found,
+	Ast extends ScalarExprAst,
+	C0 extends string,
+	Probe,
+> =
+	InsertCellProbes<Probe, Ast, Db, Scope, Params, Tbl, C0, Probe> extends infer Typed
+		? Typed extends readonly unknown[]
+			? ParseInsertValuesCellsNext<
+					SkipToken<R1, Typed>,
+					Db,
+					Scope,
+					Params,
+					Tbl,
+					Sch,
+					Tab,
+					Cols,
+					CR,
+					ColsFull,
+					Found
+				>
+			: IsParamProbeFound<Typed> extends true
+				? ParseInsertValuesCellsNext<
+						R1,
+						Db,
+						Scope,
+						Params,
+						Tbl,
+						Sch,
+						Tab,
+						Cols,
+						CR,
+						ColsFull,
+						FoundWith<Found, Typed>
+					>
+				: [R1, Db, Found extends null ? Typed : Found]
+		: never
+
+/** The error of the cell `Ast` for the column `C0`, `true` for a valid one. */
+type InsertCellError<
+	Ast extends ScalarExprAst,
+	Db extends JsqlDatabaseShape,
+	Scope extends ScopeMap,
+	Params extends ExpressionParamsShape,
+	Tbl extends JsqlDataShape,
+	C0 extends string,
+> =
+	ResolveExpressionAST<Ast, Db, Scope, Params> extends infer Resolved
+		? Resolved extends DbtyperErrorShape
+			? WithErrorClause<Resolved, "INSERT VALUES">
+			: Resolved extends SqlTypeShape
+				? ValidateMutationValueForColumn<Tbl, C0, Resolved, Db, Ast>
+				: never
+		: never
+
+/** The pairs a cell found over its checks (all of parameters named once), its error once typed, or `First`. */
+type InsertCellProbes<
+	E,
+	Ast extends ScalarExprAst,
+	Db extends JsqlDatabaseShape,
+	Scope extends ScopeMap,
+	Params extends ExpressionParamsShape,
+	Tbl extends JsqlDataShape,
+	C0 extends string,
+	First,
+	Acc extends readonly unknown[] = [],
+> =
+	BindOnceProbes<Params, E> extends infer Bound extends ExpressionParamsShape
+		? InsertCellError<Ast, Db, Scope, Bound, Tbl, C0> extends infer E2
+			? E2 extends true
+				? [...Acc, ...ProbeBindingsOf<E>]
+				: IsParamProbeFound<E2> extends true
+					? InsertCellProbes<E2, Ast, Db, Scope, Bound, Tbl, C0, First, [...Acc, ...ProbeBindingsOf<E>]>
+					: E2
+			: never
+		: First
 
 /** After a cell: the next cell, or the end of the row (where the collected probes come out). */
 type ParseInsertValuesCellsNext<

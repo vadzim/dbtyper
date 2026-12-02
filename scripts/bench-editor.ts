@@ -8,6 +8,9 @@
 //    Each number is the median of RUNS runs (default 5; `--runs N`), in milliseconds.
 // 4. The same for each fixture with its schema as a declaration file (`<dialect>, schema .d.ts`): optimisation 1.
 // Options: --runs N, --only postgres|sqlite, --no-ts6 (skip the TypeScript 6 tsc and tsserver), --no-lsp, --no-dts.
+// --check (LIM-20, scripts/bench-editor-budget.ts): the budget gate of the CI job "editor-budget". Measures only
+//    the hover on the two dialect fixtures (no schema .d.ts, no completion, no tsc 6), prints the table and exits 1
+//    past the budget. --scale N multiplies the time limits; --ts6-rss-mb N raises the tsserver 6 memory limit; --calibrate derives N from a fixed reference workload.
 import { spawnSync } from "node:child_process"
 import { copyFileSync, mkdirSync, readFileSync, rmSync } from "node:fs"
 import { join, relative } from "node:path"
@@ -20,6 +23,7 @@ import {
 	writeEditorFixture,
 	type FixtureProject,
 } from "../test/bench/editor-fixture.ts"
+import { BUDGET, REFERENCE_MS, budgetFailures, calibrate, scaleFor } from "./bench-editor-budget.ts"
 import { lspSession, tsserverSession, type EditorSession, type Position } from "./bench-editor-clients.ts"
 
 const root = join(import.meta.dirname, "..")
@@ -30,8 +34,13 @@ const { values: opts } = parseArgs({
 		"no-ts6": { type: "boolean", default: false },
 		"no-lsp": { type: "boolean", default: false },
 		"no-dts": { type: "boolean", default: false },
+		check: { type: "boolean", default: false },
+		calibrate: { type: "boolean", default: false },
+		scale: { type: "string", default: "1" },
+		"ts6-rss-mb": { type: "string" },
 	},
 })
+const CHECK = opts.check
 const RUNS = Number(opts.runs)
 const TS6_TSC = join(root, "node_modules/typescript/bin/tsc")
 const TS6_TSSERVER = join(root, "node_modules/typescript/lib/tsserver.js")
@@ -194,12 +203,13 @@ function snapshotVariant(project: FixtureProject): FixtureProject {
 
 const projects = writeEditorFixture(join(root, ".logs/bench-editor"), root)
 	.filter(p => opts.only === undefined || p.name === opts.only)
-	.flatMap(p => (opts["no-dts"] ? [p] : [p, snapshotVariant(p)]))
+	.flatMap(p => (opts["no-dts"] || CHECK ? [p] : [p, snapshotVariant(p)]))
 for (const project of projects) {
 	console.error(`bench:editor: ${project.name}: ${project.migrations} migrations in ${project.dir}`)
 	compilerDiagnostics(project, "tsc 7", TS7_EXE, [])
-	if (!opts["no-ts6"]) compilerDiagnostics(project, "tsc 6", process.execPath, ["--max-old-space-size=8192", TS6_TSC])
-	for (const kind of ["hover", "completion"] as const) {
+	if (!opts["no-ts6"] && !CHECK)
+		compilerDiagnostics(project, "tsc 6", process.execPath, ["--max-old-space-size=8192", TS6_TSC])
+	for (const kind of CHECK ? (["hover"] as const) : (["hover", "completion"] as const)) {
 		if (!opts["no-ts6"])
 			await latency(
 				project,
@@ -215,3 +225,27 @@ console.log(
 	`\nEditor speed (#219), median of ${RUNS} runs; fixture: 40 tables, 200 migrations, report query of 30 lines.\n`,
 )
 printTable(projects.map(p => p.name))
+if (CHECK) {
+	let scale = Number(opts.scale)
+	if (opts.calibrate) {
+		const reference = calibrate(TS7_EXE, join(root, ".logs/bench-editor-reference"))
+		scale = scaleFor(reference)
+		console.log(
+			`\ncalibration: reference workload ${Math.round(reference)} ms (reference machine ${REFERENCE_MS} ms), time limits x${scale.toFixed(2)}`,
+		)
+	}
+	const limits = Object.entries(BUDGET.hoverAfterEditMs).map(
+		([k, v]) => `${k} hover after an edit <= ${Math.round(v * scale)} ms`,
+	)
+	console.log(`\nbudget (LIM-20): ${limits.join(", ")}, peak RSS <= ${BUDGET.peakRssMb} MB`)
+	const rssLimits: Record<string, number> = opts["ts6-rss-mb"] ? { "tsserver 6": Number(opts["ts6-rss-mb"]) } : {}
+	const failures = budgetFailures(
+		rows,
+		projects.map(p => p.name),
+		scale,
+		rssLimits,
+	)
+	for (const f of failures) console.error(`bench:editor --check: FAIL ${f}`)
+	if (failures.length > 0) process.exit(1)
+	console.log("budget: ok")
+}

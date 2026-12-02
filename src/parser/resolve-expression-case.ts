@@ -145,6 +145,43 @@ export type ResolveCaseSearched<
 	Params extends ExpressionParamsShape = EmptyExpressionParams,
 > = ResolveCaseSearchedArms<Arms, ElseB, Db, Scope, null, never, Params>
 
+/** The `THEN` of a simple-CASE arm whose `WHEN` matched (#235: split out of {@link ResolveCaseSimpleArms}, nesting depth). */
+type ResolveCaseSimpleThen<
+	A extends { when: ScalarExprAst; then: ScalarExprAst },
+	Rest extends readonly { when: ScalarExprAst; then: ScalarExprAst }[],
+	ElseB extends ScalarExprAst | null,
+	Db extends JsqlDatabaseShape,
+	Scope extends ScopeMap,
+	Disc extends SqlTypeShape,
+	DiscAst,
+	Acc extends SqlTypeShape | null,
+	AccAst,
+	Params extends ExpressionParamsShape,
+> =
+	ResolveExpressionAST<A["then"], Db, Scope, Params> extends infer Tv
+		? Tv extends DbtyperErrorShape
+			? Tv
+			: Tv extends SqlTypeShape
+				? MergeCaseThenAccum<Acc, Tv, AccAst, A["then"], ComparisonClassesOf<Db>> extends infer Merged
+					? Merged extends DbtyperErrorShape
+						? Merged
+						: Merged extends SqlTypeShape
+							? ResolveCaseSimpleArms<
+									Rest,
+									ElseB,
+									Db,
+									Scope,
+									Disc,
+									DiscAst,
+									Merged,
+									NextCaseAccAst<Acc, AccAst, A["then"]>,
+									Params
+								>
+							: never
+					: never
+				: never
+		: never
+
 type ResolveCaseSimpleArms<
 	Arms extends readonly { when: ScalarExprAst; then: ScalarExprAst }[],
 	ElseB extends ScalarExprAst | null,
@@ -170,35 +207,7 @@ type ResolveCaseSimpleArms<
 					? Match extends DbtyperErrorShape
 						? Match
 						: Match extends true
-							? ResolveExpressionAST<A["then"], Db, Scope, Params> extends infer Tv
-								? Tv extends DbtyperErrorShape
-									? Tv
-									: Tv extends SqlTypeShape
-										? MergeCaseThenAccum<
-												Acc,
-												Tv,
-												AccAst,
-												A["then"],
-												ComparisonClassesOf<Db>
-											> extends infer Merged
-											? Merged extends DbtyperErrorShape
-												? Merged
-												: Merged extends SqlTypeShape
-													? ResolveCaseSimpleArms<
-															Rest,
-															ElseB,
-															Db,
-															Scope,
-															Disc,
-															DiscAst,
-															Merged,
-															NextCaseAccAst<Acc, AccAst, A["then"]>,
-															Params
-														>
-													: never
-											: never
-										: never
-								: never
+							? ResolveCaseSimpleThen<A, Rest, ElseB, Db, Scope, Disc, DiscAst, Acc, AccAst, Params>
 							: never
 					: never
 				: never

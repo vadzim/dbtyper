@@ -81,66 +81,71 @@ type ParseNullability<Tokens extends ParserMonad, BaseType extends SqlTypeShape>
 type ParseVarcharLength<Tokens extends ParserMonad> =
 	PeekToken<Tokens> extends TokenNumber<infer N extends string>
 		? ParseNumericLiteral<N> extends infer Num extends number
-			? SkipToken<Tokens> extends infer R1 extends ParserMonad
-				? PeekToken<R1> extends TokenKey<")">
-					? [SkipToken<R1>, Num]
-					: SkipFailedExpression<R1, FormatError<Errors["EXPECTED_CLOSE_PAREN_AFTER_VARCHAR_LENGTH"], []>>
-				: never
+			? VarcharLengthClose<SkipToken<Tokens>, Num>
 			: SkipFailedExpression<Tokens, FormatError<Errors["INVALID_NUMBER_FOR_VARCHAR_LENGTH"], []>>
 		: SkipFailedExpression<Tokens, FormatError<Errors["EXPECTED_NUMBER_FOR_VARCHAR_LENGTH"], []>>
+
+/**
+ * #227: the steps of a parser are separate aliases, not one chain of conditional types nested in true branches:
+ * TypeScript resolves the branch of a conditional type by walking up every enclosing true branch, and each of those
+ * again (`getConditionalFlowTypeOfType`), so the cost of a chain doubles with each level of depth.
+ */
+type VarcharLengthClose<R1 extends ParserMonad, Num extends number> =
+	PeekToken<R1> extends TokenKey<")">
+		? [SkipToken<R1>, Num]
+		: SkipFailedExpression<R1, FormatError<Errors["EXPECTED_CLOSE_PAREN_AFTER_VARCHAR_LENGTH"], []>>
 
 /** Parse NUMERIC(precision) or NUMERIC(precision, scale) */
 type ParseNumericPrecisionScale<Tokens extends ParserMonad> =
 	PeekToken<Tokens> extends TokenNumber<infer P extends string>
 		? ParseNumericLiteral<P> extends infer Precision extends number
-			? SkipToken<Tokens> extends infer R1 extends ParserMonad
-				? PeekToken<R1> extends TokenKey<",">
-					? SkipToken<R1> extends infer R2 extends ParserMonad
-						? PeekToken<R2> extends TokenNumber<infer S extends string>
-							? ParseNumericLiteral<S> extends infer Scale extends number
-								? SkipToken<R2> extends infer R3 extends ParserMonad
-									? PeekToken<R3> extends TokenKey<")">
-										? [SkipToken<R3>, { precision: Precision; scale: Scale }]
-										: SkipFailedExpression<
-												R3,
-												FormatError<Errors["EXPECTED_CLOSE_PAREN_AFTER_NUMERIC_SCALE"], []>
-											>
-									: never
-								: SkipFailedExpression<R2, FormatError<Errors["INVALID_SCALE_NUMBER"], []>>
-							: SkipFailedExpression<R2, FormatError<Errors["EXPECTED_SCALE_NUMBER"], []>>
-						: never
-					: PeekToken<R1> extends TokenKey<")">
-						? [SkipToken<R1>, { precision: Precision; scale: 0 }]
-						: SkipFailedExpression<
-								R1,
-								FormatError<Errors["EXPECTED_COMMA_OR_CLOSE_PAREN_AFTER_NUMERIC_PRECISION"], []>
-							>
-				: never
+			? NumericAfterPrecision<SkipToken<Tokens>, Precision>
 			: SkipFailedExpression<Tokens, FormatError<Errors["INVALID_PRECISION_NUMBER"], []>>
 		: SkipFailedExpression<Tokens, FormatError<Errors["EXPECTED_PRECISION_NUMBER"], []>>
+
+type NumericAfterPrecision<R1 extends ParserMonad, Precision extends number> =
+	PeekToken<R1> extends TokenKey<",">
+		? NumericScale<SkipToken<R1>, Precision>
+		: PeekToken<R1> extends TokenKey<")">
+			? [SkipToken<R1>, { precision: Precision; scale: 0 }]
+			: SkipFailedExpression<R1, FormatError<Errors["EXPECTED_COMMA_OR_CLOSE_PAREN_AFTER_NUMERIC_PRECISION"], []>>
+
+type NumericScale<R2 extends ParserMonad, Precision extends number> =
+	PeekToken<R2> extends TokenNumber<infer S extends string>
+		? ParseNumericLiteral<S> extends infer Scale extends number
+			? NumericScaleClose<SkipToken<R2>, Precision, Scale>
+			: SkipFailedExpression<R2, FormatError<Errors["INVALID_SCALE_NUMBER"], []>>
+		: SkipFailedExpression<R2, FormatError<Errors["EXPECTED_SCALE_NUMBER"], []>>
+
+type NumericScaleClose<R3 extends ParserMonad, Precision extends number, Scale extends number> =
+	PeekToken<R3> extends TokenKey<")">
+		? [SkipToken<R3>, { precision: Precision; scale: Scale }]
+		: SkipFailedExpression<R3, FormatError<Errors["EXPECTED_CLOSE_PAREN_AFTER_NUMERIC_SCALE"], []>>
 
 /** Parse type modifiers like (n) for VARCHAR, (p,s) for NUMERIC */
 type ParseTypeModifiers<Tokens extends ParserMonad, BaseTypeName extends string> =
 	PeekToken<Tokens> extends TokenKey<"(">
-		? SkipToken<Tokens> extends infer R0 extends ParserMonad
-			? BaseTypeName extends "varchar" | "character varying" | "char"
-				? ParseVarcharLength<R0> extends [infer R1 extends ParserMonad, infer Len]
-					? Len extends number
-						? [R1, { type: BaseTypeName; arg: Len; nullable: false }]
-						: [R1, Len]
-					: never
-				: BaseTypeName extends "numeric" | "decimal"
-					? ParseNumericPrecisionScale<R0> extends [infer R1 extends ParserMonad, infer Arg]
-						? Arg extends { precision: number; scale: number }
-							? [R1, { type: BaseTypeName; arg: Arg; nullable: false }]
-							: [R1, Arg]
-						: never
-					: // Other parameterized types, e.g. time(3): the argument does not change the TypeScript type, so it is skipped (arg: null)
-						SkipBracketedUntil<R0, TokenKey<")">> extends [infer R1 extends ParserMonad, infer _]
-						? [SkipToken<R1>, { type: BaseTypeName; arg: null; nullable: false }]
-						: never
-			: never
+		? TypeModifierArgs<SkipToken<Tokens>, BaseTypeName>
 		: [Tokens, { type: BaseTypeName; arg: null; nullable: false }]
+
+/** After `(` of a type modifier. */
+type TypeModifierArgs<R0 extends ParserMonad, BaseTypeName extends string> = BaseTypeName extends
+	"varchar" | "character varying" | "char"
+	? ParseVarcharLength<R0> extends [infer R1 extends ParserMonad, infer Len]
+		? Len extends number
+			? [R1, { type: BaseTypeName; arg: Len; nullable: false }]
+			: [R1, Len]
+		: never
+	: BaseTypeName extends "numeric" | "decimal"
+		? ParseNumericPrecisionScale<R0> extends [infer R1 extends ParserMonad, infer Arg]
+			? Arg extends { precision: number; scale: number }
+				? [R1, { type: BaseTypeName; arg: Arg; nullable: false }]
+				: [R1, Arg]
+			: never
+		: // Other parameterized types, e.g. time(3): the argument does not change the TypeScript type, so it is skipped (arg: null)
+			SkipBracketedUntil<R0, TokenKey<")">> extends [infer R1 extends ParserMonad, infer _]
+			? [SkipToken<R1>, { type: BaseTypeName; arg: null; nullable: false }]
+			: never
 
 /** `timestamp(3) with time zone`: words after the modifier of timestamp/time (TYPE-4) */
 type ParseTypeModifiersAndZone<Tokens extends ParserMonad, Name extends string, Words> =
@@ -195,7 +200,11 @@ export type ParseSqlType<
 			: ParseUnqualifiedSqlType<Tokens, Db, KeepDeclared, Schema>
 		: ParseUnqualifiedSqlType<Tokens, Db, KeepDeclared, Schema>
 
-/** The type words (the first ones may be read already, `Words0`) and what follows them. */
+/**
+ * The type words (the first ones may be read already, `Words0`) and what follows them. #227: the steps are separate
+ * aliases, not one deep chain of conditional types: TypeScript walks up every enclosing true branch each time it
+ * reads a type in one (`getConditionalFlowTypeOfType`), so a chain costs the square of its depth.
+ */
 type ParseUnqualifiedSqlType<
 	Tokens extends ParserMonad,
 	Db,
@@ -212,47 +221,59 @@ type ParseUnqualifiedSqlType<
 			? SkipFailedExpression<AfterWords, FormatError<Errors["EXPECTED_TYPE_NAME"], [""]>>
 			: WithoutIntervalFields<TypeWordsToString<Words>> extends infer TypeName extends string
 				? DialectColumnTypeName<Db, TypeName> extends infer NormalizedName extends string
-					? ParseTypeModifiersAndZone<AfterWords, NormalizedName, DialectFact<Db, "typeNameWords">> extends [
-							infer AfterMods extends ParserMonad,
-							infer BaseShape0,
-						]
-						? BaseShape0 extends SqlTypeShape
-							? ResolveUserType<Db, Schema, BaseShape0> extends [
-									infer BaseShape extends SqlTypeShape,
-									infer DomainNn extends boolean,
-									infer UserDecl extends string,
-								]
-								? ParseArraySuffix<AfterMods, BaseShape> extends [
-										infer AfterArray extends ParserMonad,
-										infer ArrayShape,
-									]
-									? ArrayShape extends SqlTypeShape
-										? KeepDeclared extends true
-											? ParseNullabilityOfDomain<AfterArray, ArrayShape, DomainNn> extends [
-													infer R extends ParserMonad,
-													infer Shaped,
-												]
-												? Shaped extends SqlTypeShape
-													? [
-															R,
-															Shaped & {
-																declared: [UserDecl] extends [never]
-																	? TypeName
-																	: UserDecl
-															},
-														]
-													: [R, Shaped]
-												: never
-											: ParseNullabilityOfDomain<AfterArray, ArrayShape, DomainNn>
-										: [AfterArray, ArrayShape] // `[` without `]`: the error
-									: never
-								: never
-							: [AfterMods, BaseShape0] // a bad modifier: the error
-						: never
+					? SqlTypeAfterName<AfterWords, Db, KeepDeclared, Schema, TypeName, NormalizedName>
 					: DialectColumnTypeName<Db, TypeName> extends infer TypeErr extends DbtyperErrorShape
 						? SkipFailedExpression<AfterWords, TypeErr>
 						: never
 				: never
+		: never
+
+/** After the type name: its modifiers and time zone words, then the named type of the chain it may be. */
+type SqlTypeAfterName<
+	AfterWords extends ParserMonad,
+	Db,
+	KeepDeclared extends boolean,
+	Schema extends string,
+	TypeName extends string,
+	NormalizedName extends string,
+> =
+	ParseTypeModifiersAndZone<AfterWords, NormalizedName, DialectFact<Db, "typeNameWords">> extends [
+		infer AfterMods extends ParserMonad,
+		infer BaseShape0,
+	]
+		? BaseShape0 extends SqlTypeShape
+			? ResolveUserType<Db, Schema, BaseShape0> extends [
+					infer BaseShape extends SqlTypeShape,
+					infer DomainNn extends boolean,
+					infer UserDecl extends string,
+				]
+				? SqlTypeAfterBase<AfterMods, KeepDeclared, TypeName, BaseShape, DomainNn, UserDecl>
+				: never
+			: [AfterMods, BaseShape0] // a bad modifier: the error
+		: never
+
+/** After the base type: `[]` suffixes, NULL / NOT NULL, and (`KeepDeclared`) the declared name. */
+type SqlTypeAfterBase<
+	AfterMods extends ParserMonad,
+	KeepDeclared extends boolean,
+	TypeName extends string,
+	BaseShape extends SqlTypeShape,
+	DomainNn extends boolean,
+	UserDecl extends string,
+> =
+	ParseArraySuffix<AfterMods, BaseShape> extends [infer AfterArray extends ParserMonad, infer ArrayShape]
+		? ArrayShape extends SqlTypeShape
+			? KeepDeclared extends true
+				? ParseNullabilityOfDomain<AfterArray, ArrayShape, DomainNn> extends [
+						infer R extends ParserMonad,
+						infer Shaped,
+					]
+					? Shaped extends SqlTypeShape
+						? [R, Shaped & { declared: [UserDecl] extends [never] ? TypeName : UserDecl }]
+						: [R, Shaped]
+					: never
+				: ParseNullabilityOfDomain<AfterArray, ArrayShape, DomainNn>
+			: [AfterArray, ArrayShape] // `[` without `]`: the error
 		: never
 
 /**
@@ -267,25 +288,26 @@ export type ResolveUserType<Db, Schema extends string, Base extends SqlTypeShape
 		? [Base, false, never]
 		: Db extends JsqlDatabaseShape
 			? Base["arg"] extends null
-				? JsqlDbFindUserType<Db, Schema, Base["type"]> extends infer Found
-					? [Found] extends [never]
-						? [Base, false, never]
-						: Found extends { schema: infer S extends string; type: infer T }
-							? T extends { kind: "enum" }
-								? [SqlType<"enum", readonly [Base["type"], S]>, false, never]
-								: T extends {
-											kind: "domain"
-											base: infer B extends SqlTypeShape
-											notNull: infer N extends boolean
-									  }
-									? [B, N, `${S}.${Base["type"]}`]
-									: T extends { kind: "composite" }
-										? [Base, false, `${S}.${Base["type"]}`]
-										: [Base, false, never]
-							: [Base, false, never]
-					: never
+				? FoundUserType<Base, JsqlDbFindUserType<Db, Schema, Base["type"]>>
 				: [Base, false, never]
 			: [Base, false, never]
+
+/** {@link ResolveUserType} of the named type `Found` (`never`: none). */
+type FoundUserType<Base extends SqlTypeShape, Found> = [Found] extends [never]
+	? [Base, false, never]
+	: Found extends { schema: infer S extends string; type: infer T }
+		? T extends { kind: "enum" }
+			? [SqlType<"enum", readonly [Base["type"], S]>, false, never]
+			: T extends {
+						kind: "domain"
+						base: infer B extends SqlTypeShape
+						notNull: infer N extends boolean
+				  }
+				? [B, N, `${S}.${Base["type"]}`]
+				: T extends { kind: "composite" }
+					? [Base, false, `${S}.${Base["type"]}`]
+					: [Base, false, never]
+		: [Base, false, never]
 
 /** {@link ParseNullability}, and a domain's NOT NULL makes the column NOT NULL (not for arrays: it is about the elements). */
 type ParseNullabilityOfDomain<Tokens extends ParserMonad, Shape extends SqlTypeShape, DomainNn extends boolean> =

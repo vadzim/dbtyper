@@ -4,6 +4,7 @@
  * {@link ResolveSetAssignments}: UPDATE resolves them once its FROM sources are known, DO UPDATE SET at the end of the
  * list. The two kinds differ only in the clause name, the error codes and the tokens that end the list ({@link SetKinds}).
  */
+import type { ExprEnvOf } from "./parse-expression-ast.ts"
 import type { WithErrorClause } from "./resolve-column-ref.ts"
 import type { JsqlDatabaseShape, JsqlDataShape } from "../core/jsql-shapes.ts"
 import type { PeekToken, SkipToken, ParserMonad } from "../lexer/parser-monad.ts"
@@ -15,7 +16,8 @@ import type { ExpressionParamsShape, ParseExpressionAST, ScalarExprAst } from ".
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
 import type { JsqlDataGetColumnType } from "../core/jsql-utils.ts"
 import type { IsGeneratedColumn, ValidateMutationValueForColumn } from "./parser-validate-mutation-value.ts"
-import type { CollectParamProbes, IsParamProbeFound } from "../core/param-probe.ts"
+import type { CollectParamProbes, IsParamProbeFound, ProbeBindingsOf } from "../core/param-probe.ts"
+import type { BindOnceProbes } from "../core/param-probe-once.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
 
 /** The assignments of a SET list, in order: column name and the not yet resolved value. */
@@ -73,7 +75,7 @@ export type ParseSetAssignments<
 								]
 							: PeekToken<R1> extends TokenKey<"=">
 								? SkipToken<R1> extends infer R2 extends ParserMonad
-									? ParseExpressionAST<R2, { db: Db; params: Params; outerScope: Scope }> extends [
+									? ParseExpressionAST<R2, ExprEnvOf<Db, Params, Scope>> extends [
 											infer R3 extends ParserMonad,
 											infer Ast,
 											infer _UpdatedEnv,
@@ -123,7 +125,7 @@ export type ParseSetAssignments<
  * Resolves the values of a SET list against `Scope` and checks each against its column; `true` or the first error.
  * CORE-6: the parameter probes of all assignments are collected, so one round binds them all.
  */
-export type ResolveSetAssignments<
+type ResolveSetAssignments<
 	Kind extends SetKind,
 	Pending extends PendingAssignments,
 	Tbl extends JsqlDataShape,
@@ -170,3 +172,44 @@ type ResolveSetRest<
 		: Found
 
 type SetFoundWith<Found, Probe> = Found extends null ? Probe : CollectParamProbes<Found, Probe>
+
+/**
+ * {@link ResolveSetAssignments} in one pass (#234, src/core/param-probe.ts): when the list found parameter types and
+ * all of them belong to parameters the text names once, the list is checked again with them, until it finds no more.
+ * `true`, the pairs found by a list that is valid with them (the caller records them on the token stream and goes
+ * on), or the error: of the typed list, or of the first check when a parameter is named more than once.
+ */
+export type ResolveSetAssignmentsOnePass<
+	Kind extends SetKind,
+	Pending extends PendingAssignments,
+	Tbl extends JsqlDataShape,
+	Db extends JsqlDatabaseShape,
+	Scope extends ScopeMap,
+	Params extends ExpressionParamsShape,
+> =
+	ResolveSetAssignments<Kind, Pending, Tbl, Db, Scope, Params> extends infer Checked
+		? Checked extends true
+			? true
+			: SetListProbes<Checked, Kind, Pending, Tbl, Db, Scope, Params, Checked>
+		: never
+
+type SetListProbes<
+	E,
+	Kind extends SetKind,
+	Pending extends PendingAssignments,
+	Tbl extends JsqlDataShape,
+	Db extends JsqlDatabaseShape,
+	Scope extends ScopeMap,
+	Params extends ExpressionParamsShape,
+	First,
+	Acc extends readonly unknown[] = [],
+> =
+	BindOnceProbes<Params, E> extends infer Bound extends ExpressionParamsShape
+		? ResolveSetAssignments<Kind, Pending, Tbl, Db, Scope, Bound> extends infer E2
+			? E2 extends true
+				? [...Acc, ...ProbeBindingsOf<E>]
+				: IsParamProbeFound<E2> extends true
+					? SetListProbes<E2, Kind, Pending, Tbl, Db, Scope, Bound, First, [...Acc, ...ProbeBindingsOf<E>]>
+					: E2
+			: never
+		: First

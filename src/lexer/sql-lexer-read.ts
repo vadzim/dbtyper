@@ -1,0 +1,237 @@
+import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
+import type { DialectOnlyError, LexerFact } from "../core/dialect.ts"
+import type { DialectConstruct } from "../core/dialect-constructs.ts"
+import type {
+	Return,
+	TokenKey,
+	TokenIdent,
+	TokenString,
+	TokenInteger,
+	TokenParam,
+	TokenIndexedParam,
+} from "./sql-lexer-tokens.ts"
+import type { ServiceWords } from "./sql-lexer-words.ts"
+import type {
+	SkipSpaces,
+	StartTokenChar,
+	TokenChar,
+	NonZeroDigit,
+	GetNumber,
+	SomeSymbols,
+	IdentChar,
+	AsciiChar,
+	FoldAsciiCase,
+	FoldAsciiChars,
+} from "./sql-lexer-chars.ts"
+import type { ReadOperatorIn, ReadTokenChars } from "./sql-lexer.ts"
+
+/**
+ * An unquoted identifier or keyword at the start of `S` (a letter, `_` or a non-ASCII character). The text up to the
+ * next space is taken first (#235): a keyword followed by a space (`select `, `create table `) is that text, found
+ * without reading it character by character (a keyword is ASCII letters and `_` only); any other word is read
+ * character by character from that text only. When the word ends at the space, the space is dropped with it.
+ */
+export type ReadIdentWord<S extends string, Syntax extends string> = S extends `${infer Text} ${infer Tail}`
+	? Lowercase<Text> extends ServiceWords
+		? Lowercase<Text> extends "left" | "right"
+			? ReadPlainWord<Text, Tail, Syntax, Lowercase<Text>>
+			: Return<TokenKey<Lowercase<Text>>, Tail> // what ReadPlainWord gives any other keyword
+		: IdentWordOf<IdentChars<Text>, ` ${Tail}`, Syntax>
+	: IdentWordOf<IdentChars<S>, "", Syntax>
+
+/**
+ * `[word, rest, nonAscii]`: `nonAscii` is `"seen"` once a character outside ASCII is read (identifier characters,
+ * {@link IdentChar}). The first character is a letter, `_` or outside ASCII.
+ */
+type IdentChars<
+	S extends string,
+	Acc extends string = "",
+	NonAscii extends true | "seen" = true,
+> = S extends `${infer C}${infer Rest}`
+	? C extends IdentChar
+		? IdentChars<Rest, `${Acc}${C}`, NonAscii>
+		: C extends AsciiChar
+			? [Acc, S, NonAscii]
+			: IdentChars<Rest, `${Acc}${C}`, "seen">
+	: [Acc, "", NonAscii]
+
+/** `After`: the text after the part `IdentChars` read (`" tail"` when it stopped at a space, the space then dropped). */
+type IdentWordOf<R, After extends string, Syntax extends string> = R extends [
+	infer Word extends string,
+	infer Left extends string,
+	infer N,
+]
+	? ReadWord<
+			Word,
+			Left extends "" ? (After extends ` ${infer Tail}` ? Tail : After) : `${Left}${After}`,
+			Syntax,
+			N extends "seen" ? FoldAsciiChars<Word> : Lowercase<Word>
+		>
+	: never
+
+/**
+ * A token that is a one-dialect construct (src/core/dialect.ts). The parser monad turns the tag into the
+ * other-dialect error when the chain's dialect lacks the construct; the token itself is read normally.
+ */
+export type Tagged<R, Construct extends DialectConstruct> = R extends [infer Token, infer Rest]
+	? Token extends DbtyperErrorShape
+		? R
+		: [Token, Rest, Construct]
+	: R
+
+export type IsDialectForbidden<Syntax extends string, Construct extends DialectConstruct> =
+	DialectOnlyError<Syntax, Construct> extends null ? false : true
+
+/**
+ * SQLite parameter forms beyond `:name` and `?` (SQLT-30, #65): `@name` and `$name` are named like `:name`, `?NNN`
+ * is the numbered form of `?`. They exist in a SQLite chain only; elsewhere `@`, `$name` and `?` are what they were.
+ */
+export type IsSqliteNamedParam<Syntax extends string, Next extends string> =
+	LexerFact<Syntax, "atParams"> extends true
+		? "named-params" extends Syntax
+			? Next extends "$"
+				? false
+				: true
+			: false
+		: false
+
+export type ReadSqliteParamOrOperator<
+	S extends string,
+	Head extends string,
+	Rest extends string,
+	Syntax extends string,
+> =
+	LexerFact<Syntax, "atParams"> extends true
+		? Rest extends `${infer Next}${infer Rest2}`
+			? Head extends "@"
+				? Next extends StartTokenChar
+					? "named-params" extends Syntax
+						? ReadTokenChars<Rest2> extends {
+								token: infer Token extends string
+								rest: infer Rest3 extends string
+							}
+							? Return<TokenParam<`${Next}${Token}`>, Rest3>
+							: never
+						: ReadOperatorIn<S, Syntax>
+					: ReadOperatorIn<S, Syntax>
+				: Next extends NonZeroDigit
+					? "question-params" extends Syntax
+						? ReadIndexedParam<Next, Rest2>
+						: ReadOperatorIn<S, Syntax>
+					: ReadOperatorIn<S, Syntax>
+			: ReadOperatorIn<S, Syntax>
+		: ReadOperatorIn<S, Syntax>
+
+export type ReadIndexedParam<Head extends string, Rest extends string> =
+	GetIndexingNumber<Head, Rest> extends Return<infer Index extends TokenInteger<string>, infer Rest2 extends string>
+		? Return<TokenIndexedParam<Index["value"]>, Rest2>
+		: Return<
+				FormatError<
+					Errors["INVALID_INDEXED_PARAM"],
+					[`$${Head}${ReadTokenChars<Rest, TokenChar | "." | "+" | "-">["token"]}`]
+				>,
+				Rest
+			>
+
+type GetIndexingNumber<Head extends string, Rest extends string> =
+	GetNumber<Rest, Head> extends Return<infer Number extends TokenInteger<string>, infer Rest2 extends string>
+		? IsIndexingNumber<Number["value"]> extends true
+			? Return<Number, Rest2>
+			: Return<FormatError<Errors["UNEXPECTED_TOKEN"], [SomeSymbols<Rest>]>, Rest>
+		: Return<FormatError<Errors["UNEXPECTED_TOKEN"], [SomeSymbols<Rest>]>, Rest>
+
+type IsIndexingNumber<S extends string> = S extends `${string}_${string}`
+	? false
+	: S extends `0${string}`
+		? false
+		: true
+
+export type ReadDollarString<S extends string> = S extends `${infer Head}${infer Rest}`
+	? Head extends "$"
+		? Rest extends `${infer String}$$${infer Rest2}`
+			? Return<TokenString<String>, Rest2>
+			: Return<FormatError<Errors["UNCLOSED_TAGGED_STRING"], []>, S>
+		: Head extends StartTokenChar
+			? Rest extends `${infer Tag}$${infer Rest2}`
+				? ReadTokenChars<Tag> extends { rest: "" }
+					? Rest2 extends `${infer String}$${Head}${Tag}$${infer Rest3}`
+						? Return<TokenString<String>, Rest3>
+						: Return<FormatError<Errors["UNCLOSED_TAGGED_STRING"], []>, S>
+					: Return<FormatError<Errors["WRONG_STRING_TAG"], []>, S>
+				: Return<FormatError<Errors["WRONG_STRING_TAG"], []>, S>
+			: Return<FormatError<Errors["WRONG_STRING_TAG"], []>, S>
+	: Return<FormatError<Errors["WRONG_STRING_TAG"], []>, S>
+
+/**
+ * A word as written (`Word`): identifier or keyword, lower-cased. In a SQLite chain (SQLT-27, SQLT-28) an identifier
+ * also remembers how it was written (`written`), because a result key is named as written in the query; `X'…'` is a
+ * blob literal (SQLT-29).
+ */
+type ReadWord<Word extends string, Tail extends string, Syntax extends string, L extends string> = Word extends
+	"x" | "X"
+	? LexerFact<Syntax, "blobLiterals"> extends true
+		? Tail extends `'${infer Body}'${infer Rest2}`
+			? Return<TokenString<Body> & { blob: true }, Rest2>
+			: ReadPlainWord<Word, Tail, Syntax, L>
+		: ReadPlainWord<Word, Tail, Syntax, L>
+	: ReadPlainWord<Word, Tail, Syntax, L>
+
+/** `L`: the word folded to lower case, ASCII letters only, as both engines fold unquoted names (STMT-25). */
+type ReadPlainWord<Word extends string, Tail extends string, Syntax extends string, L extends string> =
+	LexerFact<Syntax, "keepWritten"> extends true
+		? ReadSqliteWord<Word, Tail, L>
+		: LexerFact<Syntax, "callableJoinWords"> extends true
+			? L extends "left" | "right"
+				? // `left(s, n)` and `right(s, n)` are functions (PGT-28); the join keywords are never followed by `(`
+					Tail extends `(${string}`
+					? Return<TokenIdent<L>, Tail>
+					: Return<CheckIdentOrKey<L>, Tail>
+				: Return<CheckIdentOrKey<L>, Tail>
+			: Return<CheckIdentOrKey<L>, Tail>
+
+type ReadSqliteWord<Word extends string, Tail extends string, L extends string> =
+	CheckIdentOrKey<L> extends infer T
+		? T extends TokenIdent<string>
+			? WithWritten<T, L, Word, Tail>
+			: Return<T, Tail>
+		: never
+
+/** A quoted identifier (`"x"`, and in SQLite `` `x` `` and `[x]`): its case is kept, except in SQLite, where names match case-insensitively (SQLT-27). */
+export type QuotedIdent<Name extends string, Rest extends string, Syntax extends string> =
+	LexerFact<Syntax, "foldQuoted"> extends true
+		? FoldAsciiCase<Name> extends infer L extends string
+			? WithWritten<TokenIdent<L>, L, Name, Rest>
+			: never
+		: Return<TokenIdent<Name>, Rest>
+
+/** The identifier token remembers how it was written, only when that differs from its folded value `L` (cheaper tokens). */
+type WithWritten<
+	T extends TokenIdent<string>,
+	L extends string,
+	Written extends string,
+	Rest extends string,
+> = L extends Written ? Return<T, Rest> : Return<T & { written: Written }, Rest>
+
+export type ReadSingleQuotedString<S extends string, Syntax extends string = ""> = S extends `${infer P1}'${infer R1}`
+	? R1 extends `'${infer R2}`
+		? ReadSingleQuotedString<R2, Syntax> extends Return<
+				TokenString<infer P2 extends string>,
+				infer R3 extends string
+			>
+			? Return<TokenString<`${P1}'${P2}`>, R3>
+			: Return<FormatError<Errors["UNCLOSED_STRING_LITERAL"], []>, S>
+		: SkipSpaces<R1, LexerFact<Syntax, "nestedComments">> extends infer R4 extends string
+			? R4 extends `'${infer R5}`
+				? LexerFact<Syntax, "joinStrings"> extends false
+					? Return<TokenString<P1>, R4>
+					: ReadSingleQuotedString<R5, Syntax> extends Return<
+								TokenString<infer P6 extends string>,
+								infer R6 extends string
+						  >
+						? Return<TokenString<`${P1}${P6}`>, R6>
+						: Return<FormatError<Errors["UNCLOSED_STRING_LITERAL"], []>, S>
+				: Return<TokenString<P1>, R4>
+			: never
+	: Return<FormatError<Errors["UNCLOSED_STRING_LITERAL"], []>, S>
+
+type CheckIdentOrKey<S extends string> = S extends ServiceWords ? TokenKey<S> : TokenIdent<S>

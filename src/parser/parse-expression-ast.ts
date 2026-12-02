@@ -20,6 +20,172 @@ export type ExprParseEnv = {
 	depth?: readonly unknown[]
 }
 
+/**
+ * AST nodes are built as instances of these interfaces, not as object literal types (#231). TypeScript instantiates an
+ * object literal type written inside a generic alias again every time a value that holds it passes through another
+ * alias (it "could contain type variables"); an interface instance with concrete arguments is known to be final, so a
+ * finished AST costs nothing to hand on. The shapes are the same as the members of {@link ScalarExprAst}.
+ */
+export interface AstCol<Parts, W> {
+	kind: "col"
+	parts: Parts
+	written: W
+}
+export interface AstNumber<Raw> {
+	kind: "number"
+	raw: Raw
+}
+export interface AstParam<N> {
+	kind: "param"
+	name: N
+}
+interface AstPositionalParam<I> {
+	kind: "positional-param"
+	index: I
+}
+/**
+ * The same node for an index that is computed at the place of use. An interface reference whose argument is an alias
+ * call (`AstPositionalParam<Dec<…>>`) is a deferred reference to TypeScript and is instantiated again on every use;
+ * through this alias the argument is resolved first.
+ */
+export type AstPositionalParamAt<I> = AstPositionalParam<I>
+export interface AstCmp<Op, L, R> {
+	kind: "cmp"
+	op: Op
+	left: L
+	right: R
+}
+export interface AstBinary<K, L, R> {
+	kind: K
+	left: L
+	right: R
+}
+export interface AstCustomOp<Op, L, R> {
+	kind: "custom_op"
+	op: Op
+	left: L
+	right: R
+}
+/** `true`, `false`, `sql_null`, and the `star` of `count(*)` and of a select list. */
+export interface AstLeaf<K> {
+	kind: K
+}
+export interface AstString<V> {
+	kind: "string"
+	value: V
+}
+export interface AstBlob<V> extends AstString<V> {
+	blob: true
+}
+/** `neg`, `not`. */
+export interface AstUnary<K, I> {
+	kind: K
+	inner: I
+}
+/** `is_null`, `is_not_null`. */
+export interface AstNullTest<K, E> {
+	kind: K
+	expr: E
+}
+/** `any_op`, `all_op`, `some_op`. */
+export interface AstQuantified<K, Op, L, R> {
+	kind: K
+	op: Op
+	left: L
+	right: R
+}
+export interface AstInList<E, Items> {
+	kind: "in_list"
+	expr: E
+	items: Items
+}
+export interface AstInSubquery<E, Sub> {
+	kind: "in_subquery"
+	expr: E
+	sub: Sub
+}
+export interface AstScalarSubquery<Sel> {
+	kind: "scalar_subquery"
+	sel: Sel
+}
+export interface AstExists<Sub> {
+	kind: "exists_subquery"
+	sub: Sub
+}
+export interface AstBetween<E, Lo, Hi> {
+	kind: "between"
+	expr: E
+	low: Lo
+	high: Hi
+}
+/** `like`, `pg_regex_match`. */
+export interface AstMatch<K, E, P, CI> {
+	kind: K
+	expr: E
+	pattern: P
+	case_insensitive: CI
+}
+export interface AstCaseArm<W, T> {
+	when: W
+	then: T
+}
+export interface AstCaseSearched<Arms, Else> {
+	kind: "case_searched"
+	arms: Arms
+	else_: Else
+}
+export interface AstCaseSimple<Disc, Arms, Else> {
+	kind: "case_simple"
+	discriminant: Disc
+	arms: Arms
+	else_: Else
+}
+/** `pg_cast`, `sql_cast`. */
+export interface AstCast<K, E, Parts> {
+	kind: K
+	expr: E
+	type_parts: Parts
+}
+export interface AstArrayCtor<Els> {
+	kind: "array_ctor"
+	elements: Els
+}
+export interface AstArrayIndex<B, I> {
+	kind: "array_index"
+	base: B
+	index: I
+}
+export interface AstCall<Name, Args> {
+	kind: "function_call"
+	name: Name
+	args: Args
+}
+export interface AstFromCall<Name, Args> extends AstCall<Name, Args> {
+	from: true
+}
+export interface AstWindowCall<Name, Args, Over> {
+	kind: "window_function"
+	name: Name
+	args: Args
+	over: Over
+}
+export interface AstAliasStar<Al> {
+	kind: "alias_table_star"
+	alias: Al
+}
+export interface AstQualifiedStar<Sch, Tab> {
+	kind: "qualified_table_star"
+	schema: Sch
+	table: Tab
+}
+
+/** The plain {@link ExprParseEnv} a statement parser starts an expression with; an interface for the reason given at `AstCol`. */
+export interface ExprEnvOf<Db, Params, Scope> {
+	db: Db
+	params: Params
+	outerScope: Scope
+}
+
 /** Identifier chain in a scalar expression AST (syntax only until {@link ResolveExpressionAST}). */
 export type ScalarIdentParts = readonly [string] | readonly [string, string] | readonly [string, string, string]
 

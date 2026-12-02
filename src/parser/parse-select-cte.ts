@@ -20,12 +20,8 @@ import type {
 	ParseParenEnclosedSelect,
 	SelectResultToCteScopeEntry,
 } from "./parse-select-subquery.ts"
-import type {
-	ParseCompoundTrailing,
-	ParseSelectArm,
-	ParseSelectCompound,
-	ParseSetOperationRightArm,
-} from "./parse-select.ts"
+import type { ParseSelectArm, ParseSelectCompound } from "./parse-select.ts"
+import type { ParseCompoundTrailing, ParseSetOperationRightArm } from "./parse-select-set-op.ts"
 
 type ParseSelectWithCtesAfterSubquery<
 	R4 extends ParserMonad,
@@ -134,6 +130,51 @@ export type ApplyCteColumnList<
  * the recursive arm sees the CTE under its own name with the non-recursive arm's columns (CORE-12).
  * Returns `[Tokens, Result | error]` after the closing `)`.
  */
+/** A recursive CTE after its anchor `SELECT` (`Named`): `UNION [ALL] <recursive arm>`, then `)` (#235: nesting depth). */
+type RecursiveCteAfterAnchor<
+	Ra extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Params extends ExpressionParamsShape,
+	CteName extends string,
+	Visible extends ScopeMap,
+	Named extends JsqlSelectStatementResult,
+> =
+	PeekToken<Ra> extends TokenKey<"union">
+		? ParseSetOperationRightArm<
+				SkipToken<Ra>,
+				Db,
+				Params,
+				MergeScope<Record<CteName, SelectResultToCteScopeEntry<Db, Named>>, Visible>,
+				{}
+			> extends [infer Rb extends ParserMonad, infer Res2]
+			? RecursiveCteAfterUnion<Rb, Db, Params, Named, Res2>
+			: never
+		: ConsumeClosingParen<Ra, Named>
+
+type RecursiveCteAfterUnion<
+	Rb extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Params extends ExpressionParamsShape,
+	Named extends JsqlSelectStatementResult,
+	Res2,
+> = Res2 extends DbtyperErrorShape
+	? SkipFailedExpression<Rb, Res2>
+	: Res2 extends JsqlSelectStatementResult
+		? MergeSetOperation<Named, Res2, "UNION", ComparisonClassesOf<Db>> extends infer Merged
+			? Merged extends DbtyperErrorShape
+				? SkipFailedExpression<Rb, Merged>
+				: ParseCompoundTrailing<Rb, Db, Merged, Params> extends [
+							infer Rc extends ParserMonad,
+							infer _Db3,
+							infer Mt,
+					  ]
+					? Mt extends DbtyperErrorShape
+						? SkipFailedExpression<Rc, Mt>
+						: ConsumeClosingParen<Rc, Mt>
+					: never
+			: never
+		: never
+
 type ParseCteBody<
 	Tokens extends ParserMonad,
 	Db extends JsqlDatabaseShape,
@@ -156,41 +197,7 @@ type ParseCteBody<
 						? Named extends DbtyperErrorShape
 							? SkipFailedExpression<Ra, Named>
 							: Named extends JsqlSelectStatementResult
-								? PeekToken<Ra> extends TokenKey<"union">
-									? ParseSetOperationRightArm<
-											SkipToken<Ra>,
-											Db,
-											Params,
-											MergeScope<
-												Record<CteName, SelectResultToCteScopeEntry<Db, Named>>,
-												Visible
-											>,
-											{}
-										> extends [infer Rb extends ParserMonad, infer Res2]
-										? Res2 extends DbtyperErrorShape
-											? SkipFailedExpression<Rb, Res2>
-											: Res2 extends JsqlSelectStatementResult
-												? MergeSetOperation<
-														Named,
-														Res2,
-														"UNION",
-														ComparisonClassesOf<Db>
-													> extends infer Merged
-													? Merged extends DbtyperErrorShape
-														? SkipFailedExpression<Rb, Merged>
-														: ParseCompoundTrailing<Rb, Db, Merged, Params> extends [
-																	infer Rc extends ParserMonad,
-																	infer _Db3,
-																	infer Mt,
-															  ]
-															? Mt extends DbtyperErrorShape
-																? SkipFailedExpression<Rc, Mt>
-																: ConsumeClosingParen<Rc, Mt>
-															: never
-													: never
-												: never
-										: never
-									: ConsumeClosingParen<Ra, Named>
+								? RecursiveCteAfterAnchor<Ra, Db, Params, CteName, Visible, Named>
 								: never
 						: never
 					: never
@@ -276,6 +283,57 @@ type FinishCteDml<R1 extends ParserMonad, Res, Cols, CteName extends string> = R
 			: never
 		: never
 
+/** One CTE after its name (`CteName`, read): the column list, `AS (`, the body (#235: nesting depth). */
+type ParseCteAfterName<
+	R1 extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Params extends ExpressionParamsShape,
+	Acc extends ScopeMap,
+	OuterScope extends ScopeMap,
+	CteBase extends ScopeMap,
+	Recursive extends boolean,
+	Top extends boolean,
+	CteName extends string,
+> =
+	ParseCteColumnList<R1> extends [infer R1b extends ParserMonad, infer Cols]
+		? Cols extends DbtyperErrorShape
+			? [R1b, Db, Cols]
+			: PeekToken<R1b> extends TokenKey<"as">
+				? SkipToken<R1b> extends infer R2 extends ParserMonad
+					? PeekToken<R2> extends TokenKey<"(">
+						? SkipToken<R2> extends infer R3 extends ParserMonad
+							? ParseCteBody<R3, Db, Params, CteName, Cols, MergeScope<Acc, CteBase>, Recursive> extends [
+									infer R4 extends ParserMonad,
+									infer SubOut,
+								]
+								? SubOut extends DbtyperErrorShape
+									? [R4, Db, SubOut]
+									: SubOut extends JsqlSelectStatementResult
+										? ParseSelectWithCtesAfterSubquery<
+												R4,
+												Db,
+												Params,
+												Acc,
+												CteName,
+												SubOut,
+												OuterScope,
+												CteBase,
+												Recursive,
+												Top
+											>
+										: never
+								: never
+							: never
+						: SkipFailedExpression<
+									R2,
+									FormatError<Errors["EXPECTED_OPEN_PAREN_AFTER_AS_IN_WITH"], []>
+							  > extends [infer Rest extends ParserMonad, infer Err]
+							? [Rest, Db, Err]
+							: never
+					: never
+				: never
+		: never
+
 export type ParseSelectWithCtes<
 	Tokens extends ParserMonad,
 	Db extends JsqlDatabaseShape,
@@ -291,49 +349,7 @@ export type ParseSelectWithCtes<
 			? TokCteName extends TokenIdent<infer CteName extends string>
 				? CteName extends keyof Acc
 					? [R1, Db, FormatError<Errors["DUPLICATE_WITH_CLAUSE_NAME"], []>]
-					: ParseCteColumnList<R1> extends [infer R1b extends ParserMonad, infer Cols]
-						? Cols extends DbtyperErrorShape
-							? [R1b, Db, Cols]
-							: PeekToken<R1b> extends TokenKey<"as">
-								? SkipToken<R1b> extends infer R2 extends ParserMonad
-									? PeekToken<R2> extends TokenKey<"(">
-										? SkipToken<R2> extends infer R3 extends ParserMonad
-											? ParseCteBody<
-													R3,
-													Db,
-													Params,
-													CteName,
-													Cols,
-													MergeScope<Acc, CteBase>,
-													Recursive
-												> extends [infer R4 extends ParserMonad, infer SubOut]
-												? SubOut extends DbtyperErrorShape
-													? [R4, Db, SubOut]
-													: SubOut extends JsqlSelectStatementResult
-														? ParseSelectWithCtesAfterSubquery<
-																R4,
-																Db,
-																Params,
-																Acc,
-																CteName,
-																SubOut,
-																OuterScope,
-																CteBase,
-																Recursive,
-																Top
-															>
-														: never
-												: never
-											: never
-										: SkipFailedExpression<
-													R2,
-													FormatError<Errors["EXPECTED_OPEN_PAREN_AFTER_AS_IN_WITH"], []>
-											  > extends [infer Rest extends ParserMonad, infer Err]
-											? [Rest, Db, Err]
-											: never
-									: never
-								: never
-						: never
+					: ParseCteAfterName<R1, Db, Params, Acc, OuterScope, CteBase, Recursive, Top, CteName>
 				: SkipFailedStatement<R1, Db, FormatError<Errors["EXPECTED_CTE_NAME_IN_WITH"], []>>
 			: never
 		: never
