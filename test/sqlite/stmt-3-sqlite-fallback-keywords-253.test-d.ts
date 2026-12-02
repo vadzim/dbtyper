@@ -42,14 +42,14 @@ const _kw = await db.query(
 )
 expectType<typeof _kw>(toBe<Array<{ k: number; n: number }>>())
 
-// #253: words SQLite rejects as names are rejected
+// #253: words SQLite rejects as names are rejected (#281: 1227, which says to quote them)
 const _base = sqlMigrations({ driver: sqliteMockDriver }).apply(`create table t (id integer primary key);`)
-expectType<Code<GetApplyError<typeof _base, `create table a (id integer primary key, index text);`>>>(toBe<1206>())
+expectType<Code<GetApplyError<typeof _base, `create table a (id integer primary key, index text);`>>>(toBe<1227>())
 expectType<Code<GetApplyError<typeof _base, `create table a (id integer primary key, transaction text);`>>>(
-	toBe<1206>(),
+	toBe<1227>(),
 )
-expectType<Code<GetApplyError<typeof _base, `create table a (id integer primary key, nothing text);`>>>(toBe<1206>())
-expectType<Code<GetApplyError<typeof _base, `create table a (id integer primary key, collate text);`>>>(toBe<1206>())
+expectType<Code<GetApplyError<typeof _base, `create table a (id integer primary key, nothing text);`>>>(toBe<1227>())
+expectType<Code<GetApplyError<typeof _base, `create table a (id integer primary key, collate text);`>>>(toBe<1227>())
 
 // PostgreSQL keeps its own list: `index` is a name, `row` is not (STMT-3)
 const _pg = sqlMigrations({ driver: mockDriver }).apply(`create table t (id int primary key, index text);`)

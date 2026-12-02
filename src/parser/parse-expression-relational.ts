@@ -1,9 +1,7 @@
-import type { CmpOrRowCmp } from "./parse-expression-row.ts"
+import type { CmpOrRowCmp, IsCmpOrRow, NullTestOf } from "./parse-expression-row.ts"
 import type {
-	AstBinary,
 	AstExists,
 	AstMatch,
-	AstNullTest,
 	AstQuantified,
 	AstUnary,
 	ExprParseEnv,
@@ -31,13 +29,13 @@ type ParseAfterIsUntyped<Tokens extends ParserMonad, L extends ScalarExprAst, En
 	PeekToken<Tokens> extends TokenKey<"not">
 		? SkipToken<Tokens> extends infer R5 extends ParserMonad
 			? PeekToken<R5> extends TokenKey<"null">
-				? [SkipToken<R5>, AstNullTest<"is_not_null", L>, Env]
+				? [SkipToken<R5>, NullTestOf<"is_not_null", L, Env>, Env]
 				: IsValueAllowed<PeekToken<R5>, Env> extends true
 					? ParseIsValueOperand<R5, L, Env>
 					: SkipFailedExpressionWithEnv<R5, FormatError<Errors["EXPECTED_NULL_AFTER_IS_NOT"], []>, Env>
 			: never
 		: PeekToken<Tokens> extends TokenKey<"null">
-			? [SkipToken<Tokens>, AstNullTest<"is_null", L>, Env]
+			? [SkipToken<Tokens>, NullTestOf<"is_null", L, Env>, Env]
 			: IsValueAllowed<PeekToken<Tokens>, Env> extends true
 				? ParseIsValueOperand<Tokens, L, Env>
 				: SkipFailedExpressionWithEnv<Tokens, FormatError<Errors["EXPECTED_NULL_AFTER_IS"], []>, Env>
@@ -64,7 +62,7 @@ type ParseIsRhs<Tokens extends ParserMonad, L extends ScalarExprAst, Env extends
 	]
 		? Rhs extends DbtyperErrorShape
 			? SkipFailedExpressionWithEnv<R1, Rhs, Env1>
-			: [R1, AstBinary<"is_cmp", L, Rhs>, Env1]
+			: IsCmpOrRow<R1, L, Rhs, Env1>
 		: never
 
 type IsRelOp<T> =
@@ -276,42 +274,47 @@ type ParseRelScalarUntyped<Tokens extends ParserMonad, Env extends ExprParseEnv>
 				: never
 		: never
 
-export type ParseNotScalarUntyped<Tokens extends ParserMonad, Env extends ExprParseEnv> =
-	PeekToken<Tokens> extends TokenKey<"exists">
-		? SkipToken<Tokens> extends infer Rex0 extends ParserMonad
-			? PeekToken<Rex0> extends TokenKey<"(">
-				? SkipToken<Rex0> extends infer Rex1 extends ParserMonad
-					? PeekToken<Rex1> extends TokenKey<"select">
-						? ParseParenEnclosedSelect<Rex1, Env["db"], Env["params"], Env["outerScope"]> extends [
-								infer Rex2 extends ParserMonad,
-								infer Sub,
-							]
-							? Sub extends DbtyperErrorShape
-								? SkipFailedExpressionWithEnv<Rex2, Sub, Env>
-								: Sub extends JsqlSelectStatementResult
-									? [Rex2, AstExists<Sub>, Env]
-									: never
-							: never
-						: SkipFailedExpressionWithEnv<
-								Rex1,
-								FormatError<Errors["EXPECTED_SELECT_IN_EXISTS_SUBQUERY"], []>,
-								Env
-							>
-					: never
-				: SkipFailedExpressionWithEnv<Rex0, FormatError<Errors["EXPECTED_OPEN_PAREN_AFTER_EXISTS"], []>, Env>
-			: never
-		: PeekToken<Tokens> extends TokenKey<"not">
-			? SkipToken<Tokens> extends infer Rn extends ParserMonad
-				? ParseNotScalarUntyped<Rn, Env> extends [
-						infer Ru extends ParserMonad,
-						infer U,
-						infer EnvU extends ExprParseEnv,
-					]
-					? U extends DbtyperErrorShape
-						? SkipFailedExpressionWithEnv<Ru, U, EnvU>
-						: U extends ScalarExprAst
-							? [Ru, AstUnary<"not", U>, EnvU]
-							: never
-					: never
+/**
+ * EXPR-16, #287: `EXISTS (SELECT …)`, an operand like any other (PostgreSQL's `c_expr`), so a cast, a comparison or an
+ * operator may follow it. Called at `EXISTS`.
+ */
+export type ParseExistsOperand<Tokens extends ParserMonad, Env extends ExprParseEnv> =
+	SkipToken<Tokens> extends infer Rex0 extends ParserMonad
+		? PeekToken<Rex0> extends TokenKey<"(">
+			? SkipToken<Rex0> extends infer Rex1 extends ParserMonad
+				? PeekToken<Rex1> extends TokenKey<"select"> | TokenIdent<"with">
+					? ParseParenEnclosedSelect<Rex1, Env["db"], Env["params"], Env["outerScope"]> extends [
+							infer Rex2 extends ParserMonad,
+							infer Sub,
+						]
+						? Sub extends DbtyperErrorShape
+							? SkipFailedExpressionWithEnv<Rex2, Sub, Env>
+							: Sub extends JsqlSelectStatementResult
+								? [Rex2, AstExists<Sub>, Env]
+								: never
+						: never
+					: SkipFailedExpressionWithEnv<
+							Rex1,
+							FormatError<Errors["EXPECTED_SELECT_IN_EXISTS_SUBQUERY"], []>,
+							Env
+						>
 				: never
-			: ParseRelScalarUntyped<Tokens, Env>
+			: SkipFailedExpressionWithEnv<Rex0, FormatError<Errors["EXPECTED_OPEN_PAREN_AFTER_EXISTS"], []>, Env>
+		: never
+
+export type ParseNotScalarUntyped<Tokens extends ParserMonad, Env extends ExprParseEnv> =
+	PeekToken<Tokens> extends TokenKey<"not">
+		? SkipToken<Tokens> extends infer Rn extends ParserMonad
+			? ParseNotScalarUntyped<Rn, Env> extends [
+					infer Ru extends ParserMonad,
+					infer U,
+					infer EnvU extends ExprParseEnv,
+				]
+				? U extends DbtyperErrorShape
+					? SkipFailedExpressionWithEnv<Ru, U, EnvU>
+					: U extends ScalarExprAst
+						? [Ru, AstUnary<"not", U>, EnvU]
+						: never
+				: never
+			: never
+		: ParseRelScalarUntyped<Tokens, Env>

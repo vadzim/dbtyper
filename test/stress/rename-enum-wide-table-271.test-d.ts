@@ -1,4 +1,4 @@
-// #271: `ALTER TYPE … RENAME TO` walks the schema; a table of ~35 columns or more (lemmy's `community`) put the walk
+// #271 (PGT-48): `ALTER TYPE … RENAME TO` walks the schema; a table of ~35 columns or more (lemmy's `community`) put the walk
 // past TypeScript's instantiation depth (raw TS2589 with no position), as the column `order` tuple was rebuilt by
 // head/tail recursion. 120 columns, an enum and an enum array column, two tables, then the rename.
 import { sqlMigrations } from "../../src/core/sql-database.ts"
