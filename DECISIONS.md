@@ -1146,3 +1146,9 @@ No source change was needed: the PostgreSQL row-comparison code (#252) already t
 - **Fix.** `ParseParenDerivedSelect` (src/parser/parse-select-subquery.ts) passes `CteDefsOnly<OuterScope>` as the inner SELECT's CTE base: the CTE definitions only, never the outer FROM items (SEL-19: no LATERAL; a derived table's entries are `__subquery__`, so an earlier derived table is not visible by name either). Tests: test/full/cte-visible-in-exists-304.test-d.ts.
 - **Not changed.** A comma-separated FROM list (`from c, u`) is 1115 with or without CTEs; `DELETE … USING (select …) s` is 1120.
 - **Cost.** tsconfig.test.json without the new test: 23,415,102 → 23,416,088 (+0.004%).
+
+## 2026-12-02 SQLite json_array / json_object never null (#305, track A; bug, SQLT-49)
+
+- **Fix.** The rows `json_array` and `json_object` of src/parser/sqlite-functions.ts are `non-null` (were `args`, nullable when an argument is): SQLite gives `[null]`, `{"a":null}`, `[]`, `{}` for `json_array(null)`, `json_object('a', null)` and the empty calls (checked on node:sqlite), as the SQLT-49 Check types them. The other json rows keep `args`. The held #42 branch (SQLT-82) already makes the `jsonb_` twins non-null; its SPEC-Q SQLT-82 option A for the json rows is now built.
+- **Not changed.** `json_quote(null)` gives the text `null` in SQLite but stays `args` (no spec line or issue says otherwise).
+- **Cost.** tsconfig.test.json without the new test: 23,611,758 → 23,611,500.

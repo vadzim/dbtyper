@@ -89,10 +89,10 @@ export type SqliteFunctions = {
 	current_date: ["text", "non-null", "scalar", null, null]
 	current_time: ["text", "non-null", "scalar", null, null]
 	current_timestamp: ["text", "non-null", "scalar", null, null]
-	// SQLT-49 JSON
+	// SQLT-49 JSON (#305: `json_array` / `json_object` never give NULL, `json_array(null)` is `[null]`)
 	json: ["text", "args", "scalar", null, [SqlText]]
-	json_array: ["text", "args", "scalar", null, JsonValues]
-	json_object: ["text", "args", "scalar", null, JsonLabelValue]
+	json_array: ["text", "non-null", "scalar", null, JsonValues]
+	json_object: ["text", "non-null", "scalar", null, JsonLabelValue]
 	json_insert: ["text", "args", "scalar", null, JsonSet]
 	json_replace: ["text", "args", "scalar", null, JsonSet]
 	json_set: ["text", "args", "scalar", null, JsonSet]
