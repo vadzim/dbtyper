@@ -2,6 +2,13 @@
 
 Technical choices made while implementing the spec. Newest first. Each entry names its issue and spec IDs.
 
+## 2026-12-02 Editor hover after an edit: no regression between rc-a 877ef2f and 62bd343 (#278, track A; LIM-20, P-12)
+
+- **Bisect.** Every merge of `0cc80a8..22d49d2` (23) on the #219 fixture, TS 7, one checker (`--singleThreaded`, a tsconfig with `report.ts` only: the schema chain plus the report query, which is what a hover after an edit re-checks). Instantiations per merge, PostgreSQL / SQLite: #246 +1.5k / +1.7k, #241 +1.2k / +1.2k, #245 +1.3k / +1.3k, #253 +7.3k / +15.3k (the name marks of SQLite's fallback keywords), #250 +2.4k / +2.6k, #251 +1.1k / +1.1k, #252 +2.8k / +2.9k, #258 −1.2k / −0.8k, #267 −21.2k / −21.2k; the rest under 0.5k. In total 1,790,780 → 1,786,892 (−0.2%) and 1,923,654 → 1,928,416 (+0.25%). Check time moved only within the noise of a loaded machine (best of 5: 1.22–1.56 s on any merge, both ends included).
+- **Hover, interleaved.** `bench:editor --check --runs 3`, three A/B rounds of 0cc80a8 and 22d49d2 in two worktrees, no checkout between runs: TS 7 hover after an edit 994 / 1095 / 1240 ms against 938 / 877 / 811 ms (PostgreSQL), 1087 / 1037 / 1030 against 1044 / 1255 / 1102 ms (SQLite); TS 6 tsserver 2414–3200 against 2231–3994 ms. No merge of the range made the hover slower; the 863 → 1165 ms of the issue are two single runs taken at different times on a machine whose load (other agents' heavy commands, thermal guard) moves the numbers by ±20–30%.
+- **Not changed.** Nothing to undo. The one avoidable cost found, #253 routing the marked words through `ReadPlainWord` in a PostgreSQL chain too (PostgreSQL marks no word), is about 7k instantiations (0.4%), below what the hover can show; left for a lexer change that touches that code anyway.
+- **Measuring rule.** Compare editor latency only with interleaved A/B runs (two worktrees, alternate runs, same load), and compare cost first by `--singleThreaded` instantiations on the report-only program, which are deterministic; one `bench:editor` run per version is not evidence of a regression.
+
 ## 2026-12-02 Type-check speed against TypeSQL: where the gap is, numbers table written out (#267, track A; part; TLVL-4)
 
 - **Investigation.** The full write-up is `reports/perf-vs-typesql.md` (lead's reports directory, not in this repository); the bench is xata's 15-table schema with 43 queries and 5 mistakes. Reproduced on TS 7.1.0-beta: check 0.31 s against 0.21 s, hover after an edit 120–130 ms against 75–85 ms.
