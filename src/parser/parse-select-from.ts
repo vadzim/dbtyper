@@ -1,4 +1,5 @@
 import type { DeclaredSetofName, FunctionCatalogOf } from "./declared-functions.ts"
+import type { DialectFact } from "../core/dialect.ts"
 import type { AstCall, AstFromCall, ExprEnvOf } from "./parse-expression-ast.ts"
 import type { JsqlDatabaseShape, JsqlDataShape } from "../core/jsql-shapes.ts"
 import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
