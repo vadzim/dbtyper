@@ -1,6 +1,6 @@
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
-import type { TokenKey } from "../lexer/sql-lexer.ts"
+import type { TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
 import type { ExpressionParamsShape } from "./parse-expression.ts"
@@ -83,7 +83,7 @@ type SelectAfterWhereAndGroupHaving<
 															Params,
 															SelectOutputNames<Res>,
 															Wins,
-															LockBanOf<Db, Meta, Items, Trailing>
+															[Db, Meta, Items, Trailing]
 													  > extends [infer Rt extends ParserMonad, infer Te]
 													? Te extends DbtyperErrorShape
 														? [Rt, Db, Te]
@@ -113,7 +113,8 @@ export type SelectOutputNames<Res> = Res extends { returning: infer Ret } ? keyo
 
 /**
  * Optional `ORDER BY …`, then paging and locking clauses in either order (SEL-34, SEL-44); does not change the projection
- * type (`Res`). `LockBan`: the construct a locking clause is not allowed with ("" for none, {@link LockBanOf}).
+ * type (`Res`). `LockCtx`: the construct a locking clause is not allowed with ("" for none), or the parts of the SELECT
+ * that tell it, read only when there is a `FOR` ({@link LockBanOf}: no cost for the SELECTs without one).
  */
 export type ParseSelectTrailingClauses<
 	Tokens extends ParserMonad,
@@ -122,7 +123,7 @@ export type ParseSelectTrailingClauses<
 	Params extends ExpressionParamsShape,
 	OutNames extends string,
 	Wins extends WindowDefs = {},
-	LockBan extends string = "",
+	LockCtx = "",
 > =
 	ParseOptionalOrderByTokens<Tokens, Db, Scope, Params, OutNames, Wins> extends [
 		infer T1 extends ParserMonad,
@@ -133,22 +134,40 @@ export type ParseSelectTrailingClauses<
 			: ParseOptionalPagingTokens<T1, Db, Scope, Params> extends [infer T2 extends ParserMonad, infer E2]
 				? E2 extends DbtyperErrorShape
 					? SkipFailedExpression<T2, E2>
-					: ParseLockingClauses<T2, Db, Scope, LockBan> extends [infer T3 extends ParserMonad, infer E3]
-						? E3 extends DbtyperErrorShape
-							? [T3, E3]
-							: [E3, PeekToken<T1>] extends [true, Exclude<PeekToken<T1>, PagingToken>]
-								? // SEL-44: paging may also follow the locking clauses
-									ParseOptionalPagingTokens<T3, Db, Scope, Params> extends [
-										infer T4 extends ParserMonad,
-										infer E4,
-									]
-									? E4 extends DbtyperErrorShape
-										? SkipFailedExpression<T4, E4>
-										: AfterTrailing<T4, E1>
-									: never
-								: AfterTrailing<T3, E1>
-						: never
+					: PeekToken<T2> extends TokenIdent<"for">
+						? TrailingLocks<
+								T2,
+								Db,
+								Scope,
+								Params,
+								E1,
+								LockBanIn<LockCtx>,
+								PeekToken<T1> extends PagingToken ? true : false
+							>
+						: AfterTrailing<T2, E1>
 				: never
+		: never
+
+/** SEL-44: the locking clauses at `T2` (`FOR`), then paging when none came before them (`Paged`). */
+type TrailingLocks<
+	T2 extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Scope extends ScopeMap,
+	Params extends ExpressionParamsShape,
+	E1,
+	LockBan extends string,
+	Paged extends boolean,
+> =
+	ParseLockingClauses<T2, Db, Scope, LockBan> extends [infer T3 extends ParserMonad, infer E3]
+		? E3 extends DbtyperErrorShape
+			? [T3, E3]
+			: Paged extends true
+				? AfterTrailing<T3, E1>
+				: ParseOptionalPagingTokens<T3, Db, Scope, Params> extends [infer T4 extends ParserMonad, infer E4]
+					? E4 extends DbtyperErrorShape
+						? SkipFailedExpression<T4, E4>
+						: AfterTrailing<T4, E1>
+					: never
 		: never
 
 type PagingToken = TokenKey<"limit" | "offset" | "fetch">
@@ -157,6 +176,17 @@ type AfterTrailing<T extends ParserMonad, E1> =
 	PeekToken<T> extends TokenKey<"window">
 		? SkipFailedExpression<T, FormatError<Errors["WINDOW_CLAUSE_MISPLACED"], []>> // FN-34
 		: [T, E1] // E1: the user types a CREATE VIEW's ORDER BY reads (#212), else null
+
+type LockBanIn<LockCtx> = LockCtx extends string
+	? LockCtx
+	: LockCtx extends [
+				infer D,
+				infer M extends SelectGroupClauseMeta,
+				infer I extends readonly RawSelectItem[],
+				infer T,
+		  ]
+		? LockBanOf<D, M, I, T>
+		: ""
 
 /**
  * SEL-44: what a locking clause of this SELECT is not allowed with, as PostgreSQL names it ("" for nothing): GROUP BY,

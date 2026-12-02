@@ -55,7 +55,9 @@ export type ApplyStatements<
 				// DSEL-5, DSEL-6: other-dialect syntax the lexer met is the root cause; it wins over parser errors.
 				PeekToken<Rest> extends TokenEotWithDialectError<infer DialectError>
 					? DialectError
-					: WithDoubleQuoteHint<Error, Text>,
+					: Error extends null
+						? null
+						: WithDoubleQuoteHint<Error, Text>,
 				Result extends { returning: unknown }
 					? [keyof Result["returning"]] extends [never]
 						? Result extends { ddl: true }
@@ -72,15 +74,13 @@ export type ApplyStatements<
  * ERR-25: an unknown column (2300) the text wrote in double quotes gets the hint that double quotes are identifiers
  * (`values ("internal")` meant a string). Read on the error path only; SQLite folds quoted names, so case is ignored.
  */
-type WithDoubleQuoteHint<Error, Text extends string> =
-	Error extends DbtyperError<
-		infer Code extends Errors["UNKNOWN_COLUMN"]["code"],
-		infer M extends `Unknown column ${infer Name} in ${string}`
-	>
+type WithDoubleQuoteHint<Error, Text extends string> = Error extends { __sql_parser_error_code__: 2300 }
+	? Error extends DbtyperError<infer Code extends number, infer M extends `Unknown column ${infer Name} in ${string}`>
 		? Lowercase<Text> extends `${string}"${Lowercase<Name>}"${string}`
 			? DbtyperError<Code, `${M}; double quotes are identifiers; use single quotes for strings`>
 			: Error
 		: Error
+	: Error
 
 /** PGT-42: the statements of a DO body (a stream of its own), applied as at the top level: `[rest, db, error, result]`. */
 export type ApplyDoBodyStatements<Tokens extends ParserMonad, Db extends JsqlDatabaseShape> = ApplyParsedStatements<
