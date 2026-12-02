@@ -31,6 +31,7 @@ import type { ParseCaseAfterCaseKw } from "./parse-expression-predicates.ts"
 import type { ParseOrAfterOperand, ParseOrScalarUntyped } from "./parse-expression-bool.ts"
 import type { TryColumnOperandScalarUntyped } from "./parse-expression-arith.ts"
 import type { ParseArrayCtorAfterArrayKw, ParsePostfixArrayIndexTail } from "./parse-expression-primary.ts"
+import type { ParseRowItems } from "./parse-expression-row.ts"
 
 /**
  * How many parentheses, function calls and CASE expressions may nest in each other before the parser gives up with
@@ -69,7 +70,11 @@ type ParseParenExprPlain<Ri extends ParserMonad, Env extends ExprParseEnv> =
 					? SkipToken<Rj> extends infer Rk2 extends ParserMonad
 						? TokCl extends TokenKey<")">
 							? [Rk2, Ej, Env]
-							: SkipFailedExpressionWithEnv<Rk2, FormatError<Errors["EXPECTED_CLOSE_PAREN"], []>, Env>
+							: TokCl extends TokenKey<",">
+								? Ej extends ScalarExprAst
+									? ParseRowItems<Rk2, readonly [Ej], Env>
+									: never
+								: SkipFailedExpressionWithEnv<Rk2, FormatError<Errors["EXPECTED_CLOSE_PAREN"], []>, Env>
 						: never
 					: never
 			: never

@@ -10,7 +10,9 @@ import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenIdent, AsIdent } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
-import type { FormatError, Errors } from "../dbtyper-error.ts"
+import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
+import type { DbDialectOnlyError } from "../core/dialect.ts"
+import type { JsqlDbRenameConstraintName } from "../core/jsql-constraints.ts"
 import type { SkipFailedExpression, SkipFailedStatement } from "./skip-statement.ts"
 import type { FinishAlterStatement, ParseAlterActions, ParseAlterAfterOptionalColumnKw } from "./parse-alter-table.ts"
 
@@ -100,10 +102,51 @@ export type ParseAlterRenameColumn<
 		? SkipToken<Tokens> extends infer R0 extends ParserMonad
 			? PeekToken<R0> extends TokenKey<"to">
 				? ParseAlterRenameTable<SkipToken<R0>, Db, Sch, Tab>
-				: ParseAlterAfterOptionalColumnKw<R0> extends [infer R1 extends ParserMonad, null]
-					? PeekToken<R1> extends infer Told
-						? ParseAlterRenameAfterOldName<SkipToken<R1>, Told, Db, Sch, Tab>
+				: PeekToken<R0> extends TokenKey<"constraint">
+					? ParseAlterRenameConstraint<R0, Db, Sch, Tab>
+					: ParseAlterAfterOptionalColumnKw<R0> extends [infer R1 extends ParserMonad, null]
+						? PeekToken<R1> extends infer Told
+							? ParseAlterRenameAfterOldName<SkipToken<R1>, Told, Db, Sch, Tab>
+							: never
 						: never
-					: never
 			: never
 		: never
+
+/** #245: `RENAME CONSTRAINT old TO new` (at `CONSTRAINT`); PostgreSQL only (DSEL-5). */
+type ParseAlterRenameConstraint<
+	Tokens extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Sch extends string,
+	Tab extends string,
+> =
+	DbDialectOnlyError<Db, "pg-constraint-action"> extends infer OnlyErr extends DbtyperErrorShape
+		? SkipFailedStatement<Tokens, Db, OnlyErr>
+		: SkipToken<Tokens> extends infer R1 extends ParserMonad
+			? AsIdent<PeekToken<R1>> extends TokenIdent<infer Old extends string>
+				? SkipToken<R1> extends infer R2 extends ParserMonad
+					? PeekToken<R2> extends TokenKey<"to">
+						? SkipToken<R2> extends infer R3 extends ParserMonad
+							? AsIdent<PeekToken<R3>> extends TokenIdent<infer New extends string>
+								? ParseAlterActions<
+										SkipToken<R3>,
+										JsqlDbRenameConstraintName<Db, Sch, Tab, Old, New>,
+										Sch,
+										Tab
+									>
+								: SkipFailedStatement<
+										R3,
+										Db,
+										FormatError<
+											Errors["EXPECTED_CONSTRAINT_NAME_IN_RENAME_CONSTRAINT"],
+											["after TO"]
+										>
+									>
+							: never
+						: SkipFailedStatement<R2, Db, FormatError<Errors["EXPECTED_TO_IN_RENAME_CONSTRAINT"], []>>
+					: never
+				: SkipFailedStatement<
+						R1,
+						Db,
+						FormatError<Errors["EXPECTED_CONSTRAINT_NAME_IN_RENAME_CONSTRAINT"], ["after CONSTRAINT"]>
+					>
+			: never

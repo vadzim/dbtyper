@@ -27,7 +27,11 @@
  */
 
 import type { Errors } from "../dbtyper-error.ts"
-import type { PostgresFunctions, PostgresSqliteOnlyFunctions } from "../parser/postgres-functions.ts"
+import type {
+	PostgresFunctions,
+	PostgresNamedParams,
+	PostgresSqliteOnlyFunctions,
+} from "../parser/postgres-functions.ts"
 import type {
 	SqliteFunctions,
 	SqliteOperators,
@@ -36,6 +40,7 @@ import type {
 } from "../parser/sqlite-functions.ts"
 import type { PostgresSkippedForms, SqliteSkippedForms } from "../parser/statement-keywords.ts"
 import type { PostgresTypeNameWords } from "./dialect-types.ts"
+import type { SqliteSystemTables } from "./dialect-system-tables.ts"
 
 /** Words that start a skipped statement of both dialects (STMT-18; second words of CREATE/ALTER/DROP: `skippedForms`). */
 type CommonSkippedStatementKeywords = readonly [
@@ -72,6 +77,7 @@ export type FunctionCatalogFacts = {
 	unlikeTypes: "first" | "any"
 	sum: { else: string }
 	numericOrder: readonly string[]
+	namedParams: object
 }
 
 /** Words that start a skipped statement of PostgreSQL only (STMT-18); in a SQLite chain they are the 1900 error (DSEL-7). */
@@ -120,6 +126,9 @@ export type DialectName = keyof Dialects
  * DOMAIN names are types and a type name may be schema-qualified (PGT-13, PGT-22); `valueMismatch`: the error for an
  * INSERT / UPDATE value that does not fit its column ("incompatible" = the value type is incompatible, "storage-class" =
  * the column's storage class is named, SQLT-43; a NUMERIC-affinity column takes any value: `comparisonClasses`, SQLT-7);
+ * `textAssignable`: the comparison classes whose values may be assigned to a text column (INSERT, UPDATE, DEFAULT;
+ * PostgreSQL's I/O conversion to a string type is an assignment cast, #243: uuid, date/time and enum values; numbers
+ * and booleans stay 2507 per DML-9's Check; SQLite: none, SQLT-43);
  * `pkImpliesNotNull`: PRIMARY KEY makes a column
  * NOT NULL (CORE-1; SQLite: only for INTEGER PRIMARY KEY, STRICT and WITHOUT ROWID tables, SQLT-14);
  * `rowidTables`: tables have the `rowid` pseudo-columns (SQLT-15); `typelessColumns`: a column may have no type (SQLT-10).
@@ -140,13 +149,15 @@ export type DialectName = keyof Dialects
  * it (PostgreSQL's `<table>_<columns>_key`, `DefaultConstraintName`, #207; SQLite has no named-constraint statements);
  * `dropReferencedColumn`: what dropping a column another table's FOREIGN KEY references does (or a table, SCHEMA-32, #210) ("cascade" = an error
  * without CASCADE, which drops the constraint, PostgreSQL, #207; "keep" = nothing, SQLite).
+ * `systemTables`: the built-in read-only tables a FROM may name ({@link SqliteSystemTables}, #255); `{}` = none.
  * Function facts (SQLT-44…SQLT-52, #76; #175): `functionCatalog` is the dialect's function data ({@link FunctionCatalogFacts}):
  * `rows` the table of functions (`PostgresFunctions`, `SqliteFunctions`; grammar and resolver helpers in
  * function-catalog.ts), `tables` the columns of each table-valued function (a row of kind "table", a FROM item only:
  * SQLite's `json_each` / `json_tree`, SQLT-69…SQLT-72), `hints` the table of names the OTHER dialect has and this one lacks, with a replacement ("" for
  * none), `anyType` the type name that stands for "any type", `unlikeTypes` what the common type of two unlike,
  * non-numeric types is ("first" = the first one, "any" = `anyType`), `sum` the result of `sum` per argument type
- * (`else` for the types not listed), `numericOrder` the dialect's {@link Dialects} fact of that name.
+ * (`else` for the types not listed), `numericOrder` the dialect's {@link Dialects} fact of that name, `namedParams` the
+ * parameter names a function takes in named notation (`name => value`, #251; a function not listed takes none).
  * Operator and DML facts (SQLT-30…SQLT-43, #73): `operatorRows`: the operators whose result is not that of the shared
  * expression parser, as function rows over `[left, right]` (`SqliteOperators`: `||`, `->`, `->>`); `globRegexp`: the `GLOB` and `REGEXP`
  * operators exist (`REGEXP` is always error 1917 until users can declare functions, SQLT-34, FN-Q1); `isOperand`: what may follow `IS [NOT]`
@@ -180,18 +191,31 @@ export type DialectName = keyof Dialects
  * `blobLiterals`: `X'..'` is a blob literal (SQLT-29); `foldQuoted`: quoted names match case-insensitively, so they are
  * lower-cased (SQLT-27); `joinStrings`: adjacent string literals `'a' 'b'` are one string (SQLite: they are not);
  * `keepWritten`: an identifier remembers how it was written, and every token its source text (SQLT-28, result keys);
- * `callableJoinWords`: `left(`/`right(` are function calls, not join keywords (PGT-28); `dollarStrings`: `$$…$$` strings exist; `nestedComments`: a block comment may hold another (PostgreSQL), else it ends at the first close (SQLite)
+ * `callableJoinWords`: `left(`/`right(` are function calls, not join keywords (PGT-28); `dollarStrings`: `$$…$$` strings exist; `nestedComments`: a block comment may hold another (PostgreSQL), else it ends at the first close (SQLite);
+ * `escapeStrings`: `E'…'` strings exist, where a backslash escapes the next character (#246);
+ * `nameKeywords`: keywords of the lexer that are also unquoted names in this dialect, beyond the words PostgreSQL does
+ * not reserve (SQLite's fallback keywords, #253); `reservedNames`: words this dialect does not take as unquoted names
+ * though PostgreSQL does (SQLite: `syntax error`, #253). The token carries the mark ({@link NameMark}); `AsIdent` reads it.
  * (without a dialect flag, in low-level lexer tests, the PostgreSQL row applies).
  */
+/**
+ * #253: SQLite's fallback keywords (its parser takes them as names when nothing else fits) that the lexer reads as
+ * keywords and PostgreSQL reserves; each checked in real SQLite as a column name in CREATE TABLE and a SELECT list.
+ * `cast` is left out: SQLite takes it in CREATE TABLE only.
+ */
+type SqliteNameKeywords = "row" | "rows" | "column" | "window" | "over" | "offset" | "do" | "like" | "end"
+
 export type Dialects = {
 	postgres: {
 		title: "PostgreSQL"
 		onlyError: Errors["POSTGRES_ONLY_SYNTAX"]
 		initialSchemas: "public"
+		systemTables: {}
 		declaredTypes: "named"
 		typeNameWords: PostgresTypeNameWords
 		userTypes: true
 		valueMismatch: "incompatible"
+		textAssignable: "uuid" | "datetime" | `enum:${string}`
 		pkImpliesNotNull: true
 		rowidTables: false
 		typelessColumns: false
@@ -221,6 +245,7 @@ export type Dialects = {
 				else: "numeric"
 			}
 			numericOrder: PostgresNumericOrder
+			namedParams: PostgresNamedParams
 		}
 		operatorRows: {}
 		globRegexp: false
@@ -261,16 +286,21 @@ export type Dialects = {
 			callableJoinWords: true
 			dollarStrings: true
 			nestedComments: true
+			escapeStrings: true
+			nameKeywords: never
+			reservedNames: never
 		}
 	}
 	sqlite: {
 		title: "SQLite"
 		onlyError: Errors["SQLITE_ONLY_SYNTAX"]
 		initialSchemas: "main"
+		systemTables: SqliteSystemTables
 		declaredTypes: "affinity"
 		typeNameWords: "any"
 		userTypes: false
 		valueMismatch: "storage-class"
+		textAssignable: never
 		pkImpliesNotNull: false
 		rowidTables: true
 		typelessColumns: true
@@ -294,6 +324,7 @@ export type Dialects = {
 			unlikeTypes: "any"
 			sum: { integer: "integer"; bigint: "integer"; else: "real" }
 			numericOrder: SqliteNumericOrder
+			namedParams: {}
 		}
 		operatorRows: SqliteOperators
 		globRegexp: true
@@ -334,6 +365,9 @@ export type Dialects = {
 			callableJoinWords: false
 			dollarStrings: false
 			nestedComments: false
+			escapeStrings: false
+			nameKeywords: SqliteNameKeywords
+			reservedNames: "index" | "transaction" | "nothing" | "collate"
 		}
 	}
 }
@@ -345,6 +379,7 @@ export type {
 	DialectOnlyError,
 	IsSingle,
 	LexerFact,
+	NameMarkWords,
 	OtherDialectFormError,
 	OtherDialectTitle,
 	ParserSyntax,

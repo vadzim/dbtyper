@@ -1,11 +1,16 @@
 import type { DialectCastRow } from "../core/dialect-types.ts"
-import type { SqlArray, SqlNull, SqlText, SqlType, SqlTypeShape } from "../core/sql-type-shape.ts"
-import type { Errors, FormatError } from "../dbtyper-error.ts"
+import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
+import type { SqlArray, SqlNull, SqlText, SqlType, SqlTypeShape, SqlUnknown } from "../core/sql-type-shape.ts"
+import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
+import type { ExpressionParamsShape, ScalarExprAst } from "./parse-expression.ts"
+import type { ScopeMap } from "./parser-scope.ts"
+import type { ResolveExpressionAST } from "./resolve-expression.ts"
 import type { EnumCastCheck, WithEnumCheck } from "./parse-enum-checks.ts"
 import type { ResolveUserType } from "./parse-sql-type-words.ts"
 
 /**
- * The written type name of a cast, lower-case, its words joined by one space. PGT-12 (#163): each `[]` after the name
+ * The written type name of a cast, its words joined by one space, as the lexer gives them (STMT-2: an unquoted word
+ * folded, a quoted one as written, #258). PGT-12 (#163): each `[]` after the name
  * (a `"[]"` part) is kept as a `[]` suffix.
  */
 export type SqlCastTypeNorm<P extends readonly string[]> = P extends readonly [
@@ -13,16 +18,50 @@ export type SqlCastTypeNorm<P extends readonly string[]> = P extends readonly [
 	...infer T extends readonly string[],
 ]
 	? T extends readonly []
-		? Lowercase<H>
+		? H
 		: H extends `${string}.`
-			? `${Lowercase<H>}${SqlCastTypeNorm<T>}` // `schema.type`: the dot joins without a space
+			? `${H}${SqlCastTypeNorm<T>}` // `schema.type`: the dot joins without a space
 			: T extends readonly ["[]", ...string[]]
-				? `${Lowercase<H>}${SqlCastTypeNorm<T>}`
-				: `${Lowercase<H>} ${SqlCastTypeNorm<T>}`
+				? `${H}${SqlCastTypeNorm<T>}`
+				: `${H} ${SqlCastTypeNorm<T>}`
 	: string
 
+/** `expr::type` / `CAST(expr AS type)`: the operand's type, then the cast rule of the dialect and the enum label check. */
+export type ResolveCastAst<
+	Ast,
+	Db extends JsqlDatabaseShape,
+	Scope extends ScopeMap,
+	Params extends ExpressionParamsShape,
+> = Ast extends { expr: infer E extends ScalarExprAst; type_parts: infer P extends readonly string[] }
+	? SqlCastTypeNorm<P> extends infer N extends string
+		? CastOperandType<E, N, Db, Scope, Params> extends infer Ev
+			? Ev extends DbtyperErrorShape
+				? Ev
+				: Ev extends SqlTypeShape
+					? WithCastLabelCheck<Db, ResolveCastForDialect<Db, Ev, N>, E>
+					: never
+			: never
+		: never
+	: never
+
+/**
+ * The operand of a cast. #240: an empty `ARRAY[]` cast to an array type (`ARRAY[]::text[]`) takes its element type
+ * from the cast, as PostgreSQL does; elsewhere it stays 3000 (FN-16).
+ */
+type CastOperandType<
+	E extends ScalarExprAst,
+	N extends string,
+	Db extends JsqlDatabaseShape,
+	Scope extends ScopeMap,
+	Params extends ExpressionParamsShape,
+> = E extends { kind: "array_ctor"; elements: readonly [] }
+	? N extends `${string}[]`
+		? SqlArray<SqlUnknown>
+		: ResolveExpressionAST<E, Db, Scope, Params>
+	: ResolveExpressionAST<E, Db, Scope, Params>
+
 /** PGT-14: a string literal cast to an enum must be one of its labels; `Cast` otherwise. */
-export type WithCastLabelCheck<Db, Cast, Ast> = Cast extends SqlTypeShape
+type WithCastLabelCheck<Db, Cast, Ast> = Cast extends SqlTypeShape
 	? WithEnumCheck<EnumCastCheck<Db, Cast, Ast>, Cast>
 	: Cast
 
@@ -30,7 +69,7 @@ export type WithCastLabelCheck<Db, Cast, Ast> = Cast extends SqlTypeShape
  * `CAST` / `::` result typing for SqlTypeShape: one rule over the type-name table of the chain's dialect (DLCT-5,
  * {@link DialectCastRow}); SQLT-6, SQLT-12: where the names only decide an affinity, the cast gives that affinity's type.
  */
-export type ResolveCastForDialect<Db, Ev extends SqlTypeShape, N extends string> = N extends `${infer Element}[]`
+type ResolveCastForDialect<Db, Ev extends SqlTypeShape, N extends string> = N extends `${infer Element}[]`
 	? CastToArray<ResolveCastForDialect<Db, ArrayCastSource<Ev>, Element>>
 	: N extends `${infer Sch}.${infer Tn}`
 		? CastToNamedType<Db, Ev, Sch, Tn>

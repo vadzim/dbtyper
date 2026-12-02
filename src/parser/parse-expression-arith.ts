@@ -40,7 +40,17 @@ export type TypedLiteralTail<
 > =
 	PeekToken<Tokens> extends ArithOpToken
 		? ParseArithTailAfterFirstScalarUntyped<Tokens, TypedLiteralCast<TypeName, Lit>, Env>
-		: [Tokens, TypedLiteralCast<TypeName, Lit>, Env]
+		: PeekToken<Tokens> extends TokenKey<"at time zone" | "at local"> // #250: `timestamp '…' at time zone 'utc'`
+			? ParsePostfixArrayIndexTail<Tokens, TypedLiteralCast<TypeName, Lit>, Env> extends [
+					infer R1 extends ParserMonad,
+					infer A1,
+					infer Env1 extends ExprParseEnv,
+				]
+				? [A1, PeekToken<R1>] extends [ScalarExprAst, ArithOpToken]
+					? ParseArithTailAfterFirstScalarUntyped<R1, A1 & ScalarExprAst, Env1>
+					: [R1, A1, Env1]
+				: never
+			: [Tokens, TypedLiteralCast<TypeName, Lit>, Env]
 
 /** EXPR-2, EXPR-5, EXPR-6: a column reference or a function call as a right operand or unary-minus operand. */
 export type TryColumnOperandScalarUntyped<Tokens extends ParserMonad, Env extends ExprParseEnv> =

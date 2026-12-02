@@ -1,5 +1,5 @@
 import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
-import type { DialectOnlyError, LexerFact } from "../core/dialect.ts"
+import type { DialectOnlyError, LexerFact, NameMarkWords } from "../core/dialect.ts"
 import type { DialectConstruct } from "../core/dialect-constructs.ts"
 import type {
 	Return,
@@ -10,7 +10,7 @@ import type {
 	TokenParam,
 	TokenIndexedParam,
 } from "./sql-lexer-tokens.ts"
-import type { ServiceWords } from "./sql-lexer-words.ts"
+import type { NameMark, ServiceWords } from "./sql-lexer-words.ts"
 import type {
 	SkipSpaces,
 	StartTokenChar,
@@ -33,7 +33,7 @@ import type { ReadOperatorIn, ReadTokenChars } from "./sql-lexer.ts"
  */
 export type ReadIdentWord<S extends string, Syntax extends string> = S extends `${infer Text} ${infer Tail}`
 	? Lowercase<Text> extends ServiceWords
-		? Lowercase<Text> extends "left" | "right"
+		? Lowercase<Text> extends "left" | "right" | NameMarkWords
 			? ReadPlainWord<Text, Tail, Syntax, Lowercase<Text>>
 			: Return<TokenKey<Lowercase<Text>>, Tail> // what ReadPlainWord gives any other keyword
 		: IdentWordOf<IdentChars<Text>, ` ${Tail}`, Syntax>
@@ -174,23 +174,80 @@ type ReadWord<Word extends string, Tail extends string, Syntax extends string, L
 			? Return<TokenString<Body> & { blob: true }, Rest2>
 			: ReadPlainWord<Word, Tail, Syntax, L>
 		: ReadPlainWord<Word, Tail, Syntax, L>
-	: ReadPlainWord<Word, Tail, Syntax, L>
+	: Word extends "e" | "E"
+		? LexerFact<Syntax, "escapeStrings"> extends true
+			? Tail extends `'${infer Body}`
+				? ReadEscapeString<Body>
+				: ReadPlainWord<Word, Tail, Syntax, L>
+			: ReadPlainWord<Word, Tail, Syntax, L>
+		: L extends "at"
+			? ReadAtWord<Word, Tail, Syntax>
+			: ReadPlainWord<Word, Tail, Syntax, L>
+
+/**
+ * #250: `AT TIME ZONE` and `AT LOCAL` are one key token each, so the expression parser sees the postfix in one token
+ * (it cannot look two tokens ahead); `at` before anything else is the plain word (an alias, a column).
+ */
+type ReadAtWord<Word extends string, Tail extends string, Syntax extends string> =
+	NextLowerWord<Tail, Syntax> extends [infer W1, infer R1 extends string]
+		? W1 extends "local"
+			? Return<TokenKey<"at local">, R1>
+			: W1 extends "time"
+				? NextLowerWord<R1, Syntax> extends ["zone", infer R2 extends string]
+					? Return<TokenKey<"at time zone">, R2>
+					: ReadPlainWord<Word, Tail, Syntax, "at">
+				: ReadPlainWord<Word, Tail, Syntax, "at">
+		: ReadPlainWord<Word, Tail, Syntax, "at">
+
+/** The next word of `S` after spaces and comments, folded to lower case, and the text after it. */
+type NextLowerWord<S extends string, Syntax extends string> =
+	IdentChars<SkipSpaces<S, LexerFact<Syntax, "nestedComments">>> extends [infer W extends string, infer R, unknown]
+		? [Lowercase<W>, R]
+		: never
+
+/**
+ * The body of an `E'…'` string (#246), after its opening quote: a backslash escapes the next character (`\'` is a
+ * quote, `\\` a backslash, `\n` `\t` `\r` a control character, any other is itself) and `''` is a quote, as in
+ * PostgreSQL. One step per escape: the text up to the first quote is taken at once when it holds no backslash.
+ */
+type ReadEscapeString<S extends string, Acc extends string = ""> = S extends `${infer P}'${infer R}`
+	? P extends `${string}\\${string}`
+		? ReadEscapeStep<S, Acc>
+		: R extends `'${infer R2}`
+			? ReadEscapeString<R2, `${Acc}${P}'`>
+			: Return<TokenString<`${Acc}${P}`>, R>
+	: ReadEscapeStep<S, Acc>
+
+type ReadEscapeStep<S extends string, Acc extends string> = S extends `${infer P}\\${infer C}${infer R}`
+	? ReadEscapeString<R, `${Acc}${P}${C extends keyof EscapedChars ? EscapedChars[C] : C}`>
+	: Return<FormatError<Errors["UNCLOSED_STRING_LITERAL"], []>, S>
+
+type EscapedChars = { n: "\n"; t: "\t"; r: "\r"; b: "\b"; f: "\f" }
 
 /** `L`: the word folded to lower case, ASCII letters only, as both engines fold unquoted names (STMT-25). */
 type ReadPlainWord<Word extends string, Tail extends string, Syntax extends string, L extends string> =
 	LexerFact<Syntax, "keepWritten"> extends true
-		? ReadSqliteWord<Word, Tail, L>
+		? ReadSqliteWord<Word, Tail, L, Syntax>
 		: LexerFact<Syntax, "callableJoinWords"> extends true
 			? L extends "left" | "right"
 				? // `left(s, n)` and `right(s, n)` are functions (PGT-28); the join keywords are never followed by `(`
 					Tail extends `(${string}`
 					? Return<TokenIdent<L>, Tail>
-					: Return<CheckIdentOrKey<L>, Tail>
-				: Return<CheckIdentOrKey<L>, Tail>
-			: Return<CheckIdentOrKey<L>, Tail>
+					: Return<WordToken<L, Syntax>, Tail>
+				: Return<WordToken<L, Syntax>, Tail>
+			: Return<WordToken<L, Syntax>, Tail>
 
-type ReadSqliteWord<Word extends string, Tail extends string, L extends string> =
-	CheckIdentOrKey<L> extends infer T
+/**
+ * The token of the folded word `L`: keyword or identifier, with the dialect's name mark (#253, {@link NameMark}) for the
+ * few words of `NameMarkWords`. It depends on the word and the dialect only, so TypeScript reuses it for every
+ * occurrence of the word.
+ */
+type WordToken<L extends string, Syntax extends string> = L extends NameMarkWords
+	? NameMark<CheckIdentOrKey<L>, Syntax>
+	: CheckIdentOrKey<L>
+
+type ReadSqliteWord<Word extends string, Tail extends string, L extends string, Syntax extends string> =
+	WordToken<L, Syntax> extends infer T
 		? T extends TokenIdent<string>
 			? WithWritten<T, L, Word, Tail>
 			: Return<T, Tail>

@@ -45,10 +45,8 @@ type SqlTypeShapeToTsNonNull<
 			: Shape["type"] extends "enum"
 				? // PGT-13: the union of the labels
 					JsqlEnumLabelUnion<Db, Shape["arg"]>
-				: Lowercase<Shape["type"]> extends infer K extends string
-					? K extends keyof ScalarMap
-						? ScalarMap[K]
-						: unknown
+				: Shape["type"] extends keyof ScalarMap // STMT-2: a quoted "Date" is not date (#258)
+					? ScalarMap[Shape["type"]]
 					: unknown
 
 /**
@@ -146,6 +144,6 @@ type UnmappedTypeName<Shape extends SqlTypeShape, ScalarMap extends Record<strin
 		? Shape["arg"] extends SqlTypeShape
 			? UnmappedTypeName<Shape["arg"], ScalarMap>
 			: never
-		: Lowercase<Shape["type"]> extends keyof ScalarMap
+		: Shape["type"] extends keyof ScalarMap
 			? never
 			: Shape["type"]

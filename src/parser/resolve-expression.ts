@@ -13,7 +13,7 @@ import type {
 	ScalarIdentParts,
 } from "./parse-expression.ts"
 import type { ScopeMap } from "./parser-scope.ts"
-import type { ResolveCastForDialect, SqlCastTypeNorm, WithCastLabelCheck } from "./resolve-cast.ts"
+import type { ResolveCastAst } from "./resolve-cast.ts"
 import type { ResolveCaseSearched, ResolveCaseSimple } from "./resolve-expression-case.ts"
 import type {
 	ResolveAnyAllSomeOp,
@@ -137,6 +137,7 @@ type ExpressionResolvers<
 			: never
 		: never
 	qualified_table_star: FormatError<Errors["QUALIFIED_TABLE_STAR_IS_ONLY_VALID_IN_SELECT_LISTS"], []>
+	row: FormatError<Errors["ROW_VALUE_ONLY_IN_COMPARISON"], []> // #252
 	alias_table_star: FormatError<Errors["QUALIFIED_TABLE_STAR_IS_ONLY_VALID_IN_SELECT_LISTS"], []>
 	array_ctor: Ast extends {
 		kind: "array_ctor"
@@ -258,36 +259,8 @@ type ExpressionResolvers<
 	is_not_null: Ast extends { kind: "is_not_null"; expr: infer E1 extends ScalarExprAst }
 		? ResolveNullTest<E1, Db, Scope, Params>
 		: never
-	pg_cast: Ast extends {
-		kind: "pg_cast"
-		expr: infer Exc extends ScalarExprAst
-		type_parts: infer Ptc extends readonly string[]
-	}
-		? ResolveExpressionAST<Exc, Db, Scope, Params> extends infer Evc
-			? Evc extends DbtyperErrorShape
-				? Evc
-				: Evc extends SqlTypeShape
-					? SqlCastTypeNorm<Ptc> extends infer Normc extends string
-						? WithCastLabelCheck<Db, ResolveCastForDialect<Db, Evc, Normc>, Exc>
-						: never
-					: never
-			: never
-		: never
-	sql_cast: Ast extends {
-		kind: "sql_cast"
-		expr: infer Exs extends ScalarExprAst
-		type_parts: infer Pts extends readonly string[]
-	}
-		? ResolveExpressionAST<Exs, Db, Scope, Params> extends infer Evs
-			? Evs extends DbtyperErrorShape
-				? Evs
-				: Evs extends SqlTypeShape
-					? SqlCastTypeNorm<Pts> extends infer Norms extends string
-						? WithCastLabelCheck<Db, ResolveCastForDialect<Db, Evs, Norms>, Exs>
-						: never
-					: never
-			: never
-		: never
+	pg_cast: ResolveCastAst<Ast, Db, Scope, Params>
+	sql_cast: ResolveCastAst<Ast, Db, Scope, Params>
 	between: ResolveBetweenAst<Ast, Db, Scope, Params>
 	like: ResolveLikeAst<Ast, Db, Scope, Params>
 	pg_regex_match: ResolvePgRegexMatchAst<Ast, Db, Scope, Params>

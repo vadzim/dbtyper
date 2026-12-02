@@ -68,6 +68,25 @@ export type DialectOnlyConstructs = {
 	"pg-unlogged-table": { only: "postgres"; name: "UNLOGGED TABLE"; hint: "Use CREATE TABLE" }
 	"pg-domain": { only: "postgres"; name: "DOMAIN"; hint: "Use the base type with a CHECK constraint" }
 	"pg-alter-table-if-exists": { only: "postgres"; name: "ALTER TABLE IF EXISTS"; hint: "" }
+	"pg-paren-view-query": {
+		only: "postgres"
+		name: "A parenthesized query after CREATE VIEW … AS"
+		hint: "Drop the parentheses"
+	}
+	"pg-constraint-action": {
+		only: "postgres"
+		name: "RENAME / ALTER / VALIDATE CONSTRAINT"
+		hint: "Rebuild the table (create, copy, drop, rename)"
+	}
+	"pg-alter-table-only": { only: "postgres"; name: "ALTER TABLE ONLY"; hint: "Use ALTER TABLE" }
+	// #251: checked by the call parser (parse-function-call.ts)
+	"pg-named-arg": { only: "postgres"; name: "Named argument `name => value`"; hint: "Pass the argument by position" }
+	// #250: checked by the expression parser (parse-expression-at-time-zone.ts): `at` is no keyword
+	"pg-at-time-zone": {
+		only: "postgres"
+		name: "AT TIME ZONE / AT LOCAL"
+		hint: "Store UTC and convert in the application"
+	}
 	"pg-alter-table-owner": { only: "postgres"; name: "OWNER TO / ROW LEVEL SECURITY"; hint: "" }
 	"pg-column-if-exists": { only: "postgres"; name: "IF [NOT] EXISTS on a column"; hint: "" }
 	"pg-default-expression": {
@@ -87,7 +106,10 @@ type DialectPhrases = {
 	"::": "pg-cast"
 	"insert or replace": "sqlite-insert-or-replace"
 	"insert or ignore": "sqlite-insert-or-ignore"
-	"insert or": "sqlite-insert-or"
+	// #239: only a conflict action makes `INSERT OR` SQLite's; `INSERT OR UPDATE` is a PostgreSQL trigger event (PGT-21)
+	"insert or abort": "sqlite-insert-or"
+	"insert or fail": "sqlite-insert-or"
+	"insert or rollback": "sqlite-insert-or"
 	"replace into": "sqlite-replace-into"
 	"add constraint": "pg-add-constraint"
 	"add primary key": "pg-add-constraint"
@@ -121,6 +143,7 @@ type DialectPhrases = {
 	"create domain": "pg-domain"
 	"drop domain": "pg-domain"
 	"alter table if": "pg-alter-table-if-exists"
+	"alter table only": "pg-alter-table-only"
 }
 
 type PhraseHead<P> = P extends `${infer Head} ${string}` ? Head : P

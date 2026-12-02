@@ -792,6 +792,10 @@ const errors = {
 		code: 1817,
 		msg: ["Expected `exists` after `IF` in DROP TYPE"],
 	},
+	EXPECTED_VALUE_OR_TO_AFTER_RENAME_IN_ALTER_TYPE: {
+		code: 1818,
+		msg: ["Expected `VALUE` or `TO` after `RENAME` in ALTER TYPE"],
+	},
 
 	// Statement Validation
 	INVALID_ALTER_TABLE_NAME: {
@@ -1048,7 +1052,7 @@ const errors = {
 		code: 2512,
 		msg: ["Parameter ", " takes one value, not an array; for a list use ", ""],
 	},
-	// EXPR-31: a WHEN value of a simple CASE that cannot be compared with the CASE operand
+	// EXPR-31 (cites EXPR-20 for the code): a WHEN value of a simple CASE that cannot be compared with the CASE operand
 	INCOMPATIBLE_TYPES_IN_CASE_WHEN_VALUE: {
 		code: 2513,
 		msg: ["Incompatible types in CASE WHEN value"],
@@ -1090,6 +1094,14 @@ const errors = {
 	NULL_NOT_VALID_BOOLEAN_OPERAND: {
 		code: 2606,
 		msg: ["NULL is not a valid boolean operand (use IS NULL)"],
+	},
+	ROW_VALUE_ONLY_IN_COMPARISON: {
+		code: 2607,
+		msg: ["A row value `(a, b, …)` is only allowed in a comparison with another row value"],
+	},
+	ROW_VALUES_DIFFER_IN_LENGTH: {
+		code: 2608,
+		msg: ["Row values in a comparison must have the same number of elements: ", " and ", ""],
 	},
 
 	// NULL Handling
@@ -1248,6 +1260,10 @@ const errors = {
 	TABLE_IS_REFERENCED_BY_A_FOREIGN_KEY: {
 		code: 3214,
 		msg: ["Table ", " is referenced by the foreign key ", "; drop the constraint first or use CASCADE (SCHEMA-32)"],
+	},
+	TYPE_ALREADY_EXISTS: {
+		code: 3215,
+		msg: ["Type ", " already exists"],
 	},
 
 	// Constraint Violations
@@ -1497,6 +1513,11 @@ const errors = {
 	WINDOW_FUNCTION_REQUIRES_OVER_CLAUSE: {
 		code: 3620,
 		msg: ["Window function `", "` needs an OVER clause"],
+	},
+	// 3621…3629 are taken by the user-functions branch (#224)
+	UNKNOWN_NAMED_ARGUMENT: {
+		code: 3640,
+		msg: ["`", "` is no parameter name dbtyper knows for ", "(); pass the argument by position"],
 	},
 
 	// DDL-Specific Errors
@@ -1949,6 +1970,15 @@ const errors = {
 	EXPECTED_COMMA_WHERE_OR_END_AFTER_ON_CONFLICT_SET: {
 		code: 5408,
 		msg: ["Expected `,`, WHERE, or end after ON CONFLICT SET"],
+	},
+	// #245: `ALTER TABLE … RENAME CONSTRAINT old TO new`
+	EXPECTED_CONSTRAINT_NAME_IN_RENAME_CONSTRAINT: {
+		code: 5409,
+		msg: ["Expected constraint name ", " in RENAME CONSTRAINT"],
+	},
+	EXPECTED_TO_IN_RENAME_CONSTRAINT: {
+		code: 5410,
+		msg: ["Expected TO in RENAME CONSTRAINT"],
 	},
 
 	// Internal error. Usage: FormatError<Errors["INTERNAL_ERROR"], [42]>

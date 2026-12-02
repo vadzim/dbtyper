@@ -1,4 +1,4 @@
-import type { SqlInteger, SqlText } from "../core/sql-type-shape.ts"
+import type { SqlBigint, SqlInteger, SqlText, SqlType } from "../core/sql-type-shape.ts"
 
 /**
  * PGT-27…PGT-33: the result of every PostgreSQL function, as data (a row per function, like `SqliteFunctions`).
@@ -9,11 +9,25 @@ import type { SqlInteger, SqlText } from "../core/sql-type-shape.ts"
  *   `arg` the type of the first argument, `arg2` the type of the second, `common` the common numeric/other type of all
  *   arguments, `first-value` the type of the first argument that is not a NULL literal, `sum`/`avg` per argument type
  *   (PGT-27), `array-of-arg` an array of the first argument's type, `text[]` an array of text, `numeric-or-double`
- *   `numeric` when an argument is `numeric`, else `double precision` (`power`, `sqrt`, `sign`; #153).
+ *   `numeric` when an argument is `numeric`, else `double precision` (`power`, `sqrt`, `sign`; #153), `at-time-zone`
+ *   the type `AT TIME ZONE` gives for the second argument (#250).
  * `nulls` (CORE-2): the names of {@link IsResultNullable}: `args` nullable when any argument is; `non-null`; `null`
  *   always nullable (aggregates over an empty set); `all` nullable only when every argument is (`greatest`,
  *   `coalesce`); `lag` for `lag`/`lead`.
  */
+/**
+ * #251: the parameter names of the built-ins that are called in named notation (`make_interval(secs => 5)`), from
+ * PostgreSQL's catalog (`pg_proc.proargnames`). Only functions whose result does not depend on which argument is
+ * where: the arguments are typed in the order written.
+ */
+export type PostgresNamedParams = {
+	make_interval: "years" | "months" | "weeks" | "days" | "hours" | "mins" | "secs"
+	make_date: "year" | "month" | "day"
+	make_time: "hour" | "min" | "sec"
+	make_timestamp: "year" | "month" | "mday" | "hour" | "min" | "sec"
+	make_timestamptz: "year" | "month" | "mday" | "hour" | "min" | "sec" | "timezone"
+}
+
 export type PostgresFunctions = {
 	// PGT-27 aggregates
 	count: ["bigint", "non-null", "aggregate", null, null]
@@ -95,6 +109,11 @@ export type PostgresFunctions = {
 	to_timestamp: ["timestamp with time zone", "args", "scalar", null, null]
 	make_date: ["date", "args", "scalar", null, null]
 	make_interval: ["interval", "args", "scalar", null, null]
+	make_time: ["time", "args", "scalar", null, null]
+	make_timestamp: ["timestamp", "args", "scalar", null, null]
+	make_timestamptz: ["timestamp with time zone", "args", "scalar", null, null]
+	// #250: `x AT TIME ZONE z` is parsed as this call (parse-expression-at-time-zone.ts)
+	timezone: ["at-time-zone", "args", "scalar", null, [SqlText, SqlType<"timestamp with time zone">]]
 	gen_random_uuid: ["uuid", "non-null", "scalar", "noArgs", null]
 	uuid_generate_v4: ["uuid", "non-null", "scalar", "noArgs", null]
 	// PGT-31 JSON
@@ -119,6 +138,49 @@ export type PostgresFunctions = {
 	string_to_array: ["text[]", "args", "scalar", null, null]
 	array_to_string: ["text", "args", "scalar", null, null]
 	generate_series: ["arg", "args", "scalar", null, null]
+	// #249 (FN-1, SPEC-Q FN-26: PostgreSQL's documented signatures) sequences, session, advisory locks
+	nextval: ["bigint", "args", "scalar", null, [SqlText]]
+	currval: ["bigint", "args", "scalar", null, [SqlText]]
+	setval: ["bigint", "args", "scalar", null, null]
+	lastval: ["bigint", "non-null", "scalar", "noArgs", null]
+	version: ["text", "non-null", "scalar", "noArgs", null]
+	current_schema: ["text", "non-null", "scalar", null, null]
+	current_database: ["text", "non-null", "scalar", "noArgs", null]
+	current_setting: ["text", "args", "scalar", null, [SqlText]]
+	set_config: ["text", "args", "scalar", null, null]
+	pg_advisory_lock: ["void", "non-null", "scalar", null, [SqlBigint, SqlBigint]]
+	pg_advisory_xact_lock: ["void", "non-null", "scalar", null, [SqlBigint, SqlBigint]]
+	pg_advisory_unlock: ["boolean", "non-null", "scalar", null, [SqlBigint, SqlBigint]]
+	pg_try_advisory_lock: ["boolean", "non-null", "scalar", null, [SqlBigint, SqlBigint]]
+	pg_try_advisory_xact_lock: ["boolean", "non-null", "scalar", null, [SqlBigint, SqlBigint]]
+	// #249 JSON paths and set-returning JSON functions (typed in the select list like generate_series)
+	jsonb_array_elements: ["jsonb", "non-null", "scalar", null, null]
+	json_array_elements: ["json", "non-null", "scalar", null, null]
+	jsonb_array_elements_text: ["text", "non-null", "scalar", null, null]
+	json_array_elements_text: ["text", "non-null", "scalar", null, null]
+	jsonb_object_keys: ["text", "non-null", "scalar", null, null]
+	json_object_keys: ["text", "non-null", "scalar", null, null]
+	jsonb_path_exists: ["boolean", "args", "scalar", null, null]
+	jsonb_path_match: ["boolean", "args", "scalar", null, null]
+	jsonb_path_query: ["jsonb", "non-null", "scalar", null, null]
+	jsonb_path_query_array: ["jsonb", "args", "scalar", null, null]
+	jsonb_path_query_first: ["jsonb", "null", "scalar", null, null]
+	jsonb_pretty: ["text", "args", "scalar", null, null]
+	jsonb_insert: ["jsonb", "args", "scalar", null, null]
+	row_to_json: ["json", "args", "scalar", null, null]
+	// #249 other cheap built-ins
+	exp: ["numeric-or-double", "args", "scalar", null, null]
+	ln: ["numeric-or-double", "args", "scalar", null, null]
+	log: ["numeric-or-double", "args", "scalar", null, null]
+	ceiling: ["arg", "args", "scalar", null, null]
+	chr: ["text", "args", "scalar", null, [SqlInteger]]
+	ascii: ["integer", "args", "scalar", null, [SqlText]]
+	translate: ["text", "args", "scalar", null, [SqlText, SqlText, SqlText]]
+	to_hex: ["text", "args", "scalar", null, null]
+	quote_ident: ["text", "args", "scalar", null, [SqlText]]
+	quote_literal: ["text", "args", "scalar", null, null]
+	to_number: ["numeric", "args", "scalar", null, [SqlText, SqlText]]
+	to_date: ["date", "args", "scalar", null, [SqlText, SqlText]]
 	// FN-19…FN-21: own errors in the result and the arity
 	array_length: ["array-length", "args", "scalar", "arrayLength", null]
 	array_append: ["array-append", "args", "scalar", "arrayAppend", null]

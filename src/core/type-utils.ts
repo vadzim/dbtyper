@@ -1,10 +1,13 @@
+import type { NumbersTable } from "./numbers-table.ts"
+
 type Counting<N extends number, Acc extends unknown[] = []> = Acc["length"] extends N
 	? Acc
 	: Counting<N, [...Acc, Acc["length"]]>
 
 /**
- * The numbers 0..199 as a tuple. Found by trial: `Inc`/`Dec` are table lookups (cheap), a longer tuple costs more on
- * every use and 200 is enough for the callers, which count statement batches (50) and positional parameters.
+ * The numbers 0..199 as a tuple (written out in numbers-table.ts, #267). Found by trial: `Inc`/`Dec` are table
+ * lookups (cheap), a longer tuple costs more on every use and 200 is enough for the callers, which count statement
+ * batches (50) and positional parameters.
  * `Inc<199>` is `number` and `Inc<200>` is `undefined`: a caller that may pass a bigger number must check it. The
  * positional parameters of a statement use it (`?` numbers, the `$n` in messages): a statement with more than
  * `MaxPositionalParams` (199, measured: 199 works and 200 does not, both dialects) of them is TOO_MANY_PARAMETERS
@@ -12,7 +15,7 @@ type Counting<N extends number, Acc extends unknown[] = []> = Acc["length"] exte
  */
 // TLVL-4: bound 200 dodges TypeScript's tuple-length and instantiation-depth limits (see the paragraph above);
 // found by trial, checked by test/stress/migration-60-statements, params-30-parameters and the 2500-statement test.
-type Numbers = Counting<200>
+type Numbers = NumbersTable
 
 /** The most positional parameters a statement may have (#167): the numbers `Numbers` can count to, 199. */
 export type MaxPositionalParams = Dec<Numbers["length"]>

@@ -72,8 +72,8 @@ export type SqlComparisonClass<Sql extends string, Classes = {}> = Sql extends k
 	? Classes[Sql]
 	: Sql extends `${infer Base}[]`
 		? `array_${SqlComparisonClass<Base>}`
-		: Lowercase<Sql> extends keyof ComparisonClassOfType
-			? ComparisonClassOfType[Lowercase<Sql>]
+		: Sql extends keyof ComparisonClassOfType
+			? ComparisonClassOfType[Sql]
 			: "unknown"
 
 /** The class of a shape: its type name's class, or the class of its enum. */
