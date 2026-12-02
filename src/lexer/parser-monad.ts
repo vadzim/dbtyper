@@ -47,7 +47,16 @@ export type ParserMonad = Buffer<TokenStreamHead, string, string, AnyParserCount
 
 export type EmptyTokenList = Buffer<TokenEot, "", string, AnyParserCounters, DbtyperErrorShape | null>
 
-export type PeekToken<M extends ParserMonad> = M[typeof tokenKey]
+/**
+ * The current token. `PeekToken<M, "stream">` is the stream itself, kept to be parsed later (SEL-35: a subquery of a
+ * SELECT list waits for the FROM items after the list). Reading the same position again costs no lexing: every token
+ * read is the instantiation `SkipToken<M>`, which TypeScript caches by its argument, so the second parse finds the
+ * tokens already read. It is the one way to keep a position; check-monad counts a stream read by this reader as
+ * not consumed, so the parser that keeps it must skip past it as it would past any other text.
+ */
+export type PeekToken<M extends ParserMonad, Mode extends "token" | "stream" = "token"> = Mode extends "token"
+	? M[typeof tokenKey]
+	: [M]
 
 /**
  * Source spans (SQLT-28: a result key is the expression text as written). In a SQLite chain every token read carries

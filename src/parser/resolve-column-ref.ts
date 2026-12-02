@@ -45,8 +45,8 @@ type ValidateColumnPartsShared<
 				? {
 						sql: Scope[A]["columns"][C]
 					}
-				: FormatError<Errors["UNKNOWN_QUALIFIED_COLUMN"], [A, C]>
-			: FormatError<Errors["UNKNOWN_QUALIFIED_COLUMN"], [A, C]>
+				: FormatError<Errors["UNKNOWN_QUALIFIED_COLUMN"], [A, C, ""]>
+			: FormatError<Errors["UNKNOWN_QUALIFIED_COLUMN"], [A, C, ""]>
 		: Parts extends readonly [infer C0 extends string]
 			? true extends HasAmbiguousUnqualifiedColumn<Scope, C0>
 				? FormatError<Errors["AMBIGUOUS_UNQUALIFIED_COLUMN"], [C0]>

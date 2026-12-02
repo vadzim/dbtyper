@@ -946,7 +946,7 @@ const errors = {
 	},
 	UNKNOWN_QUALIFIED_COLUMN: {
 		code: 2307,
-		msg: ["Unknown qualified column ", ".", ""],
+		msg: ["Unknown qualified column ", ".", "", ""],
 	},
 	UNKNOWN_ALIAS_IN_SELECT_STAR: {
 		code: 2308,

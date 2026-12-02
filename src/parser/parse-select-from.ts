@@ -38,25 +38,43 @@ export type ParseFromTableRef<
 				? Items extends "any"
 					? ParseParenDerivedSelect<R1, Db, Scope, Params>
 					: CommaListError<R1>
-				: AsIdent<Tok> extends TokenIdent<infer A extends string>
-					? A extends (Items extends "any" ? FromFunctionName : never) | TableFunctionName<Db>
-						? PeekToken<R1> extends TokenKey<"(">
-							? ParseFromFunction<R1, A, Db, Scope, Params>
+				: Tok extends TokenKey<"lateral">
+					? Items extends "any"
+						? ParseLateralDerived<R1, Db, Scope, Params>
+						: CommaListError<R1>
+					: AsIdent<Tok> extends TokenIdent<infer A extends string>
+						? A extends (Items extends "any" ? FromFunctionName : never) | TableFunctionName<Db>
+							? PeekToken<R1> extends TokenKey<"(">
+								? ParseFromFunction<R1, A, Db, Scope, Params>
+								: Items extends "any"
+									? ParseFromTableAfterLeadingIdent<R1, Db, A, Scope>
+									: CommaListError<R1>
 							: Items extends "any"
 								? ParseFromTableAfterLeadingIdent<R1, Db, A, Scope>
 								: CommaListError<R1>
 						: Items extends "any"
-							? ParseFromTableAfterLeadingIdent<R1, Db, A, Scope>
+							? [
+									R1,
+									FormatError<Errors["EXPECTED_TABLE_NAME_OR_OPEN_PAREN_IN_FROM"], []>,
+									ParserRefErrorThirdSentinel,
+								]
 							: CommaListError<R1>
-					: Items extends "any"
-						? [
-								R1,
-								FormatError<Errors["EXPECTED_TABLE_NAME_OR_OPEN_PAREN_IN_FROM"], []>,
-								ParserRefErrorThirdSentinel,
-							]
-						: CommaListError<R1>
 			: never
 		: never
+
+/**
+ * PGT-37: `LATERAL (select …) alias` (the lexer rejects LATERAL on SQLite, SQLT-53): the subquery sees the FROM items
+ * before it. Not yet: a LATERAL function call.
+ */
+type ParseLateralDerived<
+	R1 extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Scope extends ScopeMap,
+	Params extends ExpressionParamsShape,
+> =
+	PeekToken<R1> extends TokenKey<"(">
+		? ParseParenDerivedSelect<SkipToken<R1>, Db, Scope, Params, true>
+		: [R1, FormatError<Errors["EXPECTED_TABLE_NAME_OR_OPEN_PAREN_IN_FROM"], []>, ParserRefErrorThirdSentinel]
 
 type CommaListError<R extends ParserMonad> = [
 	R,

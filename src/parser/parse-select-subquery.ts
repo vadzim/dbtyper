@@ -2,11 +2,12 @@ import type { JsqlDatabaseShape, JsqlSelectStatementResult } from "../core/jsql-
 import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
-import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
+import type { FormatError, Errors, DbtyperError, DbtyperErrorShape } from "../dbtyper-error.ts"
+import type { DbDialectOnlyError } from "../core/dialect.ts"
 import type { ExpressionParamsShape } from "./parse-expression.ts"
 import type { ParseAlias } from "./parse-alias.ts"
 import type { ParserRefErrorThirdSentinel } from "./parser-ref-error-third-sentinel.ts"
-import type { MergeScope, OutputOrder, OutputRelation, ScopeEntry, ScopeMap } from "./parser-scope.ts"
+import type { FromItemsOnly, MergeScope, OutputOrder, OutputRelation, ScopeEntry, ScopeMap } from "./parser-scope.ts"
 import type { SkipFailedExpression } from "./skip-statement.ts"
 import type { ParseSelectExpression } from "./parse-select.ts"
 
@@ -133,20 +134,47 @@ export type ParseParenScalarSelect<
 			: never
 		: SkipFailedExpression<R1, FormatError<Errors["EXPECTED_SELECT_IN_SUBQUERY"], []>>
 
+/**
+ * SEL-19: a derived table that names a FROM item before it (`join (select … u.id …) t` after `from users u`) gets
+ * 2307 with the reason and the way out: `JOIN LATERAL` where the dialect has it (PGT-37), else a JOIN or a correlated
+ * subquery in the select list (SEL-35).
+ */
+type DerivedOuterColumnHint<E extends DbtyperErrorShape, Db extends JsqlDatabaseShape, OuterScope extends ScopeMap> =
+	E extends DbtyperError<Errors["UNKNOWN_QUALIFIED_COLUMN"]["code"], `Unknown qualified column ${infer Q}.${infer C}`>
+		? Q extends keyof FromItemsOnly<OuterScope>
+			? FormatError<
+					Errors["UNKNOWN_QUALIFIED_COLUMN"],
+					[
+						Q,
+						C,
+						DbDialectOnlyError<Db, "pg-lateral"> extends null
+							? ". A derived table cannot see the FROM items before it; use JOIN LATERAL or a JOIN"
+							: ". A derived table cannot see the FROM items before it; use a JOIN or a subquery in the select list",
+					]
+				>
+			: E
+		: E
+
 export type ParseParenDerivedSelect<
 	R1 extends ParserMonad,
 	Db extends JsqlDatabaseShape,
 	OuterScope extends ScopeMap,
 	Params extends ExpressionParamsShape,
+	Lateral extends boolean = false,
 > =
 	PeekToken<R1> extends TokenKey<"select">
-		? ParseSelectExpression<SkipToken<R1>, Db, Params, {}> extends [
-				infer R2 extends ParserMonad,
-				infer _Db2 extends JsqlDatabaseShape,
-				infer Result,
-			]
+		? ParseSelectExpression<
+				SkipToken<R1>,
+				Db,
+				Params,
+				Lateral extends true ? FromItemsOnly<OuterScope> : {}
+			> extends [infer R2 extends ParserMonad, infer _Db2 extends JsqlDatabaseShape, infer Result]
 			? Result extends DbtyperErrorShape
-				? [R2, Result, ParserRefErrorThirdSentinel]
+				? [
+						R2,
+						Lateral extends true ? Result : DerivedOuterColumnHint<Result, Db, OuterScope>,
+						ParserRefErrorThirdSentinel,
+					]
 				: Result extends JsqlSelectStatementResult
 					? ConsumeClosingParen<R2, Result> extends [infer R3 extends ParserMonad, infer Validated]
 						? Validated extends DbtyperErrorShape
