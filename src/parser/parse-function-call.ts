@@ -1,7 +1,7 @@
 import type { AstCall, AstCol, AstLeaf, AstString, AstWindowCall, WindowSpecAst } from "./parse-expression-ast.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
-import type { AsIdent, TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
+import type { AsIdent, TokenIdent, TokenKey, TokenString } from "../lexer/sql-lexer.ts"
 import type { DbDialectOnlyError, DialectFact } from "../core/dialect.ts"
 import type {
 	ExprParseEnv,
@@ -141,13 +141,15 @@ export type CallTail = { order?: unknown; within?: unknown; filter?: unknown }
 export type ParseCallArgs<Tokens extends ParserMonad, Parts, Env extends ExprParseEnv> = Parts extends readonly [
 	"extract",
 ]
-	? AsIdent<PeekToken<Tokens>> extends TokenIdent<infer Field extends string>
-		? SkipToken<Tokens> extends infer R1 extends ParserMonad
-			? PeekToken<R1> extends TokenKey<"from">
-				? ParseCallArgsTail<SkipToken<R1>, Env, readonly [AstString<Field>], "from">
-				: SkipFailedExpressionWithEnv<R1, FormatError<Errors["UNEXPECTED_TOKEN"], ["EXTRACT"]>, Env>
+	? [ExtractField<PeekToken<Tokens>>] extends [never]
+		? SkipFailedExpressionWithEnv<Tokens, FormatError<Errors["UNEXPECTED_TOKEN"], ["EXTRACT"]>, Env>
+		: ExtractField<PeekToken<Tokens>> extends infer Field extends string
+			? SkipToken<Tokens> extends infer R1 extends ParserMonad
+				? PeekToken<R1> extends TokenKey<"from">
+					? ParseCallArgsTail<SkipToken<R1>, Env, readonly [AstString<Field>], "from">
+					: SkipFailedExpressionWithEnv<R1, FormatError<Errors["UNEXPECTED_TOKEN"], ["EXTRACT"]>, Env>
+				: never
 			: never
-		: SkipFailedExpressionWithEnv<Tokens, FormatError<Errors["UNEXPECTED_TOKEN"], ["EXTRACT"]>, Env>
 	: Parts extends readonly ["position"]
 		? ParseOtherOpScalarUntyped<Tokens, Env> extends [
 				infer R1 extends ParserMonad,
@@ -177,6 +179,10 @@ export type ParseCallArgs<Tokens extends ParserMonad, Parts, Env extends ExprPar
 					? ParseAggregateArgs<Tokens, Env, Name>
 					: ParseFunctionArgs<Tokens, Env, Name>
 				: ParseFunctionArgs<Tokens, Env, "">
+
+/** PGT-30: the field of `extract(<field> FROM …)`: a keyword or a string literal (`'year'`); `never` for any other token. */
+type ExtractField<T> =
+	AsIdent<T> extends TokenIdent<infer Field extends string> ? Field : T extends TokenString<infer Str> ? Str : never
 
 /** Aggregates that take `DISTINCT` before their arguments (`count(DISTINCT x)`); the result type is the same without it. */
 type DistinctAggregateName =

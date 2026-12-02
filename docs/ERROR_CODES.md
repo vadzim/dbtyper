@@ -2,7 +2,7 @@
 
 <!-- Generated from src/dbtyper-error.ts by scripts/gen-error-codes.ts (npm run gen-error-codes). Do not edit by hand. -->
 
-dbtyper has **363 active error codes** and 72 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
+dbtyper has **365 active error codes** and 72 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
 
 A code is never reused. A removed error stays in the registry as `OBSOLETE_<code>_<name>` (see the end of this page), because codes are used in online help.
 
@@ -30,10 +30,10 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 2800-2899 | Type/Text Operations          |            5 |
 | 2900-2999 | Type/Numeric Operations       |            1 |
 | 3000-3099 | Type/Array Operations         |            2 |
-| 3100-3199 | Type/Subquery                 |            4 |
+| 3100-3199 | Type/Subquery                 |            5 |
 | 3200-3299 | Semantic/Duplicate-Existence  |           19 |
 | 3300-3399 | Semantic/Constraint           |            9 |
-| 3400-3499 | Semantic/SELECT               |           17 |
+| 3400-3499 | Semantic/SELECT               |           18 |
 | 3500-3599 | Semantic/Statement            |           11 |
 | 3600-3699 | Semantic/Function             |           26 |
 | 3700-3799 | DDL/CREATE SCHEMA             |            3 |
@@ -349,6 +349,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 3101 | `IN_SUBQUERY_MUST_PROJECT_EXACTLY_ONE_COLUMN`     | IN subquery must project exactly one column                                                                                |
 | 3102 | `SCALAR_SUBQUERY_COLUMN_INFERENCE_FAILED`         | Cannot infer the column of this scalar subquery; select exactly one column, or cast the result (internal inference failed) |
 | 3103 | `IN_SUBQUERY_COLUMN_INFERENCE_FAILED`             | Cannot infer the column of this IN subquery; select exactly one column, or cast the result (internal inference failed)     |
+| 3104 | `ARRAY_SUBQUERY_ONE_COLUMN`                       | ARRAY subquery must project exactly one column                                                                             |
 
 ## 3200-3299: Semantic/Duplicate-Existence
 
@@ -409,6 +410,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 3414 | `COMPOUND_ORDER_BY_NOT_AN_OUTPUT_COLUMN`                                      | ORDER BY after UNION, INTERSECT or EXCEPT can only use the output columns of the result: name one by its name or position |
 | 3416 | `ORDER_OR_LIMIT_BEFORE_SET_OPERATOR`                                          | ORDER BY, LIMIT, OFFSET and FETCH go after the last SELECT of a UNION, INTERSECT or EXCEPT, not before it                 |
 | 3417 | `VALUES_ROW_LENGTH_MISMATCH`                                                  | All VALUES rows must have the same number of values                                                                       |
+| 3419 | `GROUPING_ARGUMENT_NOT_GROUP_KEY`                                             | Arguments of GROUPING must be GROUP BY keys                                                                               |
 
 ## 3500-3599: Semantic/Statement
 

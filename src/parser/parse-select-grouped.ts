@@ -5,6 +5,7 @@ import type { RawSelectItem } from "./parse-select.ts"
 import type { SelectGroupClauseMeta } from "./parse-select-group-by.ts"
 import type { SelectItemsNeedGroupedProjRules } from "./parse-select-grouped-aggregate.ts"
 import type { ExprValidInsideGroupedSelection } from "./parse-select-grouped-valid.ts"
+import type { HasGroupingCall } from "./parse-select-grouping.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { JsqlDbGetTable, JsqlTablePrimaryKey } from "../core/jsql-utils.ts"
@@ -91,7 +92,9 @@ type GroupedSelectItemOutcome<Db, Item, GroupKeys extends readonly ScalarExprAst
 }
 	? ExprValidInsideGroupedSelection<Db, Ast, GroupKeys, false> extends true
 		? true
-		: FormatError<Errors["GROUPED_SELECT_REQUIRES_COLUMN_TO_APPEAR_IN_GROUP_BY_OR_INSIDE_AN_AGGREGATE"], []>
+		: HasGroupingCall<Ast> extends true
+			? FormatError<Errors["GROUPING_ARGUMENT_NOT_GROUP_KEY"], []> // PGT-52
+			: FormatError<Errors["GROUPED_SELECT_REQUIRES_COLUMN_TO_APPEAR_IN_GROUP_BY_OR_INSIDE_AN_AGGREGATE"], []>
 	: Item extends { kind: "star" } | { kind: "param" }
 		? true
 		: never

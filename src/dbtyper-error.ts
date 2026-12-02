@@ -1196,6 +1196,11 @@ const errors = {
 		code: 3100,
 		msg: ["Scalar subquery must project exactly one column"],
 	},
+	// FN-56
+	ARRAY_SUBQUERY_ONE_COLUMN: {
+		code: 3104,
+		msg: ["ARRAY subquery must project exactly one column"],
+	},
 	IN_SUBQUERY_MUST_PROJECT_EXACTLY_ONE_COLUMN: {
 		code: 3101,
 		msg: ["IN subquery must project exactly one column"],
@@ -1399,6 +1404,12 @@ const errors = {
 	VALUES_ROW_LENGTH_MISMATCH: {
 		code: 3417,
 		msg: ["All VALUES rows must have the same number of values"],
+	},
+
+	// PGT-52
+	GROUPING_ARGUMENT_NOT_GROUP_KEY: {
+		code: 3419,
+		msg: ["Arguments of GROUPING must be GROUP BY keys"],
 	},
 
 	COMPOUND_ORDER_BY_NOT_AN_OUTPUT_COLUMN: {

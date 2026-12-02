@@ -46,6 +46,7 @@ export type PostgresOperators = {
 	"&&": ["boolean", "non-null"]
 	"||": ["op-concat", "non-null"]
 	"-": ["op-jsonb-delete", "non-null"]
+	"@@": ["op-text-search", "non-null"] // PGT-52
 }
 
 export type PostgresFunctions = {
@@ -206,6 +207,26 @@ export type PostgresFunctions = {
 	quote_literal: ["text", "args", "scalar", null, null]
 	to_number: ["numeric", "args", "scalar", null, [SqlText, SqlText]]
 	to_date: ["date", "args", "scalar", null, [SqlText, SqlText]]
+	// PGT-52 (PostgreSQL's documented signatures; PGT-45, PGT-Q10). The tsvector / tsquery functions take an optional
+	// regconfig first (a string literal fits it); `localtime` and `localtimestamp` also stand without parentheses
+	localtimestamp: ["timestamp", "non-null", "scalar", "bareOpt", null]
+	localtime: ["time", "non-null", "scalar", "bareOpt", null]
+	starts_with: ["boolean", "args", "scalar", null, [SqlText, SqlText]]
+	hashtext: ["integer", "args", "scalar", null, [SqlText]]
+	pg_notify: ["void", "non-null", "scalar", null, [SqlText, SqlText]] // not strict: a NULL argument gives void
+	"to_tsvector/1": ["tsvector", "args", "scalar", null, [SqlText]]
+	"to_tsvector/2": ["tsvector", "args", "scalar", null, [SqlText, SqlText]]
+	"to_tsquery/1": ["tsquery", "args", "scalar", null, [SqlText]]
+	"to_tsquery/2": ["tsquery", "args", "scalar", null, [SqlText, SqlText]]
+	"plainto_tsquery/1": ["tsquery", "args", "scalar", null, [SqlText]]
+	"plainto_tsquery/2": ["tsquery", "args", "scalar", null, [SqlText, SqlText]]
+	"phraseto_tsquery/1": ["tsquery", "args", "scalar", null, [SqlText]]
+	"phraseto_tsquery/2": ["tsquery", "args", "scalar", null, [SqlText, SqlText]]
+	"websearch_to_tsquery/1": ["tsquery", "args", "scalar", null, [SqlText]]
+	"websearch_to_tsquery/2": ["tsquery", "args", "scalar", null, [SqlText, SqlText]]
+	pg_size_pretty: ["text", "args", "scalar", null, null]
+	pg_database_size: ["bigint", "args", "scalar", null, null]
+	grouping: ["integer", "non-null", "scalar", "atLeastOne", null]
 	// FN-19…FN-21: own errors in the result and the arity
 	array_length: ["array-length", "args", "scalar", "arrayLength", null]
 	array_append: ["array-append", "args", "scalar", "arrayAppend", null]

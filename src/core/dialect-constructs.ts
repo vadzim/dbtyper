@@ -83,6 +83,8 @@ export type DialectOnlyConstructs = {
 	"pg-named-arg": { only: "postgres"; name: "Named argument `name => value`"; hint: "Pass the argument by position" }
 	// PGT-51, EXPR-34 (SQLT-53): checked by the call parser and the IS parser
 	"pg-within-group": { only: "postgres"; name: "WITHIN GROUP"; hint: "" }
+	// FN-56 (SQLT-53): `ARRAY(subquery)`
+	"pg-array-subquery": { only: "postgres"; name: "`ARRAY(subquery)`"; hint: "Use json_group_array in a subquery" }
 	"pg-is-unknown": { only: "postgres"; name: "IS [NOT] UNKNOWN"; hint: "Use IS [NOT] NULL" }
 	// #250, #281: tagged by the lexer (`at time zone` where the lexer fact `atTimeZone` is false): `at` is no keyword
 	"pg-at-time-zone": {
@@ -130,6 +132,7 @@ type DialectPhrases = {
 	"add check": "pg-add-constraint"
 	// SQLT-53 (#76). Constructs that need parser context (`ANY`, `DISTINCT ON`, `DELETE … USING`, type names) are checked by their parsers.
 	"array [": "pg-array-ctor"
+	"array (": "pg-array-subquery"
 	"[ ]": "pg-array-type"
 	ilike: "pg-ilike"
 	"@>": "pg-array-contains"
