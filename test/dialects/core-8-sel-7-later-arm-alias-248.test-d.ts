@@ -7,9 +7,7 @@ import { expectType, toBe } from "../test-utils/type-test-utils.ts"
 
 type Code<E> = E extends DbtyperError<infer C, string> ? C : E
 
-const _pg = sqlMigrations({ driver: mockDriver })
-	.apply(`create table t (id int primary key, a int);`)
-	.database()
+const _pg = sqlMigrations({ driver: mockDriver }).apply(`create table t (id int primary key, a int);`).database()
 const _lite = sqlMigrations({ driver: sqliteMockDriver })
 	.apply(`create table t (id integer primary key not null, a integer);`)
 	.database()
