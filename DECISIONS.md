@@ -1091,6 +1091,16 @@ No source change was needed: the PostgreSQL row-comparison code (#252) already t
 - **Not covered.** `exists (…)::int` gives 4503 (boolean → integer), although PostgreSQL allows that cast: a cast-table question, not this parse.
 - **Cost.** tsconfig.test.json without the new test: 22,745,922 → 22,762,708 instantiations (+0.07%; every operand tests one more keyword).
 
+## 2026-12-02 `NULL::T` is a NULL of type T (#290, track A; bug)
+
+- **Cause.** The cast resolver (src/parser/resolve-cast.ts) gave the `null` type back for a NULL operand, so `NULL::bigint AS hits` view columns were `null` and `hits + 1` was 2701. PostgreSQL types the constant by the cast ([type conversion, value storage](https://www.postgresql.org/docs/current/typeconv-query.html)); it is now nullable T: built-ins, enums and domains, and `NULL::T[]` is a nullable array (not an array of NULLs). A bare `NULL` stays `null`.
+- **Cost.** tsconfig.test.json without the new test: 22,747,771 → 22,747,888 instantiations (+0.0005%).
+
+## 2026-12-02 `timestamptz - timestamp` (#291, track A; bug, PGT-30)
+
+- **Cause.** Subtraction of two datetimes was an interval only for the same type name. PostgreSQL casts `timestamp` to `timestamptz` and `date` to `timestamp` implicitly ([datetime operators](https://www.postgresql.org/docs/current/functions-datetime.html#OPERATORS-DATETIME-TABLE)), so `timestamptz - timestamp`, `timestamp - date` and `date - timestamp` are intervals too (src/parser/resolve-operators.ts). Prisma maps DateTime to `timestamp(3)`, which is where `now() - col` met it.
+- **Cost.** tsconfig.test.json without the new test: 22,850,607 → 22,850,421 instantiations (−0.001%).
+
 ## 2026-12-02 JSON set-returning functions in FROM (#286, track A; PGT-45; SPEC-Q SEL-COMMA-SRF)
 
 - **What.** `jsonb_array_elements[_text]`, `json_array_elements[_text]`, `jsonb_object_keys`, `json_object_keys` and `jsonb_path_query` are FROM items like `unnest`/`generate_series` (PGT-32), as PGT-45 says. The list is data: the new catalog fact `fromFunctions` (`PostgresFromFunctions`, src/parser/postgres-functions.ts; SQLite `{}`, where `FROM unnest(…)` is now 2200 instead of a function error), with the name PostgreSQL gives the column: the four `*_array_elements*` functions are declared with `OUT value` ([JSON functions](https://www.postgresql.org/docs/current/functions-json.html)), so their column is `value`; the others are named after the alias, else the function. The FROM-function code moved to src/parser/parse-select-from-function.ts (file size).
