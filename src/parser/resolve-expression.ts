@@ -137,6 +137,7 @@ type ExpressionResolvers<
 			: never
 		: never
 	qualified_table_star: FormatError<Errors["QUALIFIED_TABLE_STAR_IS_ONLY_VALID_IN_SELECT_LISTS"], []>
+	row: FormatError<Errors["ROW_VALUE_ONLY_IN_COMPARISON"], []> // #252
 	alias_table_star: FormatError<Errors["QUALIFIED_TABLE_STAR_IS_ONLY_VALID_IN_SELECT_LISTS"], []>
 	array_ctor: Ast extends {
 		kind: "array_ctor"

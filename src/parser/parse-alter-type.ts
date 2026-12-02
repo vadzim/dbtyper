@@ -8,7 +8,9 @@ import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
 import type { ParseNameParts } from "./parse-qualified-name.ts"
 import type { SkipFailedExpression, SkipFailedStatement, ParseSkipStatement } from "./skip-statement.ts"
-import type { JsqlDbGetEnum, JsqlDbReplaceEnum } from "../core/jsql-utils.ts"
+import type { JsqlDbGetEnum, JsqlDbGetType, JsqlDbReplaceEnum } from "../core/jsql-utils.ts"
+import type { JsqlDbRenameEnum } from "../core/jsql-rename-type.ts"
+import type { AsIdent } from "../lexer/sql-lexer.ts"
 
 export type ParseAlterType<Tokens extends ParserMonad, Db extends JsqlDatabaseShape> =
 	PeekToken<Tokens> extends TokenKey<"if">
@@ -59,7 +61,7 @@ type ParseAlterTypeQualified<Tokens extends ParserMonad, Db extends JsqlDatabase
 			: [R, Db, E extends DbtyperErrorShape ? E : FormatError<Errors["INVALID_ALTER_TYPE_PARSE"], []>]
 		: never
 
-/** `ADD VALUE …` or `RENAME VALUE 'a' TO 'b'` (PGT-13, #171). */
+/** `ADD VALUE …`, `RENAME VALUE 'a' TO 'b'` (PGT-13, #171) or `RENAME TO name` (#252). */
 type ParseAlterTypeAction<
 	Tokens extends ParserMonad,
 	Db extends JsqlDatabaseShape,
@@ -76,12 +78,19 @@ type ParseAlterTypeAction<
 							? AddTok extends TokenKey<"add">
 								? ParseAlterTypeAddValue<AfterValue, Db, Sch, Typ, Values>
 								: ParseAlterTypeRenameValue<AfterValue, Db, Sch, Typ, Values>
-							: SkipFailedExpression<
-										AfterValue,
-										FormatError<Errors["EXPECTED_VALUE_AFTER_ADD_IN_ALTER_TYPE"], []>
-								  > extends [infer Rest extends ParserMonad, infer Err]
-								? [Rest, Db, Err]
-								: never
+							: [AddTok, ValueTok] extends [TokenKey<"rename">, TokenKey<"to">]
+								? ParseAlterTypeRenameTo<AfterValue, Db, Sch, Typ>
+								: SkipFailedExpression<
+											AfterValue,
+											AddTok extends TokenKey<"add">
+												? FormatError<Errors["EXPECTED_VALUE_AFTER_ADD_IN_ALTER_TYPE"], []>
+												: FormatError<
+														Errors["EXPECTED_VALUE_OR_TO_AFTER_RENAME_IN_ALTER_TYPE"],
+														[]
+													>
+									  > extends [infer Rest extends ParserMonad, infer Err]
+									? [Rest, Db, Err]
+									: never
 						: never
 					: never
 				: SkipFailedStatement<AfterAdd, Db, FormatError<Errors["EXPECTED_ADD_IN_ALTER_TYPE"], []>>
@@ -224,6 +233,22 @@ type ParseAlterTypeRenameValue<
 					: never
 				: SkipFailedStatement<R1, Db, FormatError<Errors["EXPECTED_TO_IN_RENAME_VALUE"], []>>
 		: never
+
+/**
+ * #252: `RENAME TO name` (after `TO`): the enum takes the new name in its schema and its columns follow
+ * ({@link JsqlDbRenameEnum}); a name the schema already has for a type is 3215, as PostgreSQL refuses it.
+ */
+type ParseAlterTypeRenameTo<
+	Tokens extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Sch extends string,
+	Typ extends string,
+> =
+	AsIdent<PeekToken<Tokens>> extends TokenIdent<infer New extends string>
+		? JsqlDbGetType<Db, Sch, New> extends null
+			? ParseAlterTypeCloseSemi<SkipToken<Tokens>, JsqlDbRenameEnum<Db, Sch, Typ, New>>
+			: SkipFailedStatement<SkipToken<Tokens>, Db, FormatError<Errors["TYPE_ALREADY_EXISTS"], [New]>>
+		: SkipFailedStatement<Tokens, Db, FormatError<Errors["EXPECTED_TYPE_NAME"], ["after RENAME TO in ALTER TYPE"]>>
 
 type ParseAlterTypeCloseSemi<Tokens extends ParserMonad, NewDb extends JsqlDatabaseShape> =
 	PeekToken<Tokens> extends TokenKey<";"> | TokenEot

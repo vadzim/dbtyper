@@ -180,7 +180,30 @@ type ReadWord<Word extends string, Tail extends string, Syntax extends string, L
 				? ReadEscapeString<Body>
 				: ReadPlainWord<Word, Tail, Syntax, L>
 			: ReadPlainWord<Word, Tail, Syntax, L>
-		: ReadPlainWord<Word, Tail, Syntax, L>
+		: L extends "at"
+			? ReadAtWord<Word, Tail, Syntax>
+			: ReadPlainWord<Word, Tail, Syntax, L>
+
+/**
+ * #250: `AT TIME ZONE` and `AT LOCAL` are one key token each, so the expression parser sees the postfix in one token
+ * (it cannot look two tokens ahead); `at` before anything else is the plain word (an alias, a column).
+ */
+type ReadAtWord<Word extends string, Tail extends string, Syntax extends string> =
+	NextLowerWord<Tail, Syntax> extends [infer W1, infer R1 extends string]
+		? W1 extends "local"
+			? Return<TokenKey<"at local">, R1>
+			: W1 extends "time"
+				? NextLowerWord<R1, Syntax> extends ["zone", infer R2 extends string]
+					? Return<TokenKey<"at time zone">, R2>
+					: ReadPlainWord<Word, Tail, Syntax, "at">
+				: ReadPlainWord<Word, Tail, Syntax, "at">
+		: ReadPlainWord<Word, Tail, Syntax, "at">
+
+/** The next word of `S` after spaces and comments, folded to lower case, and the text after it. */
+type NextLowerWord<S extends string, Syntax extends string> =
+	IdentChars<SkipSpaces<S, LexerFact<Syntax, "nestedComments">>> extends [infer W extends string, infer R, unknown]
+		? [Lowercase<W>, R]
+		: never
 
 /**
  * The body of an `E'…'` string (#246), after its opening quote: a backslash escapes the next character (`\'` is a

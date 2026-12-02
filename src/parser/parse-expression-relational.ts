@@ -1,6 +1,6 @@
+import type { CmpOrRowCmp } from "./parse-expression-row.ts"
 import type {
 	AstBinary,
-	AstCmp,
 	AstExists,
 	AstMatch,
 	AstNullTest,
@@ -182,7 +182,7 @@ export type ParseAfterAddScalarRelIsInUntyped<
 						? Rhs extends DbtyperErrorShape
 							? SkipFailedExpressionWithEnv<R3, Rhs, Env3>
 							: TokenToCmpOp<P> extends infer Cop extends ScalarCmpOp
-								? [R3, AstCmp<Cop, L, Rhs>, Env3]
+								? CmpOrRowCmp<R3, Cop, L, Rhs, Env3>
 								: SkipFailedExpressionWithEnv<R3, never, Env3>
 						: never
 				: never

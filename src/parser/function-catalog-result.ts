@@ -96,9 +96,30 @@ type ResultShape<
 									? SqlArray<NonNull<FirstArg<C, Args>>>
 									: R extends "text[]"
 										? SqlArray<Shape<"text">>
-										: R extends "array-length" | "array-append" | "array-prepend" | "unnest"
-											? PgArrayFunctionResult<R, Args>
-											: Shape<R>
+										: R extends "at-time-zone"
+											? Shape<AtTimeZoneType<Arg2Type<Args>>>
+											: R extends "array-length" | "array-append" | "array-prepend" | "unnest"
+												? PgArrayFunctionResult<R, Args>
+												: Shape<R>
+
+type Arg2Type<Args extends readonly SqlTypeShape[]> = Args extends readonly [
+	unknown,
+	infer A extends SqlTypeShape,
+	...unknown[],
+]
+	? A["type"]
+	: "null"
+
+/**
+ * #250: `x AT TIME ZONE z` per PostgreSQL: a timestamptz gives timestamp, a timestamp timestamptz, a time (with or
+ * without zone) timetz; an untyped operand (a string, a parameter, NULL) is read as timestamptz, PostgreSQL's
+ * preferred datetime type, so it gives timestamp.
+ */
+type AtTimeZoneType<T extends string> = T extends "timestamp" | "timestamp without time zone"
+	? "timestamp with time zone"
+	: T extends "time" | "time without time zone" | "time with time zone"
+		? "time with time zone"
+		: "timestamp"
 
 /** The result of a row of dialect `C` for resolved argument types (CORE-2 per the row). */
 export type CatalogRowResult<
