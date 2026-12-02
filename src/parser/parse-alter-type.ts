@@ -46,20 +46,27 @@ type ParseAlterTypeQualified<Tokens extends ParserMonad, Db extends JsqlDatabase
 		infer Typ extends string,
 	]
 		? E extends null
-			? IfExists extends true
-				? JsqlDbGetEnum<Db, Sch, Typ> extends infer Values extends readonly string[]
-					? ParseAlterTypeAction<R, Db, Sch, Typ, Values>
-					: ParseSkipStatement<R, Db> // IF EXISTS and absent: the rest of the statement is stepped over
-				: JsqlDbGetEnum<Db, Sch, Typ> extends infer Values extends readonly string[]
-					? ParseAlterTypeAction<R, Db, Sch, Typ, Values>
-					: SkipFailedExpression<
+			? JsqlDbGetEnum<Db, Sch, Typ> extends infer Values extends readonly string[]
+				? ParseAlterTypeAction<R, Db, Sch, Typ, Values>
+				: JsqlDbGetType<Db, Sch, Typ> extends null
+					? IfExists extends true
+						? ParseSkipStatement<R, Db> // IF EXISTS and absent: the rest of the statement is stepped over
+						: AlterTypeError<
 								R,
+								Db,
 								FormatError<Errors["TYPE_DOES_NOT_EXIST_OR_IS_NOT_AN_ENUM_USE_IF_EXISTS"], []>
-						  > extends [infer Rest extends ParserMonad, infer Err]
-						? [Rest, Db, Err]
-						: never
+							>
+					: // #281: a domain or composite type exists, but only an enum is changed here
+						AlterTypeError<
+							R,
+							Db,
+							FormatError<Errors["ALTER_TYPE_OF_A_TYPE_THAT_IS_NO_ENUM"], [`${Sch}.${Typ}`]>
+						>
 			: [R, Db, E extends DbtyperErrorShape ? E : FormatError<Errors["INVALID_ALTER_TYPE_PARSE"], []>]
 		: never
+
+type AlterTypeError<R extends ParserMonad, Db extends JsqlDatabaseShape, E extends DbtyperErrorShape> =
+	SkipFailedExpression<R, E> extends [infer Rest extends ParserMonad, infer Err] ? [Rest, Db, Err] : never
 
 /** `ADD VALUE …`, `RENAME VALUE 'a' TO 'b'` (PGT-13, #171) or `RENAME TO name` (#252). */
 type ParseAlterTypeAction<

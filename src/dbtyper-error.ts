@@ -1233,7 +1233,7 @@ const errors = {
 	},
 	TYPE_DOES_NOT_EXIST_OR_IS_NOT_AN_ENUM_USE_IF_EXISTS: {
 		code: 3207,
-		msg: ["Type does not exist or is not an enum; use IF EXISTS"],
+		msg: ["Type does not exist; use IF EXISTS"],
 	},
 	COLUMN_ALREADY_EXISTS: {
 		code: 3208,
@@ -1265,7 +1265,11 @@ const errors = {
 	},
 	TYPE_ALREADY_EXISTS: {
 		code: 3215,
-		msg: ["Type ", " already exists"],
+		msg: ["Type ", " already exists; pick another name or drop that type first"],
+	},
+	ALTER_TYPE_OF_A_TYPE_THAT_IS_NO_ENUM: {
+		code: 3216,
+		msg: ["Type ", " is not an enum; ALTER TYPE changes enums only here: drop the type and create it again"],
 	},
 
 	// Constraint Violations
