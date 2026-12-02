@@ -12,14 +12,20 @@ type Missing = { readonly [missing]: true }
 type ReadStringKey<M, K extends string> = M extends readonly unknown[]
 	? null // a string key on an array: SQL NULL
 	: M extends object
-		? K extends keyof M
-			? {} extends Pick<M, K>
-				? Exclude<M[K], undefined> | null // an optional property
-				: M[K]
-			: string extends keyof M
-				? M[string & keyof M] | null // an index signature: the key may be absent
+		? string extends keyof M
+			? K extends DeclaredKeys<M>
+				? ReadProperty<M, K>
+				: M[string & keyof M] | null // an index signature: the key may be absent (JSON-12)
+			: K extends keyof M
+				? ReadProperty<M, K>
 				: Missing
 		: null
+
+/** A declared property: optional ones may be absent. */
+type ReadProperty<M, K extends keyof M> = {} extends Pick<M, K> ? Exclude<M[K], undefined> | null : M[K]
+
+/** The keys of `M` written as properties, without its index signature. */
+type DeclaredKeys<M> = keyof { [P in keyof M as string extends P ? never : number extends P ? never : P]: 0 }
 
 /** The value an integer key reads from one member of `T`: the element of an array (NULL beyond it), else NULL. */
 type ReadIndex<M, K extends string> = M extends readonly unknown[]

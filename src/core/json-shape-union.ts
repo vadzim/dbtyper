@@ -38,7 +38,7 @@ export type MergeJsonArgs<W extends SqlTypeShape, A extends SqlTypeShape, B exte
 
 /**
  * COALESCE: `F`, the first non-NULL argument's type, when it is json, with the union of the shapes of every json
- * argument. An argument of another type (the literal `'[]'`) says nothing about the shape and is left out.
+ * argument. A string literal is a json value there ({@link JsonLiteralArgs}); another argument is left out.
  */
 export type CoalesceJsonArgs<F extends SqlTypeShape, Args extends readonly SqlTypeShape[]> = F["type"] extends
 	"json" | "jsonb"
@@ -57,3 +57,16 @@ type JsonArgsUnion<Args extends readonly SqlTypeShape[], Acc = never> = Args ext
 	: [Acc] extends [never]
 		? null
 		: { json: Acc }
+
+/**
+ * JSON-5, JSON-8: the arguments of a COALESCE that gives json, with each string literal (`Asts`, by position) read as
+ * the json value it is: `'[]'` the empty array (it vanishes into an array, `coalesce(json_agg(x), '[]')`), any other
+ * text of unknown shape (`JsonValue`, `arg: null`).
+ */
+export type JsonLiteralArgs<Shapes extends readonly SqlTypeShape[], Asts extends readonly unknown[]> = {
+	[I in keyof Shapes]: I extends keyof Asts
+		? Asts[I] extends { kind: "string"; value: infer V }
+			? { type: "json"; arg: V extends "[]" ? { json: readonly [] } : null; nullable: false }
+			: Shapes[I]
+		: Shapes[I]
+}

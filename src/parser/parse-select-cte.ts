@@ -147,14 +147,23 @@ type RecursiveCteAfterAnchor<
 	Named extends JsqlSelectStatementResult,
 > =
 	PeekToken<Ra> extends TokenKey<"union">
-		? ParseSetOperationRightArm<
-				SkipToken<Ra>,
-				Db,
-				Params,
-				MergeScope<Record<CteName, SelectResultToCteScopeEntry<Db, Named>>, Visible>,
-				{}
-			> extends [infer Rb extends ParserMonad, infer Res2]
-			? RecursiveCteAfterUnion<Rb, Db, Params, Named, Res2>
+		? SkipToken<Ra> extends infer R0 extends ParserMonad
+			? ParseSetOperationRightArm<
+					R0,
+					Db,
+					Params,
+					MergeScope<Record<CteName, SelectResultToCteScopeEntry<Db, Named>>, Visible>,
+					{}
+				> extends [infer Rb extends ParserMonad, infer Res2]
+				? RecursiveCteAfterUnion<
+						Rb,
+						Db,
+						Params,
+						Named,
+						Res2,
+						PeekToken<R0> extends TokenKey<"all"> ? true : false
+					>
+				: never
 			: never
 		: ConsumeClosingParen<Ra, Named>
 
@@ -164,10 +173,11 @@ type RecursiveCteAfterUnion<
 	Params extends ExpressionParamsShape,
 	Named extends JsqlSelectStatementResult,
 	Res2,
+	All extends boolean,
 > = Res2 extends DbtyperErrorShape
 	? SkipFailedExpression<Rb, Res2>
 	: Res2 extends JsqlSelectStatementResult
-		? MergeSetOperation<Named, Res2, "UNION", ComparisonClassesOf<Db>> extends infer Merged
+		? MergeSetOperation<Named, Res2, "UNION", ComparisonClassesOf<Db>, All> extends infer Merged
 			? Merged extends DbtyperErrorShape
 				? SkipFailedExpression<Rb, Merged>
 				: ParseCompoundTrailing<Rb, Db, Merged, Params> extends [

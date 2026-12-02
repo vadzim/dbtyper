@@ -109,6 +109,18 @@ describe("JSON-15: SQLite JSON text (JSON-13, JSON-14)", () => {
 			assert.equal(view[0]!.o, wrapped)
 		})
 
+		test(`${name}: JSON-14 (review of #272): an index-signature key may be absent`, async () => {
+			const db = sqlMigrations({
+				driver: makeNumber(),
+				jsonTypes: { "d.doc": jsonType<{ [k: string]: number }>() },
+			})
+				.apply(schema)
+				.database()
+			const rows = await db.query(`select doc -> 'zz' as a, doc ->> 'zz' as b, doc ->> 'v' as v from d`)
+			expectType<typeof rows>(toBe<{ a: JsonText<number> | null; b: number | null; v: number | null }[]>())
+			assert.deepEqual(plain(rows), [{ a: null, b: null, v: 1 }])
+		})
+
 		for (const big of [false, true]) {
 			test(`${name}: JSON-14 declared column, ${big ? "big-integer" : "number"} mode`, async () => {
 				const sql =

@@ -13,6 +13,7 @@ import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
 import type { DbDialectOnlyError } from "../core/dialect.ts"
 import type { JsqlDbRenameConstraintName } from "../core/jsql-constraints.ts"
+import type { UndeclareRenamedColumn, UndeclareRenamedTable } from "../core/json-types.ts"
 import type { SkipFailedExpression, SkipFailedStatement } from "./skip-statement.ts"
 import type { FinishAlterStatement, ParseAlterActions, ParseAlterAfterOptionalColumnKw } from "./parse-alter-table.ts"
 
@@ -29,14 +30,19 @@ type ParseAlterRenameAfterToKw<
 				? JsqlDbGetColumnType<Db, Sch, Tab, Old> extends null
 					? [R3, Db, FormatError<Errors["COLUMN_DOES_NOT_EXIST"], [Old]>]
 					: JsqlDbGetColumnType<Db, Sch, Tab, New> extends null
-						? // #150: the column keeps its place in the declaration order
-							JsqlDbRenameColumn<
-								Db,
+						? // #150: the column keeps its place in the declaration order; JSON-10: it loses a declaration
+							UndeclareRenamedColumn<
+								JsqlDbRenameColumn<
+									Db,
+									Sch,
+									Tab,
+									Old,
+									New,
+									PeekToken<R3> extends { written: infer W extends string } ? W : never
+								>,
 								Sch,
 								Tab,
-								Old,
-								New,
-								PeekToken<R3> extends { written: infer W extends string } ? W : never
+								New
 							> extends infer NewDb extends JsqlDatabaseShape
 							? ParseAlterActions<
 									SkipToken<R3>,
@@ -78,7 +84,7 @@ type ParseAlterRenameTable<
 > =
 	AsIdent<PeekToken<Tokens>> extends TokenIdent<infer New extends string>
 		? JsqlDbGetData<Db, Sch, New> extends null
-			? JsqlDbGetData<Db, Sch, Tab> extends infer Data extends JsqlDataShape
+			? UndeclareRenamedTable<Db, JsqlDbGetData<Db, Sch, Tab>> extends infer Data extends JsqlDataShape // JSON-10
 				? FinishAlterStatement<
 						SkipToken<Tokens>,
 						JsqlDbRenameRefs<

@@ -10,6 +10,7 @@ import type {
 	IsWindowOnlyRow,
 } from "./function-catalog.ts"
 import type { CatalogArityError } from "./function-catalog-arity.ts"
+import type { JsonLiteralArgs } from "../core/json-shape-union.ts"
 import type { CatalogRowResult } from "./function-catalog-result.ts"
 import type { EnumPeerCheck } from "./parse-enum-checks.ts"
 import type { EmptyExpressionParams, ExpressionParamsShape, ScalarExprAst } from "./parse-expression.ts"
@@ -189,8 +190,13 @@ type JsonCallWithRows<
 				: never
 		: never
 
-/** A row that needs OVER, a JSON-building scalar (kind `json`, result code `"<base>/<build>"`) or a JSON aggregate (`json-aggregate`). */
-type WindowOrJsonRow = readonly [string, string, "window" | "json" | "json-aggregate", ...unknown[]]
+/**
+ * A row that needs OVER, a JSON-building scalar (kind `json`, result code `"<base>/<build>"`), a JSON aggregate
+ * (`json-aggregate`) or COALESCE (`first-value`: its string literals are JSON values when it gives json, JSON-8).
+ */
+type WindowOrJsonRow =
+	| readonly [string, string, "window" | "json" | "json-aggregate", ...unknown[]]
+	| readonly ["first-value", ...unknown[]]
 
 /**
  * The result of a catalog row for resolved arguments; a JSON-building row (result code `"<base>/<build>"`, e.g.
@@ -208,7 +214,13 @@ type CallResult<
 	? CatalogRowResult<C, Row, ArgsRes, Grouped> extends infer R extends SqlTypeShape
 		? JsonBuildResult<Db, Base, Build, Name, Args, ArgsRes, R["nullable"]>
 		: CatalogRowResult<C, Row, ArgsRes, Grouped>
-	: CatalogRowResult<C, Row, ArgsRes, Grouped>
+	: CatalogRowResult<C, Row, ArgsRes, Grouped> extends infer R
+		? Row extends readonly ["first-value", ...unknown[]]
+			? R extends { type: "json" | "jsonb" }
+				? CatalogRowResult<C, Row, JsonLiteralArgs<ArgsRes, Args>, Grouped> // JSON-5, JSON-8
+				: R
+			: R
+		: never
 
 type PgHint<Hint extends string> = Hint extends "" ? "" : `; ${Hint}`
 

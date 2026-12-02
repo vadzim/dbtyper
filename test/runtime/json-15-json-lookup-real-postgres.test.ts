@@ -53,6 +53,26 @@ describe("JSON-15: Check JSON-12 against a real PostgreSQL", { skip: url === und
 		])
 	})
 
+	it("JSON-12, JSON-5, UX-7 (review of #272): index-signature key, COALESCE literal, VALUES and recursive UNION ALL", async () => {
+		const keys = await db.query(
+			`select json_object_agg(name, id)->'zz' as z, json_object_agg(name, id)->>'a' as a from users group by id order by id`,
+		)
+		expectType<typeof keys>(toBe<{ z: number | null; a: string | null }[]>())
+		assert.deepEqual(keys, [
+			{ z: null, a: "1" },
+			{ z: null, a: null },
+		])
+		const lit = await db.query(`select coalesce(json_agg(id), '{}') as d from users where id < 0`)
+		assert.deepEqual(lit, [{ d: {} }])
+		const vals = await db.query(`with v(j) as (values ('{}'::json), ('[]'::json)) select j from v`)
+		expectType<typeof vals>(toBe<{ j: {} | readonly [] }[]>())
+		assert.deepEqual(vals, [{ j: {} }, { j: [] }])
+		const rec = await db.query(
+			`with recursive r as (select meta as j, 1 as n from users where id = 1 union all select j, n + 1 from r where n < 2) select j from r`,
+		)
+		assert.deepEqual(rec, [{ j: { v: 3, title: null } }, { j: { v: 3, title: null } }])
+	})
+
 	it("Check JSON-12: a built object", async () => {
 		const rows = await db.query(`select json_build_object('a', 1)->'a' as y`)
 		expectType<typeof rows>(toBe<{ y: number }[]>())

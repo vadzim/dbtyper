@@ -138,6 +138,38 @@ export type DeclareJsonColumns<Db extends JsqlDatabaseShape> = Db extends { json
 	? DeclareAll<Db, PendingDecls<Db, N>>
 	: Db
 
+/** A declared column's shape without its declaration: `arg` back to what the column had (SQLite: the `JSON` mark). */
+type Undeclared<Col extends SqlTypeShape> = Col["arg"] extends { declared: true }
+	? SqlTypeOf<Col["type"], Col["type"] extends "json" | "jsonb" ? null : "json", Col["nullable"]>
+	: Col
+
+/**
+ * JSON-10: the declaration follows the column by name, so a renamed column (RENAME COLUMN, its table's RENAME TO)
+ * loses it; {@link DeclareJsonColumns} after the statement declares what a key names under the new names. A chain
+ * without `jsonTypes` pays one conditional per rename.
+ */
+export type UndeclareRenamedColumn<
+	Db extends JsqlDatabaseShape,
+	S extends string,
+	T extends string,
+	C extends string,
+> = Db extends { json_types: unknown }
+	? ColumnOf<Db, S, T, C> extends infer Col extends SqlTypeShape
+		? Col["arg"] extends { declared: true }
+			? JsqlDbReplaceColumnType<Db, S, T, C, Undeclared<Col>>
+			: Db
+		: Db
+	: Db
+
+/** {@link UndeclareRenamedColumn} for every column of a renamed table's `Data`. */
+export type UndeclareRenamedTable<Db extends JsqlDatabaseShape, Data> = Db extends { json_types: unknown }
+	? {
+			[K in keyof Data]: K extends "columns"
+				? { [C in keyof Data[K]]: Undeclared<Data[K][C] & SqlTypeShape> }
+				: Data[K]
+		}
+	: Data
+
 /** The keys of `json_types` that name no JSON column of `Db`. */
 type StaleKeys<Db extends JsqlDatabaseShape, N> = {
 	[K in keyof N]: N[K] extends JsonDecl<infer S, infer T, infer C, unknown>
