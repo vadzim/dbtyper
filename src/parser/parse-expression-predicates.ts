@@ -68,7 +68,7 @@ type ParseInListUntypedAccum<
 type ParseInListUntypedTail<Tokens extends ParserMonad, Env extends ExprParseEnv> =
 	PeekToken<Tokens> extends TokenKey<")">
 		? SkipFailedExpressionWithEnv<Tokens, FormatError<Errors["IN_LIST_MUST_NOT_BE_EMPTY"], []>, Env>
-		: PeekToken<Tokens> extends TokenKey<"select">
+		: PeekToken<Tokens> extends TokenKey<"select"> | TokenIdent<"with">
 			? ParseParenEnclosedSelect<Tokens, Env["db"], Env["params"], Env["outerScope"]> extends [
 					infer R9 extends ParserMonad,
 					infer Sub,

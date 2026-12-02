@@ -279,7 +279,7 @@ export type ParseNotScalarUntyped<Tokens extends ParserMonad, Env extends ExprPa
 		? SkipToken<Tokens> extends infer Rex0 extends ParserMonad
 			? PeekToken<Rex0> extends TokenKey<"(">
 				? SkipToken<Rex0> extends infer Rex1 extends ParserMonad
-					? PeekToken<Rex1> extends TokenKey<"select">
+					? PeekToken<Rex1> extends TokenKey<"select"> | TokenIdent<"with">
 						? ParseParenEnclosedSelect<Rex1, Env["db"], Env["params"], Env["outerScope"]> extends [
 								infer Rex2 extends ParserMonad,
 								infer Sub,

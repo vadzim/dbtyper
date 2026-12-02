@@ -2,6 +2,14 @@
 
 Technical choices made while implementing the spec. Newest first. Each entry names its issue and spec IDs.
 
+## 2026-12-02 Parenthesized queries: `INSERT INTO t (SELECT …)`, `WITH` inside parentheses; literal items keyed by name (#281 batch 5, track A; DML-21, EXPR-17)
+
+- **INSERT (A7).** After the target, `(` followed by `SELECT` or `WITH` is a parenthesized query with no column list (`INSERT INTO t (SELECT …)` was 1206 "Expected column name in INSERT column list"); a column name can be neither word, as both are reserved in both engines. `((SELECT …))` is not covered.
+- **`WITH` in parentheses (A7).** One reader of the query inside parentheses (`ParseInnerQuery`, src/parser/parse-select-subquery.ts) takes `SELECT …` or `WITH [RECURSIVE] … SELECT …` for every parenthesized query: `CREATE VIEW v AS (WITH …)` (was 1101 "Expected SELECT in subquery"), a scalar subquery, `IN (WITH …)`, `EXISTS (WITH …)`, a set-operation arm. The scalar-subquery branch of the expression parser tested `with` as a keyword token, which the lexer never makes (`with` is a word): that branch was dead; it reads the word now.
+- **Literal items (C2).** `LiteralItemAsts` (#243) derived the output name of a string literal item a second time; it now takes the names the list computed (`Names`, by position), so the two cannot drift.
+- **Cost** (`--singleThreaded`, tsconfig.test.json, without the new test file): 20,442,311 → 20,445,214 (+0.01%).
+- **SPEC-Q DML-21.** `INSERT INTO t (SELECT …)` and `WITH` in a parenthesized query have no spec line. Options: A) the engines' behaviour (accepted, typed as without the parentheses); B) keep the errors. Took A.
+
 ## 2026-12-02 ALTER TYPE: the rename walk, and errors that say what to do (#281 batch 4, track A; PGT-13, TYPE-18)
 
 - **Rename walk (A4).** `JsqlDbRenameEnum` rewrote every string of the schema equal to `schema.old`, so an enum label `'public.mood'` became `'public.mood2'` after `ALTER TYPE mood RENAME TO mood2`. A string is now renamed only inside a `user_types` object (the `schema.type` marks of TYPE-18); enum column shapes are matched by their `arg` as before.
@@ -945,7 +953,7 @@ Follow-up (#225): both real SQLite drivers return `SqliteDriverConfig<_, true>` 
 ## 2026-12-02 `CREATE VIEW v AS (SELECT …)` (#247, track A)
 
 - **What.** A parenthesized query after `AS` is typed like the query without the parentheses, set operations included; one parser for it, `ParseParenQuery` (src/parser/parse-select-set-op.ts), now shared with the parenthesized statement of #157. PostgreSQL accepts the form ([CREATE VIEW](https://www.postgresql.org/docs/current/sql-createview.html): the query is any `select_with_parens`); SQLite rejects it (`near "(": syntax error`, checked on better-sqlite3), so there it is the other-dialect error 1900 (data row `pg-paren-view-query`, DSEL-5). Found by corpus-pg (lemmy, 4 views).
-- **Not covered.** `AS (WITH … SELECT …)`: the parenthesized-query parser reads `SELECT` only, as for #157.
+- **Not covered.** `AS (WITH … SELECT …)`: the parenthesized-query parser reads `SELECT` only, as for #157 (done in #281).
 
 ## 2026-12-02 `sqlite_master` / `sqlite_schema` as built-in tables (#255, track A)
 
@@ -964,7 +972,7 @@ Follow-up (#225): both real SQLite drivers return `SqliteDriverConfig<_, true>` 
 ## 2026-12-02 INSERT … SELECT gaps (#244, track A)
 
 - **What.** (1) `INSERT INTO t (cols) (SELECT …)` reads the parenthesized query with the one parser of #157/#247 (`ParseParenQuery`, which now also takes the CTE scope of `WITH … INSERT`). (2) A SELECT without FROM may be followed by `RETURNING` or `ON` (`ON CONFLICT`): the select list ends there and the INSERT reads the rest, as after VALUES (DML-21). A plain `SELECT 1 RETURNING …` stays an error (1105, the statement expects `;`). Corpus-pg: harbor, documenso (parenthesized), river (`insert … select unnest(@a::bigint[]) returning …`, a common bulk-insert idiom).
-- **Not covered.** `INSERT INTO t (SELECT …)` without a column list: the `(` is read as the column list.
+- **Not covered.** `INSERT INTO t (SELECT …)` without a column list: the `(` is read as the column list (done in #281).
 
 ## 2026-12-02 SQLite's own unquoted names (#253, track A; SPEC-Q STMT-3)
 
