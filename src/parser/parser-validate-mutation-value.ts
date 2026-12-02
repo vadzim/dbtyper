@@ -1,12 +1,14 @@
 import type { ParamProbeFound, ProbeKeyOf } from "../core/param-probe.ts"
 import type { ValueMismatchError } from "../core/dialect-types.ts"
-import type { ComparisonClassesOf } from "../core/dialect.ts"
+import type { ComparisonClassesOf, DialectFact } from "../core/dialect.ts"
 import type { JsqlColumnFactsEntry, JsqlDataShape } from "../core/jsql-shapes.ts"
 import type { FormatError, Errors } from "../dbtyper-error.ts"
 import type { EnumAssignmentCheck, WithEnumCheck } from "./parse-enum-checks.ts"
 import type { SameComparisonClass } from "./resolve-expression.ts"
+import type { IsSqlTextType } from "./resolve-operators.ts"
 import type { JsqlDataGetColumnType } from "../core/jsql-utils.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
+import type { ShapeComparisonClass } from "../core/comparison-classes.ts"
 
 /** The facts recorded for a column (`column_facts`): its entry, or `{}` when it has none. */
 export type ColumnFacts<Tbl extends JsqlDataShape, Col extends string> = Tbl extends {
@@ -48,9 +50,22 @@ type ValidateMutationValueBySql<
 		? InsertColNotNull<Tbl, Col> extends true
 			? FormatError<Errors["NULL_NOT_ALLOWED_NOT_NULL_COLUMN"], [Col]>
 			: true
-		: SameComparisonClass<Val, ColSql, ValAst, never, ComparisonClassesOf<Db>> extends true
+		: AssignmentFits<Db, Val, ColSql, ValAst> extends true
 			? true
 			: ValueMismatchError<Db, Col, ColSql["type"]>
+
+/**
+ * A value assigned to a column of type `ColSql` (INSERT VALUES, INSERT … SELECT, UPDATE SET, DEFAULT): the `=` class
+ * rules (DML-16, EXPR-26), and into a text column a value of a class the dialect lists in `textAssignable` (#243).
+ */
+export type AssignmentFits<Db, Val extends SqlTypeShape, ColSql extends SqlTypeShape, ValAst = never> =
+	SameComparisonClass<Val, ColSql, ValAst, never, ComparisonClassesOf<Db>> extends true
+		? true
+		: IsSqlTextType<ColSql> extends true
+			? ShapeComparisonClass<Val> extends DialectFact<Db, "textAssignable">
+				? true
+				: false
+			: false
 
 /** A generated column (CORE-18) can be read, but never written. */
 export type IsGeneratedColumn<Tbl extends JsqlDataShape, Col extends string> =

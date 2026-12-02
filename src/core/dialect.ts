@@ -37,6 +37,7 @@ import type {
 import type { PostgresSkippedForms, SqliteSkippedForms } from "../parser/statement-keywords.ts"
 import type { PostgresTypeNameWords } from "./dialect-types.ts"
 import type { PostgresTypeMap } from "../postgres/postgres-type-map.ts"
+import type { SqliteSystemTables } from "./dialect-system-tables.ts"
 
 /** Words that start a skipped statement of both dialects (STMT-18; second words of CREATE/ALTER/DROP: `skippedForms`). */
 type CommonSkippedStatementKeywords = readonly [
@@ -123,6 +124,9 @@ export type DialectName = keyof Dialects
  * DOMAIN names are types and a type name may be schema-qualified (PGT-13, PGT-22); `valueMismatch`: the error for an
  * INSERT / UPDATE value that does not fit its column ("incompatible" = the value type is incompatible, "storage-class" =
  * the column's storage class is named, SQLT-43; a NUMERIC-affinity column takes any value: `comparisonClasses`, SQLT-7);
+ * `textAssignable`: the comparison classes whose values may be assigned to a text column (INSERT, UPDATE, DEFAULT;
+ * PostgreSQL's I/O conversion to a string type is an assignment cast, #243: uuid, date/time and enum values; numbers
+ * and booleans stay 2507 per DML-9's Check; SQLite: none, SQLT-43);
  * `pkImpliesNotNull`: PRIMARY KEY makes a column
  * NOT NULL (CORE-1; SQLite: only for INTEGER PRIMARY KEY, STRICT and WITHOUT ROWID tables, SQLT-14);
  * `rowidTables`: tables have the `rowid` pseudo-columns (SQLT-15); `typelessColumns`: a column may have no type (SQLT-10).
@@ -143,6 +147,7 @@ export type DialectName = keyof Dialects
  * it (PostgreSQL's `<table>_<columns>_key`, `DefaultConstraintName`, #207; SQLite has no named-constraint statements);
  * `dropReferencedColumn`: what dropping a column another table's FOREIGN KEY references does (or a table, SCHEMA-32, #210) ("cascade" = an error
  * without CASCADE, which drops the constraint, PostgreSQL, #207; "keep" = nothing, SQLite).
+ * `systemTables`: the built-in read-only tables a FROM may name ({@link SqliteSystemTables}, #255); `{}` = none.
  * Function facts (SQLT-44…SQLT-52, #76; #175): `functionCatalog` is the dialect's function data ({@link FunctionCatalogFacts}):
  * `rows` the table of functions (`PostgresFunctions`, `SqliteFunctions`; grammar and resolver helpers in
  * function-catalog.ts), `tables` the columns of each table-valued function (a row of kind "table", a FROM item only:
@@ -186,7 +191,8 @@ export type DialectName = keyof Dialects
  * `blobLiterals`: `X'..'` is a blob literal (SQLT-29); `foldQuoted`: quoted names match case-insensitively, so they are
  * lower-cased (SQLT-27); `joinStrings`: adjacent string literals `'a' 'b'` are one string (SQLite: they are not);
  * `keepWritten`: an identifier remembers how it was written, and every token its source text (SQLT-28, result keys);
- * `callableJoinWords`: `left(`/`right(` are function calls, not join keywords (PGT-28); `dollarStrings`: `$$…$$` strings exist; `nestedComments`: a block comment may hold another (PostgreSQL), else it ends at the first close (SQLite)
+ * `callableJoinWords`: `left(`/`right(` are function calls, not join keywords (PGT-28); `dollarStrings`: `$$…$$` strings exist; `nestedComments`: a block comment may hold another (PostgreSQL), else it ends at the first close (SQLite);
+ * `escapeStrings`: `E'…'` strings exist, where a backslash escapes the next character (#246)
  * (without a dialect flag, in low-level lexer tests, the PostgreSQL row applies).
  */
 export type Dialects = {
@@ -194,10 +200,12 @@ export type Dialects = {
 		title: "PostgreSQL"
 		onlyError: Errors["POSTGRES_ONLY_SYNTAX"]
 		initialSchemas: "public"
+		systemTables: {}
 		declaredTypes: "named"
 		typeNameWords: PostgresTypeNameWords
 		userTypes: true
 		valueMismatch: "incompatible"
+		textAssignable: "uuid" | "datetime" | `enum:${string}`
 		pkImpliesNotNull: true
 		rowidTables: false
 		typelessColumns: false
@@ -270,16 +278,19 @@ export type Dialects = {
 			callableJoinWords: true
 			dollarStrings: true
 			nestedComments: true
+			escapeStrings: true
 		}
 	}
 	sqlite: {
 		title: "SQLite"
 		onlyError: Errors["SQLITE_ONLY_SYNTAX"]
 		initialSchemas: "main"
+		systemTables: SqliteSystemTables
 		declaredTypes: "affinity"
 		typeNameWords: "any"
 		userTypes: false
 		valueMismatch: "storage-class"
+		textAssignable: never
 		pkImpliesNotNull: false
 		rowidTables: true
 		typelessColumns: true
@@ -346,6 +357,7 @@ export type Dialects = {
 			callableJoinWords: false
 			dollarStrings: false
 			nestedComments: false
+			escapeStrings: false
 		}
 	}
 }
