@@ -2,6 +2,75 @@
 
 Technical choices made while implementing the spec. Newest first. Each entry names its issue and spec IDs.
 
+## 2026-12-02 Tests and docs of the track A review (#281 batch 7, track A; EDIT-12)
+
+- **Spec IDs in tests (E1).** The test files that cited no spec ID or only a SPEC-Q name now cite the IDs the spec has: EXPR-1 (`E'…'` strings), PGT-48 (`ALTER TYPE … RENAME TO`, also the wide-table stress test), SQLT-80 (`sqlite_master`), EXPR-33 (row comparison). This issue's own tests named IDs that do not exist in the spec (DML-21, FN-26, TYPE-18 from older code comments); they now cite DML-7, PGT-45 and PGT-48.
+- **Completion cost (E2).** `test/runtime/edit-12-sql-completion-cost.test.ts` had one limit of 200,000 instantiations against measured 35…9,725, so a 20-fold regression passed. Each case now has its own limit, about 1.5 times its measured count on TS 7.0.2 (query 360 → 550, with parameters 9,709 → 15,000, stream 358 → 550, with parameters 9,613 → 15,000, apply 35 → 60).
+- **Stale text (F).** The #252 note that RENAME TO is not parsed, the #268 heading (date and track), the instantiation count of the completion comment in sql-database.ts (12.97M, DECISIONS #279), `dialect-system-tables.ts` on the ARCHITECTURE map, and the line count of the not-split registry. The two misleading names (F4: `ParseCteColumnNames`, `ParseCollateTail`) were renamed in batch 6.
+
+## 2026-12-02 Parser cleanups and messages (#281 batch 6, track A; CORE-9, SQLT-27, PGT-19, PGT-30)
+
+- **`ONLY` (C3).** One step reads the optional `ONLY` before the ALTER TABLE name (`ParseAlterTableNameAfterOnly`, src/parser/parse-alter-table.ts) for both forms, with and without IF EXISTS; the two copies are gone.
+- **Postfix words (C4, F4).** `TypedLiteralTail` tests the one list of postfix tokens (`PostfixWordToken`, now exported) instead of its own copy of the `AT TIME ZONE` tokens, so `timestamp '…' collate "C"` is read like any operand's COLLATE. `ParseCollateTail` is renamed `ParsePostfixWordTail` (it also reads AT TIME ZONE / AT LOCAL).
+- **USING list (D1, F4).** The CTE column-list parser also read `JOIN … USING (…)` lists (#254) and said 1111 "Expected CTE name in WITH" for a bad one. It is now `ParseParenNameList` with the list kind as a parameter; a USING list reports 1206 "Expected column name in JOIN … USING (…)".
+- **Reserved word as a column name (D2).** In SQLite `create table t (index integer)` was 1206 "Expected column name in CREATE TABLE". A word the dialect reserves (lexer fact `reservedNames`, #253) is now the new 1227 "`index` is a reserved word in SQLite; quote it to use it as a name: "index"". Only the failing path reads the mark. Other name positions keep their codes.
+- **Codes.** 1227 (free on every `origin/feat/*` registry and in reserved-codes.txt; 1225 is a gap of unknown history, left alone).
+
+## 2026-12-02 Parenthesized queries: `INSERT INTO t (SELECT …)`, `WITH` inside parentheses; literal items keyed by name (#281 batch 5, track A; DML-21, EXPR-17)
+
+- **INSERT (A7).** After the target, `(` followed by `SELECT` or `WITH` is a parenthesized query with no column list (`INSERT INTO t (SELECT …)` was 1206 "Expected column name in INSERT column list"); a column name can be neither word, as both are reserved in both engines. `((SELECT …))` is not covered.
+- **`WITH` in parentheses (A7).** One reader of the query inside parentheses (`ParseInnerQuery`, src/parser/parse-select-subquery.ts) takes `SELECT …` or `WITH [RECURSIVE] … SELECT …` for every parenthesized query: `CREATE VIEW v AS (WITH …)` (was 1101 "Expected SELECT in subquery"), a scalar subquery, `IN (WITH …)`, `EXISTS (WITH …)`, a set-operation arm. The scalar-subquery branch of the expression parser tested `with` as a keyword token, which the lexer never makes (`with` is a word): that branch was dead; it reads the word now.
+- **Literal items (C2).** `LiteralItemAsts` (#243) derived the output name of a string literal item a second time; it now takes the names the list computed (`Names`, by position), so the two cannot drift.
+- **Cost** (`--singleThreaded`, tsconfig.test.json, without the new test file): 20,442,311 → 20,445,214 (+0.01%).
+- **SPEC-Q DML-21.** `INSERT INTO t (SELECT …)` and `WITH` in a parenthesized query have no spec line. Options: A) the engines' behaviour (accepted, typed as without the parentheses); B) keep the errors. Took A.
+
+## 2026-12-02 ALTER TYPE: the rename walk, and errors that say what to do (#281 batch 4, track A; PGT-13, TYPE-18)
+
+- **Rename walk (A4).** `JsqlDbRenameEnum` rewrote every string of the schema equal to `schema.old`, so an enum label `'public.mood'` became `'public.mood2'` after `ALTER TYPE mood RENAME TO mood2`. A string is now renamed only inside a `user_types` object (the `schema.type` marks of TYPE-18); enum column shapes are matched by their `arg` as before.
+- **Not an enum (A8).** `ALTER TYPE <domain or composite> …` was 3207 "Type does not exist or is not an enum; use IF EXISTS": the type exists and IF EXISTS does not help (with IF EXISTS it was even skipped silently). Now such a type is the new 3216 "Type x is not an enum; ALTER TYPE changes enums only here: drop the type and create it again", with or without IF EXISTS; 3207 is for an absent type only and says "Type does not exist; use IF EXISTS". PostgreSQL can rename a composite type ([ALTER TYPE](https://www.postgresql.org/docs/current/sql-altertype.html)); dbtyper does not yet, hence the drop-and-create hint.
+- **3215 (D3)** now names the next step: "pick another name or drop that type first".
+- **Codes.** 3216 (free on every `origin/feat/*` registry and in reserved-codes.txt).
+
+## 2026-12-02 PostgreSQL's operators as rows; bare `current_schema`; `*_array_elements_text` nullable (#281 batch 3, track A; DLCT-4, PGT-24, FN-1, FN-26)
+
+- **Operators (C1).** PostgreSQL's `->`, `#>`, `->>`, `#>>`, `@>`, `<@`, `?`, `?|`, `?&`, `&&`, `||` and jsonb `-` were conditional code in the shared resolver (`ResolveBuiltinCustomOp`, `JsonbConcat` / `JsonbDelete`), and PostgreSQL's `operatorRows` fact was `{}`. They are now rows (`PostgresOperators`, src/parser/postgres-functions.ts) of the same grammar as `SqliteOperators`, read by the one resolver; their rules are named result codes `op-json-path`, `op-contains`, `op-key-test`, `op-concat`, `op-jsonb-delete` (src/parser/function-catalog-operators.ts, which replaces resolve-operators-jsonb.ts). `-` is a row too: the arithmetic resolver reads the dialect's `-` row only when neither the numeric nor the datetime rule applies, so SQLite (no row) gives 2501 as before. A string-literal operand is passed as `untyped` (#242: `jsonb || '{…}'` is jsonb). An operator no row lists is `unknown`, as before. No result changes.
+- **`current_schema` (A6).** PostgreSQL reads the bare word as the call ([System information functions](https://www.postgresql.org/docs/current/functions-info.html); `CURRENT_SCHEMA` is a reserved keyword there). A new arity `bare` in the row grammar (no arguments, also written without parentheses) marks it; a single name that is no column and whose catalog row has that arity resolves as the call (`BareCallOr`, src/parser/resolve-expression-ident.ts), so only the failing path pays. `current_schema(1)` is now 3600 (it takes no arguments). SQLite has no such row: 2300 as before.
+- **`jsonb_array_elements_text` / `json_array_elements_text` (A5).** A JSON `null` element comes back as SQL NULL ([JSON functions](https://www.postgresql.org/docs/current/functions-json.html)): nullable (`null`) instead of `non-null`.
+- **Cost** (`--singleThreaded`, tsconfig.test.json, without the new test file): 20,342,926 → 20,353,918 (+0.05%: the operator rows go through the catalog result reader, and every unknown column of the error tests asks for a `bare` row).
+- **SPEC-Q FN-26.** Bare `current_schema` has no spec line. Options: A) PostgreSQL's behaviour (the call); B) keep 2300. Took A.
+
+## 2026-12-02 Row values in IN, against a subquery, IS DISTINCT FROM, IS NULL (#281 batch 2, track A; EXPR-33, SPEC-Q EXPR-Q8)
+
+- **What.** `(a, b) [NOT] IN ((1, 2), …)`, `(a, b) [NOT] IN (SELECT x, y …)`, `(a, b) op (SELECT x, y …)`, `(a, b) IS [NOT] DISTINCT FROM (c, d)` and, where the new dialect fact `rowNullTest` allows it, `(a, b) IS [NOT] NULL` are typed instead of 2607 (all valid in PostgreSQL; SQLite runs all but IS NULL, "row value misused", checked in node:sqlite). 2607 now says where a row is allowed and what to do elsewhere; 2608 also covers a list row or a subquery of another width.
+- **How (also B3).** The parser writes each form with existing nodes, one node per item position (`parse-expression-row.ts`): a comparison is an AND (OR for `<>`) of the pairs; an ordering comparison is now typed as the AND of the pairs instead of `a < c OR (a = c AND …)`, which copied every non-last pair into two nodes and resolved it twice; IN a list is one IN per position over that position of every row; a subquery is split into one single-column select per output column (`order`); IS NULL is the AND of the item tests, so `(a, b) IS NOT NULL` narrows both (CORE-24, true in PostgreSQL: no item is NULL). Typing, parameters, nullability and narrowing need nothing new, and every item is resolved once. The nodes are the typing form, not the meaning (an ordering comparison narrows nothing in either form).
+- **Not covered.** A row in BETWEEN, with ANY/ALL, and `ROW(…)`.
+- **Cost** (`--singleThreaded`, tsconfig.test.json): 20,172,316 → 20,163,572 without the new test file (the ordering form resolves each pair once).
+- **SPEC-Q EXPR-Q8.** EXPR-33 says 2607 "for now" for a row in IN or against a subquery. Options: A) the engines' real behaviour, typed (EXPR-Q8 B); B) keep 2607. Took A, as the #281 review asked.
+- **Research.** Tuple IN is the usual way to match composite keys, and tools add it on request: [jOOQ, IN predicate of degree N](https://www.jooq.org/doc/3.22/manual/sql-building/conditional-expressions/in-predicate-degree-n/), [go-jet discussion #224](https://github.com/go-jet/jet/discussions/224), [Rails: array of pairs in WHERE IN](https://discuss.rubyonrails.org/t/new-feature-support-array-of-pairs-in-where-in/73580).
+
+## 2026-12-02 Lexer: marked words and `AT TIME ZONE` behind the dialect's lexer facts (#281 batch 1, track A; DSEL-5)
+
+- **Marked words (B1).** The keyword fast path of `ReadIdentWord` sent every word of `NameMarkWords` (`like`, `end`, `offset`, `over`, `rows`, …) through `ReadPlainWord` in both dialects, though only SQLite marks them (#278 left it for a lexer change). Now such a word asks `SlowKeyword<word, dialect>`, which reads the chain's own lexer facts (`nameKeywords`, `reservedNames`) and is computed once per word and dialect; a PostgreSQL chain keeps the fast path. A first try put the dialect's facts straight into the per-occurrence check (`Lowercase<Text> extends "left" | "right" | <facts of Syntax>`): +8.6k / +14.7k instantiations on the report program, since the union is then instantiated at every word; dropped.
+- **`AT TIME ZONE` (A3, B2).** A new lexer fact `atTimeZone` (PostgreSQL `true`, SQLite `false`). Without it `at` is always the plain word, so in SQLite `select at local from e` is the column `at` with the alias `local` (was 1007; SQLite has no `AT` keyword: [SQLite keywords](https://www.sqlite.org/lang_keywords.html)), and `at time zone` tags the word with `pg-at-time-zone`, so the 1900 of DSEL-5 now comes from the lexer like the other tagged constructs; the expression parser's own dialect check is gone. SQLite still reads one word ahead after `at` (that is what keeps the 1900); the word is rare.
+- **SPEC-Q DSEL-AT-LOCAL.** No spec line for `at local` in SQLite. Options: A) SQLite's real behaviour (column `at`, alias `local`); B) keep 1007. Took A.
+- **Cost** (`--singleThreaded`, DECISIONS #278 rule). #219 report program, PostgreSQL / SQLite: 1,763,702 → 1,760,815 / 1,904,040 → 1,902,648. tsconfig.test.json: 20,159,238 → 20,157,266 without the new test lines, 20,172,316 with them.
+
+## 2026-12-02 Completion inside a query string: NoInfer around the check types (#279, track A; bug; EDIT-12 (held spec PR #38), LIM-20)
+
+- **Cause.** On Ctrl+Space inside a string argument, TypeScript's string completion resolves the call a second time with inference blocked from that argument ([PR 54121](https://github.com/microsoft/TypeScript/pull/54121)) and infers `Stmt` from the parameter type into itself, which walks the whole generic parser: 12.97M instantiations per request (TS 6 language service, one-table schema; found by the completions spike, ab34647). Slow inference through a large generic parameter type is a known TypeScript cost ([TypeScript#45405](https://github.com/microsoft/TypeScript/issues/45405)); `NoInfer` (TS 5.4, our minimum) is the documented way to keep a position out of inference ([5.4 notes](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-4.html)).
+- **Fix.** The check type and the error branch of `query`, `stream` (both overloads each) and `apply` are wrapped in `NoInfer<…>`; `Stmt` / `Source` is inferred from the argument alone, as before. No type result changed (full test suite), no error position moved (UX-6 tests).
+- **Cost of a completion request.** `test/runtime/edit-12-sql-completion-cost.test.ts` (TS 6 language service in memory, deterministic): 12,973,616 → 360 instantiations (query), 13,025,709 → 9,725 (query with parameters), 12,975,862 → 358 (stream), 12,976,996 → 35 (apply); the test fails above 200k.
+- **Latency, #219 fixture, interleaved A/B** (two worktrees, base 1 / fix 1 / base 2 / fix 2, median of 3, PostgreSQL / SQLite): after an edit tsserver 6 19,309–21,868 → 2,139–2,915 ms, TS 7 LSP 3,336–4,016 → 799–1,100 ms; cold tsserver 6 17.8–20.4 s → 2.9–3.9 s, TS 7 3.4–3.9 s → 0.86–1.14 s; warm unchanged (TS 7 42–51 ms, tsserver 6 107–143 ms). After an edit the request now costs what a hover after an edit costs (the migration chain is rebuilt by the new checker).
+- **bench:editor.** A third request kind, `sql completion`: Ctrl+Space inside the report query (after `limit 5`). `--check --completion` gates it: warm at most 150 ms (EDIT-12), after an edit the LIM-20 hover limit. Not yet in the CI job (EDIT-12 is held). SPEC-Q EDIT-12: "≤150 ms for any completion request inside a query string on the LIM-20 fixture" cannot hold right after an edit, because every edit rebuilds the 200-migration chain (0.8–1.1 s on TS 7, 2.1–2.9 s on TS 6, the same as a hover). Options: A) 150 ms for a request on an unchanged file, the LIM-20 hover limit after an edit; B) 150 ms after an edit too, measured on the schema-as-`.d.ts` variant of the fixture; took A.
+- **Instantiations.** `tsc -p tsconfig.test.json --extendedDiagnostics`: 22,176,969 before; 22,090,898 after without the new test file (−0.39%); 22,074,702 with it (TS 7 splits files across checkers differently, see #267).
+
+## 2026-12-02 Editor hover after an edit: no regression between rc-a 877ef2f and 62bd343 (#278, track A; LIM-20, P-12)
+
+- **Bisect.** Every merge of `0cc80a8..22d49d2` (23) on the #219 fixture, TS 7, one checker (`--singleThreaded`, a tsconfig with `report.ts` only: the schema chain plus the report query, which is what a hover after an edit re-checks). Instantiations per merge, PostgreSQL / SQLite: #246 +1.5k / +1.7k, #241 +1.2k / +1.2k, #245 +1.3k / +1.3k, #253 +7.3k / +15.3k (the name marks of SQLite's fallback keywords), #250 +2.4k / +2.6k, #251 +1.1k / +1.1k, #252 +2.8k / +2.9k, #258 −1.2k / −0.8k, #267 −21.2k / −21.2k; the rest under 0.5k. In total 1,790,780 → 1,786,892 (−0.2%) and 1,923,654 → 1,928,416 (+0.25%). Check time moved only within the noise of a loaded machine (best of 5: 1.22–1.56 s on any merge, both ends included).
+- **Hover, interleaved.** `bench:editor --check --runs 3`, three A/B rounds of 0cc80a8 and 22d49d2 in two worktrees, no checkout between runs: TS 7 hover after an edit 994 / 1095 / 1240 ms against 938 / 877 / 811 ms (PostgreSQL), 1087 / 1037 / 1030 against 1044 / 1255 / 1102 ms (SQLite); TS 6 tsserver 2414–3200 against 2231–3994 ms. No merge of the range made the hover slower; the 863 → 1165 ms of the issue are two single runs taken at different times on a machine whose load (other agents' heavy commands, thermal guard) moves the numbers by ±20–30%.
+- **Not changed.** Nothing to undo. The one avoidable cost found, #253 routing the marked words through `ReadPlainWord` in a PostgreSQL chain too (PostgreSQL marks no word), is about 7k instantiations (0.4%), below what the hover can show; left for a lexer change that touches that code anyway.
+- **Measuring rule.** Compare editor latency only with interleaved A/B runs (two worktrees, alternate runs, same load), and compare cost first by `--singleThreaded` instantiations on the report-only program, which are deterministic; one `bench:editor` run per version is not evidence of a regression.
+
 ## 2026-12-02 Type-check speed against TypeSQL: where the gap is, numbers table written out (#267, track A; part; TLVL-4)
 
 - **Investigation.** The full write-up is `reports/perf-vs-typesql.md` (lead's reports directory, not in this repository); the bench is xata's 15-table schema with 43 queries and 5 mistakes. Reproduced on TS 7.1.0-beta: check 0.31 s against 0.21 s, hover after an edit 120–130 ms against 75–85 ms.
@@ -850,7 +919,7 @@ Follow-up (#225): both real SQLite drivers return `SqliteDriverConfig<_, true>` 
 
 - **What.** Pure moves, no type changed: parse-select.ts (560 to 285: `-set-op`, `-finish`), parse-select-resolve.ts (541: `-names`, `-user-types`), parse-expression-primary.ts (593: `-paren`), parse-expression-arith.ts (489: `-other-op`), parse-function-call.ts (472: `parse-window-spec.ts`), parse-sql-statement.ts (456: `-other`), parse-create-table.ts (428: `-pending`), sql-lexer.ts (463: `sql-lexer-read.ts`), dialect.ts (472: `dialect-lookup.ts`), jsql-utils.ts (689: `jsql-constraints.ts`, `jsql-type-refs.ts`), jsql-columns.ts (465: `jsql-columns-db.ts`). Parser files that were split are not re-exported from: their importers import from the new file, since the monad check (monad.invalidMonadUsageContext) does not follow an `export type { … } from` re-export of a type whose first parameter is the token state. dialect.ts and jsql-utils.ts keep re-exporting (their types take a database, not tokens), so their many importers did not change.
 - **Cut lines.** Along the alias groups that already existed (one concern, whole alias families), never inside an alias, so no alias changed its nesting depth. tsconfig.test.json instantiations and `npm run bench:query` are unchanged (22,717,683 and 11461 / 15878 / 10835 / 8148 before and after).
-- **Not split: src/dbtyper-error.ts (1992 lines).** It is one `errors` object (the registry, EREG-2 / EREG-3) read as text or as a value by scripts/gen-error-codes.ts, test/infra and the duplicate-code check that runs at import; cutting it by code range means a spread of several `as const` objects and a change to each of those. It is data, not logic; left for an issue of its own if the lead wants the rule applied to it.
+- **Not split: src/dbtyper-error.ts (1992 lines then; 2032 on 2026-12-02, #281, still one registry).** It is one `errors` object (the registry, EREG-2 / EREG-3) read as text or as a value by scripts/gen-error-codes.ts, test/infra and the duplicate-code check that runs at import; cutting it by code range means a spread of several `as const` objects and a change to each of those. It is data, not logic; left for an issue of its own if the lead wants the rule applied to it.
 
 ## 2026-12-02 One pass for parameters (#234, track A)
 
@@ -898,7 +967,7 @@ Follow-up (#225): both real SQLite drivers return `SqliteDriverConfig<_, true>` 
 ## 2026-12-02 `CREATE VIEW v AS (SELECT …)` (#247, track A)
 
 - **What.** A parenthesized query after `AS` is typed like the query without the parentheses, set operations included; one parser for it, `ParseParenQuery` (src/parser/parse-select-set-op.ts), now shared with the parenthesized statement of #157. PostgreSQL accepts the form ([CREATE VIEW](https://www.postgresql.org/docs/current/sql-createview.html): the query is any `select_with_parens`); SQLite rejects it (`near "(": syntax error`, checked on better-sqlite3), so there it is the other-dialect error 1900 (data row `pg-paren-view-query`, DSEL-5). Found by corpus-pg (lemmy, 4 views).
-- **Not covered.** `AS (WITH … SELECT …)`: the parenthesized-query parser reads `SELECT` only, as for #157.
+- **Not covered.** `AS (WITH … SELECT …)`: the parenthesized-query parser reads `SELECT` only, as for #157 (done in #281).
 
 ## 2026-12-02 `sqlite_master` / `sqlite_schema` as built-in tables (#255, track A)
 
@@ -917,7 +986,7 @@ Follow-up (#225): both real SQLite drivers return `SqliteDriverConfig<_, true>` 
 ## 2026-12-02 INSERT … SELECT gaps (#244, track A)
 
 - **What.** (1) `INSERT INTO t (cols) (SELECT …)` reads the parenthesized query with the one parser of #157/#247 (`ParseParenQuery`, which now also takes the CTE scope of `WITH … INSERT`). (2) A SELECT without FROM may be followed by `RETURNING` or `ON` (`ON CONFLICT`): the select list ends there and the INSERT reads the rest, as after VALUES (DML-21). A plain `SELECT 1 RETURNING …` stays an error (1105, the statement expects `;`). Corpus-pg: harbor, documenso (parenthesized), river (`insert … select unnest(@a::bigint[]) returning …`, a common bulk-insert idiom).
-- **Not covered.** `INSERT INTO t (SELECT …)` without a column list: the `(` is read as the column list.
+- **Not covered.** `INSERT INTO t (SELECT …)` without a column list: the `(` is read as the column list (done in #281).
 
 ## 2026-12-02 SQLite's own unquoted names (#253, track A; SPEC-Q STMT-3)
 
@@ -932,7 +1001,7 @@ Follow-up (#225): both real SQLite drivers return `SqliteDriverConfig<_, true>` 
 - **Cost.** tsconfig.test.json without the new test: 21,721,355 → 21,705,008 instantiations (−0.08%).
 - **Type map too.** The driver's type map and the comparison classes are looked up by the name as is (`sql-to-ts-conversion.ts`, `comparison-classes.ts`), so a composite `"Date"` is not `date` and `"TEXT"` (no such type in PostgreSQL) is 3506, not `string` (found by the spec-compliance review).
 - **Side effect.** A quoted built-in name in upper case (`"INT"`) is no longer `int` in PostgreSQL (it is not there either); `"int4"` still is.
-- **Not covered.** `ALTER TYPE … RENAME TO` is not parsed (1814), quoted or not; a separate gap. SQLite folds quoted names in the lexer (SQLT-27): unchanged.
+- **Not covered.** `ALTER TYPE … RENAME TO` is not parsed (1814), quoted or not; a separate gap (parsed since #252). SQLite folds quoted names in the lexer (SQLT-27): unchanged.
 
 ## 2026-12-02 Common PostgreSQL built-ins in the function catalog (#249, track A; SPEC-Q FN-26)
 
@@ -954,7 +1023,7 @@ Follow-up (#225): both real SQLite drivers return `SqliteDriverConfig<_, true>` 
 
 - **What.** `x AT TIME ZONE z` and `x AT LOCAL` are parsed after an operand like COLLATE (they bind as tightly: tighter than `*` and `+`, per [PostgreSQL's operator precedence](https://www.postgresql.org/docs/current/sql-syntax-lexical.html#SQL-PRECEDENCE)) and become the call `timezone(z, x)`, which is what PostgreSQL runs ([Date/Time functions, AT TIME ZONE](https://www.postgresql.org/docs/current/functions-datetime.html#FUNCTIONS-DATETIME-ZONECONVERT)). One catalog row `timezone` with the result code `at-time-zone` types both forms: timestamptz → timestamp, timestamp → timestamptz, time/timetz → timetz, an untyped operand (string, parameter, NULL) → timestamp (PostgreSQL reads it as timestamptz, the preferred datetime type). `$1` as the zone is `text`. The lexer reads `at time zone` and `at local` (any case, spaces, comments between) as one key token each (`ReadAtWord`, src/lexer/sql-lexer-read.ts): the parser monad allows no two-token lookahead (check-monad: a consumed stream cannot be read again). `at` before anything else stays a word, so `select id at from t` is still an alias and a column named `at` still a column.
 - **SQLite.** No such operator: 1900 (data row `pg-at-time-zone`, DSEL-5), checked by the expression parser (the phrase table splits phrases into single-word tokens).
-- **Not covered.** A non-datetime operand (`5 at time zone 'utc'`) is typed timestamp instead of an error. A column named `at` with the bare alias `local` (`select at local from e`) now reads as `AT LOCAL`.
+- **Not covered.** A non-datetime operand (`5 at time zone 'utc'`) is typed timestamp instead of an error. A column named `at` with the bare alias `local` (`select at local from e`) now reads as `AT LOCAL` in PostgreSQL (in SQLite fixed by #281).
 - **Cost.** tsconfig.test.json without the new test: 21,854,517 → 21,886,822 instantiations (+0.15%; every non-keyword word tests for `at` in the lexer).
 - **SPEC-Q PGT-AT-TIME-ZONE.** No spec line. Options: A) PostgreSQL's documented behaviour; B) keep rejecting with a clear error. Took A.
 - **Research.** Tools that ask the database get this for free; the pains users report are about which of timestamp / timestamptz they get back and how the driver maps it ([sqlc#3837](https://github.com/sqlc-dev/sqlc/issues/3837), [kysely-codegen#243](https://github.com/RobinBlomberg/kysely-codegen/issues/243), [drizzle-orm#1587](https://github.com/drizzle-team/drizzle-orm/issues/1587)), which is why the result type follows PostgreSQL exactly; [EDB, AT TIME ZONE explained](https://www.enterprisedb.com/index.php/postgres-tutorials/postgres-time-zone-explained).
@@ -979,7 +1048,7 @@ Follow-up (#225): both real SQLite drivers return `SqliteDriverConfig<_, true>` 
 - **Codes.** 1818, 2607, 2608, 3215.
 - **Cost.** tsconfig.test.json without the new test: 22,048,538 → 22,069,528 instantiations (+0.10%).
 
-## #268 EXPR-33 row comparisons on SQLite
+## 2026-12-02 EXPR-33 row comparisons on SQLite (#268, track A)
 
 No source change was needed: the PostgreSQL row-comparison code (#252) already types `(a, b) op (c, d)` on SQLite (comparison is `number` there, nullable if an element is; 2607/2608 as in the spec). Added `test/sqlite/expr-33-row-comparison.test-d.ts` and a real-SQLite check on both drivers (`test/runtime/expr-33-row-comparison-sqlite.test.ts`: results 0/1/null; SQLite itself rejects mismatched lengths and a bare row, matching 2608/2607). No spec difference except that SQLite's boolean is 0/1.
 
@@ -991,3 +1060,108 @@ No source change was needed: the PostgreSQL row-comparison code (#252) already t
 - **Research.** The opposite mistake is the one users report: a tool typing an aggregate over the optional side of a LEFT JOIN as non-null, and the query failing at run time ([sqlx#3164](https://github.com/launchbadge/sqlx/issues/3164), [sqlc#3688](https://github.com/sqlc-dev/sqlc/issues/3688)). CORE-30 keeps those nullable (an outer join's optional side is a nullable argument, SEL-18); sqlc's maintainers note that nullability inference must be query analysis and they default to nullable when unsure ([sqlc discussion #4204](https://github.com/sqlc-dev/sqlc/discussions/4204)).
 - **Not covered.** The property Check runs on SQLite only (test/runtime/core-30-grouped-aggregates-sqlite.test.ts): the repository has no PostgreSQL server to run it against. `json_agg` is still typed `JsonValue`, whose TS type includes `null` (PGT-11), so the xata bench still counts Q23 as wider.
 - **Cost.** tsconfig.test.json without the new tests: 22,105,117 → 22,167,832 instantiations (+0.28%). `npm run bench:query`: +0…+8 per query shape (none has GROUP BY). xata's bench (ts 5.9): 657,767 → 666,258 instantiations; exact-and-sound columns 90 → 93 (Q09 `max(placed_at)`, Q11 `avg(rating)`, Q25 the view's `sum(…)`).
+
+## 2026-12-02 `ALTER TYPE … RENAME TO` on a wide table: raw TS2589 (#271, track A; bug)
+
+- **Found.** The PostgreSQL corpus run (#259) of lemmy's chain reported one TS2589 with no source position. Bisected with the corpus harness (global diagnostics polled after each statement): statement 2058, `ALTER TYPE community_visibility RENAME TO community_visibility__;` (migration 2025-08-01-000042). It is on sqlite-pg/main-track too (22d49d2), not only on feat/corpus-gaps; the chain's length (LIM-3) and the DO unwrap / comma FROM are not involved.
+- **Cause.** The rename walk (`JsqlDbRenameEnum`, #252) rebuilt every tuple of the schema, the column `order` among them, by head/tail recursion: one instantiation level per element, on top of the parser's own stack. A table of ~35 columns or more ended past TypeScript's depth limit of 100 (probe: 3 tables of 32 columns pass, of 42 fail); lemmy's `community` has more. Alone, outside the parser, the same walk passes, which is why it shows only in a chain. The harness reads types through `getTypeAtLocation`, so the error had no node to attach to.
+- **Fix.** Tuples are mapped with a homomorphic mapped type (`{ [K in keyof T]: RenameIn<T[K], …> }`), which TypeScript resolves to a fresh tuple in one level ([mapped types on tuples, TS 3.1](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-3-1.html#mapped-types-on-tuples-and-arrays)); the elements are resolved, so the new state keeps no reference to the old one (#192; `alterTypeRenameTo` added to `chain-repeated-ddl-postgres`, 40 renames in a chain). `test/stress/rename-enum-wide-table-271` renames an enum used by two 120-column tables (300 columns pass in the probe). The same family of failure is documented for other type-level tools ([Kysely, excessively deep types](https://kysely.dev/docs/recipes/excessively-deep-types)).
+- **Cost.** `typecheck:test` 22,177,001 -> 22,176,273 (-728); the 3-table probe: 32 columns 384,523 -> 383,452. lemmy's chain: no TS2589, the rename statement 98 ms, results unchanged (412 failures on main-track before and after).
+
+## 2026-12-02 Parenthesized joined table in FROM (#283, track A; bug)
+
+- **What.** `FROM (a JOIN b ON …)` is read like the join without parentheses, nested groups too (`((a JOIN b …) LEFT JOIN c …)`, the form `pg_dump` writes for every view with a join). PostgreSQL's grammar: `table_ref: '(' joined_table ')'` ([SELECT, FROM clause](https://www.postgresql.org/docs/current/sql-select.html#SQL-FROM)); SQLite's: `table-or-subquery: ( join-clause )` ([SELECT](https://www.sqlite.org/lang_select.html)). Same meaning in both dialects, so no dialect row.
+- **How.** After `(` in FROM, a name (not a word that starts a query: `select`, `with`, `values`, `delete`, …) or another `(` starts a group (`ParseParenFromItem`, src/parser/parse-select-from.ts); anything else stays a derived table (1102 as before). The group is parsed with only the CTEs in scope, so a RIGHT/FULL join inside it makes only its own left side nullable, then its items join the outer scope like one item (an outer join around the group makes all of them nullable).
+- **Not covered.** An alias on the group (`(a JOIN b ON …) AS j`, which hides the inner names) is not parsed (1105); `(t)` without a join is accepted although PostgreSQL rejects it.
+- **Cost.** tsconfig.test.json without the new test: 22,491,853 → 22,493,526 instantiations (+0.01%).
+
+## 2026-12-02 `ARRAY(subquery)` and data-modifying CTEs without RETURNING (#284, track A; SPEC-Q PGT-ARRAY-SUBQUERY)
+
+- **Found.** The corpus-queries run: both shapes were accepted and typed `unknown` (the parser gave `never`, which the statement loop read as a skipped statement).
+- **`ARRAY(subquery)`.** A new AST node `array_subquery` (src/parser/parse-expression-primary.ts): the subquery is parsed like a scalar subquery (one column, 3100 otherwise) and typed as a non-null array of that column's type, as PostgreSQL does ([array constructors](https://www.postgresql.org/docs/current/sql-expressions.html#SQL-SYNTAX-ARRAY-CONSTRUCTORS): no rows give an empty array, not NULL). `ARRAY(` without SELECT/WITH is 1101.
+- **CTE without RETURNING.** `WITH x AS (UPDATE … ) …` failed on the `)` after the SET list (now an end of the SET list; elsewhere the statement end reports it, 1105), and an UPDATE or DELETE without RETURNING had no `returning` for the CTE: the CTE now has no columns then (PGT-26).
+- **SPEC-Q PGT-ARRAY-SUBQUERY.** No spec line for `ARRAY(subquery)`. Options: A) PostgreSQL's behaviour (non-null array of the column type); B) an error naming the unsupported construct. Took A.
+- **Cost.** tsconfig.test.json without the new test: 22,492,859 → 22,491,305 instantiations (−0.01%).
+
+## 2026-12-02 STMT-3 leftovers: `ON CONFLICT (key)`, a CTE named `view`, `AS rows` (#288, track A; bug)
+
+- **What.** Three places still read only plain identifiers where STMT-3 wants every word PostgreSQL does not reserve: the `ON CONFLICT (…)` column list (1206) and the CTE name of `WITH` (1111) now read the name through `AsIdent`, like the FROM item and the CTE column list already did; `rows` (unreserved in PostgreSQL, [Appendix C, SQL key words](https://www.postgresql.org/docs/current/sql-keywords-appendix.html)) joins `NonReservedWords` and leaves SQLite's `nameKeywords` row, which only lists words beyond those. The window frame and `FETCH … ROWS` read the raw token, so they are unchanged.
+- **Not covered.** Other lexer words PostgreSQL does not reserve (`add`, `by`, `drop`, `if`, `over`, `return`, `returns`, `set`) and the column-name-only ones (`between`, `exists`, `row`, `values`) stay keywords in PostgreSQL: several of them end a FROM item or start a clause, so each needs its own check of where a bare alias would swallow it.
+- **Cost.** tsconfig.test.json without the new test: 22,599,924 → 22,600,387 instantiations (+0.002%).
+
+## 2026-12-02 Short type names in casts (#282, track A; bug, TYPE-3)
+
+- **Cause.** A cast to a name with no cast row (`timestamptz`, `timetz`) kept the name as written, so the driver's type map (keyed by the canonical name) had no entry: 3506. Column declarations were normalized already. `DialectCastRow` (src/core/dialect-types.ts) now gives the canonical name, so `x::timestamptz`, `CAST(x AS timestamptz)` and `:p::timestamptz[]` are `Date`, and the arithmetic and `unnest` errors that followed from it are gone.
+- **Cost.** tsconfig.test.json without the new test: 22,702,876 → 22,702,197 instantiations (−0.003%).
+
+## 2026-12-02 `EXISTS (…)` is an operand: `SELECT EXISTS (…)::boolean` (#287, track A; bug)
+
+- **What.** `EXISTS (SELECT …)` was parsed only at the start of a NOT/AND/OR operand and returned as a whole, so nothing could follow it but `AND`/`OR`: `exists (…)::boolean` (a common sqlc idiom for a non-null bool), `exists (…) = false` gave 1106/1105. It is now an operand next to `CAST` and `CASE` (`ParseExistsOperand`, src/parser/parse-expression-relational.ts, called from `TryOperandScalarUntyped`), as in PostgreSQL's grammar, where `EXISTS select_with_parens` is a `c_expr` ([gram.y](https://github.com/postgres/postgres/blob/master/src/backend/parser/gram.y)); SQLite's `[NOT] EXISTS (select)` is an `expr` too ([SQLite expressions](https://www.sqlite.org/lang_expr.html)). `NOT EXISTS` is `NOT` over that operand. Casts, comparisons, operators and postfixes after it come from the operand path; the AST and its typing (EXPR-16, CORE-4) are unchanged.
+- **Not covered.** `exists (…)::int` gives 4503 (boolean → integer), although PostgreSQL allows that cast: a cast-table question, not this parse.
+- **Cost.** tsconfig.test.json without the new test: 22,745,922 → 22,762,708 instantiations (+0.07%; every operand tests one more keyword).
+
+## 2026-12-02 `NULL::T` is a NULL of type T (#290, track A; bug)
+
+- **Cause.** The cast resolver (src/parser/resolve-cast.ts) gave the `null` type back for a NULL operand, so `NULL::bigint AS hits` view columns were `null` and `hits + 1` was 2701. PostgreSQL types the constant by the cast ([type conversion, value storage](https://www.postgresql.org/docs/current/typeconv-query.html)); it is now nullable T: built-ins, enums and domains, and `NULL::T[]` is a nullable array (not an array of NULLs). A bare `NULL` stays `null`.
+- **Cost.** tsconfig.test.json without the new test: 22,747,771 → 22,747,888 instantiations (+0.0005%).
+
+## 2026-12-02 `timestamptz - timestamp` (#291, track A; bug, PGT-30)
+
+- **Cause.** Subtraction of two datetimes was an interval only for the same type name. PostgreSQL casts `timestamp` to `timestamptz` and `date` to `timestamp` implicitly ([datetime operators](https://www.postgresql.org/docs/current/functions-datetime.html#OPERATORS-DATETIME-TABLE)), so `timestamptz - timestamp`, `timestamp - date` and `date - timestamp` are intervals too (src/parser/resolve-operators.ts). Prisma maps DateTime to `timestamp(3)`, which is where `now() - col` met it.
+- **Cost.** tsconfig.test.json without the new test: 22,850,607 → 22,850,421 instantiations (−0.001%).
+
+## 2026-12-02 A parameter in a grouped SELECT (#285, track A; bug, SEL-27)
+
+- **Cause.** The GROUP BY check (src/parser/parse-select-grouped-valid.ts) took a parameter as an ungrouped column, so `count(*) < :n::int` was 3403. A parameter is one value for the whole query, like a literal (PostgreSQL accepts it outside an aggregate); `:name`, `$n` and `?` now pass like literals.
+- **Cost.** tsconfig.test.json without the new test: 22,894,397 → 22,895,475 instantiations (+0.005%).
+
+## 2026-12-02 JSON set-returning functions in FROM (#286, track A; PGT-45; SPEC-Q SEL-COMMA-SRF)
+
+- **What.** `jsonb_array_elements[_text]`, `json_array_elements[_text]`, `jsonb_object_keys`, `json_object_keys` and `jsonb_path_query` are FROM items like `unnest`/`generate_series` (PGT-32), as PGT-45 says. The list is data: the new catalog fact `fromFunctions` (`PostgresFromFunctions`, src/parser/postgres-functions.ts; SQLite `{}`, where `FROM unnest(…)` is now 2200 instead of a function error), with the name PostgreSQL gives the column: the four `*_array_elements*` functions are declared with `OUT value` ([JSON functions](https://www.postgresql.org/docs/current/functions-json.html)), so their column is `value`; the others are named after the alias, else the function. The FROM-function code moved to src/parser/parse-select-from-function.ts (file size).
+- **Alias.** `FROM jsonb_array_elements(x) AS e`: `e` reads the element (PostgreSQL's whole-row reference of a one-column function, the common `e ->> 'k'` idiom) and `e.value` too; `value` is a hidden column (CORE-9's mechanism), so unqualified `value` and `*` do not see it. `*` gives `e` where PostgreSQL gives `value` (known difference). `AS e(v)` names the column `v`.
+- **Nullability.** Non-null elements as for `unnest`, except the `*_text` variants, whose catalog row is nullable (a JSON `null` element is SQL NULL, PGT-45).
+- **Comma.** `FROM t, jsonb_array_elements(t.doc) e` (and `unnest`, `generate_series` after a comma) is accepted like SQLite's table-valued functions after a comma (SQLT-72): PostgreSQL treats a function in FROM as LATERAL, and this is how most real queries call these functions. SPEC-Q SEL-COMMA-SRF: SEL lists comma lists as "Not yet" except SQLite's table functions. Options: A) PostgreSQL's behaviour, a set-returning function may follow a comma; B) keep 1115. Took A.
+- **Research.** Tools that parse SQL themselves trip over the same thing ([sqlc#1979](https://github.com/sqlc-dev/sqlc/issues/1979): "column does not exist" with `jsonb_each` in FROM, with and without an alias); the PostgreSQL list advises set-returning functions in FROM rather than the select list ([pgsql-general](https://www.postgresql.org/message-id/b474e5dd-3506-f5d9-e982-33ae9b759e17%40gmx.net)).
+- **Not covered.** `jsonb_each`/`json_each` (two columns), `WITH ORDINALITY`, `ROWS FROM`, `LATERAL`.
+- **Cost.** tsconfig.test.json without the new test: 22,825,757 → 22,830,492 instantiations (+0.02%).
+
+## 2026-12-02 `:p = ANY(array_column)` (#292, track A; bug, CORE-6)
+
+- **Cause.** `ANY` / `ALL` / `SOME` over an array typed the result but not a parameter on the left, so `:r = any(roles)` was 2405. The parameter now takes the array's element type, non-null (src/parser/resolve-expression-collections.ts), the mirror of `id = ANY(:ids)` (FN-22).
+- **Cost.** tsconfig.test.json without the new test: 22,982,607 → 22,983,887 instantiations (+0.006%).
+
+## 2026-12-02 CASE with string literals and an enum (#289, track A; bug, PGT-14)
+
+- **Cause.** The CASE result took the first branch's type, so `CASE … THEN 'draft' ELSE status END` was text and the assignment to the enum column 2507. PostgreSQL resolves untyped literals to the type of the other branches ([UNION, CASE and related constructs](https://www.postgresql.org/docs/current/typeconv-union-case.html)): the CASE is now the enum when a branch is an enum and the others are string literals (src/parser/resolve-expression-case.ts), and every such literal is checked against the labels (2511; the literals seen so far are kept as a union of their ASTs). Literals alone stay text; a text column next to an enum stays 2502.
+- **Cost.** tsconfig.test.json without the new test: 23,080,494 → 23,082,061 instantiations (+0.007%).
+
+## 2026-12-02 INSERT … SELECT with repeated output names (#294, track A; bug, DML-7)
+
+- **Found.** The bulk-insert idiom `INSERT INTO t (a, b, c) SELECT 1, unnest(:s::text[]), unnest(:m::int[])` gave 2508 for `b`: the SELECT result is a record keyed by output name, and both unaliased `unnest` items are named `unnest`, so the second one's type overwrote the first before the position match (DML-7) read them. Two columns of the same name (`a.name, b.name`) had the same problem; a later set-operation arm too (3409).
+- **Fix.** In a positional SELECT (INSERT … SELECT, a later set-operation arm), an output name an earlier item already has becomes the item's positional name `__colN` (`UniqueOutName`, src/parser/parse-select-names.ts), in both the name list and the result record, so each position keeps its own type. A non-positional SELECT is unchanged (PostgreSQL allows repeated names there; the result record keeps CORE-11's duplicate check). The branch is taken outside the accumulator, so a plain SELECT pays one test per item: a first version inside the accumulator cost +19% instantiations.
+- **Research.** The `unnest` bulk insert is how sqlc users insert many rows with one statement ([sqlc#218](https://github.com/sqlc-dev/sqlc/issues/218): arrays as parameters expanded by `unnest`; [pgvector-go#20](https://github.com/pgvector/pgvector-go/issues/20): one `unnest` per column in a SELECT; [an unnest cheat sheet](https://dev.to/forbeslindesay/postgres-unnest-cheat-sheet-for-bulk-operations-1obg)), so it must type.
+- **Cost.** tsconfig.test.json without the new test: 23,040,674 → 23,079,304 instantiations (+0.17%).
+
+## 2026-12-02 Output names as PostgreSQL's FigureColname (#293, track A; SEL-7 @ spec 370157e)
+
+- **What.** An unaliased item is named as PostgreSQL names it ([parse_target.c, FigureColnameInternal](https://github.com/postgres/postgres/blob/master/src/backend/parser/parse_target.c)): `EXISTS` → `exists`, `ARRAY[…]` / `ARRAY(…)` → `array`, `ROW` → `row`, a scalar subquery → its column's name, `CASE` → its ELSE result's name when that has one, else `case`; columns, calls and casts as before (`FigureColname`, src/parser/parse-select-resolve.ts). Only an item that gets `?column?` needs an alias in a list of several items (3402). The old rule gave `?column?`, a key the driver never returns while the real one was missing from the row type.
+- **SEL-Q11 A.** A cast of an unnamed operand (`1::int`) stays `?column?`; PostgreSQL names it after the type (`int4`).
+- **SQLite** keys by the expression text (SQLT-28): unchanged.
+- **Cost.** tsconfig.test.json without the new test: 23,138,450 → 23,159,354 instantiations (+0.09%; every unaliased item goes through the longer naming chain).
+
+## 2026-12-02 A derived table sees the CTEs of its statement (#304, track A; bug, SEL-19, SEL-20)
+
+- **Finding.** The issue's query (`with c as (select 1 as x) select id from t where exists (select 1 from c)`) was already typed on 718de6f in both dialects (#211); probing nearby shapes found the real gap: a derived table `(select … from c) s` was parsed with no CTEs in scope (`ParseParenDerivedSelect` passed `{}`), so it was 2200 at the top level, in a JOIN, in `UPDATE … FROM` and inside an EXISTS subquery. Both engines make a WITH query visible in every sub-SELECT of its statement ([PostgreSQL WITH queries](https://www.postgresql.org/docs/current/queries-with.html), [SQLite WITH clause](https://www.sqlite.org/lang_with.html)).
+- **Fix.** `ParseParenDerivedSelect` (src/parser/parse-select-subquery.ts) passes `CteDefsOnly<OuterScope>` as the inner SELECT's CTE base: the CTE definitions only, never the outer FROM items (SEL-19: no LATERAL; a derived table's entries are `__subquery__`, so an earlier derived table is not visible by name either). Tests: test/full/cte-visible-in-exists-304.test-d.ts.
+- **Not changed.** A comma-separated FROM list (`from c, u`) is 1115 with or without CTEs; `DELETE … USING (select …) s` is 1120.
+- **Cost.** tsconfig.test.json without the new test: 23,415,102 → 23,416,088 (+0.004%).
+
+## 2026-12-02 SQLite json_array / json_object never null (#305, track A; bug, SQLT-49)
+
+- **Fix.** The rows `json_array` and `json_object` of src/parser/sqlite-functions.ts are `non-null` (were `args`, nullable when an argument is): SQLite gives `[null]`, `{"a":null}`, `[]`, `{}` for `json_array(null)`, `json_object('a', null)` and the empty calls (checked on node:sqlite), as the SQLT-49 Check types them. The other json rows keep `args`. The held #42 branch (SQLT-82) already makes the `jsonb_` twins non-null; its SPEC-Q SQLT-82 option A for the json rows is now built.
+- **Not changed.** `json_quote(null)` gives the text `null` in SQLite but stays `args` (no spec line or issue says otherwise).
+- **Cost.** tsconfig.test.json without the new test: 23,611,758 → 23,611,500.
+
+## 2026-12-02 SQLite json_quote never null (#306, track A; SQLT-49)
+
+- **Fix.** The row `json_quote` of src/parser/sqlite-functions.ts is `non-null` (was `args`), as for `json_array` / `json_object` (#305): `json_quote(null)` is the text `null` in SQLite, as the SQLT-49 Check types it (`select json_quote(nick) as q from t` → `{ q: string }`). One catalog row; test: test/sqlite/sqlt-49-json-array-object-non-null-305.test-d.ts.

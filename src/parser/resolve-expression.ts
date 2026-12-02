@@ -21,6 +21,7 @@ import type {
 	ResolveInListItemsAgainstLeft,
 	ResolveInSubqueryAst,
 	ResolveScalarSubquerySel,
+	ResolveArraySubquerySel,
 } from "./resolve-expression-collections.ts"
 import type {
 	MergeComparison,
@@ -304,6 +305,12 @@ type ExpressionResolvers<
 		sel: infer Sel extends JsqlSelectStatementResult
 	}
 		? ResolveScalarSubquerySel<Sel>
+		: never
+	array_subquery: Ast extends {
+		kind: "array_subquery"
+		sel: infer Sel extends JsqlSelectStatementResult
+	}
+		? ResolveArraySubquerySel<Sel>
 		: never
 	in_subquery: Ast extends {
 		kind: "in_subquery"

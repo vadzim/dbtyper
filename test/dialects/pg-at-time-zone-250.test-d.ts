@@ -59,3 +59,19 @@ expectType<GetQueryError<typeof _sqliteDb, `select ts at time zone 'utc' as x fr
 const _lite = sqlMigrations({ driver: sqliteMockDriver }).apply(`create table u (id integer primary key, ts text);`)
 type Code<S extends string> = GetApplyError<typeof _lite, S> extends { __sql_parser_error_code__: infer C } ? C : null
 expectType<Code<`update u set ts = ts at time zone 'utc';`>>(toBe<1900>())
+
+// #281 (DSEL-5): SQLite has no `at local` token, so a column `at` with the bare alias `local` is read as written
+// (SPEC-Q DSEL-AT-LOCAL: SQLite's real behaviour); `at time zone` is still 1900, also in a WHERE and with a comment
+const _liteAt = sqlMigrations({ driver: sqliteMockDriver })
+	.apply(`create table e (id integer primary key, at text not null);`)
+	.database()
+const _atLocal = await _liteAt.query(`select at local from e`)
+expectType<typeof _atLocal>(toBe<{ local: string }[]>())
+const _atTime = await _liteAt.query(`select at time, at from e`)
+expectType<typeof _atTime>(toBe<{ time: string; at: string }[]>())
+expectType<
+	GetQueryError<
+		typeof _liteAt,
+		`select id from e where at at /* c */ TIME zone 'utc' > ''`
+	>["__sql_parser_error_code__"]
+>(toBe<1900>())

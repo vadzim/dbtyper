@@ -15,7 +15,8 @@ export interface EditorSession {
 	/** Opens the file; the first request after it pays for loading and checking the project. */
 	open(): Promise<void>
 	hover(at: Position): Promise<string>
-	completion(at: Position): Promise<string[]>
+	/** Completion after the trigger character `.`, or (`invoked`) as Ctrl+Space sends it: no trigger character. */
+	completion(at: Position, invoked?: boolean): Promise<string[]>
 	/** Inserts `text` at `at` (empty `text` with `deleteOne`: deletes the character at `at`). */
 	edit(at: Position, text: string, deleteOne: boolean): Promise<void>
 	/** Peak resident memory of the server process in MB (Linux /proc), or undefined. */
@@ -105,8 +106,11 @@ export function tsserverSession(tsserverJs: string, file: string, projectRoot: s
 			const body = await request("quickinfo", loc(at))
 			return String(body?.displayString ?? "")
 		},
-		async completion(at) {
-			const body = await request("completionInfo", { ...loc(at), triggerCharacter: "." })
+		async completion(at, invoked) {
+			const body = await request(
+				"completionInfo",
+				invoked ? { ...loc(at), triggerKind: 1 } : { ...loc(at), triggerKind: 2, triggerCharacter: "." },
+			)
 			return (body?.entries ?? []).map((e: { name: string }) => e.name)
 		},
 		async edit(at, text, deleteOne) {
@@ -184,11 +188,11 @@ export function lspSession(tscExe: string, file: string, projectRoot: string): E
 			const contents = result?.contents
 			return typeof contents === "string" ? contents : String(contents?.value ?? "")
 		},
-		async completion(position) {
+		async completion(position, invoked) {
 			const result = await request("textDocument/completion", {
 				textDocument: { uri },
 				position,
-				context: { triggerKind: 2, triggerCharacter: "." },
+				context: invoked ? { triggerKind: 1 } : { triggerKind: 2, triggerCharacter: "." },
 			})
 			const items = Array.isArray(result) ? result : (result?.items ?? [])
 			return items.map((i: { label: string }) => i.label)
