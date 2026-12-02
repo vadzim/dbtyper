@@ -1104,3 +1104,4 @@ No source change was needed: the PostgreSQL row-comparison code (#252) already t
 ## 2026-12-02 A parameter in a grouped SELECT (#285, track A; bug, SEL-27)
 
 - **Cause.** The GROUP BY check (src/parser/parse-select-grouped-valid.ts) took a parameter as an ungrouped column, so `count(*) < :n::int` was 3403. A parameter is one value for the whole query, like a literal (PostgreSQL accepts it outside an aggregate); `:name`, `$n` and `?` now pass like literals.
+- **Cost.** tsconfig.test.json without the new test: 22,894,397 → 22,895,475 instantiations (+0.005%).
