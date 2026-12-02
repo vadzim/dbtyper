@@ -1156,3 +1156,11 @@ No source change was needed: the PostgreSQL row-comparison code (#252) already t
 ## 2026-12-02 SQLite json_quote never null (#306, track A; SQLT-49)
 
 - **Fix.** The row `json_quote` of src/parser/sqlite-functions.ts is `non-null` (was `args`), as for `json_array` / `json_object` (#305): `json_quote(null)` is the text `null` in SQLite, as the SQLT-49 Check types it (`select json_quote(nick) as q from t` → `{ q: string }`). One catalog row; test: test/sqlite/sqlt-49-json-array-object-non-null-305.test-d.ts.
+
+## 2026-12-02 Done-Checker start script (#307, track A; tooling)
+
+- **What.** `scripts/done-check-start.sh` (spec-driven §6.7): `npm run build`; a scratch consumer in `<run>/done-check/scratch` (or `.done-check/scratch`, gitignored) with a strict tsconfig, `node_modules/dbtyper` linked to the checkout (so imports go through the exports map and `dist/`, like a user's), starter files `src/sqlite.ts` and `src/postgres.ts` (a two-migration chain plus a query each), a real `app.db` made with `sqlite3`; a postgres:16-alpine container on a free port when `docker info` works (URL in `scratch/pg-url`); a ready file (scratch path, commands, PG URL) written last. The script then sleeps; the harness's SIGTERM runs a trap that removes the container (`--stop` does the same by hand, `--no-wait` skips the sleep).
+- **Why under `{run}/done-check/`.** The checker may write only `./done-check/**` of its run directory, so the files it edits must live there, not in `code/` (read-only checkout). Because the run directory has no `node_modules`, the scratch has its own with symlinks (`dbtyper`, `postgres`, `@types/node`).
+- **Why `code/node_modules/.bin/tsc`, not `npx tsc`.** The checker's cwd is the run directory; `npx` there would download a TypeScript. The linked checkout's tsc is used by path.
+- **Not researched.** No design choice here beyond plumbing; the compose file of examples/typed-postgres uses the same image family.
+- **Flags.** `done-check run --spec <spec dir with product/ and verification/> --ids <IDS> --code <repo> --rev <sha containing the script> --link node_modules=<repo>/node_modules --start "scripts/done-check-start.sh --run {run}" --ready "{run}/ready" --ready-timeout 300 --allow "code/node_modules/.bin/tsc --noEmit -p done-check/scratch" --allow "node done-check/scratch/" --allow sqlite3 --allow psql`
