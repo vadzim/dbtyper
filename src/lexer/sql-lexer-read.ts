@@ -1,5 +1,5 @@
 import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
-import type { DialectOnlyError, LexerFact } from "../core/dialect.ts"
+import type { DialectOnlyError, LexerFact, NameMarkWords } from "../core/dialect.ts"
 import type { DialectConstruct } from "../core/dialect-constructs.ts"
 import type {
 	Return,
@@ -10,7 +10,7 @@ import type {
 	TokenParam,
 	TokenIndexedParam,
 } from "./sql-lexer-tokens.ts"
-import type { ServiceWords } from "./sql-lexer-words.ts"
+import type { NameMark, ServiceWords } from "./sql-lexer-words.ts"
 import type {
 	SkipSpaces,
 	StartTokenChar,
@@ -33,7 +33,7 @@ import type { ReadOperatorIn, ReadTokenChars } from "./sql-lexer.ts"
  */
 export type ReadIdentWord<S extends string, Syntax extends string> = S extends `${infer Text} ${infer Tail}`
 	? Lowercase<Text> extends ServiceWords
-		? Lowercase<Text> extends "left" | "right"
+		? Lowercase<Text> extends "left" | "right" | NameMarkWords
 			? ReadPlainWord<Text, Tail, Syntax, Lowercase<Text>>
 			: Return<TokenKey<Lowercase<Text>>, Tail> // what ReadPlainWord gives any other keyword
 		: IdentWordOf<IdentChars<Text>, ` ${Tail}`, Syntax>
@@ -204,18 +204,27 @@ type EscapedChars = { n: "\n"; t: "\t"; r: "\r"; b: "\b"; f: "\f" }
 /** `L`: the word folded to lower case, ASCII letters only, as both engines fold unquoted names (STMT-25). */
 type ReadPlainWord<Word extends string, Tail extends string, Syntax extends string, L extends string> =
 	LexerFact<Syntax, "keepWritten"> extends true
-		? ReadSqliteWord<Word, Tail, L>
+		? ReadSqliteWord<Word, Tail, L, Syntax>
 		: LexerFact<Syntax, "callableJoinWords"> extends true
 			? L extends "left" | "right"
 				? // `left(s, n)` and `right(s, n)` are functions (PGT-28); the join keywords are never followed by `(`
 					Tail extends `(${string}`
 					? Return<TokenIdent<L>, Tail>
-					: Return<CheckIdentOrKey<L>, Tail>
-				: Return<CheckIdentOrKey<L>, Tail>
-			: Return<CheckIdentOrKey<L>, Tail>
+					: Return<WordToken<L, Syntax>, Tail>
+				: Return<WordToken<L, Syntax>, Tail>
+			: Return<WordToken<L, Syntax>, Tail>
 
-type ReadSqliteWord<Word extends string, Tail extends string, L extends string> =
-	CheckIdentOrKey<L> extends infer T
+/**
+ * The token of the folded word `L`: keyword or identifier, with the dialect's name mark (#253, {@link NameMark}) for the
+ * few words of `NameMarkWords`. It depends on the word and the dialect only, so TypeScript reuses it for every
+ * occurrence of the word.
+ */
+type WordToken<L extends string, Syntax extends string> = L extends NameMarkWords
+	? NameMark<CheckIdentOrKey<L>, Syntax>
+	: CheckIdentOrKey<L>
+
+type ReadSqliteWord<Word extends string, Tail extends string, L extends string, Syntax extends string> =
+	WordToken<L, Syntax> extends infer T
 		? T extends TokenIdent<string>
 			? WithWritten<T, L, Word, Tail>
 			: Return<T, Tail>
