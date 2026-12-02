@@ -10,7 +10,7 @@ import type { TokenEot } from "../lexer/sql-lexer.ts"
 import type { TokenIdent } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
-import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
+import type { DbtyperError, DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { ParseDelete } from "./parse-delete.ts"
 import type { ParseInsert } from "./parse-insert.ts"
@@ -53,7 +53,9 @@ export type ApplyStatements<
 		? [
 				NewDB,
 				// DSEL-5, DSEL-6: other-dialect syntax the lexer met is the root cause; it wins over parser errors.
-				PeekToken<Rest> extends TokenEotWithDialectError<infer DialectError> ? DialectError : Error,
+				PeekToken<Rest> extends TokenEotWithDialectError<infer DialectError>
+					? DialectError
+					: WithDoubleQuoteHint<Error, Text>,
 				Result extends { returning: unknown }
 					? [keyof Result["returning"]] extends [never]
 						? Result extends { ddl: true }
@@ -65,6 +67,20 @@ export type ApplyStatements<
 				PeekToken<SkipToken<Rest, "probes">> extends TokenWithRecordedProbes<infer Probes> ? Probes : [],
 			]
 		: never
+
+/**
+ * ERR-25: an unknown column (2300) the text wrote in double quotes gets the hint that double quotes are identifiers
+ * (`values ("internal")` meant a string). Read on the error path only; SQLite folds quoted names, so case is ignored.
+ */
+type WithDoubleQuoteHint<Error, Text extends string> =
+	Error extends DbtyperError<
+		infer Code extends Errors["UNKNOWN_COLUMN"]["code"],
+		infer M extends `Unknown column ${infer Name} in ${string}`
+	>
+		? Lowercase<Text> extends `${string}"${Lowercase<Name>}"${string}`
+			? DbtyperError<Code, `${M}; double quotes are identifiers; use single quotes for strings`>
+			: Error
+		: Error
 
 /**
  * Two nested loops of 50 (BatchDepth outside, Depth inside) apply at most 2,500 statements per script. One
