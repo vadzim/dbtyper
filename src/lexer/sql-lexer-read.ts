@@ -33,7 +33,9 @@ import type { ReadOperatorIn, ReadTokenChars } from "./sql-lexer.ts"
  */
 export type ReadIdentWord<S extends string, Syntax extends string> = S extends `${infer Text} ${infer Tail}`
 	? Lowercase<Text> extends ServiceWords
-		? ReadPlainWord<Text, Tail, Syntax, Lowercase<Text>>
+		? Lowercase<Text> extends "left" | "right"
+			? ReadPlainWord<Text, Tail, Syntax, Lowercase<Text>>
+			: Return<TokenKey<Lowercase<Text>>, Tail> // what ReadPlainWord gives any other keyword
 		: IdentWordOf<IdentChars<Text>, ` ${Tail}`, Syntax>
 	: IdentWordOf<IdentChars<S>, "", Syntax>
 
