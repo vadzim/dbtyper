@@ -33,5 +33,5 @@ const _elems = await db.query(`select jsonb_array_elements_text(j) as x, json_ar
 expectType<typeof _elems>(toBe<{ x: string | null; y: string | null }[]>())
 
 // SQLite has no `current_schema`: still an unknown column
-const lite = sqlMigrations({ driver: sqliteMockDriver }).apply(`create table t (id integer primary key);`).database()
-expectType<Code<GetQueryError<typeof lite, `select current_schema from t`>>>(toBe<2300>())
+const _lite = sqlMigrations({ driver: sqliteMockDriver }).apply(`create table t (id integer primary key);`).database()
+expectType<Code<GetQueryError<typeof _lite, `select current_schema from t`>>>(toBe<2300>())
