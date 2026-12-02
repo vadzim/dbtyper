@@ -22,3 +22,8 @@ expectType<Lite<`alter table t detach partition x;`>>(toBe<1900>())
 // SQLT-18: an unknown table option is still 1912, and the SQLite options still work
 expectType<Lite<`create table x (a int) nonsense`>>(toBe<1912>())
 expectType<Lite<`create table x (a integer primary key) strict, without rowid;`>>(toBe<null>())
+// review fix: PostgreSQL's tail after a SQLite table option is 1900, not 1105
+expectType<Lite<`create table x (id integer) strict with (fillfactor=70);`>>(toBe<1900>())
+expectType<Lite<`create table x (id integer primary key) without rowid tablespace q;`>>(toBe<1900>())
+expectType<Lite<`create table x (id integer) strict partition by range (id);`>>(toBe<1900>())
+expectType<Lite<`create table x (id integer primary key) without rowid, with (a=1);`>>(toBe<1900>())

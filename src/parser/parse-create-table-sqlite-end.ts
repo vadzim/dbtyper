@@ -91,7 +91,13 @@ type PgOnly<Db extends JsqlDatabaseShape, Construct extends DialectConstruct> =
 		: FormatError<Errors["EXPECTED_TABLE_OPTION_IN_CREATE_TABLE"], []>
 
 type AfterTableOption<Tokens extends ParserMonad, Acc extends TableOptions, Db extends JsqlDatabaseShape> =
-	PeekToken<Tokens> extends TokenKey<","> ? ParseTableOptions<SkipToken<Tokens>, Acc, Db> : [Tokens, Acc]
+	PeekToken<Tokens> extends TokenKey<",">
+		? ParseTableOptions<SkipToken<Tokens>, Acc, Db>
+		: PeekToken<Tokens> extends TokenKey<"partition"> // SQLT-18, SQLT-53: PostgreSQL's tail after an option is 1900 too
+			? [Tokens, PgOnly<Db, "pg-partition">]
+			: PeekToken<Tokens> extends TokenIdent<"with" | "tablespace">
+				? [Tokens, PgOnly<Db, "pg-table-storage">]
+				: [Tokens, Acc]
 
 /** SQLT-18: a WITHOUT ROWID table needs a PRIMARY KEY (a column or a table constraint). */
 type RowidTableBuilt<
