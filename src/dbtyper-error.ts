@@ -1097,7 +1097,9 @@ const errors = {
 	},
 	ROW_VALUE_ONLY_IN_COMPARISON: {
 		code: 2607,
-		msg: ["A row value `(a, b, …)` is only allowed in a comparison with another row value"],
+		msg: [
+			"A row value `(a, b, …)` is only allowed compared with another row value or a subquery (`=`, `<`, `IN`, `IS DISTINCT FROM`) or, in PostgreSQL, tested with `IS [NOT] NULL`; compare its items one by one elsewhere",
+		],
 	},
 	ROW_VALUES_DIFFER_IN_LENGTH: {
 		code: 2608,

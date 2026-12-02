@@ -1,9 +1,7 @@
-import type { CmpOrRowCmp } from "./parse-expression-row.ts"
+import type { CmpOrRowCmp, IsCmpOrRow, NullTestOf } from "./parse-expression-row.ts"
 import type {
-	AstBinary,
 	AstExists,
 	AstMatch,
-	AstNullTest,
 	AstQuantified,
 	AstUnary,
 	ExprParseEnv,
@@ -31,13 +29,13 @@ type ParseAfterIsUntyped<Tokens extends ParserMonad, L extends ScalarExprAst, En
 	PeekToken<Tokens> extends TokenKey<"not">
 		? SkipToken<Tokens> extends infer R5 extends ParserMonad
 			? PeekToken<R5> extends TokenKey<"null">
-				? [SkipToken<R5>, AstNullTest<"is_not_null", L>, Env]
+				? [SkipToken<R5>, NullTestOf<"is_not_null", L, Env>, Env]
 				: IsValueAllowed<PeekToken<R5>, Env> extends true
 					? ParseIsValueOperand<R5, L, Env>
 					: SkipFailedExpressionWithEnv<R5, FormatError<Errors["EXPECTED_NULL_AFTER_IS_NOT"], []>, Env>
 			: never
 		: PeekToken<Tokens> extends TokenKey<"null">
-			? [SkipToken<Tokens>, AstNullTest<"is_null", L>, Env]
+			? [SkipToken<Tokens>, NullTestOf<"is_null", L, Env>, Env]
 			: IsValueAllowed<PeekToken<Tokens>, Env> extends true
 				? ParseIsValueOperand<Tokens, L, Env>
 				: SkipFailedExpressionWithEnv<Tokens, FormatError<Errors["EXPECTED_NULL_AFTER_IS"], []>, Env>
@@ -64,7 +62,7 @@ type ParseIsRhs<Tokens extends ParserMonad, L extends ScalarExprAst, Env extends
 	]
 		? Rhs extends DbtyperErrorShape
 			? SkipFailedExpressionWithEnv<R1, Rhs, Env1>
-			: [R1, AstBinary<"is_cmp", L, Rhs>, Env1]
+			: IsCmpOrRow<R1, L, Rhs, Env1>
 		: never
 
 type IsRelOp<T> =
