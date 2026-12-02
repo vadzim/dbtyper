@@ -4,6 +4,7 @@ import type { SqlTypeShape, SqlUnknown } from "../core/sql-type-shape.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type {
 	CatalogRow,
+	IsAggregateCall,
 	IsCatalogFunction,
 	IsTableRow,
 	IsWindowCapableRow,
@@ -15,6 +16,8 @@ import type { EnumPeerCheck } from "./parse-enum-checks.ts"
 import type { EmptyExpressionParams, ExpressionParamsShape, ScalarExprAst } from "./parse-expression.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
+import type { ConditionProbeOr, IsConditionType } from "./resolve-operators.ts"
+import type { WithErrorClause } from "./resolve-column-ref.ts"
 
 type ResolveFunctionArgsList<
 	Args extends readonly (ScalarExprAst | { kind: "star" })[],
@@ -185,3 +188,48 @@ type FirstExprError<
 			: FirstExprError<T, Db, Scope, Params>
 		: never
 	: null
+
+/**
+ * FN-54, FN-55: the tail of a call, an aggregate ORDER BY and a FILTER condition, checked once the call itself
+ * resolved to `R` (`R` is an error: it stays). On a call that is no aggregate they are 3643; the ORDER BY terms resolve
+ * like the select list (2300, 2307), the FILTER condition like WHERE (2600); none of them changes the type. A call
+ * without a tail (the common case) costs one test.
+ */
+export type ResolveCallTail<
+	Ast,
+	R,
+	Name extends string,
+	Args extends readonly unknown[],
+	Db extends JsqlDatabaseShape,
+	Scope extends ScopeMap,
+	Params extends ExpressionParamsShape,
+> = [keyof Ast & ("order" | "filter")] extends [never]
+	? R
+	: R extends DbtyperErrorShape
+		? R
+		: IsAggregateCall<DialectFact<Db, "functionCatalog">, Lowercase<Name>, Args["length"]> extends true
+			? Ast extends { order: infer O extends readonly { expr: ScalarExprAst }[] }
+				? FirstExprError<{ [I in keyof O]: O[I]["expr"] }, Db, Scope, Params> extends infer E extends
+						DbtyperErrorShape
+					? E
+					: FilterError<Ast, R, Db, Scope, Params>
+				: FilterError<Ast, R, Db, Scope, Params>
+			: FormatError<Errors["NOT_AN_AGGREGATE_FUNCTION"], [Name]>
+
+type FilterError<
+	Ast,
+	R,
+	Db extends JsqlDatabaseShape,
+	Scope extends ScopeMap,
+	Params extends ExpressionParamsShape,
+> = Ast extends { filter: infer F extends ScalarExprAst }
+	? ResolveExpressionAST<F, Db, Scope, Params> extends infer C
+		? C extends DbtyperErrorShape
+			? WithErrorClause<C, "FILTER">
+			: C extends SqlTypeShape
+				? IsConditionType<Db, C> extends true
+					? R
+					: ConditionProbeOr<Db, C, FormatError<Errors["EXPRESSION_MUST_BE_BOOLEAN"], [C["type"]]>>
+				: FormatError<Errors["EXPRESSION_MUST_BE_BOOLEAN"], ["unknown"]>
+		: never
+	: R

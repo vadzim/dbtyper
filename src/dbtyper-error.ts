@@ -370,6 +370,10 @@ const errors = {
 		code: 1124,
 		msg: ["Expected `,` or `)` in a VALUES row"],
 	},
+	EXPECTED_FIRST_OR_LAST_AFTER_NULLS: {
+		code: 1127,
+		msg: ["Expected FIRST or LAST after NULLS"],
+	},
 
 	// INSERT Statement
 	EXPECTED_INTO_AFTER_INSERT: {
@@ -1537,6 +1541,14 @@ const errors = {
 	UNKNOWN_NAMED_ARGUMENT: {
 		code: 3640,
 		msg: ["`", "` is no parameter name dbtyper knows for ", "(); pass the argument by position"],
+	},
+	NOT_AN_AGGREGATE_FUNCTION: {
+		code: 3643,
+		msg: ["", " is not an aggregate function"],
+	},
+	AGGREGATE_ORDER_BY_IN_WINDOW_CALL: {
+		code: 3645,
+		msg: ["Aggregate ORDER BY is not allowed with OVER; order inside the window"],
 	},
 
 	// DDL-Specific Errors

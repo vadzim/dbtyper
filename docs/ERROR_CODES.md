@@ -2,7 +2,7 @@
 
 <!-- Generated from src/dbtyper-error.ts by scripts/gen-error-codes.ts (npm run gen-error-codes). Do not edit by hand. -->
 
-dbtyper has **356 active error codes** and 72 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
+dbtyper has **359 active error codes** and 72 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
 
 A code is never reused. A removed error stays in the registry as `OBSOLETE_<code>_<name>` (see the end of this page), because codes are used in online help.
 
@@ -11,7 +11,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | Range     | Category                      | Active codes |
 | --------- | ----------------------------- | -----------: |
 | 1000-1099 | Lexer/Tokenization            |           11 |
-| 1100-1199 | Parser/SELECT Statement       |           25 |
+| 1100-1199 | Parser/SELECT Statement       |           26 |
 | 1200-1299 | Parser/INSERT Statement       |           19 |
 | 1300-1399 | Parser/UPDATE Statement       |            4 |
 | 1400-1499 | Parser/DELETE Statement       |            2 |
@@ -35,7 +35,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 3300-3399 | Semantic/Constraint           |            9 |
 | 3400-3499 | Semantic/SELECT               |           17 |
 | 3500-3599 | Semantic/Statement            |           11 |
-| 3600-3699 | Semantic/Function             |           21 |
+| 3600-3699 | Semantic/Function             |           23 |
 | 3700-3799 | DDL/CREATE SCHEMA             |            3 |
 | 3800-3899 | DDL/DROP SCHEMA               |            2 |
 | 3900-3999 | DDL/CREATE VIEW               |            9 |
@@ -99,6 +99,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 1122 | `EXPECTED_INDEX_NAME_AFTER_INDEXED_BY`            | Expected index name after INDEXED BY                        |
 | 1123 | `EXPECTED_OPEN_PAREN_IN_VALUES`                   | Expected \`(\` before a VALUES row                          |
 | 1124 | `EXPECTED_COMMA_OR_CLOSE_PAREN_IN_VALUES_ROW`     | Expected \`,\` or \`)\` in a VALUES row                     |
+| 1127 | `EXPECTED_FIRST_OR_LAST_AFTER_NULLS`              | Expected FIRST or LAST after NULLS                          |
 
 ## 1200-1299: Parser/INSERT Statement
 
@@ -449,6 +450,8 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 3619 | `UNKNOWN_FUNCTION`                            | Unknown function: …                                                             |
 | 3620 | `WINDOW_FUNCTION_REQUIRES_OVER_CLAUSE`        | Window function \`…\` needs an OVER clause                                      |
 | 3640 | `UNKNOWN_NAMED_ARGUMENT`                      | \`…\` is no parameter name dbtyper knows for …(); pass the argument by position |
+| 3643 | `NOT_AN_AGGREGATE_FUNCTION`                   | … is not an aggregate function                                                  |
+| 3645 | `AGGREGATE_ORDER_BY_IN_WINDOW_CALL`           | Aggregate ORDER BY is not allowed with OVER; order inside the window            |
 
 ## 3700-3799: DDL/CREATE SCHEMA
 

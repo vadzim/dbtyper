@@ -15,6 +15,7 @@ import type { SkipFailedExpression } from "./skip-statement.ts"
 import type { ViewReads, MergeViewReads } from "./parse-select-resolve.ts"
 import type { SqlInteger, SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { WindowDefs, WindowUsesError } from "./parse-select-window.ts"
+import type { ParseOrderModifiers } from "./parse-order-modifiers.ts"
 
 /** Scalar `ORDER BY` / `LIMIT` / `OFFSET` value: any resolved expression (unlike `WHERE`, not restricted to `boolean`). */
 type ParseOrderByScalarExpr<
@@ -119,11 +120,11 @@ type ParseOrderByOneTerm<
 	ParseOrderByTermExpr<Tokens, Db, Scope, Params, OutNames, Wins> extends [infer R1 extends ParserMonad, infer E1]
 		? E1 extends DbtyperErrorShape
 			? SkipFailedExpression<R1, E1>
-			: PeekToken<R1> extends TokenKey<"asc">
-				? [SkipToken<R1>, E1]
-				: PeekToken<R1> extends TokenKey<"desc">
-					? [SkipToken<R1>, E1]
-					: [R1, E1]
+			: ParseOrderModifiers<R1> extends [infer R2 extends ParserMonad, infer _Dir, infer Err]
+				? Err extends DbtyperErrorShape
+					? SkipFailedExpression<R2, Err>
+					: [R2, E1]
+				: never
 		: never
 
 type ParseOrderByTerms<

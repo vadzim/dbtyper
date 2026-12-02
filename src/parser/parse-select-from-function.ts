@@ -59,6 +59,7 @@ export type ParseFromFunction<
 		infer R extends ParserMonad,
 		infer Args,
 		infer _Env,
+		...infer _Tail,
 	]
 		? Args extends DbtyperErrorShape
 			? [R, Args, ParserRefErrorThirdSentinel]

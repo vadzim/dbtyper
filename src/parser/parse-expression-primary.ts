@@ -12,7 +12,7 @@ import type {
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { AsIdent, TokenIdent, TokenKey, TokenString } from "../lexer/sql-lexer.ts"
-import type { ParseCallArgs, ParseOptionalOverClause } from "./parse-function-call.ts"
+import type { CallTail, ParseCallArgs, ParseOptionalOverClause } from "./parse-function-call.ts"
 import type { CastGivesText, SqlCastTypeNorm } from "./resolve-cast.ts"
 import type { MaximalIdentChain } from "./resolve-expression.ts"
 import type { SkipBracketedUntil, SkipFailedExpressionWithEnv } from "./skip-statement.ts"
@@ -235,16 +235,19 @@ export type ParseCallAfterName<
 					infer After extends ParserMonad,
 					infer Args,
 					infer _EnvArgs extends ExprParseEnv,
+					...infer ArgTail,
 			  ]
 			? Args extends DbtyperErrorShape
 				? SkipFailedExpressionWithEnv<After, Args, Env>
 				: Args extends readonly (ScalarExprAst | { kind: "star" })[]
 					? Parts extends readonly [infer FnName extends string]
-						? ParseOptionalOverClause<After, FnName, Args, Env> extends [
-								infer Rcall extends ParserMonad,
-								infer Call,
-								infer EnvCall extends ExprParseEnv,
-							]
+						? ParseOptionalOverClause<
+								After,
+								FnName,
+								Args,
+								Env,
+								ArgTail extends [infer T extends CallTail] ? T : {}
+							> extends [infer Rcall extends ParserMonad, infer Call, infer EnvCall extends ExprParseEnv]
 							? CallSuffixes<Rcall, Call, Env, EnvCall, ArithTail>
 							: never
 						: SkipFailedExpressionWithEnv<

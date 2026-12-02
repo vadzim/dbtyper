@@ -10,7 +10,7 @@ import type {
 	ScalarExprAst,
 } from "./parse-expression.ts"
 import type { SkipFailedExpressionWithEnv } from "./skip-statement.ts"
-import type { ParseWindowSpec } from "./parse-window-spec.ts"
+import type { ParseWindowOrderByList, ParseWindowSpec } from "./parse-window-spec.ts"
 
 type ParseFunctionArgsAccum<
 	Tokens extends ParserMonad,
@@ -89,13 +89,50 @@ type ParseFunctionArgValue<
 						? ParseFunctionArgsAccum<SkipToken<R1>, Env1, readonly [...Acc, E], Name>
 						: PeekToken<R1> extends TokenKey<"=>" | ":">
 							? ParseNamedArgValue<R1, E, Env1, Acc, Name>
-							: SkipFailedExpressionWithEnv<
-									R1,
-									FormatError<Errors["EXPECTED_COMMA_OR_CLOSE_PAREN_IN_ARGUMENT_LIST"], []>,
-									Env1
-								>
+							: PeekToken<R1> extends TokenKey<"order">
+								? ParseAggregateOrderBy<SkipToken<R1>, Env1, readonly [...Acc, E]>
+								: SkipFailedExpressionWithEnv<
+										R1,
+										FormatError<Errors["EXPECTED_COMMA_OR_CLOSE_PAREN_IN_ARGUMENT_LIST"], []>,
+										Env1
+									>
 				: never
 		: never
+
+/**
+ * FN-54: `ORDER BY <terms>` that ends the arguments of an aggregate call (at `BY`'s predecessor skipped: `Tokens` is
+ * after `ORDER`), then `)`. Returns the arguments with a fourth element, the call's tail facts (`{ order }`; see
+ * {@link CallTail}); the terms are resolved with the call (resolve-function.ts), as the call's name is not known to the
+ * parser. A later tail part (WITHIN GROUP, PGT-51) is one more field there.
+ */
+type ParseAggregateOrderBy<
+	Tokens extends ParserMonad,
+	Env extends ExprParseEnv,
+	Args extends readonly (ScalarExprAst | { kind: "star" })[],
+> =
+	PeekToken<Tokens> extends TokenKey<"by">
+		? ParseWindowOrderByList<SkipToken<Tokens>, Env> extends [
+				infer R1 extends ParserMonad,
+				infer Terms,
+				infer Env1 extends ExprParseEnv,
+			]
+			? Terms extends DbtyperErrorShape
+				? SkipFailedExpressionWithEnv<R1, Terms, Env1>
+				: PeekToken<R1> extends TokenKey<")">
+					? [SkipToken<R1>, Args, Env1, { order: Terms }]
+					: SkipFailedExpressionWithEnv<
+							R1,
+							FormatError<Errors["EXPECTED_COMMA_OR_CLOSE_PAREN_IN_ARGUMENT_LIST"], []>,
+							Env1
+						>
+			: never
+		: SkipFailedExpressionWithEnv<Tokens, FormatError<Errors["EXPECTED_BY_AFTER_ORDER"], []>, Env>
+
+/**
+ * What follows a call's arguments and belongs to the call, collected as fields of one object so a new part is one
+ * more field: `order` (FN-54, from the arguments), `filter` (FN-55). `{}` when there is none.
+ */
+export type CallTail = { order?: unknown; filter?: unknown }
 
 /**
  * The arguments of a call after `(`: the SQL forms `extract(<field> FROM <expr>)` (the field becomes a string
@@ -192,61 +229,75 @@ export type ParseOptionalOverClause<
 	FnName extends string,
 	Args extends readonly (ScalarExprAst | { kind: "star" })[],
 	Env extends ExprParseEnv,
+	Tail extends CallTail = {},
 > =
 	AsIdent<PeekToken<Tokens>> extends TokenIdent<"filter">
 		? ParseFilterClause<Tokens, Env> extends [
 				infer RF extends ParserMonad,
-				infer FErr,
+				infer Cond,
 				infer EnvF extends ExprParseEnv,
 			]
-			? FErr extends DbtyperErrorShape
-				? SkipFailedExpressionWithEnv<RF, FErr, EnvF>
-				: ParseOverAfterFilter<RF, FnName, Args, EnvF>
+			? Cond extends DbtyperErrorShape
+				? SkipFailedExpressionWithEnv<RF, Cond, EnvF>
+				: ParseOverAfterFilter<RF, FnName, Args, EnvF, Tail & { filter: Cond }>
 			: never
-		: ParseOverAfterFilter<Tokens, FnName, Args, Env>
+		: ParseOverAfterFilter<Tokens, FnName, Args, Env, Tail>
+
+/** The call node: with its tail fields (an intersection only when there are some, so plain calls keep their shape). */
+type CallNode<Node, Tail> = keyof Tail extends never ? Node : Node & Tail
 
 type ParseOverAfterFilter<
 	Tokens extends ParserMonad,
 	FnName extends string,
 	Args extends readonly (ScalarExprAst | { kind: "star" })[],
 	Env extends ExprParseEnv,
+	Tail extends CallTail,
 > =
 	PeekToken<Tokens> extends TokenKey<"over">
 		? SkipToken<Tokens> extends infer R1 extends ParserMonad
-			? PeekToken<R1> extends TokenKey<"(">
-				? ParseWindowSpec<SkipToken<R1>, Env> extends [
-						infer R2 extends ParserMonad,
-						infer Spec,
-						infer Env2 extends ExprParseEnv,
-					]
-					? Spec extends WindowSpecAst
-						? [R2, AstWindowCall<FnName, Args, Spec>, Env2]
-						: [R2, Spec, Env2]
-					: never
-				: PeekToken<R1> extends TokenIdent<infer W extends string>
-					? // FN-31: `OVER w` uses the named window `w` as it is (checked when the SELECT's WINDOW clause is read)
-						[
-							SkipToken<R1>,
-							{
-								kind: "window_function"
-								name: FnName
-								args: Args
-								over: {
-									ref: W
-									bare: true
-									partition_by: readonly []
-									order_by: readonly []
-									frame: null
-								}
-							},
-							Env,
+			? "order" extends keyof Tail
+				? SkipFailedExpressionWithEnv<R1, FormatError<Errors["AGGREGATE_ORDER_BY_IN_WINDOW_CALL"], []>, Env> // FN-54
+				: PeekToken<R1> extends TokenKey<"(">
+					? ParseWindowSpec<SkipToken<R1>, Env> extends [
+							infer R2 extends ParserMonad,
+							infer Spec,
+							infer Env2 extends ExprParseEnv,
 						]
-					: SkipFailedExpressionWithEnv<R1, FormatError<Errors["EXPECTED_OPEN_PAREN_AFTER_OVER"], []>, Env>
+						? Spec extends WindowSpecAst
+							? [R2, CallNode<AstWindowCall<FnName, Args, Spec>, Tail>, Env2]
+							: [R2, Spec, Env2]
+						: never
+					: PeekToken<R1> extends TokenIdent<infer W extends string>
+						? // FN-31: `OVER w` uses the named window `w` as it is (checked when the SELECT's WINDOW clause is read)
+							[
+								SkipToken<R1>,
+								CallNode<
+									{
+										kind: "window_function"
+										name: FnName
+										args: Args
+										over: {
+											ref: W
+											bare: true
+											partition_by: readonly []
+											order_by: readonly []
+											frame: null
+										}
+									},
+									Tail
+								>,
+								Env,
+							]
+						: SkipFailedExpressionWithEnv<
+								R1,
+								FormatError<Errors["EXPECTED_OPEN_PAREN_AFTER_OVER"], []>,
+								Env
+							>
 			: never
-		: [Tokens, AstCall<FnName, Args>, Env]
+		: [Tokens, CallNode<AstCall<FnName, Args>, Tail>, Env]
 
 /**
- * SQLT-51: `FILTER (WHERE <expr>)` after an aggregate call. Returns `[rest, error or null, env]`. The condition is parsed; it does not change the result type.
+ * SQLT-51, FN-55: `FILTER (WHERE <expr>)` after an aggregate call. Returns `[rest, condition AST or error, env]`; the condition is checked with the call (resolve-function.ts) and does not change the result type.
  */
 type ParseFilterClause<Tokens extends ParserMonad, Env extends ExprParseEnv> =
 	SkipToken<Tokens> extends infer R1 extends ParserMonad
@@ -261,7 +312,7 @@ type ParseFilterClause<Tokens extends ParserMonad, Env extends ExprParseEnv> =
 						? Cond extends DbtyperErrorShape
 							? [R3, Cond, Env3]
 							: PeekToken<R3> extends TokenKey<")">
-								? [SkipToken<R3>, null, Env3]
+								? [SkipToken<R3>, Cond, Env3]
 								: [R3, FormatError<Errors["EXPECTED_CLOSE_PAREN"], []>, Env3]
 						: never
 					: [R2, FormatError<Errors["UNEXPECTED_TOKEN"], ["FILTER"]>, Env]

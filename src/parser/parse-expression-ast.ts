@@ -278,12 +278,16 @@ export type ScalarExprAst =
 			args: readonly (ScalarExprAst | { kind: "star" })[]
 			/** The call is a FROM item (a table-valued function, SQLT-69; set by parse-select-from.ts only). */
 			from?: true
+			/** FN-54: the terms of an aggregate ORDER BY; FN-55: the FILTER condition. Resolved with the call. */
+			order?: readonly { expr: ScalarExprAst; direction: "asc" | "desc" | null }[]
+			filter?: ScalarExprAst
 	  }
 	| {
 			kind: "window_function"
 			name: string
 			args: readonly (ScalarExprAst | { kind: "star" })[]
 			over: WindowSpecAst
+			filter?: ScalarExprAst
 	  }
 
 /**
