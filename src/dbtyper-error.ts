@@ -1950,6 +1950,15 @@ const errors = {
 		code: 5408,
 		msg: ["Expected `,`, WHERE, or end after ON CONFLICT SET"],
 	},
+	// #245: `ALTER TABLE … RENAME CONSTRAINT old TO new`
+	EXPECTED_CONSTRAINT_NAME_IN_RENAME_CONSTRAINT: {
+		code: 5409,
+		msg: ["Expected constraint name ", " in RENAME CONSTRAINT"],
+	},
+	EXPECTED_TO_IN_RENAME_CONSTRAINT: {
+		code: 5410,
+		msg: ["Expected TO in RENAME CONSTRAINT"],
+	},
 
 	// Internal error. Usage: FormatError<Errors["INTERNAL_ERROR"], [42]>
 	// Internal error code is unique for every usage of INTERNAL_ERROR for debug purpose.

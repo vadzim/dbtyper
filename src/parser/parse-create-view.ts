@@ -22,7 +22,8 @@ import type { SkipBracketedUntil, SkipFailedStatement } from "./skip-statement.t
 import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expression.ts"
 import type { ApplyCteColumnList, ParseCteColumnList } from "./parse-select-cte.ts"
 import type { ParseSelectExpression } from "./parse-select.ts"
-import type { DialectFact } from "../core/dialect.ts"
+import type { DbDialectOnlyError, DialectFact } from "../core/dialect.ts"
+import type { ParseParenQuery } from "./parse-select-set-op.ts"
 import type { FirstDuplicateName } from "./set-operation-types.ts"
 import type { FoldedNames, OutputOrder, OutputRelation } from "./parser-scope.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
@@ -105,6 +106,14 @@ type ParseCreateViewStore<
 				: never
 			: SkipFailedStatement<Tokens, Db, FormatError<Errors["EXPECTED_SEMICOLON"], ["CREATE VIEW"]>>
 
+/** The view's query: after `SELECT`, or after `(` of a parenthesized query (#247). */
+type ParseViewQuery<
+	R2 extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Params extends ExpressionParamsShape,
+	Paren extends boolean,
+> = Paren extends true ? ParseParenQuery<R2, Db, Params> : ParseSelectExpression<R2, Db, Params>
+
 type ParseCreateViewSelectAndSemi<
 	R2 extends ParserMonad,
 	Db extends JsqlDatabaseShape,
@@ -113,6 +122,7 @@ type ParseCreateViewSelectAndSemi<
 	Params extends ExpressionParamsShape,
 	Cols,
 	IfNotExists extends boolean | "replace",
+	Paren extends boolean = false,
 > = (
 	JsqlDbGetData<Db, Sch, Vname> extends null
 		? true
@@ -123,7 +133,7 @@ type ParseCreateViewSelectAndSemi<
 			: false
 ) extends true
 	? // #207: the select names the domain and composite types it reads (`pendingView`, see `WithViewUserTypes`)
-		ParseSelectExpression<R2, JsqlDbSetProp<Db, "pendingView", true>, Params> extends [
+		ParseViewQuery<R2, JsqlDbSetProp<Db, "pendingView", true>, Params, Paren> extends [
 			infer R3 extends ParserMonad,
 			infer _Db2,
 			infer Res,
@@ -153,7 +163,16 @@ type ParseCreateViewAfterAs<
 		? ParseCreateViewSelectAndSemi<R1, Db, Sch, Vname, Params, Cols, IfNotExists>
 		: PeekToken<R1> extends TokenKey<"select">
 			? ParseCreateViewSelectAndSemi<SkipToken<R1>, Db, Sch, Vname, Params, Cols, IfNotExists>
-			: SkipFailedStatement<R1, Db, FormatError<Errors["EXPECTED_SELECT_OR_WITH_AFTER_AS_IN_CREATE_VIEW"], []>>
+			: PeekToken<R1> extends TokenKey<"(">
+				? // #247: `AS (SELECT …)`, PostgreSQL only (SQLite: "near "(": syntax error")
+					DbDialectOnlyError<Db, "pg-paren-view-query"> extends infer OnlyErr extends DbtyperErrorShape
+					? SkipFailedStatement<R1, Db, OnlyErr>
+					: ParseCreateViewSelectAndSemi<SkipToken<R1>, Db, Sch, Vname, Params, Cols, IfNotExists, true>
+				: SkipFailedStatement<
+						R1,
+						Db,
+						FormatError<Errors["EXPECTED_SELECT_OR_WITH_AFTER_AS_IN_CREATE_VIEW"], []>
+					>
 
 /**
  * `CREATE [TEMP] VIEW [IF NOT EXISTS] name [(cols)] AS …`. `Temp` (SQLite, SQLT-22, SQLT-25) puts an unqualified view
