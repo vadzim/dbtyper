@@ -967,3 +967,4 @@ Follow-up (#225): both real SQLite drivers return `SqliteDriverConfig<_, true>` 
 - **Not covered.** `(a, b) IN ((1, 2), …)`, `(a, b) = (SELECT x, y …)`, `ROW(a, b)`, `IS [NOT] DISTINCT FROM` of rows (2607).
 - **SPEC-Qs.** TYPE-RENAME-TO: TYPE lists RENAME TO under "Not yet". EXPR-ROW-COMPARE: no line. Options for both: A) PostgreSQL's documented behaviour; B) keep rejecting with an error naming the construct. Took A.
 - **Codes.** 1818, 2607, 2608, 3215.
+- **Cost.** tsconfig.test.json without the new test: 22,048,538 → 22,069,528 instantiations (+0.10%).
