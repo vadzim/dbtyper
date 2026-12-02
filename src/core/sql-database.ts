@@ -73,7 +73,7 @@ export type DataBase<Db extends JsqlDatabaseShape, Config extends DriverConfig> 
 
 	// The check types of query, stream and apply sit in NoInfer (#279): `Stmt` is inferred from the argument alone.
 	// Without it a completion request inside the string makes TypeScript infer from the parameter type into itself
-	// and walk the whole generic parser (12.6M instantiations, 15-20 s on tsserver 6).
+	// and walk the whole generic parser (12.97M instantiations, 15-20 s on tsserver 6; DECISIONS #279).
 
 	/**
 	 * Execute any valid SQL statement. Returns typed array for SELECT/RETURNING, `[]` for other statements (CORE-13).

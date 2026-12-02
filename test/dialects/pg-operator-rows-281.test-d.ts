@@ -1,4 +1,4 @@
-// #281 (PGT-24, FN-1, FN-26): PostgreSQL's operators as rows (results unchanged), bare `current_schema`, and the
+// #281 (PGT-24, FN-1, PGT-45): PostgreSQL's operators as rows (results unchanged), bare `current_schema`, and the
 // `*_array_elements_text` functions nullable (a JSON null element is SQL NULL).
 import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
@@ -23,12 +23,12 @@ await db.query(`select j -> 'a' as a, j || '{"b":2}' as f, j - 'a' as g, n - 1 a
 expectType<Code<GetQueryError<typeof db, `select j - true as x from t`>>>(toBe<2501>())
 expectType<Code<GetQueryError<typeof db, `select tags || s as x from t`>>>(toBe<2801>())
 
-// FN-26: `current_schema` without parentheses, as PostgreSQL reads it; with arguments it is an error
+// PGT-45: `current_schema` without parentheses, as PostgreSQL reads it; with arguments it is an error
 const _schema = await db.query(`select current_schema, current_schema() as c from t where current_schema = 'public'`)
 expectType<typeof _schema>(toBe<{ current_schema: string; c: string }[]>())
 expectType<Code<GetQueryError<typeof db, `select current_schema(1) as c`>>>(toBe<3600>())
 
-// FN-1: a JSON `null` element of the array comes back as SQL NULL
+// PGT-45: a JSON `null` element of the array comes back as SQL NULL
 const _elems = await db.query(`select jsonb_array_elements_text(j) as x, json_array_elements_text(j::json) as y from t`)
 expectType<typeof _elems>(toBe<{ x: string | null; y: string | null }[]>())
 

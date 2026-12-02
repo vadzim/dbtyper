@@ -8,20 +8,32 @@ import { describe, it } from "node:test"
 import { completionCost, header } from "../test-utils/compile-snippets.ts"
 
 const users = `const db = sqlMigrations({ driver: mockDriver }).apply("create table users (id integer not null, name text not null)").database()\n`
-const LIMIT = 200_000
-
-const cases: Record<string, string> = {
-	query: `${header}${users}await db.query("select id from users where id = |")\n`,
-	"query with parameters": `${header}${users}await db.query("select id from users where id = :id|", { id: 1 })\n`,
-	stream: `${header}${users}await db.stream("select id from us|")\n`,
-	"stream with parameters": `${header}${users}await db.stream("select id from users where id = :id|", { id: 1 })\n`,
-	apply: `${header}sqlMigrations({ driver: mockDriver }).apply("create table users (id inte|)")\n`,
+/**
+ * #281: a limit per case, about 1.5 times the count measured on TS 7.0.2 (query 360, query with parameters 9,709,
+ * stream 358, stream with parameters 9,613, apply 35), so a regression of a few times fails; one 200k limit for all
+ * let a 20-fold one pass.
+ */
+const cases: Record<string, { source: string; limit: number }> = {
+	query: { source: `${header}${users}await db.query("select id from users where id = |")\n`, limit: 550 },
+	"query with parameters": {
+		source: `${header}${users}await db.query("select id from users where id = :id|", { id: 1 })\n`,
+		limit: 15_000,
+	},
+	stream: { source: `${header}${users}await db.stream("select id from us|")\n`, limit: 550 },
+	"stream with parameters": {
+		source: `${header}${users}await db.stream("select id from users where id = :id|", { id: 1 })\n`,
+		limit: 15_000,
+	},
+	apply: {
+		source: `${header}sqlMigrations({ driver: mockDriver }).apply("create table users (id inte|)")\n`,
+		limit: 60,
+	},
 }
 
 describe("EDIT-12 (held spec PR #38): completion inside a query string", () => {
-	for (const [name, source] of Object.entries(cases))
-		it(`EDIT-12: ${name}: under ${LIMIT} instantiations`, () => {
+	for (const [name, { source, limit }] of Object.entries(cases))
+		it(`EDIT-12: ${name}: under ${limit} instantiations`, () => {
 			const instantiations = completionCost(source)
-			assert.ok(instantiations < LIMIT, `${instantiations} instantiations`)
+			assert.ok(instantiations < limit, `${instantiations} instantiations`)
 		})
 })

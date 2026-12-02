@@ -1,4 +1,4 @@
-// #281 (DML-21, EXPR-17, SEL-9): a parenthesized query after the INSERT target (no column list), and `WITH` inside
+// #281 (DML-7, EXPR-17, SEL-9): a parenthesized query after the INSERT target (no column list), and `WITH` inside
 // any parenthesized query (a view, a scalar subquery, IN, EXISTS), as PostgreSQL and SQLite run them.
 import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
@@ -27,7 +27,7 @@ const _sub = await db.query(
 )
 expectType<typeof _sub>(toBe<{ s: number | null; i: boolean; e: boolean }[]>())
 
-// DML-21: the parenthesized query is checked like one without parentheses (column count; enum label, #243)
+// DML-7: the parenthesized query is checked like one without parentheses (column count; enum label, #243)
 expectType<Code<GetQueryError<typeof db, `insert into t (select 1, 'a')`>>>(toBe<3500>())
 expectType<Code<GetQueryError<typeof db, `insert into t (select 4, 'd', 'nope')`>>>(toBe<2511>())
 
