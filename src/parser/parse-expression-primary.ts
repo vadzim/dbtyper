@@ -1,6 +1,7 @@
 import type {
 	AstAliasStar,
 	AstArrayCtor,
+	AstArraySubquery,
 	AstArrayIndex,
 	AstCol,
 	AstQualifiedStar,
@@ -27,6 +28,8 @@ import type {
 } from "./parse-expression-arith.ts"
 import type { NestedTooDeepError, NestedEnv, EnvDepthIsAtLimit } from "./parse-expression-paren.ts"
 import type { ParseAtTimeZone } from "./parse-expression-at-time-zone.ts"
+import type { ParseParenScalarSelect } from "./parse-select-subquery.ts"
+import type { JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
 
 export type ScalarAstNonNumericForMulHead<Db, E extends ScalarExprAst> = E extends { kind: "string" }
 	? true
@@ -62,7 +65,7 @@ export type ScalarAstNonNumericForMulHead<Db, E extends ScalarExprAst> = E exten
 								? true
 								: E extends { kind: "in_subquery" }
 									? true
-									: E extends { kind: "array_ctor" }
+									: E extends { kind: "array_ctor" | "array_subquery" }
 										? true
 										: E extends { kind: "array_index" }
 											? true
@@ -97,23 +100,38 @@ type ParseArrayCtorElementsAccum<
 			: never
 
 export type ParseArrayCtorAfterArrayKw<Tokens extends ParserMonad, Env extends ExprParseEnv> =
-	PeekToken<Tokens> extends TokenKey<"[">
-		? SkipToken<Tokens> extends infer R1 extends ParserMonad
-			? PeekToken<R1> extends TokenKey<"]">
-				? [SkipToken<R1>, AstArrayCtor<readonly []>, Env]
-				: ParseArrayCtorElementsAccum<R1, readonly [], Env> extends [
-							infer R2 extends ParserMonad,
-							infer Out,
-							infer Env2 extends ExprParseEnv,
-					  ]
-					? Out extends DbtyperErrorShape
-						? SkipFailedExpressionWithEnv<R2, Out, Env2>
-						: Out extends readonly ScalarExprAst[]
-							? [R2, AstArrayCtor<Out>, Env2]
-							: never
-					: never
+	PeekToken<Tokens> extends TokenKey<"(">
+		? ParseArraySubquery<SkipToken<Tokens>, Env>
+		: PeekToken<Tokens> extends TokenKey<"[">
+			? SkipToken<Tokens> extends infer R1 extends ParserMonad
+				? PeekToken<R1> extends TokenKey<"]">
+					? [SkipToken<R1>, AstArrayCtor<readonly []>, Env]
+					: ParseArrayCtorElementsAccum<R1, readonly [], Env> extends [
+								infer R2 extends ParserMonad,
+								infer Out,
+								infer Env2 extends ExprParseEnv,
+						  ]
+						? Out extends DbtyperErrorShape
+							? SkipFailedExpressionWithEnv<R2, Out, Env2>
+							: Out extends readonly ScalarExprAst[]
+								? [R2, AstArrayCtor<Out>, Env2]
+								: never
+						: never
+				: never
 			: never
-		: never
+
+/** #284: `ARRAY(SELECT …)` (`Tokens` after `(`): the subquery must project one column, as for a scalar subquery. */
+type ParseArraySubquery<Tokens extends ParserMonad, Env extends ExprParseEnv> =
+	PeekToken<Tokens> extends TokenKey<"select"> | TokenIdent<"with">
+		? ParseParenScalarSelect<Tokens, Env["db"], Env["params"], Env["outerScope"]> extends [
+				infer R extends ParserMonad,
+				infer Sub,
+			]
+			? Sub extends JsqlSelectStatementResult
+				? [R, AstArraySubquery<Sub>, Env]
+				: [R, Sub, Env]
+			: never
+		: [Tokens, FormatError<Errors["EXPECTED_SELECT_IN_SUBQUERY"], []>, Env]
 
 export type ParsePostfixArrayIndexTail<
 	Tokens extends ParserMonad,
