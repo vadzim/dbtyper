@@ -1,3 +1,4 @@
+import type { ParseExistsOperand } from "./parse-expression-relational.ts"
 import type {
 	AstBlob,
 	AstCall,
@@ -31,6 +32,7 @@ import type { ParseCaseAfterCaseKw } from "./parse-expression-predicates.ts"
 import type { ParseOrAfterOperand, ParseOrScalarUntyped } from "./parse-expression-bool.ts"
 import type { TryColumnOperandScalarUntyped } from "./parse-expression-arith.ts"
 import type { ParseArrayCtorAfterArrayKw, ParsePostfixArrayIndexTail } from "./parse-expression-primary.ts"
+import type { ParseRowItems } from "./parse-expression-row.ts"
 
 /**
  * How many parentheses, function calls and CASE expressions may nest in each other before the parser gives up with
@@ -69,7 +71,11 @@ type ParseParenExprPlain<Ri extends ParserMonad, Env extends ExprParseEnv> =
 					? SkipToken<Rj> extends infer Rk2 extends ParserMonad
 						? TokCl extends TokenKey<")">
 							? [Rk2, Ej, Env]
-							: SkipFailedExpressionWithEnv<Rk2, FormatError<Errors["EXPECTED_CLOSE_PAREN"], []>, Env>
+							: TokCl extends TokenKey<",">
+								? Ej extends ScalarExprAst
+									? ParseRowItems<Rk2, readonly [Ej], Env>
+									: never
+								: SkipFailedExpressionWithEnv<Rk2, FormatError<Errors["EXPECTED_CLOSE_PAREN"], []>, Env>
 						: never
 					: never
 			: never
@@ -180,7 +186,7 @@ type TryParenOperandScalarUntyped<Tokens extends ParserMonad, Env extends ExprPa
 							? [Rk, AstScalarSubquery<Sub>, Env]
 							: never
 					: never
-				: PeekToken<Ri> extends TokenKey<"with">
+				: PeekToken<Ri> extends TokenIdent<"with">
 					? ParseParenScalarSelect<Ri, Env["db"], Env["params"], Env["outerScope"]> extends [
 							infer Rw extends ParserMonad,
 							infer Subw,
@@ -200,76 +206,84 @@ type TryParenOperandScalarUntyped<Tokens extends ParserMonad, Env extends ExprPa
 export type TryOperandScalarUntyped<Tokens extends ParserMonad, Env extends ExprParseEnv> =
 	PeekToken<Tokens> extends TokenKey<"cast">
 		? ParseCastKeywordOperand<Tokens, Env>
-		: PeekToken<Tokens> extends TokenKey<"case">
-			? EnvDepthIsAtLimit<Env> extends true
-				? SkipFailedExpressionWithEnv<SkipToken<Tokens>, NestedTooDeepError, Env>
-				: ParseCaseAfterCaseKw<SkipToken<Tokens>, NestedEnv<Env>> extends [
-							infer Rcase extends ParserMonad,
-							infer Case,
-							infer _EnvCase extends ExprParseEnv,
-					  ]
-					? [Rcase, Case, Env]
-					: never
-			: PeekToken<Tokens> extends TokenKey<"array">
-				? SkipToken<Tokens> extends infer RarrKw extends ParserMonad
-					? ParseArrayCtorAfterArrayKw<RarrKw, Env> extends [
-							infer Rarr extends ParserMonad,
-							infer ArrOut,
-							infer EnvArr extends ExprParseEnv,
-						]
-						? ArrOut extends DbtyperErrorShape
-							? SkipFailedExpressionWithEnv<Rarr, ArrOut, EnvArr>
-							: ArrOut extends ScalarExprAst
-								? [Rarr, ArrOut, EnvArr]
-								: never
+		: PeekToken<Tokens> extends TokenKey<"exists">
+			? ParseExistsOperand<Tokens, Env>
+			: PeekToken<Tokens> extends TokenKey<"case">
+				? EnvDepthIsAtLimit<Env> extends true
+					? SkipFailedExpressionWithEnv<SkipToken<Tokens>, NestedTooDeepError, Env>
+					: ParseCaseAfterCaseKw<SkipToken<Tokens>, NestedEnv<Env>> extends [
+								infer Rcase extends ParserMonad,
+								infer Case,
+								infer _EnvCase extends ExprParseEnv,
+						  ]
+						? [Rcase, Case, Env]
 						: never
-					: never
-				: PeekToken<Tokens> extends TokenKey<"(">
-					? TryParenOperandScalarUntyped<Tokens, Env>
-					: PeekToken<Tokens> extends TokenKey<"current_timestamp" | "current_date" | "current_time">
-						? PeekToken<Tokens> extends TokenKey<infer Word extends string>
-							? [SkipToken<Tokens>, AstCall<Word, readonly []>, Env]
+				: PeekToken<Tokens> extends TokenKey<"array">
+					? SkipToken<Tokens> extends infer RarrKw extends ParserMonad
+						? ParseArrayCtorAfterArrayKw<RarrKw, Env> extends [
+								infer Rarr extends ParserMonad,
+								infer ArrOut,
+								infer EnvArr extends ExprParseEnv,
+							]
+							? ArrOut extends DbtyperErrorShape
+								? SkipFailedExpressionWithEnv<Rarr, ArrOut, EnvArr>
+								: ArrOut extends ScalarExprAst
+									? [Rarr, ArrOut, EnvArr]
+									: never
 							: never
-						: PeekToken<Tokens> extends TokenKey<"true">
-							? [SkipToken<Tokens>, AstLeaf<"true">, Env]
-							: PeekToken<Tokens> extends TokenKey<"false">
-								? [SkipToken<Tokens>, AstLeaf<"false">, Env]
-								: PeekToken<Tokens> extends TokenKey<"null">
-									? [SkipToken<Tokens>, AstLeaf<"sql_null">, Env]
-									: PeekToken<Tokens> extends TokenString<infer Str>
-										? [
-												SkipToken<Tokens>,
-												PeekToken<Tokens> extends { blob: true }
-													? AstBlob<Str>
-													: AstString<Str>,
-												Env,
-											]
-										: PeekToken<Tokens> extends TokenNumber<infer Raw>
-											? [SkipToken<Tokens>, AstNumber<Raw>, Env]
-											: PeekToken<Tokens> extends TokenParam<infer P>
-												? [SkipToken<Tokens>, AstParam<P>, Env]
-												: PeekToken<Tokens> extends TokenIndexedParam<infer Index>
-													? OverParamLimit<ParseNumber<Index>> extends true
-														? // #167, #180: `$200`, `?250` are past the most positional parameters a statement may have
-															SkipFailedExpressionWithEnv<
-																Tokens,
-																FormatError<
-																	Errors["TOO_MANY_PARAMETERS"],
-																	[MaxPositionalParams]
-																>,
-																Env
-															>
-														: [
-																SkipToken<Tokens>,
-																AstPositionalParamAt<Dec<ParseNumber<Index>>>,
-																Env,
-															]
-													: AsIdent<PeekToken<Tokens>> extends TokenIdent<string>
-														? TryColumnOperandScalarUntyped<Tokens, Env>
-														: PeekToken<Tokens> extends TokenType<infer _Kind, infer Value>
-															? SkipFailedExpressionWithEnv<
+						: never
+					: PeekToken<Tokens> extends TokenKey<"(">
+						? TryParenOperandScalarUntyped<Tokens, Env>
+						: PeekToken<Tokens> extends TokenKey<"current_timestamp" | "current_date" | "current_time">
+							? PeekToken<Tokens> extends TokenKey<infer Word extends string>
+								? [SkipToken<Tokens>, AstCall<Word, readonly []>, Env]
+								: never
+							: PeekToken<Tokens> extends TokenKey<"true">
+								? [SkipToken<Tokens>, AstLeaf<"true">, Env]
+								: PeekToken<Tokens> extends TokenKey<"false">
+									? [SkipToken<Tokens>, AstLeaf<"false">, Env]
+									: PeekToken<Tokens> extends TokenKey<"null">
+										? [SkipToken<Tokens>, AstLeaf<"sql_null">, Env]
+										: PeekToken<Tokens> extends TokenString<infer Str>
+											? [
+													SkipToken<Tokens>,
+													PeekToken<Tokens> extends { blob: true }
+														? AstBlob<Str>
+														: AstString<Str>,
+													Env,
+												]
+											: PeekToken<Tokens> extends TokenNumber<infer Raw>
+												? [SkipToken<Tokens>, AstNumber<Raw>, Env]
+												: PeekToken<Tokens> extends TokenParam<infer P>
+													? [SkipToken<Tokens>, AstParam<P>, Env]
+													: PeekToken<Tokens> extends TokenIndexedParam<infer Index>
+														? OverParamLimit<ParseNumber<Index>> extends true
+															? // #167, #180: `$200`, `?250` are past the most positional parameters a statement may have
+																SkipFailedExpressionWithEnv<
 																	Tokens,
-																	FormatError<Errors["UNEXPECTED_TOKEN"], [Value]>,
+																	FormatError<
+																		Errors["TOO_MANY_PARAMETERS"],
+																		[MaxPositionalParams]
+																	>,
 																	Env
 																>
-															: never
+															: [
+																	SkipToken<Tokens>,
+																	AstPositionalParamAt<Dec<ParseNumber<Index>>>,
+																	Env,
+																]
+														: AsIdent<PeekToken<Tokens>> extends TokenIdent<string>
+															? TryColumnOperandScalarUntyped<Tokens, Env>
+															: PeekToken<Tokens> extends TokenType<
+																		infer _Kind,
+																		infer Value
+																  >
+																? SkipFailedExpressionWithEnv<
+																		Tokens,
+																		FormatError<
+																			Errors["UNEXPECTED_TOKEN"],
+																			[Value]
+																		>,
+																		Env
+																	>
+																: never

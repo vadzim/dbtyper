@@ -14,4 +14,4 @@ migrations.apply(query)
 
 type ReturnedError = GetApplyError<typeof migrations, typeof query>
 
-expectType<ReturnedError>(toBe<DbtyperError<3207, "Type does not exist or is not an enum; use IF EXISTS">>())
+expectType<ReturnedError>(toBe<DbtyperError<3207, "Type does not exist; use IF EXISTS">>())

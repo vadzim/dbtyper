@@ -144,3 +144,8 @@ type FormatHint<Hint extends string, NextWord extends string> = Hint extends ""
 
 /** How messages name the other engine(s) of a chain: every dialect but the state's own (SQLT-52, PGT-34). */
 export type OtherDialectTitle<Db> = Dialects[Exclude<DialectName, DialectOf<Db>>]["title"]
+
+/** #253: every word some dialect marks as a name or as no name (the lexer facts `nameKeywords`, `reservedNames`). */
+export type NameMarkWords = {
+	[D in DialectName]: Dialects[D]["lexer"]["nameKeywords"] | Dialects[D]["lexer"]["reservedNames"]
+}[DialectName]

@@ -26,15 +26,13 @@ import type {
 } from "./sql-database.ts"
 
 export interface SqlMigrations<Db extends JsqlDatabaseShape, Config extends DriverConfig> {
+	// NoInfer: see DataBase.query in sql-database.ts (#279).
 	apply<Source extends string>(
-		statement: Source extends CheckSqlValid<
-			ParamsDriverConfig<Config, null, false>,
-			Db,
-			Source,
-			EmptyExpressionParams
+		statement: Source extends NoInfer<
+			CheckSqlValid<ParamsDriverConfig<Config, null, false>, Db, Source, EmptyExpressionParams>
 		>
 			? RequireLiteralSql<Source> // RUN-51
-			: CheckSqlValid<ParamsDriverConfig<Config, null, false>, Db, Source, EmptyExpressionParams>,
+			: NoInfer<CheckSqlValid<ParamsDriverConfig<Config, null, false>, Db, Source, EmptyExpressionParams>>,
 		name?: string,
 	): SqlMigrations<
 		// Not flattened here: flattening maps the whole schema again at every step, so a chain would cost quadratic
