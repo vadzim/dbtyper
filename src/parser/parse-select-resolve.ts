@@ -18,6 +18,7 @@ import type {
 	IsSingleItem,
 	IsPositionalSelect,
 	PositionalName,
+	UniqueOutName,
 	SelectItemNames,
 } from "./parse-select-names.ts"
 
@@ -329,7 +330,16 @@ type ResolveItem<
 								> extends infer O extends string
 								? O extends "__invalid_select_expr_alias__"
 									? FormatError<Errors["SCALAR_EXPRESSION_IN_SELECT_REQUIRES_AS_ALIAS"], []>
-									: ResolveSelectListAcc<Items, Db, Scope, Params, Sqls | [O, Ev], [...Before, 1]>
+									: IsPositionalSelect<Db> extends true
+										? ResolveSelectListAcc<
+												Items,
+												Db,
+												Scope,
+												Params,
+												Sqls | [UniqueOutName<O, Sqls[0], true, Before>, Ev],
+												[...Before, 1]
+											>
+										: ResolveSelectListAcc<Items, Db, Scope, Params, Sqls | [O, Ev], [...Before, 1]>
 								: never
 							: never
 					: never
