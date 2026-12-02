@@ -87,7 +87,10 @@ type DialectPhrases = {
 	"::": "pg-cast"
 	"insert or replace": "sqlite-insert-or-replace"
 	"insert or ignore": "sqlite-insert-or-ignore"
-	"insert or": "sqlite-insert-or"
+	// #239: only a conflict action makes `INSERT OR` SQLite's; `INSERT OR UPDATE` is a PostgreSQL trigger event (PGT-21)
+	"insert or abort": "sqlite-insert-or"
+	"insert or fail": "sqlite-insert-or"
+	"insert or rollback": "sqlite-insert-or"
 	"replace into": "sqlite-replace-into"
 	"add constraint": "pg-add-constraint"
 	"add primary key": "pg-add-constraint"
