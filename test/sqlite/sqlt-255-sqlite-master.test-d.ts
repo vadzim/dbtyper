@@ -1,4 +1,4 @@
-// #255 (SPEC-Q SQLT-Q-SYSTEM-TABLES, took A): `sqlite_master` / `sqlite_schema` are built-in read-only tables of a SQLite chain.
+// #255 (SQLT-80; SPEC-Q SQLT-Q20, took A): `sqlite_master` / `sqlite_schema` are built-in read-only tables of a SQLite chain.
 import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import { mockDriver, sqliteDriver } from "../test-utils/test-databases.ts"

@@ -6,11 +6,14 @@
 //    tsserver and TypeScript 7's language server: cold (a fresh server per run: open the file, first request),
 //    warm (the same request again) and after an edit (one character typed into the SQL, then the request).
 //    Each number is the median of RUNS runs (default 5; `--runs N`), in milliseconds.
+//    SQL completion (#279): Ctrl+Space inside the report query's SQL string (after "limit 5"), the same three timings.
 // 4. The same for each fixture with its schema as a declaration file (`<dialect>, schema .d.ts`): optimisation 1.
 // Options: --runs N, --only postgres|sqlite, --no-ts6 (skip the TypeScript 6 tsc and tsserver), --no-lsp, --no-dts.
 // --check (LIM-20, scripts/bench-editor-budget.ts): the budget gate of the CI job "editor-budget". Measures only
 //    the hover on the two dialect fixtures (no schema .d.ts, no completion, no tsc 6), prints the table and exits 1
-//    past the budget. --scale N multiplies the time limits; --ts6-rss-mb N raises the tsserver 6 memory limit; --calibrate derives N from a fixed reference workload.
+//    past the budget. --completion adds the SQL completion and its limits: 150 ms warm (EDIT-12, held spec PR #38,
+//    #279), the hover limit after an edit.
+//    --scale N multiplies the time limits; --ts6-rss-mb N raises the tsserver 6 memory limit; --calibrate derives N from a fixed reference workload.
 import { spawnSync } from "node:child_process"
 import { copyFileSync, mkdirSync, readFileSync, rmSync } from "node:fs"
 import { join, relative } from "node:path"
@@ -35,6 +38,7 @@ const { values: opts } = parseArgs({
 		"no-lsp": { type: "boolean", default: false },
 		"no-dts": { type: "boolean", default: false },
 		check: { type: "boolean", default: false },
+		completion: { type: "boolean", default: false },
 		calibrate: { type: "boolean", default: false },
 		scale: { type: "string", default: "1" },
 		"ts6-rss-mb": { type: "string" },
@@ -98,13 +102,10 @@ async function timed<T>(f: () => Promise<T>): Promise<[number, T]> {
 	return [performance.now() - t, value]
 }
 
+type RequestKind = "hover" | "completion" | "sql completion"
+
 /** Cold, warm and after-edit latency of one request kind through one server kind. */
-async function latency(
-	project: FixtureProject,
-	label: string,
-	make: () => EditorSession,
-	kind: "hover" | "completion",
-) {
+async function latency(project: FixtureProject, label: string, make: () => EditorSession, kind: RequestKind) {
 	const text = readFileSync(project.reportFile, "utf8")
 	const hoverAt = positionOf(text, `const ${REPORT_HOVER_WORD}`, "const ".length + 1)
 	const completeAt = positionOf(text, REPORT_COMPLETION_AFTER, REPORT_COMPLETION_AFTER.length)
@@ -120,6 +121,7 @@ async function latency(
 			await session.start()
 			const ask = async () => {
 				if (kind === "hover") return session.hover(hoverAt)
+				if (kind === "sql completion") return (await session.completion(editAt, true)).join(", ")
 				return (await session.completion(completeAt)).join(", ")
 			}
 			const [c, answer] = await timed(async () => {
@@ -209,7 +211,10 @@ for (const project of projects) {
 	compilerDiagnostics(project, "tsc 7", TS7_EXE, [])
 	if (!opts["no-ts6"] && !CHECK)
 		compilerDiagnostics(project, "tsc 6", process.execPath, ["--max-old-space-size=8192", TS6_TSC])
-	for (const kind of CHECK ? (["hover"] as const) : (["hover", "completion"] as const)) {
+	const kinds: RequestKind[] = CHECK
+		? ["hover", ...(opts.completion ? (["sql completion"] as const) : [])]
+		: ["hover", "completion", "sql completion"]
+	for (const kind of kinds) {
 		if (!opts["no-ts6"])
 			await latency(
 				project,
@@ -237,6 +242,8 @@ if (CHECK) {
 	const limits = Object.entries(BUDGET.hoverAfterEditMs).map(
 		([k, v]) => `${k} hover after an edit <= ${Math.round(v * scale)} ms`,
 	)
+	if (opts.completion)
+		limits.push(`SQL completion warm <= ${Math.round(BUDGET.sqlCompletionMs * scale)} ms, after an edit as hover`)
 	console.log(`\nbudget (LIM-20): ${limits.join(", ")}, peak RSS <= ${BUDGET.peakRssMb} MB`)
 	const rssLimits: Record<string, number> = opts["ts6-rss-mb"] ? { "tsserver 6": Number(opts["ts6-rss-mb"]) } : {}
 	const failures = budgetFailures(
@@ -244,6 +251,7 @@ if (CHECK) {
 		projects.map(p => p.name),
 		scale,
 		rssLimits,
+		opts.completion,
 	)
 	for (const f of failures) console.error(`bench:editor --check: FAIL ${f}`)
 	if (failures.length > 0) process.exit(1)

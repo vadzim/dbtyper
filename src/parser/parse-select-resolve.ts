@@ -18,6 +18,7 @@ import type {
 	IsSingleItem,
 	IsPositionalSelect,
 	PositionalName,
+	UniqueOutName,
 	SelectItemNames,
 } from "./parse-select-names.ts"
 
@@ -62,7 +63,7 @@ export type ResolveSelectListFrom<
 					? IsPositionalSelect<Db> extends true
 						? // #166, #248: matched by position (INSERT … SELECT, a later set-operation arm), a repeated name is fine
 							WithViewUserTypes<
-								Res & { order: Names } & LiteralItemAsts<Items>,
+								Res & { order: Names } & LiteralItemAsts<Items, Names>,
 								Items,
 								Db,
 								FromScope,
@@ -79,16 +80,15 @@ export type ResolveSelectListFrom<
 
 /**
  * #243: in a positional SELECT, the string literal items by output name (`literal_asts`), so `INSERT … SELECT 'x'`
- * checks an enum label like VALUES does; `{}` when there are none.
+ * checks an enum label like VALUES does; `{}` when there are none. #281: keyed by the names the list already has
+ * (`Names`, by position), so the two cannot drift apart.
  */
-type LiteralItemAsts<Items extends readonly RawSelectItem[]> = {
+type LiteralItemAsts<Items extends readonly RawSelectItem[], Names extends readonly string[]> = {
 	[
 		K in keyof Items & `${number}` as Items[K] extends { kind: "expr"; ast: { kind: "string" } }
-			? ItemAs<Items[K]> extends infer As extends string
-				? As
-				: IsSingleItem<Items> extends true
-					? "?column?"
-					: `__col${K}`
+			? K extends keyof Names
+				? Names[K]
+				: never
 			: never
 	]: Items[K] extends { ast: infer A } ? A : never
 } extends infer M
@@ -209,20 +209,51 @@ export type OutNameFromExprAst<
 	Db = null,
 > = As extends string
 	? As
-	: Ast extends { kind: "col"; parts: infer P extends ScalarIdentParts }
-		? // SQLT-28, #151: a column is keyed by its declared name, as the drivers return it
-			RowidResultKey<P, Scope, ColumnRefKey<Db, Scope, P, OutNameFromParts<P, undefined>>>
-		: Ast extends { kind: "function_call" | "window_function"; name: infer N extends string }
-			? // SEL-8: PostgreSQL names an unaliased function call (aggregate included) by the function name.
-				Lowercase<N>
-			: Ast extends { kind: "pg_cast" | "sql_cast"; expr: infer Inner extends ScalarExprAst }
-				? // EXPR-24: an unaliased cast is named after the cast operand (`id::uuid` -> `id`).
-					OutNameFromExprAst<Inner, undefined, Single, Scope, Pos, Db>
-				: Single extends true
-					? "?column?"
-					: [Pos] extends [never]
-						? "__invalid_select_expr_alias__"
-						: Pos
+	: FigureColname<Ast, Scope, Db> extends infer N extends string
+		? N extends "?column?"
+			? Single extends true
+				? "?column?"
+				: [Pos] extends [never]
+					? "__invalid_select_expr_alias__"
+					: Pos
+			: N
+		: never
+
+/**
+ * SEL-7 (spec 370157e, #293): the name PostgreSQL gives an unaliased item (parse_target.c FigureColnameInternal), or
+ * `?column?` when it gives none.
+ */
+type FigureColname<Ast extends ScalarExprAst, Scope extends ScopeMap, Db> = Ast extends {
+	kind: "col"
+	parts: infer P extends ScalarIdentParts
+}
+	? // SQLT-28, #151: a column is keyed by its declared name, as the drivers return it
+		RowidResultKey<P, Scope, ColumnRefKey<Db, Scope, P, OutNameFromParts<P, undefined>>>
+	: Ast extends { kind: "function_call" | "window_function"; name: infer N extends string }
+		? Lowercase<N> // SEL-8: a function call (aggregate included) by the function name
+		: Ast extends { kind: "pg_cast" | "sql_cast"; expr: infer Inner extends ScalarExprAst }
+			? FigureColname<Inner, Scope, Db> // EXPR-24: after the cast operand (`id::uuid` -> `id`); SEL-Q11 A
+			: Ast extends { kind: keyof NamedExprKinds }
+				? NamedExprKinds[Ast["kind"]]
+				: Ast extends { kind: "scalar_subquery"; sel: { returning: infer R } }
+					? keyof R & string // its single output column
+					: Ast extends { kind: "case_searched" | "case_simple"; else_: infer E }
+						? E extends ScalarExprAst
+							? FigureColname<E, Scope, Db> extends infer En extends string
+								? En extends "?column?"
+									? "case"
+									: En
+								: never
+							: "case"
+						: "?column?"
+
+/** SEL-7: expressions PostgreSQL names by their keyword. */
+type NamedExprKinds = {
+	exists_subquery: "exists"
+	array_ctor: "array"
+	array_subquery: "array"
+	row: "row"
+}
 
 /** First scope entry whose bound table matches `schema.table`. */
 export type ScopeEntryForQualifiedName<Scope extends ScopeMap, Sch extends string, Tab extends string> = {
@@ -299,7 +330,16 @@ type ResolveItem<
 								> extends infer O extends string
 								? O extends "__invalid_select_expr_alias__"
 									? FormatError<Errors["SCALAR_EXPRESSION_IN_SELECT_REQUIRES_AS_ALIAS"], []>
-									: ResolveSelectListAcc<Items, Db, Scope, Params, Sqls | [O, Ev], [...Before, 1]>
+									: IsPositionalSelect<Db> extends true
+										? ResolveSelectListAcc<
+												Items,
+												Db,
+												Scope,
+												Params,
+												Sqls | [UniqueOutName<O, Sqls[0], true, Before>, Ev],
+												[...Before, 1]
+											>
+										: ResolveSelectListAcc<Items, Db, Scope, Params, Sqls | [O, Ev], [...Before, 1]>
 								: never
 							: never
 					: never

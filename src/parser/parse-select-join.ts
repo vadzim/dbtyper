@@ -11,7 +11,7 @@ import type { WithJoinReads } from "./parse-select-resolve.ts"
 import type { ParseWhereExpression } from "./parse-where-expression.ts"
 import type { ParseFromTableRef } from "./parse-select-from.ts"
 import type { JoinScopeOnly, TokenKeyOn } from "./parse-select.ts"
-import type { ParseCteColumnNames } from "./parse-select-cte.ts"
+import type { ParseParenNameList } from "./parse-select-cte.ts"
 import type { NarrowPair, NarrowPairs, NarrowScope, ReadsOf, TargetsOf } from "./narrow-not-null.ts"
 import type { ApplyJoinUsing, JoinKind, MarkJoinNullable, NaturalJoinColumns } from "./parse-select-join-using.ts"
 
@@ -324,7 +324,7 @@ type JoinedItemRef<
 /** `USING (a, b)` column list after `USING`. Returns `[Tokens, names | error]`. */
 type ParseUsingColumnList<Tokens extends ParserMonad> =
 	PeekToken<Tokens> extends TokenKey<"(">
-		? ParseCteColumnNames<SkipToken<Tokens>, [], false> // #254: column keys, not written spellings
+		? ParseParenNameList<SkipToken<Tokens>, [], "using"> // #254: column keys, not written spellings
 		: SkipFailedExpression<Tokens, FormatError<Errors["EXPECTED_ON_AFTER_JOIN_TABLE"], []>>
 
 type ParseJoinUsingChain<
