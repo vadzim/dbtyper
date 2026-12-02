@@ -193,6 +193,9 @@ export type DialectName = keyof Dialects
  * `keepWritten`: an identifier remembers how it was written, and every token its source text (SQLT-28, result keys);
  * `callableJoinWords`: `left(`/`right(` are function calls, not join keywords (PGT-28); `dollarStrings`: `$$…$$` strings exist; `nestedComments`: a block comment may hold another (PostgreSQL), else it ends at the first close (SQLite);
  * `escapeStrings`: `E'…'` strings exist, where a backslash escapes the next character (#246);
+ * `atTimeZone`: `at time zone` and `at local` are one key token each (#250); without it `at` is always a word, and
+ * `at time zone` tags it with the other-dialect construct `pg-at-time-zone` (#281: `select at local from e` is the
+ * column `at` with the alias `local` there);
  * `nameKeywords`: keywords of the lexer that are also unquoted names in this dialect, beyond the words PostgreSQL does
  * not reserve (SQLite's fallback keywords, #253); `reservedNames`: words this dialect does not take as unquoted names
  * though PostgreSQL does (SQLite: `syntax error`, #253). The token carries the mark ({@link NameMark}); `AsIdent` reads it.
@@ -287,6 +290,7 @@ export type Dialects = {
 			dollarStrings: true
 			nestedComments: true
 			escapeStrings: true
+			atTimeZone: true
 			nameKeywords: never
 			reservedNames: never
 		}
@@ -366,6 +370,7 @@ export type Dialects = {
 			dollarStrings: false
 			nestedComments: false
 			escapeStrings: false
+			atTimeZone: false
 			nameKeywords: SqliteNameKeywords
 			reservedNames: "index" | "transaction" | "nothing" | "collate"
 		}

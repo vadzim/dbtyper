@@ -29,12 +29,16 @@ import type { ReadOperatorIn, ReadTokenChars } from "./sql-lexer.ts"
  * An unquoted identifier or keyword at the start of `S` (a letter, `_` or a non-ASCII character). The text up to the
  * next space is taken first (#235): a keyword followed by a space (`select `, `create table `) is that text, found
  * without reading it character by character (a keyword is ASCII letters and `_` only); any other word is read
- * character by character from that text only. When the word ends at the space, the space is dropped with it.
+ * character by character from that text only. When the word ends at the space, the space is dropped with it. Only
+ * `left`, `right` and the words the chain's own dialect marks take the slow path ({@link SlowKeyword}; #281: in
+ * PostgreSQL no word is marked).
  */
 export type ReadIdentWord<S extends string, Syntax extends string> = S extends `${infer Text} ${infer Tail}`
 	? Lowercase<Text> extends ServiceWords
 		? Lowercase<Text> extends "left" | "right" | NameMarkWords
-			? ReadPlainWord<Text, Tail, Syntax, Lowercase<Text>>
+			? SlowKeyword<Lowercase<Text>, Syntax> extends true
+				? ReadPlainWord<Text, Tail, Syntax, Lowercase<Text>>
+				: Return<TokenKey<Lowercase<Text>>, Tail>
 			: Return<TokenKey<Lowercase<Text>>, Tail> // what ReadPlainWord gives any other keyword
 		: IdentWordOf<IdentChars<Text>, ` ${Tail}`, Syntax>
 	: IdentWordOf<IdentChars<S>, "", Syntax>
@@ -181,20 +185,26 @@ type ReadWord<Word extends string, Tail extends string, Syntax extends string, L
 				: ReadPlainWord<Word, Tail, Syntax, L>
 			: ReadPlainWord<Word, Tail, Syntax, L>
 		: L extends "at"
-			? ReadAtWord<Word, Tail, Syntax>
+			? ReadAtWord<Word, Tail, Syntax, LexerFact<Syntax, "atTimeZone">>
 			: ReadPlainWord<Word, Tail, Syntax, L>
 
 /**
- * #250: `AT TIME ZONE` and `AT LOCAL` are one key token each, so the expression parser sees the postfix in one token
- * (it cannot look two tokens ahead); `at` before anything else is the plain word (an alias, a column).
+ * #250: `AT TIME ZONE` and `AT LOCAL` are one key token each (lexer fact `atTimeZone`), so the expression parser sees
+ * the postfix in one token (it cannot look two tokens ahead); `at` before anything else is the plain word (an alias, a
+ * column). Without the fact (#281) `at` is always the word, and before `time zone` it carries the other-dialect tag
+ * (1900, DSEL-5); `at local` is then a column `at` with the alias `local`.
  */
-type ReadAtWord<Word extends string, Tail extends string, Syntax extends string> =
+type ReadAtWord<Word extends string, Tail extends string, Syntax extends string, Token> =
 	NextLowerWord<Tail, Syntax> extends [infer W1, infer R1 extends string]
 		? W1 extends "local"
-			? Return<TokenKey<"at local">, R1>
+			? Token extends true
+				? Return<TokenKey<"at local">, R1>
+				: ReadPlainWord<Word, Tail, Syntax, "at">
 			: W1 extends "time"
 				? NextLowerWord<R1, Syntax> extends ["zone", infer R2 extends string]
-					? Return<TokenKey<"at time zone">, R2>
+					? Token extends true
+						? Return<TokenKey<"at time zone">, R2>
+						: Tagged<ReadPlainWord<Word, Tail, Syntax, "at">, "pg-at-time-zone">
 					: ReadPlainWord<Word, Tail, Syntax, "at">
 				: ReadPlainWord<Word, Tail, Syntax, "at">
 		: ReadPlainWord<Word, Tail, Syntax, "at">
@@ -245,6 +255,16 @@ type ReadPlainWord<Word extends string, Tail extends string, Syntax extends stri
 type WordToken<L extends string, Syntax extends string> = L extends NameMarkWords
 	? NameMark<CheckIdentOrKey<L>, Syntax>
 	: CheckIdentOrKey<L>
+
+/**
+ * #281: whether the keyword `L` needs {@link ReadPlainWord} in this dialect: `left` / `right` (PGT-28) and the words
+ * the dialect marks (lexer facts `nameKeywords`, `reservedNames`). It depends on the word and the dialect only, so it
+ * is computed once per word and dialect.
+ */
+type SlowKeyword<L extends string, Syntax extends string> = L extends
+	"left" | "right" | LexerFact<Syntax, "nameKeywords"> | LexerFact<Syntax, "reservedNames">
+	? true
+	: false
 
 type ReadSqliteWord<Word extends string, Tail extends string, L extends string, Syntax extends string> =
 	WordToken<L, Syntax> extends infer T
