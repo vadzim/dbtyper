@@ -185,7 +185,7 @@ type TryParenOperandScalarUntyped<Tokens extends ParserMonad, Env extends ExprPa
 							? [Rk, AstScalarSubquery<Sub>, Env]
 							: never
 					: never
-				: PeekToken<Ri> extends TokenKey<"with">
+				: PeekToken<Ri> extends TokenIdent<"with">
 					? ParseParenScalarSelect<Ri, Env["db"], Env["params"], Env["outerScope"]> extends [
 							infer Rw extends ParserMonad,
 							infer Subw,

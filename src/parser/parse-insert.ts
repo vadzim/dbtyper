@@ -142,16 +142,28 @@ type ParseInsertAfterOpenParenCols<
 				: never
 			: PeekToken<Tokens> extends TokenKey<"(">
 				? SkipToken<Tokens> extends infer R0 extends ParserMonad
-					? ParseInsertColumnNameList<R0, Db, Tbl, readonly []> extends [
-							infer R1 extends ParserMonad,
-							infer ColsOrErr,
-						]
-						? ColsOrErr extends DbtyperErrorShape
-							? [R1, Db, ColsOrErr]
-							: ColsOrErr extends readonly string[]
-								? ParseInsertAfterColumnNames<R1, Db, Scope, Params, Tbl, Sch, Tab, ColsOrErr>
-								: never
-						: never
+					? PeekToken<R0> extends TokenKey<"select"> | TokenIdent<"with">
+						? // #281: `INSERT INTO t (SELECT …)`: a parenthesized query, no column list
+							ParseInsertAfterColumnNames<
+								Tokens,
+								Db,
+								Scope,
+								Params,
+								Tbl,
+								Sch,
+								Tab,
+								InsertColumnOrder<Tbl>
+							>
+						: ParseInsertColumnNameList<R0, Db, Tbl, readonly []> extends [
+									infer R1 extends ParserMonad,
+									infer ColsOrErr,
+							  ]
+							? ColsOrErr extends DbtyperErrorShape
+								? [R1, Db, ColsOrErr]
+								: ColsOrErr extends readonly string[]
+									? ParseInsertAfterColumnNames<R1, Db, Scope, Params, Tbl, Sch, Tab, ColsOrErr>
+									: never
+							: never
 					: never
 				: never
 

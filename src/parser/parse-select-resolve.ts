@@ -62,7 +62,7 @@ export type ResolveSelectListFrom<
 					? IsPositionalSelect<Db> extends true
 						? // #166, #248: matched by position (INSERT … SELECT, a later set-operation arm), a repeated name is fine
 							WithViewUserTypes<
-								Res & { order: Names } & LiteralItemAsts<Items>,
+								Res & { order: Names } & LiteralItemAsts<Items, Names>,
 								Items,
 								Db,
 								FromScope,
@@ -79,16 +79,15 @@ export type ResolveSelectListFrom<
 
 /**
  * #243: in a positional SELECT, the string literal items by output name (`literal_asts`), so `INSERT … SELECT 'x'`
- * checks an enum label like VALUES does; `{}` when there are none.
+ * checks an enum label like VALUES does; `{}` when there are none. #281: keyed by the names the list already has
+ * (`Names`, by position), so the two cannot drift apart.
  */
-type LiteralItemAsts<Items extends readonly RawSelectItem[]> = {
+type LiteralItemAsts<Items extends readonly RawSelectItem[], Names extends readonly string[]> = {
 	[
 		K in keyof Items & `${number}` as Items[K] extends { kind: "expr"; ast: { kind: "string" } }
-			? ItemAs<Items[K]> extends infer As extends string
-				? As
-				: IsSingleItem<Items> extends true
-					? "?column?"
-					: `__col${K}`
+			? K extends keyof Names
+				? Names[K]
+				: never
 			: never
 	]: Items[K] extends { ast: infer A } ? A : never
 } extends infer M
