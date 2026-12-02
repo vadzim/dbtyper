@@ -151,3 +151,9 @@ export type SqliteStrictTypeNames = "int" | "integer" | "real" | "text" | "blob"
 
 /** SQLT-15: the names of the rowid pseudo-columns. */
 export type SqliteRowidNames = "rowid" | "oid" | "_rowid_"
+
+/** PostgreSQL's numeric types, widest first (PGT-35: `integer + bigint` is `bigint`, `integer * numeric` is `numeric`). */
+export type PostgresNumericOrder = readonly ["double precision", "real", "numeric", "bigint", "integer", "smallint"]
+
+/** SQLT-35: with any REAL operand the result is REAL, else a NUMERIC operand makes it NUMERIC, else it is an integer. */
+export type SqliteNumericOrder = readonly ["real", "numeric", "integer", "bigint"]

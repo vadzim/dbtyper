@@ -1,4 +1,3 @@
-import type { AstCall, AstFromCall, ExprEnvOf } from "./parse-expression-ast.ts"
 import type { DialectFact } from "../core/dialect.ts"
 import type { JsqlDatabaseShape, JsqlDataShape } from "../core/jsql-shapes.ts"
 import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
@@ -7,19 +6,16 @@ import type { AsIdent, TokenIdent } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
-import type { EmptyExpressionParams, ExpressionParamsShape, ScalarExprAst } from "./parse-expression.ts"
-import type { ParseCallArgs } from "./parse-function-call.ts"
-import type { ResolveExpressionAST } from "./resolve-expression.ts"
+import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expression.ts"
 import type { ParseAlias } from "./parse-alias.ts"
 import type { IndexNamesOf } from "./parse-index.ts"
 import type { ParserRefErrorThirdSentinel } from "./parser-ref-error-third-sentinel.ts"
 import type { CteDefsOnly, FromItemsOnly, MergeScope, ScopeEntry, ScopeMap, TableScopeColumns } from "./parser-scope.ts"
-import type { WithErrorClause } from "./resolve-column-ref.ts"
 import type { JsqlDbGetData, JsqlDbGetSchema, UnqualifiedSchema } from "../core/jsql-utils.ts"
-import type { SqlTypeShape, NonNull } from "../core/sql-type-shape.ts"
 import type { CteAsFromEntry, ParseParenDerivedSelect } from "./parse-select-subquery.ts"
 import type { JoinScopeOnly } from "./parse-select.ts"
 import type { ParseJoinChain } from "./parse-select-join.ts"
+import type { FromFunctionName, ParseFromFunction, TableFunctionName } from "./parse-select-from-function.ts"
 
 /**
  * One FROM item. `Items` "table-function": only a table-valued function call may come (the item after a `,`, SQLT-72);
@@ -39,7 +35,7 @@ export type ParseFromTableRef<
 					? ParseParenFromItem<R1, Db, Scope, Params>
 					: CommaListError<R1>
 				: AsIdent<Tok> extends TokenIdent<infer A extends string>
-					? A extends (Items extends "any" ? FromFunctionName : never) | TableFunctionName<Db>
+					? A extends FromFunctionName<Db> | TableFunctionName<Db>
 						? PeekToken<R1> extends TokenKey<"(">
 							? ParseFromFunction<R1, A, Db, Scope, Params>
 							: Items extends "any"
@@ -103,128 +99,6 @@ type CommaListError<R extends ParserMonad> = [
 	FormatError<Errors["EXPECTED_ALIAS_OR_JOIN_CLAUSE_AFTER_TABLE"], []>,
 	ParserRefErrorThirdSentinel,
 ]
-
-/** PGT-32: set-returning functions that may be a FROM item. */
-type FromFunctionName = "unnest" | "generate_series"
-
-/** SQLT-69: the table-valued functions of the chain's dialect (`tables` of its function catalog). */
-type TableFunctionName<Db> = keyof DialectFact<Db, "functionCatalog">["tables"] & string
-
-/**
- * PGT-32: `FROM unnest(array) [AS] alias[(col)]`, `FROM generate_series(a, b[, step]) [AS] alias[(col)]`: a one-column
- * relation of the element type. The call is parsed and resolved by the expression parser (in the scope of the items
- * before it, so a `JOIN unnest(t.tags)` sees `t`); the column is named by the column alias, else the alias, else
- * the function name.
- * SQLT-69…SQLT-71: a table-valued function (`json_each`, `json_tree`) is parsed the same way, as a call marked `from`
- * (the catalog checks its arguments and types its parameters); its columns are the catalog's `tables` row.
- */
-type ParseFromFunction<
-	AtParen extends ParserMonad,
-	Name extends string,
-	Db extends JsqlDatabaseShape,
-	Scope extends ScopeMap,
-	Params extends ExpressionParamsShape,
-> =
-	ParseCallArgs<SkipToken<AtParen>, readonly [Name], ExprEnvOf<Db, Params, Scope>> extends [
-		infer R extends ParserMonad,
-		infer Args,
-		infer _Env,
-	]
-		? Args extends DbtyperErrorShape
-			? [R, Args, ParserRefErrorThirdSentinel]
-			: Args extends readonly (ScalarExprAst | { kind: "star" })[]
-				? ResolveExpressionAST<
-						Name extends TableFunctionName<Db> ? AstFromCall<Name, Args> : AstCall<Name, Args>,
-						Db,
-						Scope,
-						Params
-					> extends infer V
-					? V extends DbtyperErrorShape
-						? [R, WithErrorClause<V, "FROM">, ParserRefErrorThirdSentinel]
-						: Name extends TableFunctionName<Db>
-							? ParseTableFunctionAlias<R, Db, Name, Scope>
-							: V extends SqlTypeShape
-								? ParseFromFunctionAlias<R, Db, Name, NonNull<V>, Scope>
-								: never
-					: never
-				: never
-		: never
-
-type FunctionAliasRow = {
-	ends: FromItemEndToken
-	bare: "allowed"
-	verb: ""
-	afterAs: FormatError<Errors["EXPECTED_ALIAS_NAME_AFTER_AS"], []>
-	bad: FormatError<Errors["EXPECTED_ALIAS_NAME_AFTER_AS"], []>
-	tail: never
-	tailError: null
-}
-
-/** `[AS] alias [(column)]` after a FROM function; no alias keeps the function name. */
-type ParseFromFunctionAlias<
-	Tokens extends ParserMonad,
-	Db extends JsqlDatabaseShape,
-	Name extends string,
-	Col extends SqlTypeShape,
-	Scope extends ScopeMap,
-> =
-	ParseAlias<Tokens, Db, FunctionAliasRow> extends [infer R extends ParserMonad, infer E, infer Alias]
-		? E extends null
-			? Alias extends string
-				? ParseFromFunctionAliasColumn<R, Alias, Col, Scope>
-				: [R, null, MergeScope<Record<Name, FromFunctionEntry<Name, Col>>, Scope>]
-			: [R, E, Alias]
-		: never
-
-/** `[AS] alias` after a table-valued function (SQLT-69); no alias keeps the function name. */
-type ParseTableFunctionAlias<
-	Tokens extends ParserMonad,
-	Db extends JsqlDatabaseShape,
-	Name extends TableFunctionName<Db>,
-	Scope extends ScopeMap,
-> =
-	ParseAlias<Tokens, Db, FunctionAliasRow> extends [infer R extends ParserMonad, infer E, infer Alias]
-		? E extends null
-			? DialectFact<Db, "functionCatalog">["tables"][Name] extends infer Cols extends Record<string, SqlTypeShape>
-				? [
-						R,
-						null,
-						MergeScope<
-							Record<
-								Alias extends string ? Alias : Name,
-								{ schema: "__subquery__"; table: "__subquery__"; columns: Cols }
-							>,
-							Scope
-						>,
-					]
-				: never
-			: [R, E, Alias]
-		: never
-
-/** The optional `(column)` after the alias of a FROM function. */
-type ParseFromFunctionAliasColumn<
-	Rn extends ParserMonad,
-	Alias extends string,
-	Col extends SqlTypeShape,
-	Scope extends ScopeMap,
-> =
-	PeekToken<Rn> extends TokenKey<"(">
-		? SkipToken<Rn> extends infer Rc extends ParserMonad
-			? AsIdent<PeekToken<Rc>> extends TokenIdent<infer ColName extends string>
-				? SkipToken<Rc> extends infer Rd extends ParserMonad
-					? PeekToken<Rd> extends TokenKey<")">
-						? [SkipToken<Rd>, null, MergeScope<Record<Alias, FromFunctionEntry<ColName, Col>>, Scope>]
-						: [Rd, FormatError<Errors["EXPECTED_CLOSE_PAREN"], []>, ParserRefErrorThirdSentinel]
-					: never
-				: [Rc, FormatError<Errors["EXPECTED_COLUMN_NAME"], ["in the FROM alias"]>, ParserRefErrorThirdSentinel]
-			: never
-		: [Rn, null, MergeScope<Record<Alias, FromFunctionEntry<Alias, Col>>, Scope>]
-
-type FromFunctionEntry<ColName extends string, Col extends SqlTypeShape> = {
-	schema: "__subquery__"
-	table: "__subquery__"
-	columns: Record<ColName, Col>
-}
 
 /** A FROM clause with joins as `[rest, error | null, scope]`; also the source list of `UPDATE … FROM` (SQLT-42). */
 export type ParseFromJoinScope<
@@ -299,7 +173,7 @@ type SystemTableOf<Db, Name extends string> =
 		: null
 
 /** Tokens that end a FROM item without an alias (`,`: the join chain reads it, SQLT-72). */
-type FromItemEndToken =
+export type FromItemEndToken =
 	| TokenKey<",">
 	| TokenKey<"returning">
 	| TokenKey<"inner">
