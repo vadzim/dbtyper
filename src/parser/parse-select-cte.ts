@@ -283,19 +283,23 @@ type ParseCteDml<
 				? FinishCteDml<R1, Res, Cols, CteName>
 				: never
 
-/** The RETURNING columns of the data-modifying CTE are its columns (none without RETURNING); then `)`. */
+/**
+ * The RETURNING columns of the data-modifying CTE are its columns (none without RETURNING: the statement's parser then
+ * gives `null` or its own result, #284); then `)`.
+ */
 type FinishCteDml<R1 extends ParserMonad, Res, Cols, CteName extends string> = Res extends DbtyperErrorShape
 	? SkipFailedExpression<R1, Res>
-	: Res extends { returning: infer Ret }
-		? ApplyCteColumnList<
-				{ kind: "select"; returning: Ret extends Record<string, SqlTypeShape> ? Ret : {} },
+	: ApplyCteColumnList<
+				{
+					kind: "select"
+					returning: Res extends { returning: infer Ret extends Record<string, SqlTypeShape> } ? Ret : {}
+				},
 				Cols,
 				CteName
-			> extends infer Named
-			? Named extends DbtyperErrorShape
-				? SkipFailedExpression<R1, Named>
-				: ConsumeClosingParen<R1, Named>
-			: never
+		  > extends infer Named
+		? Named extends DbtyperErrorShape
+			? SkipFailedExpression<R1, Named>
+			: ConsumeClosingParen<R1, Named>
 		: never
 
 /** One CTE after its name (`CteName`, read): the column list, `AS (`, the body (#235: nesting depth). */

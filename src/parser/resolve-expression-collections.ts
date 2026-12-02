@@ -99,6 +99,18 @@ export type ResolveScalarSubquerySel<S extends JsqlSelectStatementResult> =
 			: FormatError<Errors["SCALAR_SUBQUERY_COLUMN_INFERENCE_FAILED"], []>
 		: FormatError<Errors["SCALAR_SUBQUERY_MUST_PROJECT_EXACTLY_ONE_COLUMN"], []>
 
+/** #284: `ARRAY(subquery)` is a non-null array of the column's type (an empty result is an empty array). */
+export type ResolveArraySubquerySel<S extends JsqlSelectStatementResult> =
+	ResolveScalarSubquerySel<S> extends infer Col
+		? Col extends DbtyperErrorShape
+			? Col
+			: keyof S["returning"] extends infer K extends keyof S["returning"]
+				? S["returning"][K] extends infer ColType extends SqlTypeShape
+					? SqlArray<ColType>
+					: never
+				: never
+		: never
+
 type SubSelectColumnAtom<S extends JsqlSelectStatementResult> =
 	SingleProjectionColumn<S["returning"]> extends true
 		? keyof S["returning"] extends infer K extends keyof S["returning"]

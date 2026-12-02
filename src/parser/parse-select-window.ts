@@ -250,3 +250,4 @@ type UsesFreeKind =
 	| "alias_table_star"
 	| "scalar_subquery"
 	| "exists_subquery"
+	| "array_subquery"
