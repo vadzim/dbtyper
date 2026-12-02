@@ -152,8 +152,6 @@ export type DialectName = keyof Dialects
  * `commaJoinScope`: what the ON of a JOIN after a `,` FROM item sees (SEL-43): "group" = the items of its own join chain
  * only, as a JOIN binds tighter than the comma (PostgreSQL); "all" = every item to its left (SQLite, where the comma is
  * a join operator of equal rank).
- * `forwardCtes`: a CTE body may read a CTE defined after it in the same WITH list (SQLite; PostgreSQL without
- * RECURSIVE: 2200; SEL-45).
  * `returningFromItems`: RETURNING of `UPDATE … FROM` may read the other FROM items (PostgreSQL; SQLite returns only the
  * target's columns, DML-22).
  * `systemTables`: the built-in read-only tables a FROM may name ({@link SqliteSystemTables}, #255); `{}` = none.
@@ -240,7 +238,6 @@ export type Dialects = {
 		checkedReferences: true
 		textDefaultTypes: never
 		commaJoinScope: "group"
-		forwardCtes: false
 		returningFromItems: true
 		functionCatalog: {
 			rows: PostgresFunctions
@@ -329,7 +326,6 @@ export type Dialects = {
 		checkedReferences: false
 		textDefaultTypes: "integer" | "real" | "numeric"
 		commaJoinScope: "all"
-		forwardCtes: true
 		returningFromItems: false
 		functionCatalog: {
 			rows: SqliteFunctions
@@ -389,6 +385,7 @@ export type Dialects = {
 export type {
 	ComparisonClassesOf,
 	DbDialectOnlyError,
+	DbParserSyntax,
 	DialectFact,
 	DialectOnlyError,
 	IsSingle,

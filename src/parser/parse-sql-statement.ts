@@ -82,6 +82,16 @@ type WithDoubleQuoteHint<Error, Text extends string> =
 			: Error
 		: Error
 
+/** PGT-42: the statements of a DO body (a stream of its own), applied as at the top level: `[rest, db, error, result]`. */
+export type ApplyDoBodyStatements<Tokens extends ParserMonad, Db extends JsqlDatabaseShape> = ApplyParsedStatements<
+	Tokens,
+	Db,
+	EmptyExpressionParams,
+	null,
+	null,
+	false
+>
+
 /**
  * Two nested loops of 50 (BatchDepth outside, Depth inside) apply at most 2,500 statements per script. One
  * recursion over all statements ends in "Type instantiation is excessively deep" (commit 438cd53, #48), so the

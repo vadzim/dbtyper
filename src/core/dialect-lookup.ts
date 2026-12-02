@@ -64,6 +64,9 @@ export type SyntaxDialectFact<Syntax extends string, Fact extends keyof Dialects
  */
 export type ComparisonClassesOf<Db> = [Db] extends [never] ? {} : DialectFact<Db, "comparisonClasses">
 
+/** The parser syntax of a database state: its dialect flag (PGT-42: a DO body is read as the chain's dialect). */
+export type DbParserSyntax<Db> = DialectFlag<DialectOf<Db>>
+
 /** The dialect of a database state; the default dialect when the state names none (see {@link DialectFact}). */
 type DialectOf<Db> = Db extends { dialect: infer D extends DialectName } ? D : DefaultDialect
 

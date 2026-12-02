@@ -49,9 +49,6 @@ export type EmptyTokenList = Buffer<TokenEot, "", string, AnyParserCounters, Dbt
 
 export type PeekToken<M extends ParserMonad> = M[typeof tokenKey]
 
-/** The lexer and dialect flags the stream was created with (PGT-42: a DO body is read with the same flags). */
-export type MonadSyntax<M extends ParserMonad> = M[typeof syntaxKey]
-
 /**
  * Source spans (SQLT-28: a result key is the expression text as written). In a SQLite chain every token read carries
  * `from`, the text it was read from (the whitespace before it included), so the monad itself stays single-pass:

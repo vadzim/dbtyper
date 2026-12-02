@@ -9,8 +9,8 @@ import type { ExpressionParamsShape } from "./parse-expression.ts"
 import type { MergeScope, ScopeEntry, ScopeMap } from "./parser-scope.ts"
 import type { DialectFact } from "../core/dialect.ts"
 import type { SkipFailedExpression, SkipFailedStatement } from "./skip-statement.ts"
+import type { SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { ParseInsert } from "./parse-insert.ts"
-import type { ParseCteDml } from "./parse-select-cte-dml.ts"
 import type { ParseUpdate } from "./parse-update.ts"
 import type { ParseDelete } from "./parse-delete.ts"
 import type { ParseValuesBody } from "./parse-values-cte.ts"
@@ -21,8 +21,6 @@ import type {
 	SelectResultToCteScopeEntry,
 } from "./parse-select-subquery.ts"
 import type { ParseSelectArm, ParseSelectCompound } from "./parse-select.ts"
-import type { PendingCte, ResolvePendingCtes, UnknownTableError } from "./parse-select-cte-forward.ts"
-import type { SkipParenGroup } from "./parse-column-constraints.ts"
 import type { ParseCompoundTrailing, ParseSetOperationRightArm } from "./parse-select-set-op.ts"
 
 type ParseSelectWithCtesAfterSubquery<
@@ -36,62 +34,38 @@ type ParseSelectWithCtesAfterSubquery<
 	CteBase extends ScopeMap,
 	Recursive extends boolean,
 	Top extends boolean,
-	Pending extends readonly PendingCte[],
 > =
 	SelectResultToCteScopeEntry<Db, SubOut> extends infer Entry extends ScopeEntry
-		? MergeScope<Record<CteName, Entry>, Acc> extends infer NextAcc extends ScopeMap
-			? CteListNext<R4, Db, Params, NextAcc, OuterScope, CteBase, Recursive, Top, Pending>
+		? MergeScope<Record<CteName, Entry>, Acc> extends infer NextAcc
+			? NextAcc extends ScopeMap
+				? PeekToken<R4> extends TokenKey<",">
+					? ParseSelectWithCtes<SkipToken<R4>, Db, Params, NextAcc, OuterScope, CteBase, Recursive, Top>
+					: PeekToken<R4> extends TokenKey<"select">
+						? Top extends true
+							? ParseSelectCompound<
+									SkipToken<R4>,
+									Db,
+									Params,
+									MergeScope<NextAcc, CteBase>,
+									OuterScope
+								> extends [infer R5 extends ParserMonad, infer Db5 extends JsqlDatabaseShape, infer Res]
+								? Res extends DbtyperErrorShape
+									? [R5, Db5, Res]
+									: PeekToken<R5> extends TokenKey<";"> | TokenEot
+										? [SkipToken<R5>, Db5, Res]
+										: SkipFailedStatement<
+												R5,
+												Db5,
+												FormatError<Errors["EXPECTED_SEMICOLON"], ["SELECT"]>
+											>
+								: never
+							: ParseSelectCompound<SkipToken<R4>, Db, Params, MergeScope<NextAcc, CteBase>, OuterScope>
+						: Top extends true
+							? ParseDmlAfterWith<R4, Db, Params, MergeScope<NextAcc, CteBase>>
+							: SkipFailedStatement<R4, Db, FormatError<Errors["EXPECTED_SELECT_AFTER_WITH"], []>>
+				: never
 			: never
 		: never
-
-/** After a CTE: `,` and the next one, or the end of the list (SEL-45: the CTEs put off are read now), then the statement. */
-type CteListNext<
-	R4 extends ParserMonad,
-	Db extends JsqlDatabaseShape,
-	Params extends ExpressionParamsShape,
-	Acc extends ScopeMap,
-	OuterScope extends ScopeMap,
-	CteBase extends ScopeMap,
-	Recursive extends boolean,
-	Top extends boolean,
-	Pending extends readonly PendingCte[],
-> =
-	PeekToken<R4> extends TokenKey<",">
-		? ParseSelectWithCtes<SkipToken<R4>, Db, Params, Acc, OuterScope, CteBase, Recursive, Top, Pending>
-		: Pending extends readonly []
-			? CteListEnd<R4, Db, Params, Acc, OuterScope, CteBase, Top>
-			: ResolvePendingCtes<Pending, Db, Params, Acc, CteBase, Recursive> extends infer Done
-				? Done extends ScopeMap
-					? CteListEnd<R4, Db, Params, Done, OuterScope, CteBase, Top>
-					: [R4, Db, Done]
-				: never
-
-type CteListEnd<
-	R4 extends ParserMonad,
-	Db extends JsqlDatabaseShape,
-	Params extends ExpressionParamsShape,
-	NextAcc extends ScopeMap,
-	OuterScope extends ScopeMap,
-	CteBase extends ScopeMap,
-	Top extends boolean,
-> =
-	PeekToken<R4> extends TokenKey<"select">
-		? Top extends true
-			? ParseSelectCompound<SkipToken<R4>, Db, Params, MergeScope<NextAcc, CteBase>, OuterScope> extends [
-					infer R5 extends ParserMonad,
-					infer Db5 extends JsqlDatabaseShape,
-					infer Res,
-				]
-				? Res extends DbtyperErrorShape
-					? [R5, Db5, Res]
-					: PeekToken<R5> extends TokenKey<";"> | TokenEot
-						? [SkipToken<R5>, Db5, Res]
-						: SkipFailedStatement<R5, Db5, FormatError<Errors["EXPECTED_SEMICOLON"], ["SELECT"]>>
-				: never
-			: ParseSelectCompound<SkipToken<R4>, Db, Params, MergeScope<NextAcc, CteBase>, OuterScope>
-		: Top extends true
-			? ParseDmlAfterWith<R4, Db, Params, MergeScope<NextAcc, CteBase>>
-			: SkipFailedStatement<R4, Db, FormatError<Errors["EXPECTED_SELECT_AFTER_WITH"], []>>
 
 /**
  * DML-21: `WITH … INSERT | REPLACE | UPDATE | DELETE` (a statement, not a subquery): the statement's own parser, with
@@ -208,7 +182,7 @@ type RecursiveCteAfterUnion<
 			: never
 		: never
 
-export type ParseCteBody<
+type ParseCteBody<
 	Tokens extends ParserMonad,
 	Db extends JsqlDatabaseShape,
 	Params extends ExpressionParamsShape,
@@ -266,6 +240,56 @@ export type ParseCteBody<
 					: [R4, SubOut]
 				: never
 
+/**
+ * PGT-26: `WITH x AS (INSERT | UPDATE | DELETE … [RETURNING …])`: the statement is parsed by its own parser (it ends
+ * at `)` instead of `;`); the CTE has the RETURNING columns, or none. Returns `[Tokens, Result | error]` after `)`.
+ */
+type ParseCteDml<
+	Tokens extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Params extends ExpressionParamsShape,
+	Cols,
+	CteName extends string,
+> =
+	PeekToken<Tokens> extends TokenKey<"insert">
+		? ParseInsert<SkipToken<Tokens>, Db & { cteDml: true }, Params> extends [
+				infer R1 extends ParserMonad,
+				infer _Db2,
+				infer Res,
+			]
+			? FinishCteDml<R1, Res, Cols, CteName>
+			: never
+		: PeekToken<Tokens> extends TokenKey<"update">
+			? ParseUpdate<SkipToken<Tokens>, Db & { cteDml: true }, Params> extends [
+					infer R1 extends ParserMonad,
+					infer _Db2,
+					infer Res,
+				]
+				? FinishCteDml<R1, Res, Cols, CteName>
+				: never
+			: ParseDelete<SkipToken<Tokens>, Db & { cteDml: true }, Params> extends [
+						infer R1 extends ParserMonad,
+						infer _Db2,
+						infer Res,
+				  ]
+				? FinishCteDml<R1, Res, Cols, CteName>
+				: never
+
+/** The RETURNING columns of the data-modifying CTE are its columns (none without RETURNING); then `)`. */
+type FinishCteDml<R1 extends ParserMonad, Res, Cols, CteName extends string> = Res extends DbtyperErrorShape
+	? SkipFailedExpression<R1, Res>
+	: Res extends { returning: infer Ret }
+		? ApplyCteColumnList<
+				{ kind: "select"; returning: Ret extends Record<string, SqlTypeShape> ? Ret : {} },
+				Cols,
+				CteName
+			> extends infer Named
+			? Named extends DbtyperErrorShape
+				? SkipFailedExpression<R1, Named>
+				: ConsumeClosingParen<R1, Named>
+			: never
+		: never
+
 /** One CTE after its name (`CteName`, read): the column list, `AS (`, the body (#235: nesting depth). */
 type ParseCteAfterName<
 	R1 extends ParserMonad,
@@ -277,7 +301,6 @@ type ParseCteAfterName<
 	Recursive extends boolean,
 	Top extends boolean,
 	CteName extends string,
-	Pending extends readonly PendingCte[],
 > =
 	ParseCteColumnList<R1> extends [infer R1b extends ParserMonad, infer Cols]
 		? Cols extends DbtyperErrorShape
@@ -291,22 +314,7 @@ type ParseCteAfterName<
 									infer SubOut,
 								]
 								? SubOut extends DbtyperErrorShape
-									? [DialectFact<Db, "forwardCtes">, SubOut] extends [true, UnknownTableError]
-										? // SEL-45 (SQLite): the body may read a CTE further down the list; read it again at the end
-											SkipParenGroup<R2> extends [infer R5 extends ParserMonad, null]
-											? CteListNext<
-													R5,
-													Db,
-													Params,
-													Acc,
-													OuterScope,
-													CteBase,
-													Recursive,
-													Top,
-													[...Pending, { at: R1; name: CteName; error: SubOut }]
-												>
-											: [R4, Db, SubOut]
-										: [R4, Db, SubOut]
+									? [R4, Db, SubOut]
 									: SubOut extends JsqlSelectStatementResult
 										? ParseSelectWithCtesAfterSubquery<
 												R4,
@@ -318,8 +326,7 @@ type ParseCteAfterName<
 												OuterScope,
 												CteBase,
 												Recursive,
-												Top,
-												Pending
+												Top
 											>
 										: never
 								: never
@@ -343,14 +350,13 @@ export type ParseSelectWithCtes<
 	CteBase extends ScopeMap,
 	Recursive extends boolean,
 	Top extends boolean = false,
-	Pending extends readonly PendingCte[] = [],
 > =
 	PeekToken<Tokens> extends infer TokCteName
 		? SkipToken<Tokens> extends infer R1 extends ParserMonad
 			? TokCteName extends TokenIdent<infer CteName extends string>
 				? CteName extends keyof Acc
 					? [R1, Db, FormatError<Errors["DUPLICATE_WITH_CLAUSE_NAME"], []>]
-					: ParseCteAfterName<R1, Db, Params, Acc, OuterScope, CteBase, Recursive, Top, CteName, Pending>
+					: ParseCteAfterName<R1, Db, Params, Acc, OuterScope, CteBase, Recursive, Top, CteName>
 				: SkipFailedStatement<R1, Db, FormatError<Errors["EXPECTED_CTE_NAME_IN_WITH"], []>>
 			: never
 		: never

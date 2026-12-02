@@ -1,11 +1,12 @@
-import type { MonadSyntax, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
-import type { TokenEot, TokenIdent, TokenKey, TokenString } from "../lexer/sql-lexer.ts"
+import type { TokenEot, TokenKey, TokenString } from "../lexer/sql-lexer.ts"
 import type { Whitespace } from "../lexer/sql-lexer-chars.ts"
 import type { Errors } from "../dbtyper-error.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
-import type { ParserSyntax, SingleStatementFlag } from "../core/dialect.ts"
-import type { ApplyStatements } from "./parse-sql-statement.ts"
+import type { DbParserSyntax } from "../core/dialect.ts"
+import type { ApplyDoBodyStatements } from "./parse-sql-statement.ts"
+import type { CreateParserMonad } from "../lexer/parser-monad.ts"
 import type { DdlMarker } from "./parse-sql-statement-other.ts"
 import type { ParseSkipStatement } from "./skip-statement.ts"
 
@@ -19,43 +20,44 @@ import type { ParseSkipStatement } from "./skip-statement.ts"
 export type ParseDoBlock<Tokens extends ParserMonad, Db extends JsqlDatabaseShape> =
 	SkipToken<Tokens> extends infer R1 extends ParserMonad
 		? PeekToken<R1> extends TokenString<infer Body extends string>
-			? [DoBlockEnd<SkipToken<R1>>] extends [infer R2 extends ParserMonad]
-				? IdempotentBody<Body> extends [infer Inner extends string]
-					? ApplyDoBody<
-							R2,
-							Db,
-							Inner,
-							Exclude<Extract<MonadSyntax<Tokens>, ParserSyntax>, SingleStatementFlag>
-						>
-					: ParseSkipStatement<Tokens, Db>
-				: ParseSkipStatement<Tokens, Db>
-			: ParseSkipStatement<Tokens, Db>
+			? IdempotentBody<Body> extends [infer Inner extends string]
+				? SkipToken<R1> extends infer R2 extends ParserMonad
+					? DoBlockEnd<R2, Db, Inner>
+					: never
+				: ParseSkipStatement<R1, Db>
+			: ParseSkipStatement<R1, Db>
 		: never
 
-/** After the body: an optional `LANGUAGE plpgsql`, then `;` (skipped) or the end of the text; else `never`. */
-type DoBlockEnd<Tokens extends ParserMonad> =
-	PeekToken<Tokens> extends TokenIdent<infer W extends string> | TokenKey<infer W extends string>
+/** After the body: an optional `LANGUAGE plpgsql`, then `;` or the end of the text; anything else skips the statement. */
+type DoBlockEnd<Tokens extends ParserMonad, Db extends JsqlDatabaseShape, Inner extends string> =
+	PeekToken<Tokens> extends { kind: "ident" | "key"; value: infer W extends string }
 		? Lowercase<W> extends "language"
-			? DoBlockEnd<SkipToken<SkipToken<Tokens>>>
+			? SkipToken<Tokens> extends infer R1 extends ParserMonad
+				? SkipToken<R1> extends infer R2 extends ParserMonad
+					? DoBlockEnd<R2, Db, Inner>
+					: never
+				: never
 			: W extends ";"
-				? SkipToken<Tokens>
+				? SkipToken<Tokens> extends infer R1 extends ParserMonad
+					? ApplyDoBody<R1, Db, Inner>
+					: never
+				: ParseSkipStatement<Tokens, Db>
+		: PeekToken<Tokens> extends TokenKey<";"> | TokenEot
+			? SkipToken<Tokens> extends infer R1 extends ParserMonad
+				? ApplyDoBody<R1, Db, Inner>
 				: never
-		: PeekToken<Tokens> extends TokenKey<";">
-			? SkipToken<Tokens>
-			: PeekToken<Tokens> extends TokenEot
-				? Tokens
-				: never
+			: ParseSkipStatement<Tokens, Db>
 
 /** The errors PostgreSQL raises as `duplicate_object` (SQLSTATE 42710) that dbtyper reports. */
 type DuplicateObjectCode = Errors["TYPE_ALREADY_EXISTS_USE_IF_NOT_EXISTS" | "ENUM_VALUE_ALREADY_EXISTS"]["code"]
 
-type ApplyDoBody<
-	Rest extends ParserMonad,
-	Db extends JsqlDatabaseShape,
-	Inner extends string,
-	Syntax extends ParserSyntax,
-> =
-	ApplyStatements<Db, Inner, null, Syntax> extends [infer NewDb extends JsqlDatabaseShape, infer Err, ...unknown[]]
+type ApplyDoBody<Rest extends ParserMonad, Db extends JsqlDatabaseShape, Inner extends string> =
+	ApplyDoBodyStatements<CreateParserMonad<Inner, DbParserSyntax<Db>>, Db> extends [
+		infer _BodyRest extends ParserMonad,
+		infer NewDb extends JsqlDatabaseShape,
+		infer Err,
+		infer _Result,
+	]
 		? Err extends null
 			? [Rest, NewDb, DdlMarker]
 			: Err extends { __sql_parser_error_code__: DuplicateObjectCode }

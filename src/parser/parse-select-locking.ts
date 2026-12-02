@@ -60,16 +60,21 @@ type LockStrength<Tokens extends ParserMonad> =
 		? W extends "update" | "share"
 			? [SkipToken<Tokens>, W]
 			: W extends "no"
-				? [Word<PeekToken<SkipToken<Tokens>>>, Word<PeekToken<SkipToken<SkipToken<Tokens>>>>] extends [
-						"key",
-						"update",
-					]
-					? [SkipToken<SkipToken<SkipToken<Tokens>>>, "no key update"]
-					: [Tokens, StrengthError]
+				? SkipToken<Tokens> extends infer R1 extends ParserMonad
+					? Word<PeekToken<R1>> extends "key"
+						? SkipToken<R1> extends infer R2 extends ParserMonad
+							? Word<PeekToken<R2>> extends "update"
+								? [SkipToken<R2>, "no key update"]
+								: [R2, StrengthError]
+							: never
+						: [R1, StrengthError]
+					: never
 				: W extends "key"
-					? Word<PeekToken<SkipToken<Tokens>>> extends "share"
-						? [SkipToken<SkipToken<Tokens>>, "key share"]
-						: [Tokens, StrengthError]
+					? SkipToken<Tokens> extends infer R1 extends ParserMonad
+						? Word<PeekToken<R1>> extends "share"
+							? [SkipToken<R1>, "key share"]
+							: [R1, StrengthError]
+						: never
 					: [Tokens, StrengthError]
 		: never
 
@@ -87,9 +92,11 @@ type LockOfNames<Tokens extends ParserMonad, Scope extends ScopeMap> =
 		? N extends keyof Scope
 			? Scope[N] extends { outerDepth: unknown } | { schema: "__cte__" }
 				? [Tokens, UnknownLockTable<N>]
-				: PeekToken<SkipToken<Tokens>> extends TokenKey<",">
-					? LockOfNames<SkipToken<SkipToken<Tokens>>, Scope>
-					: [SkipToken<Tokens>, null]
+				: SkipToken<Tokens> extends infer R1 extends ParserMonad
+					? PeekToken<R1> extends TokenKey<",">
+						? LockOfNames<SkipToken<R1>, Scope>
+						: [R1, null]
+					: never
 			: [Tokens, UnknownLockTable<N>]
 		: [Tokens, FormatError<Errors["EXPECTED_LOCK_STRENGTH_AFTER_FOR"], ["a table name", "OF"]>]
 
@@ -100,7 +107,9 @@ type LockWait<Tokens extends ParserMonad> =
 	Word<PeekToken<Tokens>> extends "nowait"
 		? [SkipToken<Tokens>, null]
 		: Word<PeekToken<Tokens>> extends "skip"
-			? Word<PeekToken<SkipToken<Tokens>>> extends "locked"
-				? [SkipToken<SkipToken<Tokens>>, null]
-				: [SkipToken<Tokens>, FormatError<Errors["EXPECTED_LOCK_STRENGTH_AFTER_FOR"], ["LOCKED", "SKIP"]>]
+			? SkipToken<Tokens> extends infer R1 extends ParserMonad
+				? Word<PeekToken<R1>> extends "locked"
+					? [SkipToken<R1>, null]
+					: [R1, FormatError<Errors["EXPECTED_LOCK_STRENGTH_AFTER_FOR"], ["LOCKED", "SKIP"]>]
+				: never
 			: [Tokens, null]
