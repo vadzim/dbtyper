@@ -30,12 +30,12 @@ That's `dbtyper` — a compile-time SQL parser written using the TypeScript type
 const rows = await db.query(`
     SELECT id, display_name as name, email FROM users
 `)
-// rows: Array<{ id: string; name: string; email: string }>
+// rows: Array<{ id: string; name: string | null; email: string }>
 ```
 
 ```typescript
 const rows = await db.query(`SELECT * FROM users`)
-// rows: Array<{ id: string; email: string; display_name: string; login_count: number... }>
+// rows: Array<{ id: string; email: string; display_name: string | null; login_count: number... }>
 ```
 
 The types come from your schema, which is declared once through your migration chain. The SQL string is the source of truth for which columns appear in the result.
@@ -77,7 +77,7 @@ const rows = await db.query(`
         public.agenda.*,
         email,
         display_name,
-        auth.users.created_at,
+        auth.users.created_at AS user_created_at,
         auth.users.login_count
     FROM auth.users
     LEFT JOIN public.agenda
@@ -142,7 +142,7 @@ const rows = await db.query(`
         public.agenda.*,
         email,
         display_name,
-        auth.users.created_at,
+        auth.users.created_at AS user_created_at,
         auth.users.login_count
     FROM auth.users
     LEFT JOIN public.agenda ON auth.users.id = public.agenda.user_id
@@ -156,14 +156,15 @@ Hover over `rows` and the joined result type is merged from both tables:
 
 ```typescript
 const row: {
-	agenda: string
-	created_at: Date
-	display_name: string
+	agenda: string | null
+	created_at: Date | null
+	display_name: string | null
 	email: string
-	id: string
+	id: string | null
 	login_count: number
-	title: string
-	user_id: string
+	title: string | null
+	user_created_at: Date | null
+	user_id: string | null
 }
 ```
 
