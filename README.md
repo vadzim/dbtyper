@@ -99,6 +99,10 @@ The database boundary is usually a hole in TypeScript's type system. Migrations 
 
 This keeps raw SQL readable while avoiding the usual abstraction stack around it: no ORM model layer, no query-builder DSL, no code generation step.
 
+## Editor speed
+
+Editor speed (LIM-20): on a project with 40 tables, 200 migration files, a 30-line report query and 20 CRUD queries, hovering a query after editing it takes at most 2 s with TypeScript 7 (about 1.2-1.3 s measured) and at most 5 s with TypeScript 6 (about 2.8-3.1 s), and the editor server stays under 1.5 GB (0.9-1.4 GB). CI fails a change over these limits (job `editor-budget`, `npm run bench:editor -- --check`; its time limits scale with a calibration measured on the runner, see DECISIONS.md).
+
 ## More
 
 - [Architecture and the dialect seam](./ARCHITECTURE.md)

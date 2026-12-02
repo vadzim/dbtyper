@@ -1049,7 +1049,7 @@ const errors = {
 		code: 2512,
 		msg: ["Parameter ", " takes one value, not an array; for a list use ", ""],
 	},
-	// EXPR-31: a WHEN value of a simple CASE that cannot be compared with the CASE operand
+	// EXPR-31 (cites EXPR-20 for the code): a WHEN value of a simple CASE that cannot be compared with the CASE operand
 	INCOMPATIBLE_TYPES_IN_CASE_WHEN_VALUE: {
 		code: 2513,
 		msg: ["Incompatible types in CASE WHEN value"],

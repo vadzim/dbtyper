@@ -43,6 +43,49 @@ type IsOtherOp<T> =
 			: false
 		: false
 
+/** `<Acc> OPERATOR(op) <rhs>` after the word `OPERATOR` (#235: split out of {@link ParseOtherOpLoop}, nesting depth). */
+type ParseOperatorCall<R1 extends ParserMonad, Acc extends ScalarExprAst, Env extends ExprParseEnv> =
+	PeekToken<R1> extends TokenKey<"(">
+		? SkipToken<R1> extends infer R2 extends ParserMonad
+			? PeekToken<R2> extends TokenKey<infer Op>
+				? SkipToken<R2> extends infer R3 extends ParserMonad
+					? PeekToken<R3> extends TokenKey<")">
+						? SkipToken<R3> extends infer R4 extends ParserMonad
+							? ParseAddScalarUntyped<R4, Env> extends [
+									infer R5 extends ParserMonad,
+									infer Rhs,
+									infer Env5 extends ExprParseEnv,
+								]
+								? Rhs extends DbtyperErrorShape
+									? SkipFailedExpressionWithEnv<R5, Rhs, Env5>
+									: Rhs extends ScalarExprAst
+										? ParseOtherOpLoop<
+												R5,
+												{
+													kind: "custom_op"
+													op: Op
+													left: Acc
+													right: Rhs
+												},
+												Env5
+											>
+										: never
+								: never
+							: never
+						: SkipFailedExpressionWithEnv<
+								R3,
+								FormatError<Errors["EXPECTED_CLOSE_PAREN_AFTER_OPERATOR_OPEN_PAREN"], []>,
+								Env
+							>
+					: never
+				: SkipFailedExpressionWithEnv<
+						R2,
+						FormatError<Errors["EXPECTED_OPERATOR_AFTER_OPERATOR_OPEN_PAREN"], []>,
+						Env
+					>
+			: never
+		: SkipFailedExpressionWithEnv<R1, FormatError<Errors["EXPECTED_OPEN_PAREN_AFTER_OPERATOR"], []>, Env>
+
 type ParseOtherOpLoop<Tokens extends ParserMonad, Acc extends ScalarExprAst, Env extends ExprParseEnv> =
 	PeekToken<Tokens> extends TokenKey<"||">
 		? ParseConcatRunScalarUntyped<Tokens, [Acc], [], Env>
@@ -64,55 +107,7 @@ type ParseOtherOpLoop<Tokens extends ParserMonad, Acc extends ScalarExprAst, Env
 						: never
 					: never
 				: PeekToken<Tokens> extends TokenIdent<"operator">
-					? SkipToken<Tokens> extends infer R1 extends ParserMonad
-						? PeekToken<R1> extends TokenKey<"(">
-							? SkipToken<R1> extends infer R2 extends ParserMonad
-								? PeekToken<R2> extends TokenKey<infer Op>
-									? SkipToken<R2> extends infer R3 extends ParserMonad
-										? PeekToken<R3> extends TokenKey<")">
-											? SkipToken<R3> extends infer R4 extends ParserMonad
-												? ParseAddScalarUntyped<R4, Env> extends [
-														infer R5 extends ParserMonad,
-														infer Rhs,
-														infer Env5 extends ExprParseEnv,
-													]
-													? Rhs extends DbtyperErrorShape
-														? SkipFailedExpressionWithEnv<R5, Rhs, Env5>
-														: Rhs extends ScalarExprAst
-															? ParseOtherOpLoop<
-																	R5,
-																	{
-																		kind: "custom_op"
-																		op: Op
-																		left: Acc
-																		right: Rhs
-																	},
-																	Env5
-																>
-															: never
-													: never
-												: never
-											: SkipFailedExpressionWithEnv<
-													R3,
-													FormatError<
-														Errors["EXPECTED_CLOSE_PAREN_AFTER_OPERATOR_OPEN_PAREN"],
-														[]
-													>,
-													Env
-												>
-										: never
-									: SkipFailedExpressionWithEnv<
-											R2,
-											FormatError<Errors["EXPECTED_OPERATOR_AFTER_OPERATOR_OPEN_PAREN"], []>,
-											Env
-										>
-								: never
-							: SkipFailedExpressionWithEnv<
-									R1,
-									FormatError<Errors["EXPECTED_OPEN_PAREN_AFTER_OPERATOR"], []>,
-									Env
-								>
-						: never
+					? ParseOperatorCall<SkipToken<Tokens>, Acc, Env>
 					: [Tokens, Acc, Env]
 			: [Tokens, Acc, Env]
 

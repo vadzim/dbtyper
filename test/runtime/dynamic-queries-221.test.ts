@@ -1,4 +1,4 @@
-// #221: the runtime halves of Check PARAM-20, PARAM-21, PARAM-22, PARAM-25, SEL-41, SEL-42 (dbtyper-spec 7f8c4be,
+// #221: the runtime halves of Check PARAM-20, PARAM-21, PARAM-22, PARAM-25, SEL-41, SEL-38 (dbtyper-spec 7f8c4be,
 // design/dynamic-queries): the SQL is sent unchanged and the idiom picks the rows. The types are checked in
 // test/dialects/*-dynamic-queries-221.test-d.ts. SQLite runs in process with both drivers; PostgreSQL (real, TEST-6)
 // runs when DBTYPER_PG_URL is set, e.g. DBTYPER_PG_URL=postgres://postgres:pg@127.0.0.1:55432/postgres
@@ -17,7 +17,7 @@ create table posts (id integer not null, title text not null, author text);
 create table users (id integer not null, name text not null);`
 const data = `insert into people values ('a', 20), ('b', 30), ('c', 40);
 insert into posts values (1, 'a', null), (2, 'b', 'x'), (3, 'c', null);
-insert into users values (1, 'b'), (2, 'a');`
+insert into users values (1, 'a'), (2, 'c'), (3, 'b');`
 
 /** The typed chain seen through its run-time call only (the types are the test-d files' business). */
 type Run = { query(sql: string, params?: unknown): Promise<Array<Record<string, unknown>>> }
@@ -43,13 +43,13 @@ function shared(db: () => Run, positional: string, filter: string) {
 	})
 	it("SEL-41: a CASE sort key picks the column, a CASE direction picks the order", async () => {
 		const q = `select id, name from users order by case :sort when 'name' then name end, case :sort when 'id' then id end desc`
-		assert.deepEqual(ids(await db().query(q, { sort: "name" })), [2, 1])
-		assert.deepEqual(ids(await db().query(q, { sort: "id" })), [2, 1])
+		assert.deepEqual(ids(await db().query(q, { sort: "name" })), [1, 3, 2])
+		assert.deepEqual(ids(await db().query(q, { sort: "id" })), [3, 2, 1])
 		const d = `select id from users order by case when :dir = 'asc' then name end asc, case when :dir = 'desc' then name end desc`
-		assert.deepEqual(ids(await db().query(d, { dir: "asc" })), [2, 1])
-		assert.deepEqual(ids(await db().query(d, { dir: "desc" })), [1, 2])
+		assert.deepEqual(ids(await db().query(d, { dir: "asc" })), [1, 3, 2])
+		assert.deepEqual(ids(await db().query(d, { dir: "desc" })), [2, 3, 1])
 	})
-	it("SEL-42: `limit :n offset :m` with 2 and 1 over ids 1…5 returns ids 2, 3", async () => {
+	it("SEL-38: `limit :n offset :m` with 2 and 1 over ids 1…5 returns ids 2, 3", async () => {
 		const q = `select id from people5 order by id limit :n offset :m`
 		assert.deepEqual(ids(await db().query(q, { n: 2, m: 1 })), [2, 3])
 		assert.deepEqual(ids(await db().query(positional, [2, 1])), [2, 3])

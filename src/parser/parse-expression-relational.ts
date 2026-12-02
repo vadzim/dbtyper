@@ -89,6 +89,62 @@ type ParseAnyAllSomeAfterOp<Tokens extends ParserMonad, L extends ScalarExprAst,
 		? SkipFailedExpressionWithEnv<Tokens, OnlyErr, Env>
 		: ParseAnyAllSomeAfterOpPg<Tokens, L, OpToken, Env>
 
+/** `<L> <op> ANY | ALL | SOME (SELECT …)` at `(` (#235: split out of {@link ParseAnyAllSomeAfterOpPg}, nesting depth). */
+type AnyAllSomeSubquery<R2 extends ParserMonad, L extends ScalarExprAst, OpToken, Kw, Env extends ExprParseEnv> =
+	ParseParenEnclosedSelect<R2, Env["db"], Env["params"], Env["outerScope"]> extends [
+		infer R3 extends ParserMonad,
+		infer Sub,
+	]
+		? Sub extends DbtyperErrorShape
+			? SkipFailedExpressionWithEnv<R3, Sub, Env>
+			: Sub extends JsqlSelectStatementResult
+				? TokenToCmpOp<OpToken> extends infer Op extends ScalarCmpOp
+					? Kw extends TokenKey<"any">
+						? [R3, AstQuantified<"any_op", Op, L, Sub>, Env]
+						: Kw extends TokenKey<"all">
+							? [R3, AstQuantified<"all_op", Op, L, Sub>, Env]
+							: Kw extends TokenKey<"some">
+								? [R3, AstQuantified<"some_op", Op, L, Sub>, Env]
+								: never
+					: SkipFailedExpressionWithEnv<R3, never, Env>
+				: never
+		: never
+
+/** `<L> <op> ANY | ALL | SOME (<array expression>)` after `(`. */
+type AnyAllSomeArray<R2 extends ParserMonad, L extends ScalarExprAst, OpToken, Kw, Env extends ExprParseEnv> =
+	ParseOrScalarUntyped<R2, Env> extends [infer R4 extends ParserMonad, infer ArrExpr, infer Env4 extends ExprParseEnv]
+		? ArrExpr extends DbtyperErrorShape
+			? SkipFailedExpressionWithEnv<R4, ArrExpr, Env4>
+			: ArrExpr extends ScalarExprAst
+				? PeekToken<R4> extends TokenKey<")">
+					? SkipToken<R4> extends infer R5 extends ParserMonad
+						? TokenToCmpOp<OpToken> extends infer Op extends ScalarCmpOp
+							? Kw extends TokenKey<"any">
+								? [R5, AstQuantified<"any_op", Op, L, ArrExpr>, Env4]
+								: Kw extends TokenKey<"all">
+									? [R5, AstQuantified<"all_op", Op, L, ArrExpr>, Env4]
+									: Kw extends TokenKey<"some">
+										? [
+												R5,
+												{
+													kind: "some_op"
+													op: Op
+													left: L
+													right: ArrExpr
+												},
+												Env4,
+											]
+										: never
+							: SkipFailedExpressionWithEnv<R5, never, Env4>
+						: never
+					: SkipFailedExpressionWithEnv<
+							R4,
+							FormatError<Errors["EXPECTED_CLOSE_PAREN_AFTER_ANY_ALL_SOME_EXPRESSION"], []>,
+							Env4
+						>
+				: never
+		: never
+
 type ParseAnyAllSomeAfterOpPg<Tokens extends ParserMonad, L extends ScalarExprAst, OpToken, Env extends ExprParseEnv> =
 	PeekToken<Tokens> extends infer Kw
 		? Kw extends TokenKey<"any"> | TokenKey<"all"> | TokenKey<"some">
@@ -96,63 +152,8 @@ type ParseAnyAllSomeAfterOpPg<Tokens extends ParserMonad, L extends ScalarExprAs
 				? PeekToken<R1> extends TokenKey<"(">
 					? SkipToken<R1> extends infer R2 extends ParserMonad
 						? PeekToken<R2> extends TokenKey<"select">
-							? ParseParenEnclosedSelect<R2, Env["db"], Env["params"], Env["outerScope"]> extends [
-									infer R3 extends ParserMonad,
-									infer Sub,
-								]
-								? Sub extends DbtyperErrorShape
-									? SkipFailedExpressionWithEnv<R3, Sub, Env>
-									: Sub extends JsqlSelectStatementResult
-										? TokenToCmpOp<OpToken> extends infer Op extends ScalarCmpOp
-											? Kw extends TokenKey<"any">
-												? [R3, AstQuantified<"any_op", Op, L, Sub>, Env]
-												: Kw extends TokenKey<"all">
-													? [R3, AstQuantified<"all_op", Op, L, Sub>, Env]
-													: Kw extends TokenKey<"some">
-														? [R3, AstQuantified<"some_op", Op, L, Sub>, Env]
-														: never
-											: SkipFailedExpressionWithEnv<R3, never, Env>
-										: never
-								: never
-							: ParseOrScalarUntyped<R2, Env> extends [
-										infer R4 extends ParserMonad,
-										infer ArrExpr,
-										infer Env4 extends ExprParseEnv,
-								  ]
-								? ArrExpr extends DbtyperErrorShape
-									? SkipFailedExpressionWithEnv<R4, ArrExpr, Env4>
-									: ArrExpr extends ScalarExprAst
-										? PeekToken<R4> extends TokenKey<")">
-											? SkipToken<R4> extends infer R5 extends ParserMonad
-												? TokenToCmpOp<OpToken> extends infer Op extends ScalarCmpOp
-													? Kw extends TokenKey<"any">
-														? [R5, AstQuantified<"any_op", Op, L, ArrExpr>, Env4]
-														: Kw extends TokenKey<"all">
-															? [R5, AstQuantified<"all_op", Op, L, ArrExpr>, Env4]
-															: Kw extends TokenKey<"some">
-																? [
-																		R5,
-																		{
-																			kind: "some_op"
-																			op: Op
-																			left: L
-																			right: ArrExpr
-																		},
-																		Env4,
-																	]
-																: never
-													: SkipFailedExpressionWithEnv<R5, never, Env4>
-												: never
-											: SkipFailedExpressionWithEnv<
-													R4,
-													FormatError<
-														Errors["EXPECTED_CLOSE_PAREN_AFTER_ANY_ALL_SOME_EXPRESSION"],
-														[]
-													>,
-													Env4
-												>
-										: never
-								: never
+							? AnyAllSomeSubquery<R2, L, OpToken, Kw, Env>
+							: AnyAllSomeArray<R2, L, OpToken, Kw, Env>
 						: never
 					: SkipFailedExpressionWithEnv<
 							R1,

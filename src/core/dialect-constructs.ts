@@ -128,15 +128,15 @@ type PhraseHead<P> = P extends `${infer Head} ${string}` ? Head : P
 /** First words of {@link DialectPhrases}: only these tokens pay for the lookahead. */
 export type DialectPhraseHeads = PhraseHead<keyof DialectPhrases>
 
-/** `[construct, number of words]` of the longest phrase `W1 W2 W3` starts with, or `never`. */
-export type MatchDialectPhrase<
-	W1 extends string,
-	W2 extends string,
-	W3 extends string,
-> = `${W1} ${W2} ${W3}` extends infer P3 extends keyof DialectPhrases
-	? [DialectPhrases[P3], 3]
-	: `${W1} ${W2}` extends infer P2 extends keyof DialectPhrases
-		? [DialectPhrases[P2], 2]
-		: W1 extends keyof DialectPhrases
-			? [DialectPhrases[W1], 1]
-			: never
+type MultiWordHead<P> = P extends `${infer Head} ${string}` ? Head : never
+
+/** First words of the phrases of two or three words: only these tokens read the word after them (#235). */
+export type LongPhraseHeads = MultiWordHead<keyof DialectPhrases>
+
+type ThreeWordStart<P> = P extends `${infer W1} ${infer W2} ${string}` ? `${W1} ${W2}` : never
+
+/** The first two words of the phrases of three words: only these read a third word (#235). */
+export type ThreeWordPhraseStarts = ThreeWordStart<keyof DialectPhrases>
+
+/** The construct of the phrase `P`, or `never` when `P` is no phrase. */
+export type DialectPhraseConstruct<P extends string> = P extends keyof DialectPhrases ? DialectPhrases[P] : never

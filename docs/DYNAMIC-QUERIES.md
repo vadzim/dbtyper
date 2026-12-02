@@ -1,6 +1,6 @@
 # Dynamic queries in plain SQL
 
-dbtyper has no query builder: a query is one SQL string, checked at compile time. The usual "dynamic" needs (an optional filter, a list of ids, a sort column, an optional limit) can be written in SQL itself, with parameters, and dbtyper types them (PARAM-20 … PARAM-25, SEL-41, SEL-42, EXPR-31; pinned by `test/dialects/dynamic-queries-218.test-d.ts` and `test/dialects/*-dynamic-queries-221.test-d.ts`). The SQL is sent unchanged. The rule behind all of it: a parameter takes the type of the position it is used in (CORE-6); one the SQL tests with `IS NULL` accepts `null`; one with no typed position is error 2405 (CORE-7).
+dbtyper has no query builder: a query is one SQL string, checked at compile time. The usual "dynamic" needs (an optional filter, a list of ids, a sort column, an optional limit) can be written in SQL itself, with parameters, and dbtyper types them (PARAM-20 … PARAM-25, SEL-38, SEL-41, EXPR-31; pinned by `test/dialects/dynamic-queries-218.test-d.ts` and `test/dialects/*-dynamic-queries-221.test-d.ts`). The SQL is sent unchanged. The rule behind all of it: a parameter takes the type of the position it is used in (CORE-6); one the SQL tests with `IS NULL` accepts `null`; one with no typed position is error 2405 (CORE-7).
 
 The examples use `users (id integer not null, name text not null, age integer)`. SQLite uses `:name`, `?1`; PostgreSQL `:name` or `$1`.
 

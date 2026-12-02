@@ -18,7 +18,7 @@ import type { ParseAndResolveReturningClause } from "./parse-select-returning.ts
 import type { NarrowScopeExceptSet, TargetsOf } from "./narrow-not-null.ts"
 import type { ParseFromJoinScope } from "./parse-select-from.ts"
 import type { ConflictActionToken } from "./parse-insert.ts"
-import type { ParseSetAssignments, ResolveSetAssignments, PendingAssignments } from "./parse-set-assignments.ts"
+import type { ParseSetAssignments, ResolveSetAssignmentsOnePass, PendingAssignments } from "./parse-set-assignments.ts"
 import type { UpdateTableContext, ParseUpdateFromTableRef } from "./parse-update-table.ts"
 
 type ParseUpdateAfterSetKeyword<
@@ -125,16 +125,24 @@ type FinishUpdateReturning<
 	Res extends JsqlUpdateStatementResult,
 	Tbl extends JsqlDataShape,
 > = Res extends { pending: infer Pending extends PendingAssignments }
-	? ResolveSetAssignments<"update", Pending, Tbl, Db, Scope, Params> extends infer Checked
+	? ResolveSetAssignmentsOnePass<"update", Pending, Tbl, Db, Scope, Params> extends infer Checked
 		? Checked extends DbtyperErrorShape
 			? SkipFailedStatement<Tokens, Db, Checked>
-			: FinishUpdateReturningResolved<
-					Tokens,
-					Db,
-					Scope,
-					Params,
-					{ kind: "update"; table: Res["table"]; schema: Res["schema"]; set_columns: Res["set_columns"] }
-				>
+			: Checked extends readonly unknown[]
+				? FinishUpdateReturningResolved<
+						SkipToken<Tokens, Checked>, // #234: the parameters the SET list typed, recorded
+						Db,
+						Scope,
+						Params,
+						{ kind: "update"; table: Res["table"]; schema: Res["schema"]; set_columns: Res["set_columns"] }
+					>
+				: FinishUpdateReturningResolved<
+						Tokens,
+						Db,
+						Scope,
+						Params,
+						{ kind: "update"; table: Res["table"]; schema: Res["schema"]; set_columns: Res["set_columns"] }
+					>
 		: never
 	: FinishUpdateReturningResolved<Tokens, Db, Scope, Params, Res>
 

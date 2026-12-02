@@ -56,6 +56,15 @@ const _p20castOnly = `select id from users where :name::text is null` as const
 expectType<QueryParamTypes<typeof pg, typeof _p20castOnly, { name: null }>>(toBe<{ name: string | null }>())
 const _p20castPos = `select id from users where ($1::int is null or age = $1)` as const
 expectType<QueryParamTypes<typeof pg, typeof _p20castPos, [null]>>(toBe<[number | null]>())
+// PARAM-20 (extends CORE-23): the cast form in every parameter style ($n, ?NNN, @x)
+const _p20castN = `select id from users where (cast($1 as integer) is null or age = $1)` as const
+expectType<QueryParamTypes<typeof pg, typeof _p20castN, [null]>>(toBe<[number | null]>())
+const _p20castNNN = `select id from users where (cast(?1 as integer) is null or age = ?1)` as const
+expectType<QueryParamTypes<typeof lt, typeof _p20castNNN, [null]>>(toBe<[number | bigint | null]>())
+const _p20castAt = `select id from users where (cast(@min as integer) is null or age >= @min)` as const
+expectType<QueryParamTypes<typeof lt, typeof _p20castAt, { min: null }>>(toBe<{ min: number | bigint | null }>())
+const _p20at = `select id from users where (@min is null or age >= @min)` as const
+expectType<QueryParamTypes<typeof lt, typeof _p20at, { min: null }>>(toBe<{ min: number | bigint | null }>())
 const _p20sqlCast = `select id from users where (cast(:x as integer) is null or age = :x)` as const
 expectType<QueryParamTypes<typeof pg, typeof _p20sqlCast, { x: null }>>(toBe<{ x: number | null }>())
 expectType<QueryParamTypes<typeof lt, typeof _p20sqlCast, { x: null }>>(toBe<{ x: number | bigint | null }>())

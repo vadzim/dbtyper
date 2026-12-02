@@ -55,162 +55,141 @@ export type ReadOperatorIn<S extends string, Syntax extends string> = "question-
 		: ReadOperator<S>
 	: ReadOperator<S>
 
-/** Lex one token from a string (internal) */
+/**
+ * Lex one token from a string (internal). The common characters are tested first (a word, a space, `,` `(` `)` `;`,
+ * `.`), the rest in {@link ReadTokenOther}: each conditional nested in one alias doubles TypeScript's work to resolve
+ * the branches below it (#227, #235), so the ladders are kept short. The character classes do not overlap, so the
+ * order of the tests does not change which reader a character gets.
+ */
 export type ReadTokenFromString<S extends string, Syntax extends string> = S extends `${infer Head}${infer Rest}`
 	? Head extends StartTokenChar
-		? ReadIdentWord<Head, Rest, Syntax>
-		: Head extends "/"
-			? Rest extends `*${string}`
-				? SkipSpaces<S, LexerFact<Syntax, "nestedComments">> extends S
-					? Return<FormatError<Errors["UNCLOSED_BLOCK_COMMENT"], []>, S>
-					: ReadTokenFromString<SkipSpaces<S, LexerFact<Syntax, "nestedComments">>, Syntax>
-				: ReadOperatorIn<S, Syntax>
-			: Head extends "-"
-				? Rest extends `-${string}`
-					? ReadTokenFromString<SkipSpaces<S, LexerFact<Syntax, "nestedComments">>, Syntax>
-					: ReadOperatorIn<S, Syntax>
-				: Head extends "`"
-					? Rest extends `${infer Name}\`${infer Rest2}`
-						? Tagged<QuotedIdent<Name, Rest2, Syntax>, "sqlite-backtick-ident">
-						: ReadOperatorIn<S, Syntax>
-					: Head extends "["
-						? LexerFact<Syntax, "bracketIdents"> extends true
-							? Rest extends `${infer Name}]${infer Rest2}`
-								? // `text[]`, `array[1, 2]`, `array['a']`, `a[1]` keep their brackets (SQLT-53)
-									Name extends
-										"" | `${string},${string}` | `${string}'${string}` | `${Digit}${string}`
-									? Return<TokenKey<Head>, Rest>
-									: QuotedIdent<Name, Rest2, Syntax>
-								: Return<TokenKey<Head>, Rest>
-							: Return<TokenKey<Head>, Rest>
-						: Head extends "@" | "?"
-							? ReadSqliteParamOrOperator<S, Head, Rest, Syntax>
-							: Head extends OperatorChars
-								? ReadOperatorIn<S, Syntax>
-								: Head extends Digit
-									? GetNumber<Rest, Head>
-									: Head extends "."
-										? Rest extends `${infer Second}${infer Rest2}`
-											? Second extends Digit
-												? GetNumberFrac<Rest2, `${Head}${Second}`>
-												: Return<TokenKey<".">, Rest>
-											: Return<TokenKey<".">, Rest>
-										: Head extends '"'
-											? Rest extends `${infer String}"${infer Rest}`
-												? QuotedIdent<String, Rest, Syntax>
-												: Return<FormatError<Errors["UNCLOSED_QUOTED_IDENTIFIER"], []>, S>
-											: Head extends Whitespace
-												? ReadTokenFromString<
-														SkipSpaces<Rest, LexerFact<Syntax, "nestedComments">>,
-														Syntax
-													>
-												: Head extends "'"
-													? ReadSingleQuotedString<Rest, Syntax>
-													: Head extends ":"
-														? Rest extends `${infer Next}${infer Rest2}`
-															? Next extends ":"
-																? Return<TokenKey<"::">, Rest2>
-																: Next extends TokenChar
-																	? "named-params" extends Syntax
-																		? ReadTokenChars<Rest2> extends {
-																				token: infer Token extends string
-																				rest: infer Rest3 extends string
-																			}
-																			? Return<
-																					TokenParam<`${Next}${Token}`>,
-																					Rest3
-																				>
-																			: never
-																		: Return<TokenKey<":">, Rest>
-																	: Return<TokenKey<":">, Rest>
-															: Return<TokenKey<":">, Rest>
-														: Head extends "$"
-															? Rest extends `${infer Next}${infer Rest2}`
-																? Next extends "$" | StartTokenChar
-																	? IsSqliteNamedParam<Syntax, Next> extends true
-																		? ReadTokenChars<Rest2> extends {
-																				token: infer Token extends string
-																				rest: infer Rest3 extends string
-																			}
-																			? Return<
-																					TokenParam<`${Next}${Token}`>,
-																					Rest3
-																				>
-																			: never
-																		: LexerFact<
-																					Syntax,
-																					"dollarStrings"
-																			  > extends true
-																			? Tagged<
-																					ReadDollarString<Rest>,
-																					"pg-dollar-string"
-																				>
-																			: IsDialectForbidden<
-																						Syntax,
-																						"pg-dollar-string"
-																				  > extends true
-																				? ReadDollarString<Rest> extends Return<
-																						infer Str extends
-																							TokenString<string>,
-																						infer Rest3 extends string
-																					>
-																					? Tagged<
-																							Return<Str, Rest3>,
-																							"pg-dollar-string"
-																						>
-																					: Return<
-																							FormatError<
-																								Errors["UNEXPECTED_TOKEN"],
-																								[SomeSymbols<S>]
-																							>,
-																							S
-																						>
-																				: Return<
-																						FormatError<
-																							Errors["UNEXPECTED_TOKEN"],
-																							[SomeSymbols<S>]
-																						>,
-																						S
-																					>
-																	: Next extends NonZeroDigit
-																		? "indexed-params" extends Syntax
-																			? Tagged<
-																					ReadIndexedParam<Next, Rest2>,
-																					"pg-positional-param"
-																				>
-																			: IsDialectForbidden<
-																						Syntax,
-																						"pg-positional-param"
-																				  > extends true
-																				? Tagged<
-																						ReadIndexedParam<Next, Rest2>,
-																						"pg-positional-param"
-																					>
-																				: Return<
-																						FormatError<
-																							Errors["UNEXPECTED_TOKEN"],
-																							[SomeSymbols<S>]
-																						>,
-																						S
-																					>
-																		: Return<
-																				FormatError<
-																					Errors["UNEXPECTED_TOKEN"],
-																					[SomeSymbols<S>]
-																				>,
-																				S
-																			>
-																: Return<
-																		FormatError<
-																			Errors["UNEXPECTED_TOKEN"],
-																			[SomeSymbols<S>]
-																		>,
-																		S
-																	>
-															: Head extends AsciiChar
-																? Return<TokenKey<Head>, Rest>
-																: ReadIdentWord<Head, Rest, Syntax>
+		? ReadIdentWord<S, Syntax>
+		: Head extends Whitespace
+			? ReadTokenFromString<SkipSpaces<Rest, LexerFact<Syntax, "nestedComments">>, Syntax>
+			: Head extends SimpleKeyChar
+				? Return<TokenKey<Head>, Rest>
+				: Head extends "."
+					? ReadDot<Rest>
+					: ReadTokenOther<S, Head, Rest, Syntax>
 	: Return<TokenEot, "">
+
+/** Characters that are a token of their own and nothing else. */
+type SimpleKeyChar = "," | "(" | ")" | ";"
+
+/** `.5` is a number, any other `.` a token of its own. */
+type ReadDot<Rest extends string> = Rest extends `${infer Second}${infer Rest2}`
+	? Second extends Digit
+		? GetNumberFrac<Rest2, `.${Second}`>
+		: Return<TokenKey<".">, Rest>
+	: Return<TokenKey<".">, Rest>
+
+type ReadTokenOther<
+	S extends string,
+	Head extends string,
+	Rest extends string,
+	Syntax extends string,
+> = Head extends OperatorChars
+	? ReadOperatorToken<S, Head, Rest, Syntax>
+	: Head extends Digit
+		? GetNumber<Rest, Head>
+		: Head extends "'"
+			? ReadSingleQuotedString<Rest, Syntax>
+			: Head extends ":"
+				? ReadColon<Rest, Syntax>
+				: Head extends "$"
+					? ReadDollar<S, Rest, Syntax>
+					: Head extends '"'
+						? Rest extends `${infer String}"${infer Rest}`
+							? QuotedIdent<String, Rest, Syntax>
+							: Return<FormatError<Errors["UNCLOSED_QUOTED_IDENTIFIER"], []>, S>
+						: Head extends "["
+							? ReadBracket<Head, Rest, Syntax>
+							: Head extends AsciiChar
+								? Return<TokenKey<Head>, Rest>
+								: ReadIdentWord<S, Syntax>
+
+/** An operator character: `--` and `/*` start a comment; `@` and `?` may start a parameter, `` ` `` a quoted name. */
+type ReadOperatorToken<
+	S extends string,
+	Head extends string,
+	Rest extends string,
+	Syntax extends string,
+> = Head extends "/" | "-"
+	? Rest extends `${Head extends "/" ? "*" : "-"}${string}`
+		? SkipSpaces<S, LexerFact<Syntax, "nestedComments">> extends S
+			? Return<FormatError<Errors["UNCLOSED_BLOCK_COMMENT"], []>, S>
+			: ReadTokenFromString<SkipSpaces<S, LexerFact<Syntax, "nestedComments">>, Syntax>
+		: ReadOperatorIn<S, Syntax>
+	: Head extends "@" | "?"
+		? ReadSqliteParamOrOperator<S, Head, Rest, Syntax>
+		: Head extends "`"
+			? ReadBacktick<S, Rest, Syntax>
+			: ReadOperatorIn<S, Syntax>
+
+type ReadBacktick<
+	S extends string,
+	Rest extends string,
+	Syntax extends string,
+> = Rest extends `${infer Name}\`${infer Rest2}`
+	? Tagged<QuotedIdent<Name, Rest2, Syntax>, "sqlite-backtick-ident">
+	: ReadOperatorIn<S, Syntax>
+
+type ReadBracket<Head extends string, Rest extends string, Syntax extends string> =
+	LexerFact<Syntax, "bracketIdents"> extends true
+		? Rest extends `${infer Name}]${infer Rest2}`
+			? // `text[]`, `array[1, 2]`, `array['a']`, `a[1]` keep their brackets (SQLT-53)
+				Name extends "" | `${string},${string}` | `${string}'${string}` | `${Digit}${string}`
+				? Return<TokenKey<Head>, Rest>
+				: QuotedIdent<Name, Rest2, Syntax>
+			: Return<TokenKey<Head>, Rest>
+		: Return<TokenKey<Head>, Rest>
+
+/** `::`, a `:name` parameter where named parameters are on, else `:`. */
+type ReadColon<Rest extends string, Syntax extends string> = Rest extends `${infer Next}${infer Rest2}`
+	? Next extends ":"
+		? Return<TokenKey<"::">, Rest2>
+		: Next extends TokenChar
+			? "named-params" extends Syntax
+				? ReadNamedParam<Next, Rest2>
+				: Return<TokenKey<":">, Rest>
+			: Return<TokenKey<":">, Rest>
+	: Return<TokenKey<":">, Rest>
+
+/** The parameter `${Next}…` (the prefix `:` / `@` / `$` already read). */
+type ReadNamedParam<Next extends string, Rest extends string> =
+	ReadTokenChars<Rest> extends { token: infer Token extends string; rest: infer Rest3 extends string }
+		? Return<TokenParam<`${Next}${Token}`>, Rest3>
+		: never
+
+/** `$`: a SQLite `$name` parameter, a PostgreSQL `$1` parameter or `$$…$$` / `$tag$…$tag$` string, else an error. */
+type ReadDollar<
+	S extends string,
+	Rest extends string,
+	Syntax extends string,
+> = Rest extends `${infer Next}${infer Rest2}`
+	? Next extends "$" | StartTokenChar
+		? IsSqliteNamedParam<Syntax, Next> extends true
+			? ReadNamedParam<Next, Rest2>
+			: ReadDollarStringIn<S, Rest, Syntax>
+		: Next extends NonZeroDigit
+			? "indexed-params" extends Syntax
+				? Tagged<ReadIndexedParam<Next, Rest2>, "pg-positional-param">
+				: IsDialectForbidden<Syntax, "pg-positional-param"> extends true
+					? Tagged<ReadIndexedParam<Next, Rest2>, "pg-positional-param">
+					: UnexpectedAt<S>
+			: UnexpectedAt<S>
+	: UnexpectedAt<S>
+
+type ReadDollarStringIn<S extends string, Rest extends string, Syntax extends string> =
+	LexerFact<Syntax, "dollarStrings"> extends true
+		? Tagged<ReadDollarString<Rest>, "pg-dollar-string">
+		: IsDialectForbidden<Syntax, "pg-dollar-string"> extends true
+			? ReadDollarString<Rest> extends Return<infer Str extends TokenString<string>, infer Rest3 extends string>
+				? Tagged<Return<Str, Rest3>, "pg-dollar-string">
+				: UnexpectedAt<S>
+			: UnexpectedAt<S>
+
+type UnexpectedAt<S extends string> = Return<FormatError<Errors["UNEXPECTED_TOKEN"], [SomeSymbols<S>]>, S>
 
 /**
  * `NonAscii`: a character outside ASCII belongs to the word too (identifiers); once one is read it becomes `"seen"`,

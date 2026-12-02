@@ -1,5 +1,6 @@
 import type { ExprEnvOf } from "./parse-expression-ast.ts"
 import type { ParamDisplay, ParamProbeFound, ProbeKeyOf } from "../core/param-probe.ts"
+import type { ProbesNamedOnce } from "../core/param-probe-once.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
@@ -36,12 +37,22 @@ type ParseOrderByScalarExpr<
 					: R extends SqlTypeShape
 						? R["type"] extends "param-probe"
 							? Clause extends "LIMIT" | "OFFSET"
-								? SkipFailedExpression<Rw, ParamProbeFound<ProbeKeyOf<R>, SqlInteger>>
+								? LimitProbe<Rw, Params, ProbeKeyOf<R>>
 								: [Rw, null]
 							: [Rw, null]
 						: SkipFailedExpression<Rw, never>
 				: never
 		: never
+
+/**
+ * CORE-6: a parameter as the whole LIMIT / OFFSET is an integer. #234, one pass (src/core/param-probe.ts): a parameter
+ * the text names once is recorded on the token stream and the parse goes on (with the integer type the clause is
+ * valid, there is nothing to check again); another one ends the round as before.
+ */
+type LimitProbe<Rw extends ParserMonad, Params extends ExpressionParamsShape, K extends string | number> =
+	ProbesNamedOnce<Params, readonly [readonly [K, SqlInteger]]> extends true
+		? [SkipToken<Rw, readonly [readonly [K, SqlInteger]]>, null]
+		: SkipFailedExpression<Rw, ParamProbeFound<K, SqlInteger>>
 
 /** `LIMIT <expr>`, or PostgreSQL's `LIMIT ALL` (PGT-23; the dialect phrase `limit all` rejects it in other chains). */
 type ParseLimitValue<

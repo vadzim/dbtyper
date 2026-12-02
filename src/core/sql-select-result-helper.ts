@@ -25,7 +25,7 @@ type SqlSelectResult<
 	Params extends ExpressionParamsShape | null,
 	Syntax extends ParserSyntax,
 > =
-	ApplyStatements<Db, Text, Params, Syntax> extends [unknown, infer Error, infer Result]
+	ApplyStatements<Db, Text, Params, Syntax> extends [unknown, infer Error, infer Result, ...unknown[]]
 		? Error extends DbtyperErrorShape
 			? Error
 			: Result extends { returning: Record<string, SqlTypeShape> }
