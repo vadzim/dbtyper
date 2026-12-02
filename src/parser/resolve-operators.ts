@@ -1,3 +1,4 @@
+import type { JsonKeyType, JsonLiteralKey, JsonOf, JsonOperandName } from "./resolve-json-lookup.ts"
 import type { JsonbConcat, JsonbDelete, SqlJsonb } from "./resolve-operators-jsonb.ts"
 import type { SqlComparisonClass } from "../core/comparison-classes.ts"
 import type { DialectFact } from "../core/dialect.ts"
@@ -77,10 +78,10 @@ type ResolveBuiltinCustomOp<
 	R = never,
 > = Op extends "->" | "#>"
 	? Lv["type"] extends PgJsonTypes
-		? Nullable<{ type: Lv["type"]; arg: null; nullable: false }> // PGT-24: the operand's json type, NULL when the key is missing
+		? PgJsonKey<Op, Lv, R, Nullable<{ type: Lv["type"]; arg: null; nullable: false }>> // PGT-24: the operand's json type, NULL when the key is missing
 		: SqlUnknown
 	: Op extends "->>" | "#>>"
-		? Nullable<SqlText> // PGT-24
+		? PgJsonKey<Op, Lv, R, Nullable<SqlText>> // PGT-24
 		: Op extends "@>" | "<@" | "?" | "?|" | "?&"
 			? Lv["type"] extends PgJsonTypes
 				? PgNullableIfEither<Lv, Rv, SqlBoolean> // PGT-24: jsonb containment and key existence
@@ -107,6 +108,41 @@ type ResolveBuiltinCustomOp<
 										? SqlText
 										: FormatError<Errors["CONCAT_REQUIRES_AT_LEAST_ONE_TEXT_OPERAND"], []>
 					: SqlUnknown
+
+/**
+ * JSON-12: `->` / `->>` with a literal key on a typed JSON operand (`arg: { json: T }`); anything else is `Fallback`
+ * (PGT-24). The key lookup and 2309 are in resolve-json-lookup.ts.
+ */
+type PgJsonKey<Op extends string, Lv extends SqlTypeShape, R, Fallback> = Op extends "->" | "->>"
+	? Lv["arg"] extends { json: infer T }
+		? [unknown] extends [T]
+			? Fallback
+			: JsonLiteralKey<R> extends infer K extends string | number
+				? [K] extends [never]
+					? Fallback
+					: JsonKeyType<T, K, JsonOperandName<Lv>> extends infer V
+						? [V] extends [DbtyperErrorShape]
+							? V
+							: PgJsonKeyResult<Op, Lv, V>
+						: never
+				: Fallback
+		: Fallback
+	: Fallback
+
+/** `V`: the property's type, with `null` where it may be absent. `->` is json again, `->>` its text. */
+type PgJsonKeyResult<Op extends string, Lv extends SqlTypeShape, V> = [
+	Lv["nullable"] | (null extends V ? true : false),
+] extends [infer N extends boolean]
+	? Exclude<V, null> extends infer P
+		? Op extends "->"
+			? JsonOf<Lv["type"], [P] extends [never] ? null : P, JsonOperandName<Lv>, N>
+			: [P] extends [string]
+				? [string] extends [P]
+					? { type: "text"; arg: null; nullable: N }
+					: { type: "text"; arg: { literals: P }; nullable: N } // a string-literal union stays a union
+				: { type: "text"; arg: null; nullable: N }
+		: never
+	: never
 
 export type IsSqlNumericType<Sql extends string | SqlTypeShape> = Sql extends SqlTypeShape
 	? SqlComparisonClass<Sql["type"]> extends "numeric"

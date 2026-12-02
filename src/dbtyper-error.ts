@@ -1001,6 +1001,12 @@ const errors = {
 		msg: ["jsonTypes key ", " names no ", " column"],
 	},
 
+	// JSON-12: a string-literal key that the object type of a typed JSON value does not have
+	UNKNOWN_JSON_KEY: {
+		code: 2309,
+		msg: ["Unknown JSON key ", " in ", ""],
+	},
+
 	// Type System Errors
 	// Type Compatibility
 	INCOMPATIBLE_TYPES_IN_COMPARISON: {

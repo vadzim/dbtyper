@@ -43,7 +43,8 @@ export function parseJsonText<S>(text: JsonText<S>): S {
 export type JsonTypesConfig = { readonly [key: string]: JsonType<unknown> }
 
 /** One declaration: the column it names and its TS type. */
-type JsonDecl<S extends string, T extends string, C extends string, X> = {
+type JsonDecl<S extends string, T extends string, C extends string, X, Name extends string = string> = {
+	name: Name
 	schema: S
 	table: T
 	column: C
@@ -51,10 +52,10 @@ type JsonDecl<S extends string, T extends string, C extends string, X> = {
 }
 
 type DeclOf<Key extends string, DS extends string, X> = Key extends `${infer S}.${infer T}.${infer C}`
-	? JsonDecl<S, T, C, X>
+	? JsonDecl<S, T, C, X, Key>
 	: Key extends `${infer T}.${infer C}`
-		? JsonDecl<DS, T, C, X>
-		: JsonDecl<"", "", Key, X> // names no column: 2408
+		? JsonDecl<DS, T, C, X, Key>
+		: JsonDecl<"", "", Key, X, Key> // names no column: 2408
 
 type DeclaredTypeOf<M> = M extends { readonly [jsonTypeOf]?: () => infer X } ? X : unknown
 
@@ -68,7 +69,8 @@ export type WithJsonTypes<Db extends JsqlDatabaseShape, J, DS extends string> = 
 	: JsqlDbSetProp<Db, "json_types", NormalizeJsonTypes<J, DS>>
 
 /** The `arg` of a declared column: its TS type, marked so that it is declared once and found again (2408). */
-type DeclaredArg<X> = { json: X; declared: true }
+/** `column` is the key as written (`users.settings`): JSON-12 names it in 2309. */
+type DeclaredArg<X, Name extends string> = { json: X; declared: true; column: Name }
 
 /** The column a declaration names: its shape, or `null` when no table of the chain has it. */
 type ColumnOf<
@@ -115,10 +117,16 @@ type PendingDecls<Db extends JsqlDatabaseShape, N> = {
 type DeclareAll<Db extends JsqlDatabaseShape, P> = [P] extends [never]
 	? Db
 	: LastOf<P> extends infer D
-		? D extends JsonDecl<infer S, infer T, infer C, infer X>
+		? D extends JsonDecl<infer S, infer T, infer C, infer X, infer Name>
 			? ColumnOf<Db, S, T, C> extends infer Col extends SqlTypeShape
 				? DeclareAll<
-						JsqlDbReplaceColumnType<Db, S, T, C, SqlTypeOf<Col["type"], DeclaredArg<X>, Col["nullable"]>>,
+						JsqlDbReplaceColumnType<
+							Db,
+							S,
+							T,
+							C,
+							SqlTypeOf<Col["type"], DeclaredArg<X, Name>, Col["nullable"]>
+						>,
 						Exclude<P, D>
 					>
 				: Db
@@ -169,7 +177,7 @@ export type JsonAssignmentCheck<Col extends SqlTypeShape, Val, Name extends stri
 	Val,
 ] extends [never]
 	? true
-	: Col["arg"] extends DeclaredArg<infer T>
+	: Col["arg"] extends { declared: true; json: infer T }
 		? Val extends { arg: { json: infer V } }
 			? [V] extends [DeepReadonly<T>]
 				? true
