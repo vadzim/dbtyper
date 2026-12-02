@@ -143,17 +143,7 @@ type ParseInsertAfterOpenParenCols<
 			: PeekToken<Tokens> extends TokenKey<"(">
 				? SkipToken<Tokens> extends infer R0 extends ParserMonad
 					? PeekToken<R0> extends TokenKey<"select"> | TokenIdent<"with">
-						? // #281: `INSERT INTO t (SELECT …)`: a parenthesized query, no column list
-							ParseInsertAfterColumnNames<
-								Tokens,
-								Db,
-								Scope,
-								Params,
-								Tbl,
-								Sch,
-								Tab,
-								InsertColumnOrder<Tbl>
-							>
+						? ParseInsertParenQuery<R0, Db, Scope, Params, Tbl, Sch, Tab, InsertColumnOrder<Tbl>>
 						: ParseInsertColumnNameList<R0, Db, Tbl, readonly []> extends [
 									infer R1 extends ParserMonad,
 									infer ColsOrErr,
@@ -166,6 +156,28 @@ type ParseInsertAfterOpenParenCols<
 							: never
 					: never
 				: never
+
+/**
+ * #281: `INSERT INTO t (SELECT …)` / `(WITH …)` after its `(`: a parenthesized query and no column list, checked as
+ * `INSERT INTO t SELECT …` is (identity columns, required columns, then the query).
+ */
+type ParseInsertParenQuery<
+	R0 extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Scope extends ScopeMap,
+	Params extends ExpressionParamsShape,
+	Tbl extends JsqlDataShape,
+	Sch extends string,
+	Tab extends string,
+	Cols extends readonly string[],
+> =
+	IdentityAlwaysInList<Tbl, Cols> extends infer IdCol extends string
+		? [IdCol] extends [never]
+			? ValidateInsertRequiredColumns<Tbl, Cols> extends infer RequiredOk extends DbtyperErrorShape
+				? SkipFailedStatement<R0, Db, RequiredOk>
+				: ParseInsertWithSelect<R0, Db, Scope, Params, Tbl, Sch, Tab, Cols, true>
+			: SkipFailedStatement<R0, Db, FormatError<Errors["CANNOT_WRITE_GENERATED_COLUMN"], [IdCol, "INSERT"]>>
+		: never
 
 type ParseInsertAfterColumnNames<
 	R1 extends ParserMonad,

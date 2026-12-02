@@ -89,7 +89,7 @@ type ParseAliasAfterDerived<
 
 /**
  * The query inside parentheses at its first word: `SELECT …`, or (#281) `WITH [RECURSIVE] … SELECT …`, which
- * PostgreSQL and SQLite both take wherever a parenthesized query stands. `[rest, db, result]` up to the `)`; `null`
+ * PostgreSQL and SQLite both take wherever a parenthesized query stands. `[rest, db, result]` up to the `)`; 1101
  * when the word starts no query.
  */
 type ParseInnerQuery<
@@ -107,7 +107,7 @@ type ParseInnerQuery<
 					? ParseSelectWithCtes<SkipToken<R2>, Db, Params, {}, OuterScope, CteBase, true>
 					: ParseSelectWithCtes<R2, Db, Params, {}, OuterScope, CteBase, false>
 				: never
-			: null
+			: [R1, Db, FormatError<Errors["EXPECTED_SELECT_IN_SUBQUERY"], []>]
 
 /** Inner `( SELECT … FROM … [WHERE …] )` ending with `)`; multi-column allowed (`EXISTS`, CTE, `IN (SELECT …)`). */
 export type ParseParenEnclosedSelect<
@@ -127,7 +127,7 @@ export type ParseParenEnclosedSelect<
 			: Result extends JsqlSelectStatementResult
 				? ConsumeClosingParen<R2, Result>
 				: never
-		: SkipFailedExpression<R1, FormatError<Errors["EXPECTED_SELECT_IN_SUBQUERY"], []>>
+		: never
 
 /** Scalar subquery: exactly one non-`*` projection. */
 export type ParseParenScalarSelect<
@@ -150,7 +150,7 @@ export type ParseParenScalarSelect<
 						: ConsumeClosingParen<R2, Validated>
 					: never
 				: never
-		: SkipFailedExpression<R1, FormatError<Errors["EXPECTED_SELECT_IN_SUBQUERY"], []>>
+		: never
 
 export type ParseParenDerivedSelect<
 	R1 extends ParserMonad,
