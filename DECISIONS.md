@@ -897,6 +897,7 @@ Follow-up (#225): both real SQLite drivers return `SqliteDriverConfig<_, true>` 
 - **SPEC-Q SQLT-Q-SYSTEM-TABLES.** The spec has no line on built-in catalog tables. Options: A) built-in read-only table with its real columns in every SQLite chain; B) leave to `queryUntyped`; took A.
 - **Research.** Query builders do not type it: [rwsdk's Kysely-derived introspector](https://app.unpkg.com/rwsdk@1.5.7/files/dist/runtime/lib/db/DOSqliteIntrospector.js) hand-writes `sqlite_master` queries; Kysely has `db.introspection` instead of a typed table.
 - **Not covered.** `pragma_table_info(...)` table-valued functions (remainder: needs argument parsing and per-pragma column rows).
+
 ## 2026-12-02 ALTER TABLE constraint actions (#245, track A)
 
 - **What.** `RENAME CONSTRAINT old TO new` renames the constraint fact: its name (PGT-25, `ON CONFLICT ON CONSTRAINT`), the columns it involves, its FOREIGN KEY references and, for the PRIMARY KEY, the key's name (`JsqlDbRenameConstraintName`, src/core/jsql-constraints.ts). A name the table does not have changes nothing, like DROP CONSTRAINT (the state does not know every constraint name). `ALTER CONSTRAINT …` and `VALIDATE CONSTRAINT name` change no type and are skipped to `,` / `;`. `ADD … NOT VALID` then `VALIDATE CONSTRAINT` is the zero-downtime pattern ([PostgreSQL, ALTER TABLE](https://www.postgresql.org/docs/current/sql-altertable.html), "VALIDATE CONSTRAINT"); corpus-pg: lemmy 48 statements, supabase/auth 1.
