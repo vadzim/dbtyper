@@ -1080,6 +1080,11 @@ No source change was needed: the PostgreSQL row-comparison code (#252) already t
 - **Not covered.** Other lexer words PostgreSQL does not reserve (`add`, `by`, `drop`, `if`, `over`, `return`, `returns`, `set`) and the column-name-only ones (`between`, `exists`, `row`, `values`) stay keywords in PostgreSQL: several of them end a FROM item or start a clause, so each needs its own check of where a bare alias would swallow it.
 - **Cost.** tsconfig.test.json without the new test: 22,599,924 → 22,600,387 instantiations (+0.002%).
 
+## 2026-12-02 Short type names in casts (#282, track A; bug, TYPE-3)
+
+- **Cause.** A cast to a name with no cast row (`timestamptz`, `timetz`) kept the name as written, so the driver's type map (keyed by the canonical name) had no entry: 3506. Column declarations were normalized already. `DialectCastRow` (src/core/dialect-types.ts) now gives the canonical name, so `x::timestamptz`, `CAST(x AS timestamptz)` and `:p::timestamptz[]` are `Date`, and the arithmetic and `unnest` errors that followed from it are gone.
+- **Cost.** tsconfig.test.json without the new test: 22,702,876 → 22,702,197 instantiations (−0.003%).
+
 ## 2026-12-02 `EXISTS (…)` is an operand: `SELECT EXISTS (…)::boolean` (#287, track A; bug)
 
 - **What.** `EXISTS (SELECT …)` was parsed only at the start of a NOT/AND/OR operand and returned as a whole, so nothing could follow it but `AND`/`OR`: `exists (…)::boolean` (a common sqlc idiom for a non-null bool), `exists (…) = false` gave 1106/1105. It is now an operand next to `CAST` and `CASE` (`ParseExistsOperand`, src/parser/parse-expression-relational.ts, called from `TryOperandScalarUntyped`), as in PostgreSQL's grammar, where `EXISTS select_with_parens` is a `c_expr` ([gram.y](https://github.com/postgres/postgres/blob/master/src/backend/parser/gram.y)); SQLite's `[NOT] EXISTS (select)` is an `expr` too ([SQLite expressions](https://www.sqlite.org/lang_expr.html)). `NOT EXISTS` is `NOT` over that operand. Casts, comparisons, operators and postfixes after it come from the operand path; the AST and its typing (EXPR-16, CORE-4) are unchanged.
