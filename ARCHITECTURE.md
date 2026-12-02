@@ -33,7 +33,7 @@ Each file holds one concern (MOD-1); a long concern is split into `name-*.ts` fi
 - Schema shape: `jsql-shapes.ts`, `jsql-utils.ts` (database, schema, table and type get/replace; re-exports the others), `jsql-constraints.ts` (constraint names and columns), `jsql-type-refs.ts` (types in use, dropping and renaming referencing constraints), `jsql-columns.ts` (table-level column operations) and `jsql-columns-db.ts` (schema- and database-level), `jsql-sets.ts` (a schema's relations and the pairs they were built from, #227), `jsql-add-column.ts` (ADD COLUMN in one pass), `sql-type-shape.ts`, `comparison-classes.ts`.
 - Public API: `sql-database.ts` (`DataBase`, re-exports), `sql-migrations.ts` (`sqlMigrations`, `migration`), `sql-driver.ts` (`createDriver`, driver config), `sql-query-types.ts` (query/stream checks and result types), `sql-select-result-helper.ts`, `stream-requires-rows.ts`, `sql-to-ts-conversion.ts`.
 - Run-time text: `sql-text-scanner.ts` is the one run-time scanner that skips strings, quoted names, comments and `$$` bodies; the parameter binders use it.
-- `param-probe.ts` (parameter types: the probes and the retry loop) with `param-probe-once.ts` (one pass: a parameter the text names once is typed where it stands, #234), `type-utils.ts`.
+- `param-probe.ts` (parameter types: the probes and the retry loop) with `param-probe-once.ts` (one pass: a parameter the text names once is typed where it stands, #234), `type-utils.ts` with `numbers-table.ts` (0..199 written out, behind `Inc` / `Dec`, #267).
 
 **Elsewhere**
 
