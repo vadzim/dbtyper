@@ -143,6 +143,79 @@ type SelectListStarInvalid<Items extends readonly RawSelectItem[]> = Items exten
 		: true
 	: false
 
+/** `SELECT <Items> FROM`, at the first FROM item (#235: split out of {@link ParseSelectAfterDistinct}, nesting depth). */
+type SelectFromClause<
+	AfterFrom extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Params extends ExpressionParamsShape,
+	CteBase extends ScopeMap,
+	OuterScope extends ScopeMap,
+	OnAsts extends readonly ScalarExprAst[],
+	Trailing extends boolean,
+	Items extends readonly RawSelectItem[],
+> =
+	// DML-21: a subquery of a `WITH … UPDATE | DELETE | INSERT` sees the CTEs of the outer scope in FROM
+	ParseFromJoinScope<AfterFrom, Db, MergeScope<CteBase, CteDefsOnly<OuterScope>>, Params> extends [
+		infer R extends ParserMonad,
+		infer Mid,
+		infer Tail,
+	]
+		? Mid extends DbtyperErrorShape
+			? Tail extends ParserRefErrorThirdSentinel
+				? [R, Db, Mid]
+				: never
+			: Mid extends null
+				? SelectAfterFromItems<R, Db, Params, CteBase, OuterScope, OnAsts, Trailing, Items, Tail>
+				: never
+		: never
+
+/** `SELECT <Items> FROM <items>`: the list resolved against the FROM scope (`Tail`), then the rest of the statement. */
+type SelectAfterFromItems<
+	R extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Params extends ExpressionParamsShape,
+	CteBase extends ScopeMap,
+	OuterScope extends ScopeMap,
+	OnAsts extends readonly ScalarExprAst[],
+	Trailing extends boolean,
+	Items extends readonly RawSelectItem[],
+	Tail,
+> = [JoinScopeOnly<Tail>] extends [never]
+	? never
+	: JoinScopeOnly<Tail> extends ScopeMap
+		? MergeScope<
+				FromItemsOnly<JoinScopeOnly<Tail>>,
+				// #211: the CTEs of this statement are visible by name in every subquery
+				MarkOuterScope<MergeScope<CteDefsOnly<CteBase>, OuterScope>>
+			> extends infer MergedScope extends ScopeMap
+			? ResolveSelectListFrom<
+					Items,
+					Db,
+					FromItemsOnly<JoinScopeOnly<Tail>>,
+					MergedScope,
+					Params
+				> extends infer Res
+				? Res extends DbtyperErrorShape
+					? [R, Db, WithErrorClause<Res, "SELECT list">]
+					: DistinctOnError<OnAsts, Db, MergedScope, Params> extends infer OnErr extends DbtyperErrorShape
+						? [R, Db, OnErr]
+						: FinishSelectStatement<
+								R,
+								Db,
+								AddViewReads<
+									AddJoinReads<Res, Db, JoinScopeOnly<Tail>>,
+									DistinctOnError<OnAsts, Db, MergedScope, Params>
+								>,
+								MergedScope,
+								Params,
+								Items,
+								Trailing,
+								FromItemsOnly<JoinScopeOnly<Tail>>
+							>
+				: never
+			: never
+		: never
+
 type ParseSelectAfterDistinct<
 	Tokens extends ParserMonad,
 	Db extends JsqlDatabaseShape,
@@ -167,71 +240,16 @@ type ParseSelectAfterDistinct<
 								FormatError<Errors["SELECT_STAR_MUST_BE_THE_ONLY_PROJECTION_IN_THE_LIST"], []>,
 							]
 						: PeekToken<AfterList> extends TokenKey<"from">
-							? SkipToken<AfterList> extends infer AfterFrom extends ParserMonad
-								? // DML-21: a subquery of a `WITH … UPDATE | DELETE | INSERT` sees the CTEs of the outer scope in FROM
-									ParseFromJoinScope<
-										AfterFrom,
-										Db,
-										MergeScope<CteBase, CteDefsOnly<OuterScope>>,
-										Params
-									> extends [infer R extends ParserMonad, infer Mid, infer Tail]
-									? Mid extends DbtyperErrorShape
-										? Tail extends ParserRefErrorThirdSentinel
-											? [R, Db, Mid]
-											: never
-										: Mid extends null
-											? [JoinScopeOnly<Tail>] extends [never]
-												? never
-												: JoinScopeOnly<Tail> extends ScopeMap
-													? MergeScope<
-															FromItemsOnly<JoinScopeOnly<Tail>>,
-															// #211: the CTEs of this statement are visible by name in every subquery
-															MarkOuterScope<MergeScope<CteDefsOnly<CteBase>, OuterScope>>
-														> extends infer MergedScope extends ScopeMap
-														? ResolveSelectListFrom<
-																Items,
-																Db,
-																FromItemsOnly<JoinScopeOnly<Tail>>,
-																MergedScope,
-																Params
-															> extends infer Res
-															? Res extends DbtyperErrorShape
-																? [R, Db, WithErrorClause<Res, "SELECT list">]
-																: DistinctOnError<
-																			OnAsts,
-																			Db,
-																			MergedScope,
-																			Params
-																	  > extends infer OnErr extends DbtyperErrorShape
-																	? [R, Db, OnErr]
-																	: FinishSelectStatement<
-																			R,
-																			Db,
-																			AddViewReads<
-																				AddJoinReads<
-																					Res,
-																					Db,
-																					JoinScopeOnly<Tail>
-																				>,
-																				DistinctOnError<
-																					OnAsts,
-																					Db,
-																					MergedScope,
-																					Params
-																				>
-																			>,
-																			MergedScope,
-																			Params,
-																			Items,
-																			Trailing,
-																			FromItemsOnly<JoinScopeOnly<Tail>>
-																		>
-															: never
-														: never
-													: never
-											: never
-									: never
-								: never
+							? SelectFromClause<
+									SkipToken<AfterList>,
+									Db,
+									Params,
+									CteBase,
+									OuterScope,
+									OnAsts,
+									Trailing,
+									Items
+								>
 							: PeekToken<AfterList> extends
 										| TokenKey<";">
 										| TokenKey<")">

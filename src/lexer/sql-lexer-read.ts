@@ -25,21 +25,49 @@ import type {
 } from "./sql-lexer-chars.ts"
 import type { ReadOperatorIn, ReadTokenChars } from "./sql-lexer.ts"
 
-/** An unquoted identifier or keyword starting with `Head` (a letter, `_` or a non-ASCII character). */
-export type ReadIdentWord<Head extends string, Rest extends string, Syntax extends string> =
-	ReadTokenChars<Rest, IdentChar, Head extends AsciiChar ? true : "seen"> extends {
-		token: infer Word extends string
-		rest: infer Tail extends string
-		nonAscii: infer N
-	}
-		? ReadWord<
-				Head,
-				Word,
-				Tail,
-				Syntax,
-				N extends "seen" ? FoldAsciiChars<`${Head}${Word}`> : Lowercase<`${Head}${Word}`>
-			>
-		: never
+/**
+ * An unquoted identifier or keyword at the start of `S` (a letter, `_` or a non-ASCII character). The text up to the
+ * next space is taken first (#235): a keyword followed by a space (`select `, `create table `) is that text, found
+ * without reading it character by character (a keyword is ASCII letters and `_` only); any other word is read
+ * character by character from that text only. When the word ends at the space, the space is dropped with it.
+ */
+export type ReadIdentWord<S extends string, Syntax extends string> = S extends `${infer Text} ${infer Tail}`
+	? Lowercase<Text> extends ServiceWords
+		? Lowercase<Text> extends "left" | "right"
+			? ReadPlainWord<Text, Tail, Syntax, Lowercase<Text>>
+			: Return<TokenKey<Lowercase<Text>>, Tail> // what ReadPlainWord gives any other keyword
+		: IdentWordOf<IdentChars<Text>, ` ${Tail}`, Syntax>
+	: IdentWordOf<IdentChars<S>, "", Syntax>
+
+/**
+ * `[word, rest, nonAscii]`: `nonAscii` is `"seen"` once a character outside ASCII is read (identifier characters,
+ * {@link IdentChar}). The first character is a letter, `_` or outside ASCII.
+ */
+type IdentChars<
+	S extends string,
+	Acc extends string = "",
+	NonAscii extends true | "seen" = true,
+> = S extends `${infer C}${infer Rest}`
+	? C extends IdentChar
+		? IdentChars<Rest, `${Acc}${C}`, NonAscii>
+		: C extends AsciiChar
+			? [Acc, S, NonAscii]
+			: IdentChars<Rest, `${Acc}${C}`, "seen">
+	: [Acc, "", NonAscii]
+
+/** `After`: the text after the part `IdentChars` read (`" tail"` when it stopped at a space, the space then dropped). */
+type IdentWordOf<R, After extends string, Syntax extends string> = R extends [
+	infer Word extends string,
+	infer Left extends string,
+	infer N,
+]
+	? ReadWord<
+			Word,
+			Left extends "" ? (After extends ` ${infer Tail}` ? Tail : After) : `${Left}${After}`,
+			Syntax,
+			N extends "seen" ? FoldAsciiChars<Word> : Lowercase<Word>
+		>
+	: never
 
 /**
  * A token that is a one-dialect construct (src/core/dialect.ts). The parser monad turns the tag into the
@@ -135,35 +163,23 @@ export type ReadDollarString<S extends string> = S extends `${infer Head}${infer
 	: Return<FormatError<Errors["WRONG_STRING_TAG"], []>, S>
 
 /**
- * A word: identifier or keyword, lower-cased. In a SQLite chain (SQLT-27, SQLT-28) an identifier also remembers how it
- * was written (`written`), because a result key is named as written in the query; `X'…'` is a blob literal (SQLT-29).
+ * A word as written (`Word`): identifier or keyword, lower-cased. In a SQLite chain (SQLT-27, SQLT-28) an identifier
+ * also remembers how it was written (`written`), because a result key is named as written in the query; `X'…'` is a
+ * blob literal (SQLT-29).
  */
-type ReadWord<
-	Head extends string,
-	Word extends string,
-	Tail extends string,
-	Syntax extends string,
-	L extends string,
-> = Word extends ""
-	? Head extends "x" | "X"
-		? LexerFact<Syntax, "blobLiterals"> extends true
-			? Tail extends `'${infer Body}'${infer Rest2}`
-				? Return<TokenString<Body> & { blob: true }, Rest2>
-				: ReadPlainWord<Head, Word, Tail, Syntax, L>
-			: ReadPlainWord<Head, Word, Tail, Syntax, L>
-		: ReadPlainWord<Head, Word, Tail, Syntax, L>
-	: ReadPlainWord<Head, Word, Tail, Syntax, L>
+type ReadWord<Word extends string, Tail extends string, Syntax extends string, L extends string> = Word extends
+	"x" | "X"
+	? LexerFact<Syntax, "blobLiterals"> extends true
+		? Tail extends `'${infer Body}'${infer Rest2}`
+			? Return<TokenString<Body> & { blob: true }, Rest2>
+			: ReadPlainWord<Word, Tail, Syntax, L>
+		: ReadPlainWord<Word, Tail, Syntax, L>
+	: ReadPlainWord<Word, Tail, Syntax, L>
 
 /** `L`: the word folded to lower case, ASCII letters only, as both engines fold unquoted names (STMT-25). */
-type ReadPlainWord<
-	Head extends string,
-	Word extends string,
-	Tail extends string,
-	Syntax extends string,
-	L extends string,
-> =
+type ReadPlainWord<Word extends string, Tail extends string, Syntax extends string, L extends string> =
 	LexerFact<Syntax, "keepWritten"> extends true
-		? ReadSqliteWord<Head, Word, Tail, L>
+		? ReadSqliteWord<Word, Tail, L>
 		: LexerFact<Syntax, "callableJoinWords"> extends true
 			? L extends "left" | "right"
 				? // `left(s, n)` and `right(s, n)` are functions (PGT-28); the join keywords are never followed by `(`
@@ -173,10 +189,10 @@ type ReadPlainWord<
 				: Return<CheckIdentOrKey<L>, Tail>
 			: Return<CheckIdentOrKey<L>, Tail>
 
-type ReadSqliteWord<Head extends string, Word extends string, Tail extends string, L extends string> =
+type ReadSqliteWord<Word extends string, Tail extends string, L extends string> =
 	CheckIdentOrKey<L> extends infer T
 		? T extends TokenIdent<string>
-			? WithWritten<T, L, `${Head}${Word}`, Tail>
+			? WithWritten<T, L, Word, Tail>
 			: Return<T, Tail>
 		: never
 

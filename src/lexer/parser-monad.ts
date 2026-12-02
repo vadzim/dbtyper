@@ -1,6 +1,12 @@
 import type { Inc } from "../core/type-utils.ts"
 import type { DialectOnlyError, LexerFact, SyntaxWithoutLexerFact } from "../core/dialect.ts"
-import type { DialectConstruct, DialectPhraseHeads, MatchDialectPhrase } from "../core/dialect-constructs.ts"
+import type {
+	DialectConstruct,
+	DialectPhraseConstruct,
+	DialectPhraseHeads,
+	LongPhraseHeads,
+	ThreeWordPhraseStarts,
+} from "../core/dialect-constructs.ts"
 import type { DbtyperErrorShape } from "../dbtyper-error.ts"
 import type {
 	LexerFeatures,
@@ -101,40 +107,53 @@ type ReadToken<
 	Recorded extends DbtyperErrorShape | null = null,
 > =
 	ReadTokenFromString<_Rest, Syntax> extends [
-		infer Token0 extends TokenStreamHead,
-		infer Rest0 extends string,
+		infer Token extends TokenStreamHead,
+		infer Rest extends string,
 		...infer Tag extends DialectConstruct[],
 	]
-		? // #117: this is the one place every parser's token read goes through, so a lexer error (1001-1004, 1008, 1009)
-			// reaches ApplyStatements from any position (WHERE, DDL, INSERT, ...) without per-parser handling; parsers that
-			// hit the truncated end-of-text give their own error, which ApplyStatements drops in favour of the lexer error.
-			// After a lexer error the rest of the text is dropped and the token is end-of-text, which carries the error
-			// (parsers see a truncated text; ApplyStatements reports the lexer error as the root cause)
-			(Token0 extends DbtyperErrorShape ? [TokenEot, ""] : [Token0, Rest0]) extends [
-				infer Token extends TokenStreamHead,
-				infer Rest extends string,
-			]
-			? (
-					Recorded extends DbtyperErrorShape
-						? Recorded
-						: Token0 extends DbtyperErrorShape
-							? Token0 // a lexer error (1001-1004, 1008, 1009) is recorded like a dialect error: the root cause
-							: TokenDialectError<Token, Tag, Rest, Syntax>
-				) extends infer Rec extends DbtyperErrorShape | null
-				? "question-params" extends Syntax
-					? Token extends QuestionKey
-						? Buffer<
-								WithSource<TokenIndexedParam<`${Inc<Counters["index"]>}`>, _Rest, Syntax>,
-								Rest,
-								Syntax,
-								ParserCounters<Inc<Counters["index"]>, Counters["probes"]>,
-								Rec
-							>
-						: Buffer<WithSource<WithDialectError<Token, Rec>, _Rest, Syntax>, Rest, Syntax, Counters, Rec>
-					: Buffer<WithSource<WithDialectError<Token, Rec>, _Rest, Syntax>, Rest, Syntax, Counters, Rec>
-				: never
-			: never
+		? Token extends DbtyperErrorShape
+			? // #117: this is the one place every parser's token read goes through, so a lexer error (1001-1004, 1008,
+				// 1009) reaches ApplyStatements from any position (WHERE, DDL, INSERT, ...) without per-parser handling;
+				// parsers that hit the truncated end-of-text give their own error, which ApplyStatements drops in favour
+				// of the lexer error. After a lexer error the rest of the text is dropped and the token is end-of-text,
+				// which carries the error; a lexer error is recorded like a dialect error: the root cause
+				TokenBuffer<
+					TokenEot,
+					"",
+					_Rest,
+					Syntax,
+					Counters,
+					Recorded extends DbtyperErrorShape ? Recorded : Token
+				>
+			: TokenBuffer<
+					Token,
+					Rest,
+					_Rest,
+					Syntax,
+					Counters,
+					Recorded extends DbtyperErrorShape ? Recorded : TokenDialectError<Token, Tag, Rest, Syntax>
+				>
 		: never
+
+/** The stream at `Token`; `From`: the text it was read from; `Rec`: the first other-dialect or lexer error so far. */
+type TokenBuffer<
+	Token extends TokenStreamHead,
+	Rest extends string,
+	From extends string,
+	Syntax extends string,
+	Counters extends AnyParserCounters,
+	Rec extends DbtyperErrorShape | null,
+> = Token extends QuestionKey
+	? "question-params" extends Syntax
+		? Buffer<
+				WithSource<TokenIndexedParam<`${Inc<Counters["index"]>}`>, From, Syntax>,
+				Rest,
+				Syntax,
+				ParserCounters<Inc<Counters["index"]>, Counters["probes"]>,
+				Rec
+			>
+		: Buffer<WithSource<Token, From, Syntax>, Rest, Syntax, Counters, Rec>
+	: Buffer<WithSource<WithDialectError<Token, Rec>, From, Syntax>, Rest, Syntax, Counters, Rec>
 
 /** SQLite chains only: the token remembers the text it was read from (see {@link SourceSpan}). */
 type WithSource<Token, From extends string, Syntax extends string> =
@@ -153,35 +172,64 @@ type WithDialectError<Token, Rec> = Rec extends DbtyperErrorShape
 export type TokenEotWithDialectError<E extends DbtyperErrorShape = DbtyperErrorShape> = TokenEot & { dialectError: E }
 
 /**
- * Other-dialect error of one token: a construct the lexer tagged, or a keyword phrase of `DialectPhrases`
- * starting at this token (src/core/dialect.ts). Lookahead runs only for phrase heads.
+ * Other-dialect error of one token: a construct the lexer tagged, or a keyword phrase of `DialectPhrases` starting at
+ * this token (src/core/dialect-constructs.ts); the longest phrase wins. Lookahead runs only for phrase heads, and reads
+ * a word only where a longer phrase can still match (#235); the word after the phrase is read for the hint of an error.
  */
 type TokenDialectError<
 	Token,
 	Tag extends DialectConstruct[],
 	Rest extends string,
 	Syntax extends string,
-> = Tag extends [infer C extends DialectConstruct]
-	? DialectOnlyError<Syntax, C>
-	: Token extends TokenKey<infer K extends DialectPhraseHeads>
-		? NextWord<Rest, Syntax> extends [infer W2 extends string, infer Rest2 extends string]
-			? NextWord<Rest2, Syntax> extends [infer W3 extends string, infer Rest3 extends string]
-				? [MatchDialectPhrase<K, W2, W3>] extends [never]
-					? null
-					: MatchDialectPhrase<K, W2, W3> extends [
-								infer C extends DialectConstruct,
-								infer Length extends number,
-						  ]
-						? DialectOnlyError<Syntax, C> extends null
-							? null
-							: DialectOnlyError<
-									Syntax,
-									C,
-									Length extends 1 ? W2 : Length extends 2 ? W3 : NextWord<Rest3, Syntax>[0]
-								>
-						: null
-				: null
+> = Tag extends []
+	? Token extends TokenKey<DialectPhraseHeads>
+		? PhraseError<Token["value"], Rest, Syntax>
+		: null
+	: DialectOnlyError<Syntax, Tag[0]>
+
+type PhraseError<K extends string, Rest extends string, Syntax extends string> = K extends LongPhraseHeads
+	? PhraseErrorAfter<K, NextWord<Rest, Syntax>, Syntax>
+	: PhraseErrorAt<DialectPhraseConstruct<K>, Rest, Syntax>
+
+/** `Next`: the word after the head `K` and the text after it. */
+type PhraseErrorAfter<K extends string, Next, Syntax extends string> = Next extends [
+	infer W2 extends string,
+	infer Rest2 extends string,
+]
+	? `${K} ${W2}` extends ThreeWordPhraseStarts
+		? NextWord<Rest2, Syntax> extends [infer W3 extends string, infer Rest3 extends string]
+			? [DialectPhraseConstruct<`${K} ${W2} ${W3}`>] extends [never]
+				? ShorterPhraseError<K, W2, W3, Syntax>
+				: PhraseErrorAt<DialectPhraseConstruct<`${K} ${W2} ${W3}`>, Rest3, Syntax>
 			: null
+		: [DialectPhraseConstruct<`${K} ${W2}`>] extends [never]
+			? PhraseErrorWord<DialectPhraseConstruct<K>, W2, Syntax>
+			: PhraseErrorAt<DialectPhraseConstruct<`${K} ${W2}`>, Rest2, Syntax>
+	: null
+
+/** The phrase `K W2`, else `K`, when `K W2 W3` is none. */
+type ShorterPhraseError<K extends string, W2 extends string, W3 extends string, Syntax extends string> = [
+	DialectPhraseConstruct<`${K} ${W2}`>,
+] extends [never]
+	? PhraseErrorWord<DialectPhraseConstruct<K>, W2, Syntax>
+	: PhraseErrorWord<DialectPhraseConstruct<`${K} ${W2}`>, W3, Syntax>
+
+/** The error of the phrase construct `C` (none for `never`), with the next word of `Rest` in its hint. */
+type PhraseErrorAt<C, Rest extends string, Syntax extends string> = [C] extends [never]
+	? null
+	: C extends DialectConstruct
+		? DialectOnlyError<Syntax, C> extends null
+			? null
+			: DialectOnlyError<Syntax, C, NextWord<Rest, Syntax>[0]>
+		: null
+
+/** The error of the phrase construct `C` (none for `never`), with `Next` in its hint. */
+type PhraseErrorWord<C, Next extends string, Syntax extends string> = [C] extends [never]
+	? null
+	: C extends DialectConstruct
+		? DialectOnlyError<Syntax, C> extends null
+			? null
+			: DialectOnlyError<Syntax, C, Next>
 		: null
 
 /** The next word (keyword or identifier value, "" for anything else) and the text after it. */
