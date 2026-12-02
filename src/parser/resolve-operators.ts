@@ -273,7 +273,8 @@ type TimeTypes = "time" | "time with time zone" | "time without time zone"
 
 /**
  * PGT-30: `timestamp ± interval` is the timestamp's type, `timestamp - timestamp` an `interval`, `date ± integer`
- * a `date`, `date - date` an `integer`, `time ± interval` the time's type, `interval ± interval` and
+ * a `date`, `date - date` an `integer` (#291: `timestamptz - timestamp`, `timestamp - date`, `date - timestamp` an
+ * `interval`, by PostgreSQL's implicit casts), `time ± interval` the time's type, `interval ± interval` and
  * `interval * number`, `number * interval`, `interval / number` an `interval` (#162). `never` for any other operands.
  */
 type PgDatetimeArithmetic<Db, Op extends string, Lv extends SqlTypeShape, Rv extends SqlTypeShape> =
@@ -288,12 +289,16 @@ type PgDatetimeArithmetic<Db, Op extends string, Lv extends SqlTypeShape, Rv ext
 							: Op extends "sub"
 								? Rv["type"] extends "date"
 									? PgNullableIfEither<Lv, Rv, SqlInteger>
-									: never
+									: Rv["type"] extends TimestampTypes
+										? PgNullableIfEither<Lv, Rv, SqlType<"interval">> // #291: date is cast to timestamp
+										: never
 								: never
 						: Op extends "sub"
 							? Rv["type"] extends Lv["type"]
 								? PgNullableIfEither<Lv, Rv, SqlType<"interval">>
-								: never
+								: [Lv["type"], Rv["type"]] extends [TimestampTypes, TimestampTypes | "date"]
+									? PgNullableIfEither<Lv, Rv, SqlType<"interval">> // #291: timestamp is cast to timestamptz
+									: never
 							: never
 				: Lv["type"] extends "interval"
 					? Rv["type"] extends "interval"
