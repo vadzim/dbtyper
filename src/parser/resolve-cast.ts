@@ -60,7 +60,7 @@ type CastOperandType<
 	: ResolveExpressionAST<E, Db, Scope, Params>
 
 /** PGT-14: a string literal cast to an enum must be one of its labels; `Cast` otherwise. */
-export type WithCastLabelCheck<Db, Cast, Ast> = Cast extends SqlTypeShape
+type WithCastLabelCheck<Db, Cast, Ast> = Cast extends SqlTypeShape
 	? WithEnumCheck<EnumCastCheck<Db, Cast, Ast>, Cast>
 	: Cast
 
@@ -68,7 +68,7 @@ export type WithCastLabelCheck<Db, Cast, Ast> = Cast extends SqlTypeShape
  * `CAST` / `::` result typing for SqlTypeShape: one rule over the type-name table of the chain's dialect (DLCT-5,
  * {@link DialectCastRow}); SQLT-6, SQLT-12: where the names only decide an affinity, the cast gives that affinity's type.
  */
-export type ResolveCastForDialect<Db, Ev extends SqlTypeShape, N extends string> = N extends `${infer Element}[]`
+type ResolveCastForDialect<Db, Ev extends SqlTypeShape, N extends string> = N extends `${infer Element}[]`
 	? CastToArray<ResolveCastForDialect<Db, ArrayCastSource<Ev>, Element>>
 	: N extends `${infer Sch}.${infer Tn}`
 		? CastToNamedType<Db, Ev, Sch, Tn>
