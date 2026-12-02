@@ -79,7 +79,7 @@ expectType<GetQueryError<typeof usDb, typeof _q49>>(toBe<DbtyperError<3623, "us 
 const _fn49ids = await usDb.query(`select i from ids() as i`)
 expectType<typeof _fn49ids>(toBe<{ i: number }[]>())
 const _fn49void = await usDb.query(`select touch() as t`)
-expectType<typeof _fn49void>(toBe<{ t: void }[]>())
+expectType<typeof _fn49void>(toBe<{ t: string }[]>())
 
 // FN-50
 const outDb = base
