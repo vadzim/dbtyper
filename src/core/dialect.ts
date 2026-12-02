@@ -120,6 +120,8 @@ export type DialectName = keyof Dialects
  * DOMAIN names are types and a type name may be schema-qualified (PGT-13, PGT-22); `valueMismatch`: the error for an
  * INSERT / UPDATE value that does not fit its column ("incompatible" = the value type is incompatible, "storage-class" =
  * the column's storage class is named, SQLT-43; a NUMERIC-affinity column takes any value: `comparisonClasses`, SQLT-7);
+ * `anyToText`: a value of any type may be assigned to a text column (INSERT, UPDATE, DEFAULT; PostgreSQL's I/O
+ * conversion to a string type is an assignment cast, #243; SQLite keeps the storage-class check, SQLT-43);
  * `pkImpliesNotNull`: PRIMARY KEY makes a column
  * NOT NULL (CORE-1; SQLite: only for INTEGER PRIMARY KEY, STRICT and WITHOUT ROWID tables, SQLT-14);
  * `rowidTables`: tables have the `rowid` pseudo-columns (SQLT-15); `typelessColumns`: a column may have no type (SQLT-10).
@@ -193,6 +195,7 @@ export type Dialects = {
 		typeNameWords: PostgresTypeNameWords
 		userTypes: true
 		valueMismatch: "incompatible"
+		anyToText: true
 		pkImpliesNotNull: true
 		rowidTables: false
 		typelessColumns: false
@@ -273,6 +276,7 @@ export type Dialects = {
 		typeNameWords: "any"
 		userTypes: false
 		valueMismatch: "storage-class"
+		anyToText: false
 		pkImpliesNotNull: false
 		rowidTables: true
 		typelessColumns: true
