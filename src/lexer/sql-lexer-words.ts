@@ -138,6 +138,7 @@ type NonReservedWords =
 	| "partition"
 	| "rename"
 	| "replace"
+	| "rows"
 	| "schema"
 	| "stored"
 	| "type"

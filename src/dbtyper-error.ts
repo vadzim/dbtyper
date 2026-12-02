@@ -417,6 +417,10 @@ const errors = {
 		code: 1226,
 		msg: ["Expected VALUES after DEFAULT in INSERT"],
 	},
+	RESERVED_WORD_AS_NAME: {
+		code: 1227,
+		msg: ["`", "` is a reserved word in ", '; quote it to use it as a name: "', '"'],
+	},
 	EXPECTED_CONFLICT_AFTER_ON_IN_INSERT: {
 		code: 1210,
 		msg: ["Expected CONFLICT after ON in INSERT"],
@@ -1097,7 +1101,9 @@ const errors = {
 	},
 	ROW_VALUE_ONLY_IN_COMPARISON: {
 		code: 2607,
-		msg: ["A row value `(a, b, …)` is only allowed in a comparison with another row value"],
+		msg: [
+			"A row value `(a, b, …)` is only allowed compared with another row value or a subquery (`=`, `<`, `IN`, `IS DISTINCT FROM`) or, in PostgreSQL, tested with `IS [NOT] NULL`; compare its items one by one elsewhere",
+		],
 	},
 	ROW_VALUES_DIFFER_IN_LENGTH: {
 		code: 2608,
@@ -1231,7 +1237,7 @@ const errors = {
 	},
 	TYPE_DOES_NOT_EXIST_OR_IS_NOT_AN_ENUM_USE_IF_EXISTS: {
 		code: 3207,
-		msg: ["Type does not exist or is not an enum; use IF EXISTS"],
+		msg: ["Type does not exist; use IF EXISTS"],
 	},
 	COLUMN_ALREADY_EXISTS: {
 		code: 3208,
@@ -1263,7 +1269,11 @@ const errors = {
 	},
 	TYPE_ALREADY_EXISTS: {
 		code: 3215,
-		msg: ["Type ", " already exists"],
+		msg: ["Type ", " already exists; pick another name or drop that type first"],
+	},
+	ALTER_TYPE_OF_A_TYPE_THAT_IS_NO_ENUM: {
+		code: 3216,
+		msg: ["Type ", " is not an enum; ALTER TYPE changes enums only here: drop the type and create it again"],
 	},
 
 	// Constraint Violations

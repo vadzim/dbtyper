@@ -117,14 +117,19 @@ type ParseAlterAfterQualified<
 		: SkipFailedStatement<R, Db, FormatError<Errors["TABLE_DOES_NOT_EXIST"], []>>
 	: [R, Db, Err extends DbtyperErrorShape ? Err : FormatError<Errors["INVALID_ALTER_TABLE_NAME"], []>]
 
+/**
+ * The table name of ALTER TABLE, after an optional `ONLY` (#241): it only stops recursion to inheritance children,
+ * which are not modelled, so the table is altered as without it. SQLite has no ONLY: the phrase `alter table only` is
+ * the other-dialect error (DSEL-5). One step for both forms, with and without IF EXISTS (#281).
+ */
+type ParseAlterTableNameAfterOnly<Tokens extends ParserMonad, Db extends JsqlDatabaseShape> =
+	PeekToken<Tokens> extends TokenKey<"only">
+		? ParseQualifiedAlterTableName<SkipToken<Tokens>, Db>
+		: ParseQualifiedAlterTableName<Tokens, Db>
+
 /** `ALTER TABLE IF EXISTS t …`: a no-op (skipped to `;`) when `t` does not exist. */
 type ParseAlterIfExists<Tokens extends ParserMonad, Db extends JsqlDatabaseShape> =
-	PeekToken<Tokens> extends TokenKey<"only">
-		? ParseAlterIfExistsNamed<SkipToken<Tokens>, Db>
-		: ParseAlterIfExistsNamed<Tokens, Db>
-
-type ParseAlterIfExistsNamed<Tokens extends ParserMonad, Db extends JsqlDatabaseShape> =
-	ParseQualifiedAlterTableName<Tokens, Db> extends [
+	ParseAlterTableNameAfterOnly<Tokens, Db> extends [
 		infer R extends ParserMonad,
 		infer E,
 		infer Sch extends string,
@@ -146,17 +151,10 @@ type ParseAlterAfterTableKeyword<Tokens extends ParserMonad, Db extends JsqlData
 				? ParseAlterIfExists<SkipToken<A0>, Db>
 				: SkipFailedStatement<A0, Db, FormatError<Errors["EXPECTED_EXISTS_AFTER_IF_IN_ALTER_TABLE"], []>>
 			: never
-		: ParseAlterPlain<Tokens, Db>
-
-/**
- * `ONLY` before the table name (#241): it only stops recursion to inheritance children, which are not modelled, so the
- * table is altered as without it. SQLite has no ONLY: the phrase `alter table only` is the other-dialect error (DSEL-5).
- */
-type ParseAlterPlain<Tokens extends ParserMonad, Db extends JsqlDatabaseShape> =
-	PeekToken<Tokens> extends TokenKey<"only"> ? ParseAlterNamed<SkipToken<Tokens>, Db> : ParseAlterNamed<Tokens, Db>
+		: ParseAlterNamed<Tokens, Db>
 
 type ParseAlterNamed<Tokens extends ParserMonad, Db extends JsqlDatabaseShape> =
-	ParseQualifiedAlterTableName<Tokens, Db> extends [
+	ParseAlterTableNameAfterOnly<Tokens, Db> extends [
 		infer R extends ParserMonad,
 		infer E,
 		infer Sch extends string,

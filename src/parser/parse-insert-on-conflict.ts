@@ -256,7 +256,7 @@ type ParseInsertConflictColList<Tokens extends ParserMonad, Tbl extends JsqlData
 				: never
 		: PeekToken<Tokens> extends infer Tok
 			? SkipToken<Tokens> extends infer R1 extends ParserMonad
-				? Tok extends TokenIdent<infer C extends string>
+				? AsIdent<Tok> extends TokenIdent<infer C extends string>
 					? JsqlDataGetColumnType<Tbl, C> extends null
 						? SkipFailedExpression<R1, FormatError<Errors["UNKNOWN_COLUMN"], [C, "ON CONFLICT"]>>
 						: PeekToken<R1> extends TokenKey<")">

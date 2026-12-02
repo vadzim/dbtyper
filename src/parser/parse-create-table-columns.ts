@@ -112,8 +112,16 @@ type ParseOneColumn<
 							Stack,
 							ColName
 						>
-			: SkipFailedStatement<Tokens, Db, FormatError<Errors["EXPECTED_COLUMN_NAME"], ["in CREATE TABLE"]>>
-		: SkipFailedStatement<Tokens, Db, FormatError<Errors["EXPECTED_COLUMN_NAME"], ["in CREATE TABLE"]>>
+			: SkipFailedStatement<Tokens, Db, ColumnNameError<PeekToken<Tokens>, Db>>
+		: SkipFailedStatement<Tokens, Db, ColumnNameError<PeekToken<Tokens>, Db>>
+
+/**
+ * No column name: a word the dialect reserves (the lexer fact `reservedNames`, #253: SQLite's `index`) is 1227, which
+ * says to quote it (#281); anything else 1206.
+ */
+type ColumnNameError<Tok, Db> = Tok extends { nameMark: "reserved"; value: infer W extends string }
+	? FormatError<Errors["RESERVED_WORD_AS_NAME"], [W, DialectFact<Db, "title">, W]>
+	: FormatError<Errors["EXPECTED_COLUMN_NAME"], ["in CREATE TABLE"]>
 
 /**
  * TLVL-4, #142: the column list is parsed by tail recursion, about 5 steps per column (more with constraints and
