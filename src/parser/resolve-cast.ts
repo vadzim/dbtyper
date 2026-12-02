@@ -1,6 +1,10 @@
 import type { DialectCastRow } from "../core/dialect-types.ts"
-import type { SqlArray, SqlNull, SqlText, SqlType, SqlTypeShape } from "../core/sql-type-shape.ts"
-import type { Errors, FormatError } from "../dbtyper-error.ts"
+import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
+import type { SqlArray, SqlNull, SqlText, SqlType, SqlTypeShape, SqlUnknown } from "../core/sql-type-shape.ts"
+import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
+import type { ExpressionParamsShape, ScalarExprAst } from "./parse-expression.ts"
+import type { ScopeMap } from "./parser-scope.ts"
+import type { ResolveExpressionAST } from "./resolve-expression.ts"
 import type { EnumCastCheck, WithEnumCheck } from "./parse-enum-checks.ts"
 import type { ResolveUserType } from "./parse-sql-type-words.ts"
 
@@ -20,6 +24,40 @@ export type SqlCastTypeNorm<P extends readonly string[]> = P extends readonly [
 				? `${Lowercase<H>}${SqlCastTypeNorm<T>}`
 				: `${Lowercase<H>} ${SqlCastTypeNorm<T>}`
 	: string
+
+/** `expr::type` / `CAST(expr AS type)`: the operand's type, then the cast rule of the dialect and the enum label check. */
+export type ResolveCastAst<
+	Ast,
+	Db extends JsqlDatabaseShape,
+	Scope extends ScopeMap,
+	Params extends ExpressionParamsShape,
+> = Ast extends { expr: infer E extends ScalarExprAst; type_parts: infer P extends readonly string[] }
+	? SqlCastTypeNorm<P> extends infer N extends string
+		? CastOperandType<E, N, Db, Scope, Params> extends infer Ev
+			? Ev extends DbtyperErrorShape
+				? Ev
+				: Ev extends SqlTypeShape
+					? WithCastLabelCheck<Db, ResolveCastForDialect<Db, Ev, N>, E>
+					: never
+			: never
+		: never
+	: never
+
+/**
+ * The operand of a cast. #240: an empty `ARRAY[]` cast to an array type (`ARRAY[]::text[]`) takes its element type
+ * from the cast, as PostgreSQL does; elsewhere it stays 3000 (FN-16).
+ */
+type CastOperandType<
+	E extends ScalarExprAst,
+	N extends string,
+	Db extends JsqlDatabaseShape,
+	Scope extends ScopeMap,
+	Params extends ExpressionParamsShape,
+> = E extends { kind: "array_ctor"; elements: readonly [] }
+	? N extends `${string}[]`
+		? SqlArray<SqlUnknown>
+		: ResolveExpressionAST<E, Db, Scope, Params>
+	: ResolveExpressionAST<E, Db, Scope, Params>
 
 /** PGT-14: a string literal cast to an enum must be one of its labels; `Cast` otherwise. */
 export type WithCastLabelCheck<Db, Cast, Ast> = Cast extends SqlTypeShape
