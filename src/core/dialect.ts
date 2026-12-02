@@ -154,6 +154,8 @@ export type DialectName = keyof Dialects
  * a join operator of equal rank).
  * `forwardCtes`: a CTE body may read a CTE defined after it in the same WITH list (SQLite; PostgreSQL without
  * RECURSIVE: 2200; SEL-45).
+ * `returningFromItems`: RETURNING of `UPDATE … FROM` may read the other FROM items (PostgreSQL; SQLite returns only the
+ * target's columns, DML-22).
  * `systemTables`: the built-in read-only tables a FROM may name ({@link SqliteSystemTables}, #255); `{}` = none.
  * Function facts (SQLT-44…SQLT-52, #76; #175): `functionCatalog` is the dialect's function data ({@link FunctionCatalogFacts}):
  * `rows` the table of functions (`PostgresFunctions`, `SqliteFunctions`; grammar and resolver helpers in
@@ -239,6 +241,7 @@ export type Dialects = {
 		textDefaultTypes: never
 		commaJoinScope: "group"
 		forwardCtes: false
+		returningFromItems: true
 		functionCatalog: {
 			rows: PostgresFunctions
 			tables: {}
@@ -327,6 +330,7 @@ export type Dialects = {
 		textDefaultTypes: "integer" | "real" | "numeric"
 		commaJoinScope: "all"
 		forwardCtes: true
+		returningFromItems: false
 		functionCatalog: {
 			rows: SqliteFunctions
 			tables: SqliteTableFunctions

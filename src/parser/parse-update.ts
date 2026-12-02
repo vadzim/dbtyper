@@ -11,7 +11,8 @@ import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
 import type { SkipFailedStatement } from "./skip-statement.ts"
 import type { ParserRefErrorThirdSentinel } from "./parser-ref-error-third-sentinel.ts"
-import type { CteDefsOnly, MergeScope, ScopeMap } from "./parser-scope.ts"
+import type { CteDefsOnly, FromItemsOnly, MergeScope, ScopeMap } from "./parser-scope.ts"
+import type { DialectFact } from "../core/dialect.ts"
 import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expression.ts"
 import type { ParseWhereExpression } from "./parse-where-expression.ts"
 import type { ParseAndResolveReturningClause } from "./parse-select-returning.ts"
@@ -75,15 +76,31 @@ type ParseUpdateFromClause<
 												UpdateNarrowed<MergedScope, TargetsOf<We>, Res>,
 												Params,
 												Res,
-												Tbl
+												Tbl,
+												ReturningHidden<Db, Scope, FromScope>
 											>
 									: never
 								: never
-							: FinishUpdateReturning<RFrom, Db, MergedScope, Params, Res, Tbl>
+							: FinishUpdateReturning<
+									RFrom,
+									Db,
+									MergedScope,
+									Params,
+									Res,
+									Tbl,
+									ReturningHidden<Db, Scope, FromScope>
+								>
 						: never
 					: never
 				: never
 		: never
+
+/**
+ * DML-22: the FROM items RETURNING of `UPDATE … FROM` may not read: none (PostgreSQL), or all but the target (SQLite,
+ * the `returningFromItems` fact: another item's column is 2307). SET values and WHERE read them all.
+ */
+type ReturningHidden<Db, Target extends ScopeMap, From extends ScopeMap> =
+	DialectFact<Db, "returningFromItems"> extends false ? Exclude<keyof FromItemsOnly<From>, keyof Target> : never
 
 /** CORE-29: the WHERE narrows what RETURNING reads, except the columns SET assigns. */
 type UpdateNarrowed<Scope extends ScopeMap, Targets, Res extends JsqlUpdateStatementResult> = NarrowScopeExceptSet<
@@ -124,6 +141,7 @@ type FinishUpdateReturning<
 	Params extends ExpressionParamsShape,
 	Res extends JsqlUpdateStatementResult,
 	Tbl extends JsqlDataShape,
+	Hidden extends PropertyKey = never,
 > = Res extends { pending: infer Pending extends PendingAssignments }
 	? ResolveSetAssignmentsOnePass<"update", Pending, Tbl, Db, Scope, Params> extends infer Checked
 		? Checked extends DbtyperErrorShape
@@ -132,19 +150,23 @@ type FinishUpdateReturning<
 				? FinishUpdateReturningResolved<
 						SkipToken<Tokens, Checked>, // #234: the parameters the SET list typed, recorded
 						Db,
-						Scope,
+						ReturningView<Scope, Hidden>,
 						Params,
 						{ kind: "update"; table: Res["table"]; schema: Res["schema"]; set_columns: Res["set_columns"] }
 					>
 				: FinishUpdateReturningResolved<
 						Tokens,
 						Db,
-						Scope,
+						ReturningView<Scope, Hidden>,
 						Params,
 						{ kind: "update"; table: Res["table"]; schema: Res["schema"]; set_columns: Res["set_columns"] }
 					>
 		: never
-	: FinishUpdateReturningResolved<Tokens, Db, Scope, Params, Res>
+	: FinishUpdateReturningResolved<Tokens, Db, ReturningView<Scope, Hidden>, Params, Res>
+
+type ReturningView<Scope extends ScopeMap, Hidden extends PropertyKey> = [Hidden] extends [never]
+	? Scope
+	: Omit<Scope, Hidden>
 
 type FinishUpdateReturningResolved<
 	Tokens extends ParserMonad,

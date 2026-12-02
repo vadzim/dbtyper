@@ -93,9 +93,16 @@ expectType<GetQueryError<typeof db, typeof dmlInSubquery>>(
 
 // SQLT-42: UPDATE … FROM (with joins) is typed; DELETE … USING is a compile error with a hint
 const _updFrom = await db.query(
-	`update users set name = p.title from posts p where p.user_id = users.id returning users.id, p.title`,
+	`update users set name = p.title from posts p where p.user_id = users.id returning users.id, users.name`,
 )
-expectType<typeof _updFrom>(toBe<Array<{ id: number; title: string }>>())
+expectType<typeof _updFrom>(toBe<Array<{ id: number; name: string }>>())
+// DML-22: SQLite's RETURNING reads only the target table, not the FROM items
+expectType<
+	GetQueryError<
+		typeof db,
+		`update users set name = p.title from posts p where p.user_id = users.id returning users.id, p.title`
+	>
+>(toBe<DbtyperError<2307, "Unknown qualified column p.title">>())
 const _updFromJoin = await db.query(
 	`update users set email = n.a from posts p join notes n on n.b = p.id where p.user_id = users.id`,
 )

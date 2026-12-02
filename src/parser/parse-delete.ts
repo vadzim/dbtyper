@@ -4,13 +4,14 @@ import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenEot } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
-import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
+import type { FormatError, Errors, DbtyperError, DbtyperErrorShape } from "../dbtyper-error.ts"
 import type { SkipFailedStatement } from "./skip-statement.ts"
 import type { ParseAlias } from "./parse-alias.ts"
 import type { IndexNamesOf } from "./parse-index.ts"
 import type { ParseTableRef, TableRefTarget } from "./parse-table-ref.ts"
 import type { ParserRefErrorThirdSentinel } from "./parser-ref-error-third-sentinel.ts"
-import type { MergeScope, ScopeMap, TableScopeColumns } from "./parser-scope.ts"
+import type { CteDefsOnly, MergeScope, ScopeMap, TableScopeColumns } from "./parser-scope.ts"
+import type { ParseFromJoinScope } from "./parse-select-from.ts"
 import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expression.ts"
 
 import type { ParseWhereExpression } from "./parse-where-expression.ts"
@@ -99,56 +100,29 @@ type ParseDeleteUsingClause<
 				: never
 		: never
 
+/**
+ * DML-22 (PostgreSQL): `USING` takes a whole FROM list, as SELECT does: comma items (SEL-43), joins, derived tables
+ * and the CTEs of a `WITH … DELETE`. An unknown table is named as one of DELETE USING.
+ */
 type ParseDeleteUsingTableRef<
 	Tokens extends ParserMonad,
 	Db extends JsqlDatabaseShape,
-	_Scope extends ScopeMap,
-	_Params extends ExpressionParamsShape,
+	Scope extends ScopeMap,
+	Params extends ExpressionParamsShape,
 > =
-	ParseTableRef<Tokens, Db, "DELETE USING", null> extends [infer R extends ParserMonad, infer E, infer Target]
-		? E extends null
-			? Target extends TableRefTarget<
-					infer Sch extends string,
-					infer Tab extends string,
-					infer Tbl extends JsqlDataShape
-				>
-				? ParseDeleteUsingTableAlias<R, Db, Sch, Tab, Tbl>
-				: never
-			: [R, E, Target]
+	ParseFromJoinScope<Tokens, Db, CteDefsOnly<Scope>, Params> extends [infer R extends ParserMonad, infer E, infer S]
+		? E extends DbtyperErrorShape
+			? [R, InDeleteUsing<E>, S]
+			: [R, E, S]
 		: never
 
-type DeleteUsingAliasRow = {
-	ends: TokenKey<"where" | "returning" | ";"> | TokenEot
-	bare: "allowed"
-	verb: ""
-	afterAs: FormatError<Errors["EXPECTED_ALIAS_NAME_AFTER_AS"], []>
-	bad: null
-	tail: never
-	tailError: null
-}
-
-type ParseDeleteUsingTableAlias<
-	Tokens extends ParserMonad,
-	Db extends JsqlDatabaseShape,
-	Sch extends string,
-	Tab extends string,
-	Tbl extends JsqlDataShape,
-> =
-	ParseAlias<Tokens, Db, DeleteUsingAliasRow> extends [infer R extends ParserMonad, infer E, infer Alias]
-		? E extends null
-			? [
-					R,
-					null,
-					MergeScope<
-						Record<
-							Alias extends string ? Alias : Tab,
-							{ schema: Sch; table: Tab; columns: TableScopeColumns<Tbl> }
-						>,
-						{}
-					>,
-				]
-			: [R, E, Alias]
-		: never
+type InDeleteUsing<E> =
+	E extends DbtyperError<
+		infer C extends Errors["UNKNOWN_TABLE" | "UNKNOWN_SCHEMA_OR_TABLE"]["code"],
+		`${infer M} in FROM`
+	>
+		? DbtyperError<C, `${M} in DELETE USING`>
+		: E
 
 type FinishDeleteStatement<
 	Tokens extends ParserMonad,
