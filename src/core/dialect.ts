@@ -180,7 +180,8 @@ export type DialectName = keyof Dialects
  * `blobLiterals`: `X'..'` is a blob literal (SQLT-29); `foldQuoted`: quoted names match case-insensitively, so they are
  * lower-cased (SQLT-27); `joinStrings`: adjacent string literals `'a' 'b'` are one string (SQLite: they are not);
  * `keepWritten`: an identifier remembers how it was written, and every token its source text (SQLT-28, result keys);
- * `callableJoinWords`: `left(`/`right(` are function calls, not join keywords (PGT-28); `dollarStrings`: `$$…$$` strings exist; `nestedComments`: a block comment may hold another (PostgreSQL), else it ends at the first close (SQLite)
+ * `callableJoinWords`: `left(`/`right(` are function calls, not join keywords (PGT-28); `dollarStrings`: `$$…$$` strings exist; `nestedComments`: a block comment may hold another (PostgreSQL), else it ends at the first close (SQLite);
+ * `escapeStrings`: `E'…'` strings exist, where a backslash escapes the next character (#246)
  * (without a dialect flag, in low-level lexer tests, the PostgreSQL row applies).
  */
 export type Dialects = {
@@ -261,6 +262,7 @@ export type Dialects = {
 			callableJoinWords: true
 			dollarStrings: true
 			nestedComments: true
+			escapeStrings: true
 		}
 	}
 	sqlite: {
@@ -334,6 +336,7 @@ export type Dialects = {
 			callableJoinWords: false
 			dollarStrings: false
 			nestedComments: false
+			escapeStrings: false
 		}
 	}
 }
