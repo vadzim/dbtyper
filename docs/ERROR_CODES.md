@@ -292,7 +292,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 2512 | `PARAMETER_TAKES_ONE_VALUE_NOT_ARRAY`    | Parameter … takes one value, not an array; for a list use …                                                |
 | 2513 | `INCOMPATIBLE_TYPES_IN_CASE_WHEN_VALUE`  | Incompatible types in CASE WHEN value                                                                      |
 | 2514 | `PARAMETER_IN_ORDER_BY`                  | A parameter in ORDER BY sorts by a constant value; to choose a column use CASE … WHEN 'name' THEN name END |
-| 2515 | `JSON_BLOB_VALUE`                        | … cannot hold a BLOB value                                                                                 |
+| 2516 | `JSON_BLOB_VALUE`                        | … cannot hold a BLOB value                                                                                 |
 
 ## 2600-2699: Type/Boolean
 

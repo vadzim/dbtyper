@@ -1078,7 +1078,7 @@ const errors = {
 	},
 	// JSON-13 (SPEC-Q: the spec says 2500, which is the comparison error): SQLite's JSON functions reject a BLOB value
 	JSON_BLOB_VALUE: {
-		code: 2515,
+		code: 2516,
 		msg: ["", " cannot hold a BLOB value"],
 	},
 

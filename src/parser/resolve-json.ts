@@ -89,7 +89,7 @@ export type JsonBuildResult<
 		: JsonValueBuildResult<Db, Base, Build, Name, Args, Res, N>
 
 /**
- * JSON-13: a SQLite JSON call (base `text`: the result is JSON text). A BLOB value is 2515 (SQLite rejects it); `parse`
+ * JSON-13: a SQLite JSON call (base `text`: the result is JSON text). A BLOB value is 2516 (SQLite rejects it); `parse`
  * (`json(x)`) keeps the JSON type its argument has, `edit` (`json_set`, …) has none; the rest as on PostgreSQL.
  */
 type JsonTextBuildResult<

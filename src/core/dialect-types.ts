@@ -175,7 +175,7 @@ export type PostgresJsonValues = {
 /**
  * JSON-13: SQLite writes INTEGER and REAL (also in big-integer mode) as JSON numbers, a boolean (an integer, SQLT-9)
  * as a number and TEXT as a string; a NUMERIC-affinity value is either (SQLT-7); a value of any storage class (SQLT-10)
- * is `JsonValue`. A BLOB is error 2515 (resolve-json.ts).
+ * is `JsonValue`. A BLOB is error 2516 (resolve-json.ts).
  */
 export type SqliteJsonValues = {
 	integer: number

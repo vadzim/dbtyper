@@ -44,12 +44,12 @@ const _j = await db.query(`select json_object('a', json('{"x":1}')) as o`)
 type JA = typeof _j extends { o: JsonText<{ a: infer A }> }[] ? A : never
 expectType<[JA] extends [JsonValue] ? ([JsonValue] extends [JA] ? true : false) : false>(toBe<true>())
 
-// Check JSON-13: BLOB → 2515 (SPEC-Q JSON-13: the spec says 2500), odd json_object arguments → 3630
-expectType<Code<typeof db, `select json_object('p', pic) as o from t`>>(toBe<2515>())
+// Check JSON-13: BLOB → 2516 (SPEC-Q JSON-13: the spec says 2500), odd json_object arguments → 3630
+expectType<Code<typeof db, `select json_object('p', pic) as o from t`>>(toBe<2516>())
 expectType<Message<typeof db, `select json_object('p', pic) as o from t`>>(
 	toBe<"json_object cannot hold a BLOB value">(),
 )
-expectType<Code<typeof db, `select json_group_array(pic) as o from t`>>(toBe<2515>())
+expectType<Code<typeof db, `select json_group_array(pic) as o from t`>>(toBe<2516>())
 expectType<Code<typeof db, `select json_object('a') as o`>>(toBe<3630>())
 expectType<Message<typeof db, `select json_object('a') as o`>>(
 	toBe<"json_object takes key/value pairs; got 1 argument">(),
