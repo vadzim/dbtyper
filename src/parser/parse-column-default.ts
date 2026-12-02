@@ -1,7 +1,8 @@
 import type { AstString } from "./parse-expression-ast.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
-import type { TokenEot } from "../lexer/sql-lexer.ts"
+import type { TokenEot, TokenString } from "../lexer/sql-lexer.ts"
+import type { IntegerDateNames } from "../core/dialect-types.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
@@ -22,11 +23,29 @@ import type { ColumnCtx, ColumnState, ParseColumnConstraints } from "./parse-col
  * made every later column dearer, quadratic in the column count, #175).
  */
 export type ParseColumnDefault<Tokens extends ParserMonad, C extends ColumnCtx, S extends ColumnState> =
-	ParseDefaultValue<Tokens, C["db"], C["type"], C["name"]> extends [infer R extends ParserMonad, infer Err]
-		? Err extends DbtyperErrorShape
-			? ColumnFail<R, C, Err>
-			: ParseColumnConstraints<R, C, ColumnStateWith<S, { def: true; afterDefault: true }>>
+	TextDefaultOfIntegerDate<C, PeekToken<Tokens>> extends infer C2 extends ColumnCtx
+		? ParseDefaultValue<Tokens, C["db"], C["type"], C["name"]> extends [infer R extends ParserMonad, infer Err]
+			? Err extends DbtyperErrorShape
+				? ColumnFail<R, C2, Err>
+				: ParseColumnConstraints<R, C2, ColumnStateWith<S, { def: true; afterDefault: true }>>
+			: never
 		: never
+
+/**
+ * SQLT-79: with `dateStorage: "integer"` a DATE / DATETIME / TIMESTAMP column whose DEFAULT is text (`CURRENT_TIMESTAMP`,
+ * a string) holds text in the rows that took the default, so it reads as SQLite's NUMERIC: `number | string`.
+ */
+type TextDefaultOfIntegerDate<C extends ColumnCtx, T> = [C["declared"], C["db"], T] extends [
+	IntegerDateNames,
+	{ dateStorage: "integer" },
+	TokenKey<"current_timestamp" | "current_date" | "current_time"> | TokenString<string>,
+]
+	? {
+			[K in keyof C]: K extends "type"
+				? { [P in keyof C["type"]]: P extends "type" ? "numeric" : C["type"][P] }
+				: C[K]
+		}
+	: C
 
 /**
  * A DEFAULT value for a column of type `Type` (CREATE TABLE, ALTER COLUMN … SET DEFAULT): `[rest, null]` when it fits,

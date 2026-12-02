@@ -103,8 +103,13 @@ export type DialectColumnTypeName<Db, T extends string> =
 	DialectFact<Db, "declaredTypes"> extends "affinity"
 		? T extends SerialTypeNames
 			? DbDialectOnlyError<Db, "pg-serial", T>
-			: SqliteTypeKey<T>
+			: [T, Db] extends [IntegerDateNames, { dateStorage: "integer" }]
+				? "integer" // SQLT-79: dates stored as Unix epoch milliseconds
+				: SqliteTypeKey<T>
 		: NormalizeSqlTypeName<T>
+
+/** SQLT-79: the SQLite date type names the `dateStorage: "integer"` option types as INTEGER values. */
+export type IntegerDateNames = "date" | "datetime" | "timestamp"
 
 /**
  * DLCT-5: a CAST row of a `named` dialect: `[type of the result, guard]`. A name that is not listed is its own type

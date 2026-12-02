@@ -191,7 +191,8 @@ type FlattenedJsqlDatabase<Db extends JsqlDatabaseShape> = {
 					: never
 			}
 		: never
-} & (Db extends { dialect: infer D } ? { dialect: D } : {})
+} & (Db extends { dialect: infer D } ? { dialect: D } : {}) &
+	(Db extends { dateStorage: infer S } ? { dateStorage: S } : {})
 
 // use SqlStatementsRecovering instead of SqlStatements to run checks and find errors on syntactically correct sqls, like absent tables
 

@@ -41,6 +41,8 @@ export type InitialDatabase<
 			// A plain literal is FORBIDDEN here; test/sqlite/sqlt-102-long-chain.test-d.ts guards it.
 			schemas: { [K in "main" | "temp" | (DS & never)]: JsqlCreateSchema }
 			dialect: Config["dialect"]
+			// SQLT-79: integer-millisecond dates (the driver's `dateStorage` option; src/core/dialect-types.ts)
+			dateStorage: Config extends { dateStorage: "integer" } ? "integer" : "text"
 		}
 	: {
 			// SCHEMA-27: PostgreSQL has `public` from the start; another `defaultSchema` still needs CREATE SCHEMA

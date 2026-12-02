@@ -52,19 +52,38 @@ type SqliteParamTypeMap = Omit<
 	json_arg: number | bigint | string | null
 }
 
-/** Options of `betterSqlite3Driver` / `nodeSqliteDriver` (SQLT-4). */
+/** Options of `betterSqlite3Driver` / `nodeSqliteDriver` (SQLT-4, SQLT-79). */
 export type SqliteDriverOptions = {
 	/** Big-integer mode: every INTEGER value is a `bigint` (`safeIntegers` / `readBigInts`). @default false */
 	bigint?: boolean
+	/**
+	 * How the database stores `DATE`, `DATETIME` and `TIMESTAMP` columns (SQLT-79): "text" (ISO 8601, typed `string`)
+	 * or "integer" (Unix epoch milliseconds, as Prisma's native engine writes them: typed as INTEGER values both ways).
+	 * Types only; the driver's values are never converted. @default "text"
+	 */
+	dateStorage?: "text" | "integer"
 }
+
+/** The driver config of `options` (SQLT-4, SQLT-79). */
+export type SqliteOptionsConfig<O, SingleStatement extends boolean> = SqliteDriverConfig<
+	O extends { bigint: true } ? true : false,
+	SingleStatement,
+	O extends { dateStorage: "integer" } ? "integer" : "text"
+>
 
 /**
  * Config of a SQLite driver: its dialect (DSEL-1) and every SQLite parameter form (`?`, `?NNN`, `:n`, `@n`, `$n`;
- * `indexed-params` is PostgreSQL's `$1`, not SQLite's). `bigint` is a type-level flag mirroring {@link SqliteDriverOptions};
+ * `indexed-params` is PostgreSQL's `$1`, not SQLite's). `bigint` and `dateStorage` are type-level flags mirroring {@link SqliteDriverOptions};
  * `SingleStatement` marks a driver that runs only the first statement of a text (node:sqlite, #156).
  */
-export type SqliteDriverConfig<Bigint extends boolean = false, SingleStatement extends boolean = false> = {
+export type SqliteDriverConfig<
+	Bigint extends boolean = false,
+	SingleStatement extends boolean = false,
+	DateStorage extends "text" | "integer" = "text",
+> = {
 	dialect: "sqlite"
+	/** SQLT-79: "integer" types DATE / DATETIME / TIMESTAMP columns as INTEGER values (src/core/sql-database.ts). */
+	dateStorage: DateStorage
 	scalarTypes: SqliteTypeMap<Bigint extends true ? bigint : number>
 	paramTypes: SqliteParamTypeMap
 	syntax: "question-params" | "named-params"

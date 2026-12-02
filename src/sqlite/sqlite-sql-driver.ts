@@ -1,7 +1,7 @@
 import { createDriver, type SqlDriver, type SqlDriverParams } from "../core/sql-database.ts"
 import { STREAM_REQUIRES_ROWS_MESSAGE } from "../core/stream-requires-rows.ts"
 import { SQLITE_SCAN_RULES, skipNonCode } from "../core/sql-text-scanner.ts"
-import type { SqliteDriverConfig, SqliteDriverOptions } from "./sqlite-type-map.ts"
+import type { SqliteDriverConfig, SqliteDriverOptions, SqliteOptionsConfig } from "./sqlite-type-map.ts"
 
 /** The part of a `better-sqlite3` / `node:sqlite` statement the adapters use (structural: no import of either package). */
 type StatementLike = {
@@ -135,13 +135,13 @@ function adapt<Stmt extends StatementLike, Big extends boolean, Single extends b
 	run: (stmt: Stmt, args: unknown[]) => void,
 	/** better-sqlite3 reads `?NNN` as a named parameter; node:sqlite binds it by position. */
 	bindsNumberedByName: boolean,
-): SqlDriver<SqliteDriverConfig<Big, Single>> {
+): SqlDriver<SqliteDriverConfig<Big, Single, "text" | "integer">> {
 	const args = (text: string, params: SqlDriverParams | undefined) => bindArgs(text, params, bindsNumberedByName)
 	// `query` runs a statement to the end before it returns, so one prepared statement per text can be reused; `stream`
 	// keeps its statement open while the caller iterates, so it prepares its own.
 	const prepared = new Map<string, Stmt>()
 	// SQLT-5: both drivers are synchronous underneath; query returns a promise, stream an async iterable.
-	return createDriver<SqliteDriverConfig<Big, Single>>({
+	return createDriver<SqliteDriverConfig<Big, Single, "text" | "integer">>({
 		defaultSchema: "main",
 		async query(text, params) {
 			const stmt = cached(prepared, text, () => prepare(text))
@@ -170,18 +170,14 @@ function adapt<Stmt extends StatementLike, Big extends boolean, Single extends b
  * Rows: INTEGER → number (bigint with `{ bigint: true }`), REAL → number, TEXT → string, BLOB → Buffer (a `Uint8Array`).
  * One statement per `query` / `stream` call: a second one is a compile error (STMT-22, #156; better-sqlite3 throws at run time).
  */
-export function betterSqlite3Driver(
+export function betterSqlite3Driver<const O extends SqliteDriverOptions = {}>(
 	db: BetterSqlite3Like,
-	options: { bigint: true },
-): SqlDriver<SqliteDriverConfig<true, true>>
-export function betterSqlite3Driver(
-	db: BetterSqlite3Like,
-	options?: SqliteDriverOptions,
-): SqlDriver<SqliteDriverConfig<false, true>>
+	options?: O,
+): SqlDriver<SqliteOptionsConfig<O, true>>
 export function betterSqlite3Driver(
 	db: BetterSqlite3Like,
 	options: SqliteDriverOptions = {},
-): SqlDriver<SqliteDriverConfig<boolean, true>> {
+): SqlDriver<SqliteDriverConfig<boolean, true, "text" | "integer">> {
 	const bigint = options.bigint === true
 	return adapt<BetterStatement, boolean, true>(
 		sql => {
@@ -202,18 +198,14 @@ export function betterSqlite3Driver(
  * Rows: INTEGER → number (bigint with `{ bigint: true }`), REAL → number, TEXT → string, BLOB → Uint8Array.
  * Both SQLite drivers take one statement per call (node:sqlite runs only the first and says nothing, better-sqlite3 throws), so a second statement is a compile error in `query` / `stream` (#156).
  */
-export function nodeSqliteDriver(
+export function nodeSqliteDriver<const O extends SqliteDriverOptions = {}>(
 	db: NodeSqliteLike,
-	options: { bigint: true },
-): SqlDriver<SqliteDriverConfig<true, true>>
-export function nodeSqliteDriver(
-	db: NodeSqliteLike,
-	options?: SqliteDriverOptions,
-): SqlDriver<SqliteDriverConfig<false, true>>
+	options?: O,
+): SqlDriver<SqliteOptionsConfig<O, true>>
 export function nodeSqliteDriver(
 	db: NodeSqliteLike,
 	options: SqliteDriverOptions = {},
-): SqlDriver<SqliteDriverConfig<boolean, true>> {
+): SqlDriver<SqliteDriverConfig<boolean, true, "text" | "integer">> {
 	const bigint = options.bigint === true
 	return adapt<NodeStatement, boolean, true>(
 		sql => {
