@@ -218,7 +218,7 @@ type ParseInsertAfterColumnNamesChecked<
 						: ParseInsertAfterValuesKeyword<Rv, Db, Scope, Params, Tbl, Sch, Tab, Cols>
 					: never
 				: never
-			: TkValues extends TokenKey<"select">
+			: TkValues extends TokenKey<"select"> | TokenKey<"(">
 				? ValidateInsertRequiredColumns<Tbl, Cols> extends infer RequiredOk extends DbtyperErrorShape
 					? SkipFailedStatement<R1, Db, RequiredOk> // DML-4, DML-21: as for VALUES
 					: ParseInsertWithSelect<R1, Db, Scope, Params, Tbl, Sch, Tab, Cols>
