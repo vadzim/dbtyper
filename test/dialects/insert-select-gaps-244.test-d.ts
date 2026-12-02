@@ -4,9 +4,7 @@ import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.t
 import { mockDriver, sqliteMockDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
 
-const db = sqlMigrations({ driver: mockDriver })
-	.apply(`create table u (id int primary key, t_id int);`)
-	.database()
+const db = sqlMigrations({ driver: mockDriver }).apply(`create table u (id int primary key, t_id int);`).database()
 
 // DML-21: a parenthesized SELECT
 expectType<GetQueryError<typeof db, `insert into u (id, t_id) (select 1, 2)`>>(toBe<null>())
