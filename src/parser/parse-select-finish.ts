@@ -13,7 +13,9 @@ import type { GroupedProjValidationOutcome } from "./parse-select-grouped.ts"
 import type { ParseOptionalOrderByTokens, ParseOptionalPagingTokens } from "./parse-select-order-limit.ts"
 import type { ParseOptionalWindowClause, WindowDefs, WindowUsesError } from "./parse-select-window.ts"
 import type { HavingKeyTargets, NarrowSelect, NarrowSelectByPairs, ReadsOf, TargetsOf } from "./narrow-not-null.ts"
-import type { RawSelectItem } from "./parse-select.ts"
+import type { RawSelectItem, SelectTrailing } from "./parse-select.ts"
+import type { ParseLockingClauses } from "./parse-select-locking.ts"
+import type { SelectItemsNeedGroupedProjRules } from "./parse-select-grouped-aggregate.ts"
 
 type SelectAfterWhereAndGroupHaving<
 	Tokens extends ParserMonad,
@@ -22,7 +24,7 @@ type SelectAfterWhereAndGroupHaving<
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
 	Items extends readonly RawSelectItem[],
-	Trailing extends boolean,
+	Trailing extends SelectTrailing,
 	NFrom extends ScopeMap,
 	NScope extends ScopeMap,
 > =
@@ -80,7 +82,8 @@ type SelectAfterWhereAndGroupHaving<
 															Scope,
 															Params,
 															SelectOutputNames<Res>,
-															Wins
+															Wins,
+															LockBanOf<Db, Meta, Items, Trailing>
 													  > extends [infer Rt extends ParserMonad, infer Te]
 													? Te extends DbtyperErrorShape
 														? [Rt, Db, Te]
@@ -108,7 +111,10 @@ type SetOperationToken = TokenKey<"union" | "intersect" | "except">
 
 export type SelectOutputNames<Res> = Res extends { returning: infer Ret } ? keyof Ret & string : never
 
-/** Optional `ORDER BY …` then optional paging; does not change projection type (`Res`). */
+/**
+ * Optional `ORDER BY …`, then paging and locking clauses in either order (SEL-34, SEL-44); does not change the projection
+ * type (`Res`). `LockBan`: the construct a locking clause is not allowed with ("" for none, {@link LockBanOf}).
+ */
 export type ParseSelectTrailingClauses<
 	Tokens extends ParserMonad,
 	Db extends JsqlDatabaseShape,
@@ -116,6 +122,7 @@ export type ParseSelectTrailingClauses<
 	Params extends ExpressionParamsShape,
 	OutNames extends string,
 	Wins extends WindowDefs = {},
+	LockBan extends string = "",
 > =
 	ParseOptionalOrderByTokens<Tokens, Db, Scope, Params, OutNames, Wins> extends [
 		infer T1 extends ParserMonad,
@@ -126,11 +133,57 @@ export type ParseSelectTrailingClauses<
 			: ParseOptionalPagingTokens<T1, Db, Scope, Params> extends [infer T2 extends ParserMonad, infer E2]
 				? E2 extends DbtyperErrorShape
 					? SkipFailedExpression<T2, E2>
-					: PeekToken<T2> extends TokenKey<"window">
-						? SkipFailedExpression<T2, FormatError<Errors["WINDOW_CLAUSE_MISPLACED"], []>> // FN-34
-						: [T2, E1] // E1: the user types a CREATE VIEW's ORDER BY reads (#212), else null
+					: ParseLockingClauses<T2, Db, Scope, LockBan> extends [infer T3 extends ParserMonad, infer E3]
+						? E3 extends DbtyperErrorShape
+							? [T3, E3]
+							: [E3, PeekToken<T1>] extends [true, Exclude<PeekToken<T1>, PagingToken>]
+								? // SEL-44: paging may also follow the locking clauses
+									ParseOptionalPagingTokens<T3, Db, Scope, Params> extends [
+										infer T4 extends ParserMonad,
+										infer E4,
+									]
+									? E4 extends DbtyperErrorShape
+										? SkipFailedExpression<T4, E4>
+										: AfterTrailing<T4, E1>
+									: never
+								: AfterTrailing<T3, E1>
+						: never
 				: never
 		: never
+
+type PagingToken = TokenKey<"limit" | "offset" | "fetch">
+
+type AfterTrailing<T extends ParserMonad, E1> =
+	PeekToken<T> extends TokenKey<"window">
+		? SkipFailedExpression<T, FormatError<Errors["WINDOW_CLAUSE_MISPLACED"], []>> // FN-34
+		: [T, E1] // E1: the user types a CREATE VIEW's ORDER BY reads (#212), else null
+
+/**
+ * SEL-44: what a locking clause of this SELECT is not allowed with, as PostgreSQL names it ("" for nothing): GROUP BY,
+ * HAVING, an aggregate or a window function in the list, DISTINCT (`Trailing` "distinct").
+ */
+type LockBanOf<
+	Db,
+	Meta extends SelectGroupClauseMeta,
+	Items extends readonly RawSelectItem[],
+	Trailing,
+> = Meta["have_explicit_group_by"] extends true
+	? "GROUP BY"
+	: Meta["has_having_clause"] extends true
+		? "HAVING"
+		: SelectItemsNeedGroupedProjRules<Db, Meta, Items> extends true
+			? "aggregate functions"
+			: ItemsHaveWindow<Items> extends true
+				? "window functions"
+				: Trailing extends "distinct"
+					? "DISTINCT"
+					: ""
+
+type ItemsHaveWindow<Items extends readonly RawSelectItem[]> = true extends {
+	[K in keyof Items]: Items[K] extends { kind: "expr"; ast: { over: unknown } } ? true : false
+}[number]
+	? true
+	: false
 
 export type FinishSelectStatement<
 	Tokens extends ParserMonad,
@@ -139,7 +192,7 @@ export type FinishSelectStatement<
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
 	Items extends readonly RawSelectItem[],
-	Trailing extends boolean,
+	Trailing extends SelectTrailing,
 	From extends ScopeMap,
 > =
 	PeekToken<Tokens> extends TokenKey<"where">

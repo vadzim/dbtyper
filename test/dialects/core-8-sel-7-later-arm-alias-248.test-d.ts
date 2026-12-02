@@ -34,3 +34,15 @@ expectType<typeof _r6>(toBe<{ id: number | null; x: number | null }[]>())
 // SEL-7: the first arm still needs its aliases (3402)
 type _E1 = Code<GetQueryError<typeof _pg, `select id, a + 1 from t union all select id, a as x from t`>>
 expectType<_E1>(toBe<3402>())
+
+// Check SEL-7 (spec PR #37): no 3402 for an unaliased expression in a later branch, both dialects
+const _u = sqlMigrations({ driver: mockDriver }).apply(`create table users (id integer not null, name text not null)`)
+const _uLite = sqlMigrations({ driver: sqliteMockDriver }).apply(
+	`create table users (id integer not null, name text not null)`,
+)
+const _sel7 = await _u.database().query(`select id, name from users union all select 1, 'x' || name from users;`)
+expectType<typeof _sel7>(toBe<{ id: number; name: string }[]>())
+const _sel7Lite = await _uLite
+	.database()
+	.query(`select id, name from users union all select 1, 'x' || name from users;`)
+expectType<typeof _sel7Lite>(toBe<{ id: number; name: string }[]>())

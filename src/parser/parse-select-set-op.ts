@@ -92,7 +92,7 @@ export type ParseCompoundTrailing<
 	Res,
 	Params extends ExpressionParamsShape,
 > =
-	ParseSelectTrailingClauses<Tokens, Db, {}, Params, SelectOutputNames<Res>> extends [
+	ParseSelectTrailingClauses<Tokens, Db, {}, Params, SelectOutputNames<Res>, {}, "UNION/INTERSECT/EXCEPT"> extends [
 		infer Rt extends ParserMonad,
 		infer Te,
 	]

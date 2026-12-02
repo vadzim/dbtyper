@@ -65,6 +65,8 @@ export type DialectOnlyConstructs = {
 	}
 	"pg-delete-using": { only: "postgres"; name: "DELETE … USING"; hint: "Use a subquery" }
 	"pg-fetch-first": { only: "postgres"; name: "FETCH FIRST"; hint: "Use LIMIT" }
+	// SEL-44: `<next>` is the lock strength
+	"pg-locking-clause": { only: "postgres"; name: "FOR <next>"; hint: "SQLite has no row locks: omit it" }
 	// #175: PostgreSQL DDL a SQLite chain accepted
 	"pg-drop-list": { only: "postgres"; name: "DROP of a name list"; hint: "Use one DROP statement per name" }
 	"pg-drop-cascade": { only: "postgres"; name: "CASCADE / RESTRICT"; hint: "" }

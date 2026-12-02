@@ -1,0 +1,106 @@
+import type { DbDialectOnlyError } from "../core/dialect.ts"
+import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
+import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { AsIdent, TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
+import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
+import type { ScopeMap } from "./parser-scope.ts"
+import type { SkipFailedExpression } from "./skip-statement.ts"
+
+/**
+ * SEL-44: the locking clauses after ORDER BY and paging, `FOR {UPDATE | NO KEY UPDATE | SHARE | KEY SHARE}
+ * [OF item, …] [NOWAIT | SKIP LOCKED]`, any number of them; they never change the row type. `Ban` names the
+ * construct of the SELECT that PostgreSQL rejects a lock with ("" for none): 3418. A name after OF must be a FROM
+ * item of this SELECT (`Scope`), written as its alias when it has one: 2200. On SQLite every lock is 1900 (SQLT-53).
+ * Result `[rest, null]`, `[rest, true]` when at least one clause was read, or `[rest, error]`.
+ */
+export type ParseLockingClauses<
+	Tokens extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Scope extends ScopeMap,
+	Ban extends string,
+	Found extends null | true = null,
+> =
+	Word<PeekToken<Tokens>> extends "for"
+		? LockStrength<SkipToken<Tokens>> extends [infer R1 extends ParserMonad, infer Strength]
+			? Strength extends DbtyperErrorShape
+				? DbDialectOnlyError<Db, "pg-locking-clause", "update"> extends infer OnlyErr extends DbtyperErrorShape
+					? SkipFailedExpression<R1, OnlyErr>
+					: SkipFailedExpression<R1, Strength>
+				: Strength extends string
+					? DbDialectOnlyError<Db, "pg-locking-clause", Strength> extends infer OnlyErr extends
+							DbtyperErrorShape
+						? SkipFailedExpression<R1, OnlyErr>
+						: Ban extends ""
+							? LockOf<R1, Scope> extends [infer R2 extends ParserMonad, infer OfErr]
+								? OfErr extends DbtyperErrorShape
+									? SkipFailedExpression<R2, OfErr>
+									: LockWait<R2> extends [infer R3 extends ParserMonad, infer WaitErr]
+										? WaitErr extends DbtyperErrorShape
+											? SkipFailedExpression<R3, WaitErr>
+											: ParseLockingClauses<R3, Db, Scope, Ban, true>
+										: never
+								: never
+							: SkipFailedExpression<
+									R1,
+									FormatError<
+										Errors["LOCKING_CLAUSE_NOT_ALLOWED"],
+										[`FOR ${Uppercase<Strength>}`, Ban]
+									>
+								>
+					: never
+			: never
+		: [Tokens, Found]
+
+/** A keyword or identifier token, lower-cased; "" for any other token. */
+type Word<T> = T extends { kind: "key" | "ident"; value: infer V extends string } ? Lowercase<V> : ""
+
+/** The lock strength after FOR: `[rest, "update" | "no key update" | "share" | "key share"]` or `[rest, 1126]`. */
+type LockStrength<Tokens extends ParserMonad> =
+	Word<PeekToken<Tokens>> extends infer W
+		? W extends "update" | "share"
+			? [SkipToken<Tokens>, W]
+			: W extends "no"
+				? [Word<PeekToken<SkipToken<Tokens>>>, Word<PeekToken<SkipToken<SkipToken<Tokens>>>>] extends [
+						"key",
+						"update",
+					]
+					? [SkipToken<SkipToken<SkipToken<Tokens>>>, "no key update"]
+					: [Tokens, StrengthError]
+				: W extends "key"
+					? Word<PeekToken<SkipToken<Tokens>>> extends "share"
+						? [SkipToken<SkipToken<Tokens>>, "key share"]
+						: [Tokens, StrengthError]
+					: [Tokens, StrengthError]
+		: never
+
+type StrengthError = FormatError<
+	Errors["EXPECTED_LOCK_STRENGTH_AFTER_FOR"],
+	["UPDATE, NO KEY UPDATE, SHARE or KEY SHARE", "FOR"]
+>
+
+/** Optional `OF item[, …]`: each a FROM item of this SELECT (not of an outer one, not a CTE that is not in FROM). */
+type LockOf<Tokens extends ParserMonad, Scope extends ScopeMap> =
+	Word<PeekToken<Tokens>> extends "of" ? LockOfNames<SkipToken<Tokens>, Scope> : [Tokens, null]
+
+type LockOfNames<Tokens extends ParserMonad, Scope extends ScopeMap> =
+	AsIdent<PeekToken<Tokens>> extends TokenIdent<infer N extends string>
+		? N extends keyof Scope
+			? Scope[N] extends { outerDepth: unknown } | { schema: "__cte__" }
+				? [Tokens, UnknownLockTable<N>]
+				: PeekToken<SkipToken<Tokens>> extends TokenKey<",">
+					? LockOfNames<SkipToken<SkipToken<Tokens>>, Scope>
+					: [SkipToken<Tokens>, null]
+			: [Tokens, UnknownLockTable<N>]
+		: [Tokens, FormatError<Errors["EXPECTED_LOCK_STRENGTH_AFTER_FOR"], ["a table name", "OF"]>]
+
+type UnknownLockTable<N extends string> = FormatError<Errors["UNKNOWN_TABLE"], [N, "FOR UPDATE OF"]>
+
+/** Optional `NOWAIT` or `SKIP LOCKED`. */
+type LockWait<Tokens extends ParserMonad> =
+	Word<PeekToken<Tokens>> extends "nowait"
+		? [SkipToken<Tokens>, null]
+		: Word<PeekToken<Tokens>> extends "skip"
+			? Word<PeekToken<SkipToken<Tokens>>> extends "locked"
+				? [SkipToken<SkipToken<Tokens>>, null]
+				: [SkipToken<Tokens>, FormatError<Errors["EXPECTED_LOCK_STRENGTH_AFTER_FOR"], ["LOCKED", "SKIP"]>]
+			: [Tokens, null]

@@ -265,6 +265,7 @@ type FromItemEndToken =
 	| TokenKey<"intersect">
 	| TokenKey<"except">
 	| TokenIdent<"with"> // `WITH [NO] DATA` after a materialized view's query (PGT-20)
+	| TokenIdent<"for"> // a locking clause (SEL-44)
 	| TokenKey<")">
 	| TokenKey<";">
 	| TokenEot

@@ -370,6 +370,11 @@ const errors = {
 		code: 1124,
 		msg: ["Expected `,` or `)` in a VALUES row"],
 	},
+	// SEL-44: a malformed locking clause (1125 is PGT-37's, on the held branch feat/correlated-subqueries)
+	EXPECTED_LOCK_STRENGTH_AFTER_FOR: {
+		code: 1126,
+		msg: ["Expected ", " after ", ""],
+	},
 
 	// INSERT Statement
 	EXPECTED_INTO_AFTER_INSERT: {
@@ -1356,6 +1361,11 @@ const errors = {
 	VALUES_ROW_LENGTH_MISMATCH: {
 		code: 3417,
 		msg: ["All VALUES rows must have the same number of values"],
+	},
+	// SEL-44: PostgreSQL rejects a locking clause with GROUP BY, HAVING, DISTINCT, aggregates, window functions, set operations
+	LOCKING_CLAUSE_NOT_ALLOWED: {
+		code: 3418,
+		msg: ["", " is not allowed with ", ""],
 	},
 
 	COMPOUND_ORDER_BY_NOT_AN_OUTPUT_COLUMN: {
