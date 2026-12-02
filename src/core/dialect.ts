@@ -208,7 +208,7 @@ export type DialectName = keyof Dialects
  * keywords and PostgreSQL reserves; each checked in real SQLite as a column name in CREATE TABLE and a SELECT list.
  * `cast` is left out: SQLite takes it in CREATE TABLE only.
  */
-type SqliteNameKeywords = "row" | "rows" | "column" | "window" | "over" | "offset" | "do" | "like" | "end"
+type SqliteNameKeywords = "row" | "column" | "window" | "over" | "offset" | "do" | "like" | "end"
 
 export type Dialects = {
 	postgres: {

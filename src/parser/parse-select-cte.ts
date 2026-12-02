@@ -361,7 +361,7 @@ export type ParseSelectWithCtes<
 > =
 	PeekToken<Tokens> extends infer TokCteName
 		? SkipToken<Tokens> extends infer R1 extends ParserMonad
-			? TokCteName extends TokenIdent<infer CteName extends string>
+			? AsIdent<TokCteName> extends TokenIdent<infer CteName extends string>
 				? CteName extends keyof Acc
 					? [R1, Db, FormatError<Errors["DUPLICATE_WITH_CLAUSE_NAME"], []>]
 					: ParseCteAfterName<R1, Db, Params, Acc, OuterScope, CteBase, Recursive, Top, CteName>
