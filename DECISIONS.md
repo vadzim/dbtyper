@@ -2,6 +2,14 @@
 
 Technical choices made while implementing the spec. Newest first. Each entry names its issue and spec IDs.
 
+## 2026-12-02 PostgreSQL assignment coercions into text and enum (#243, track A; bug; DML-16, DML-9, PGT-14, CORE-16)
+
+- **Cause.** INSERT VALUES, INSERT … SELECT, UPDATE SET and DEFAULT used the `=` class rules only, so `gen_random_uuid()` or `now()` into a text column (Prisma / drizzle text ids, lemmy) was 2507 / 2508, and `INSERT … SELECT 'x'` into an enum column was 2508 while `VALUES ('x')` passed (the SELECT result kept no AST for the label check).
+- **Rule.** One `AssignmentFits` (parser-validate-mutation-value.ts) for all four: the class rules, plus a value of a class in the new dialect fact `textAssignable` into a text column. PostgreSQL lists uuid, date/time and enum (its I/O conversion to a string type is an assignment cast); numbers and booleans into text stay errors, because Check DML-9 (`set id = 1` into text → 2507) and the DML-16 tests require it. SQLite lists none (SQLT-43). SPEC-Q DML-16 (options on #243; took the narrowed A; C = follow PostgreSQL fully and change Check DML-9).
+- **Enum literal in INSERT … SELECT.** A positional select (INSERT … SELECT, a later set-operation arm) records its string literal items by output name as `literal_asts`; the INSERT check passes that AST to `EnumAssignmentCheck` and the class rule, so a label passes and a non-label is 2511 as in VALUES. A missing literal is `null`, not `never` (a `never` AST makes the enum check vanish).
+- **Tests changed.** core-16-default-mismatch-now / -uuid now use an integer column (into text they are accepted).
+- **Cost.** `tsc -p tsconfig.test.json --extendedDiagnostics`: 21,181,340 before; 21,188,356 after without the new test file (+0.03%); 21,282,111 with it.
+
 ## 2026-12-02 jsonb concatenation and deletion (#242, track A; bug; PGT-24)
 
 - **Cause.** `||` knew text and arrays only (2800) and `-` numbers and date/time only (2501), so `metadata || jsonb_build_object(…)` and `data - 'k'` (river, harbor, dokploy) failed.
