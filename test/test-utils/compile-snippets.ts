@@ -64,3 +64,36 @@ export function compileSnippets(snippets: Record<string, string>): Record<string
 export const header = `import { sqlMigrations } from "../../../src/core/sql-database.ts"
 import { mockDriver } from "../../test-utils/test-databases.ts"
 `
+
+/**
+ * What a completion request (Ctrl+Space) at `|` in `source` costs: the instantiations the language service's checker
+ * makes for it after the file is checked, and the number of entries. `source` sits where compileSnippets puts its
+ * snippets.
+ */
+export function completionCost(source: string): { instantiations: number; entries: number } {
+	const at = source.indexOf("|")
+	if (at < 0) throw new Error("completionCost: no | in the source")
+	const text = source.slice(0, at) + source.slice(at + 1)
+	const file = path.join(root, "test/runtime/virtual/completion.ts")
+	const options = compilerOptions()
+	const service = ts.createLanguageService({
+		getCompilationSettings: () => options,
+		getScriptFileNames: () => [file],
+		getScriptVersion: () => "1",
+		getScriptSnapshot: f =>
+			f === file
+				? ts.ScriptSnapshot.fromString(text)
+				: ts.sys.fileExists(f)
+					? ts.ScriptSnapshot.fromString(ts.sys.readFile(f)!)
+					: undefined,
+		getCurrentDirectory: () => root,
+		getDefaultLibFileName: o => ts.getDefaultLibFilePath(o),
+		fileExists: f => f === file || ts.sys.fileExists(f),
+		readFile: f => (f === file ? text : ts.sys.readFile(f)),
+	})
+	service.getSemanticDiagnostics(file)
+	const checker = service.getProgram()!.getTypeChecker()
+	const before = checker.getInstantiationCount()
+	const result = service.getCompletionsAtPosition(file, at, { triggerKind: ts.CompletionTriggerKind.Invoked })
+	return { instantiations: checker.getInstantiationCount() - before, entries: result?.entries.length ?? 0 }
+}
