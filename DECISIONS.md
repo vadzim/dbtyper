@@ -978,3 +978,7 @@ Follow-up (#225): both real SQLite drivers return `SqliteDriverConfig<_, true>` 
 - **SPEC-Qs.** TYPE-RENAME-TO: TYPE lists RENAME TO under "Not yet". EXPR-ROW-COMPARE: no line. Options for both: A) PostgreSQL's documented behaviour; B) keep rejecting with an error naming the construct. Took A.
 - **Codes.** 1818, 2607, 2608, 3215.
 - **Cost.** tsconfig.test.json without the new test: 22,048,538 → 22,069,528 instantiations (+0.10%).
+
+## #268 EXPR-33 row comparisons on SQLite
+
+No source change was needed: the PostgreSQL row-comparison code (#252) already types `(a, b) op (c, d)` on SQLite (comparison is `number` there, nullable if an element is; 2607/2608 as in the spec). Added `test/sqlite/expr-33-row-comparison.test-d.ts` and a real-SQLite check on both drivers (`test/runtime/expr-33-row-comparison-sqlite.test.ts`: results 0/1/null; SQLite itself rejects mismatched lengths and a bare row, matching 2608/2607). No spec difference except that SQLite's boolean is 0/1.
