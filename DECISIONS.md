@@ -1120,3 +1120,7 @@ No source change was needed: the PostgreSQL row-comparison code (#252) already t
 
 - **Cause.** `ANY` / `ALL` / `SOME` over an array typed the result but not a parameter on the left, so `:r = any(roles)` was 2405. The parameter now takes the array's element type, non-null (src/parser/resolve-expression-collections.ts), the mirror of `id = ANY(:ids)` (FN-22).
 - **Cost.** tsconfig.test.json without the new test: 22,982,607 → 22,983,887 instantiations (+0.006%).
+
+## 2026-12-02 CASE with string literals and an enum (#289, track A; bug, PGT-14)
+
+- **Cause.** The CASE result took the first branch's type, so `CASE … THEN 'draft' ELSE status END` was text and the assignment to the enum column 2507. PostgreSQL resolves untyped literals to the type of the other branches ([UNION, CASE and related constructs](https://www.postgresql.org/docs/current/typeconv-union-case.html)): the CASE is now the enum when a branch is an enum and the others are string literals (src/parser/resolve-expression-case.ts), and every such literal is checked against the labels (2511; the literals seen so far are kept as a union of their ASTs). Literals alone stay text; a text column next to an enum stays 2502.
