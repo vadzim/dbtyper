@@ -1,6 +1,7 @@
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { FunctionCatalogFacts } from "../core/dialect.ts"
 import type { Nullable, SqlArray, SqlTypeShape, NonNull } from "../core/sql-type-shape.ts"
+import type { OperatorResult } from "./function-catalog-operators.ts"
 
 /**
  * The result of a catalog row: the result codes of the row grammar (see function-catalog.ts) and the nullability
@@ -96,9 +97,32 @@ type ResultShape<
 									? SqlArray<NonNull<FirstArg<C, Args>>>
 									: R extends "text[]"
 										? SqlArray<Shape<"text">>
-										: R extends "array-length" | "array-append" | "array-prepend" | "unnest"
-											? PgArrayFunctionResult<R, Args>
-											: Shape<R>
+										: R extends "at-time-zone"
+											? Shape<AtTimeZoneType<Arg2Type<Args>>>
+											: R extends "array-length" | "array-append" | "array-prepend" | "unnest"
+												? PgArrayFunctionResult<R, Args>
+												: R extends `op-${string}`
+													? OperatorResult<R, Args>
+													: Shape<R>
+
+type Arg2Type<Args extends readonly SqlTypeShape[]> = Args extends readonly [
+	unknown,
+	infer A extends SqlTypeShape,
+	...unknown[],
+]
+	? A["type"]
+	: "null"
+
+/**
+ * #250: `x AT TIME ZONE z` per PostgreSQL: a timestamptz gives timestamp, a timestamp timestamptz, a time (with or
+ * without zone) timetz; an untyped operand (a string, a parameter, NULL) is read as timestamptz, PostgreSQL's
+ * preferred datetime type, so it gives timestamp.
+ */
+type AtTimeZoneType<T extends string> = T extends "timestamp" | "timestamp without time zone"
+	? "timestamp with time zone"
+	: T extends "time" | "time without time zone" | "time with time zone"
+		? "time with time zone"
+		: "timestamp"
 
 /** The result of a row of dialect `C` for resolved argument types (CORE-2 per the row). */
 export type CatalogRowResult<

@@ -3,14 +3,13 @@ import type {
 	AstCaseArm,
 	AstCaseSearched,
 	AstCaseSimple,
-	AstInList,
-	AstInSubquery,
 	AstMatch,
 	AstUnary,
 	ExprParseEnv,
 	ScalarExprAst,
 } from "./parse-expression-ast.ts"
 import type { WithListColumn } from "./resolve-expression-dynamic.ts"
+import type { InOrRowIn } from "./parse-expression-row.ts"
 import type { JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
@@ -69,7 +68,7 @@ type ParseInListUntypedAccum<
 type ParseInListUntypedTail<Tokens extends ParserMonad, Env extends ExprParseEnv> =
 	PeekToken<Tokens> extends TokenKey<")">
 		? SkipFailedExpressionWithEnv<Tokens, FormatError<Errors["IN_LIST_MUST_NOT_BE_EMPTY"], []>, Env>
-		: PeekToken<Tokens> extends TokenKey<"select">
+		: PeekToken<Tokens> extends TokenKey<"select"> | TokenIdent<"with">
 			? ParseParenEnclosedSelect<Tokens, Env["db"], Env["params"], Env["outerScope"]> extends [
 					infer R9 extends ParserMonad,
 					infer Sub,
@@ -93,11 +92,9 @@ export type ParseInListUntypedAfterInKw<Tokens extends ParserMonad, L extends Sc
 					]
 					? ListRes extends DbtyperErrorShape
 						? SkipFailedExpressionWithEnv<R9, WithListColumn<ListRes, L, Env9["params"]>, Env9> // PARAM-23
-						: ListRes extends JsqlSelectStatementResult
-							? [R9, AstInSubquery<L, ListRes>, Env9]
-							: ListRes extends readonly ScalarExprAst[]
-								? [R9, AstInList<L, ListRes>, Env9]
-								: never
+						: ListRes extends JsqlSelectStatementResult | readonly ScalarExprAst[]
+							? InOrRowIn<R9, L, ListRes, Env9>
+							: never
 					: never
 				: SkipFailedExpressionWithEnv<R8, FormatError<Errors["EXPECTED_OPEN_PAREN_AFTER_IN"], []>, Env>
 			: never

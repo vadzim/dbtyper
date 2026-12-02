@@ -1,4 +1,3 @@
-import type { JsonbConcat, JsonbDelete, SqlJsonb } from "./resolve-operators-jsonb.ts"
 import type { SqlComparisonClass } from "../core/comparison-classes.ts"
 import type { DialectFact } from "../core/dialect.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
@@ -57,9 +56,9 @@ export type ResolveCustomOp<
 										? CatalogRowResult<
 												DialectFact<Db, "functionCatalog">,
 												DialectFact<Db, "operatorRows">[Op],
-												[Lv, Rv]
+												[OperandArg<L, Lv>, OperandArg<R, Rv>]
 											>
-										: ResolveBuiltinCustomOp<Op, Lv, Rv, L, R>
+										: SqlUnknown
 									: Probe
 								: never
 							: never
@@ -67,46 +66,8 @@ export type ResolveCustomOp<
 				: never
 		: never
 
-type PgJsonTypes = "json" | "jsonb"
-
-type ResolveBuiltinCustomOp<
-	Op extends string,
-	Lv extends SqlTypeShape,
-	Rv extends SqlTypeShape,
-	L = never,
-	R = never,
-> = Op extends "->" | "#>"
-	? Lv["type"] extends PgJsonTypes
-		? Nullable<{ type: Lv["type"]; arg: null; nullable: false }> // PGT-24: the operand's json type, NULL when the key is missing
-		: SqlUnknown
-	: Op extends "->>" | "#>>"
-		? Nullable<SqlText> // PGT-24
-		: Op extends "@>" | "<@" | "?" | "?|" | "?&"
-			? Lv["type"] extends PgJsonTypes
-				? PgNullableIfEither<Lv, Rv, SqlBoolean> // PGT-24: jsonb containment and key existence
-				: Op extends "@>" | "<@"
-					? SqlBoolean
-					: SqlUnknown
-			: Op extends "&&"
-				? SqlBoolean
-				: Op extends "||"
-					? JsonbConcat<Lv, Rv, L, R> extends true
-						? PgNullableIfEither<Lv, Rv, SqlJsonb>
-						: Lv["type"] extends "array"
-							? IsSqlTextType<Rv> extends true
-								? FormatError<Errors["CANNOT_CONCATENATE_ARRAY_WITH_TEXT"], []>
-								: Lv
-							: Rv["type"] extends "array"
-								? IsSqlTextType<Lv> extends true
-									? FormatError<Errors["CANNOT_CONCATENATE_TEXT_WITH_ARRAY"], []>
-									: Rv
-								: // EXPR-Q6: text || <any non-array type> (either order) is text
-									IsSqlTextType<Lv> extends true
-									? SqlText
-									: IsSqlTextType<Rv> extends true
-										? SqlText
-										: FormatError<Errors["CONCAT_REQUIRES_AT_LEAST_ONE_TEXT_OPERAND"], []>
-					: SqlUnknown
+/** An operand of an operator row: a string literal is marked `untyped` (function-catalog-operators.ts, #242). */
+type OperandArg<A, V extends SqlTypeShape> = A extends { kind: "string" } ? V & { untyped: true } : V
 
 export type IsSqlNumericType<Sql extends string | SqlTypeShape> = Sql extends SqlTypeShape
 	? SqlComparisonClass<Sql["type"]> extends "numeric"
@@ -293,16 +254,27 @@ export type ResolveScalarExprAstPair<
 type DatetimeArithmeticOr<Db, Op extends string, Lv extends SqlTypeShape, Rv extends SqlTypeShape> =
 	PgDatetimeArithmetic<Db, Op, Lv, Rv> extends infer Dt
 		? [Dt] extends [never]
-			? JsonbDelete<Op, Lv, Rv>
+			? MinusRowOr2501<Db, Op, Lv, Rv>
 			: Dt
 		: never
+
+/**
+ * `a - b` that is neither numeric nor datetime: the dialect's `-` operator row (PostgreSQL: jsonb deletion, #242,
+ * #281), else 2501.
+ */
+type MinusRowOr2501<Db, Op extends string, Lv extends SqlTypeShape, Rv extends SqlTypeShape> = Op extends "sub"
+	? "-" extends keyof DialectFact<Db, "operatorRows">
+		? CatalogRowResult<DialectFact<Db, "functionCatalog">, DialectFact<Db, "operatorRows">["-"], [Lv, Rv]>
+		: FormatError<Errors["INCOMPATIBLE_TYPES_IN_ARITHMETIC"], []>
+	: FormatError<Errors["INCOMPATIBLE_TYPES_IN_ARITHMETIC"], []>
 
 type TimestampTypes = "timestamp" | "timestamp with time zone" | "timestamp without time zone"
 type TimeTypes = "time" | "time with time zone" | "time without time zone"
 
 /**
  * PGT-30: `timestamp ± interval` is the timestamp's type, `timestamp - timestamp` an `interval`, `date ± integer`
- * a `date`, `date - date` an `integer`, `time ± interval` the time's type, `interval ± interval` and
+ * a `date`, `date - date` an `integer` (#291: `timestamptz - timestamp`, `timestamp - date`, `date - timestamp` an
+ * `interval`, by PostgreSQL's implicit casts), `time ± interval` the time's type, `interval ± interval` and
  * `interval * number`, `number * interval`, `interval / number` an `interval` (#162). `never` for any other operands.
  */
 type PgDatetimeArithmetic<Db, Op extends string, Lv extends SqlTypeShape, Rv extends SqlTypeShape> =
@@ -317,12 +289,16 @@ type PgDatetimeArithmetic<Db, Op extends string, Lv extends SqlTypeShape, Rv ext
 							: Op extends "sub"
 								? Rv["type"] extends "date"
 									? PgNullableIfEither<Lv, Rv, SqlInteger>
-									: never
+									: Rv["type"] extends TimestampTypes
+										? PgNullableIfEither<Lv, Rv, SqlType<"interval">> // #291: date is cast to timestamp
+										: never
 								: never
 						: Op extends "sub"
 							? Rv["type"] extends Lv["type"]
 								? PgNullableIfEither<Lv, Rv, SqlType<"interval">>
-								: never
+								: [Lv["type"], Rv["type"]] extends [TimestampTypes, TimestampTypes | "date"]
+									? PgNullableIfEither<Lv, Rv, SqlType<"interval">> // #291: timestamp is cast to timestamptz
+									: never
 							: never
 				: Lv["type"] extends "interval"
 					? Rv["type"] extends "interval"

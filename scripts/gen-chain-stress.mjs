@@ -316,6 +316,7 @@ const REPEATED = {
 			createType: i => `create type e${i} as enum ('x', 'y');`,
 			alterTypeAddValue: i => `alter type mood add value 'v${i}';`,
 			alterTypeRenameValue: i => `alter type mood rename value '${i ? `r${i - 1}` : "a"}' to 'r${i}';`,
+			alterTypeRenameTo: i => `alter type ${i ? `mood${i - 1}` : "mood"} rename to mood${i};`,
 			dropTypeCascade: i =>
 				`create type e${i} as enum ('x'); alter table t add column c${i} e${i}; drop type e${i} cascade; alter table u add column c${i} int;`,
 			createDomain: i => `create domain d${i} as text not null;`,
