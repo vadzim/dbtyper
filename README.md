@@ -8,8 +8,10 @@
 const rows = await db.query(`
     SELECT id, display_name as name, email FROM auth.users
 `)
-// rows: Array<{ id: string; name: string; email: string }>
+// rows: Array<{ id: string; name: string | null; email: string }>
 ```
+
+`name` is `string | null` because `auth.users.display_name` is declared without `NOT NULL` in the migration; `id` and `email` are `NOT NULL`, so they are plain `string`.
 
 The SQL string stays the source of truth for which columns appear in the result. Rename a column in a migration and stale query/result usage becomes a TypeScript type error before you run the app.
 
@@ -34,7 +36,7 @@ We ran both on one Postgres schema (15 tables, 2 enums, 2 views), 43 queries and
 - **Schema source: dbtyper reads your plain SQL migrations**, so the schema type is the migration chain you already run. TypeSQL's `DB` schema comes from a hand-written type, Kysely, Drizzle or Prisma, a live database (`typesql introspect`), or migrations written as TypeScript calls.
 - **TypeScript versions: not used as a difference here.** TypeSQL declares a `typescript >=7.1.0-0` peer dependency, but its benchmark type-checked identically on TypeScript 5.9.3 and 7.0.2.
 - **Query coverage: TypeSQL typed more.** It typed 30/30 main queries and 13/13 soundness traps; dbtyper typed 28/30 and 12/13. dbtyper does not yet support correlated subqueries in the select list or `LEFT JOIN LATERAL` (it reports an error), and types `json_build_object` and `json_agg` as `JsonValue` where TypeSQL gives the object or array shape. TypeSQL's types were exact on 79 of 80 columns, dbtyper's on 70 of 76; the rest were wider, never unsound.
-- **Speed: TypeSQL was faster.** On TypeScript 7.1 the whole benchmark checked in 0.24 s (TypeSQL) against 0.29 s (dbtyper), the median of 3 runs on a laptop with ±20–30% run-to-run noise (bench commit `c47cb96`, dbtyper rc-a `59c3988`), and a warm editor hover took 85 ms against 140 ms (scripted client, not VS Code).
+- **Speed: TypeSQL was faster.** On TypeScript 7.1 the whole benchmark checked in 0.21 s (TypeSQL) against 0.30 s (dbtyper), the median of 5 runs of `tsc --extendedDiagnostics` ("Check time"; TypeScript 7.1.0-beta, TypeSQL 9.2.1, dbtyper track A at `dc27482c`; the runs of one tool spanned about 0.20–0.22 s and 0.30–0.32 s, and the same laptop varies by ±20–30% between sessions: an earlier session measured 0.23 s and 0.33 s on `8c2c442`), and 0.64 million type instantiations against 0.90 million, and a warm editor hover took 85 ms against 140 ms (scripted client, not VS Code; measured earlier on `59c3988`, not re-run).
 - **Other: TypeSQL** also covers MySQL and MariaDB, has a VS Code extension with completions, and ships adapters for pg, postgres.js, SQLite and Effect. dbtyper covers PostgreSQL and SQLite, and has been run on a real 189-migration schema (Signal Desktop's).
 
 The benchmark was written by the dbtyper side; its limits are one schema, PostgreSQL only, one machine and 43 queries.

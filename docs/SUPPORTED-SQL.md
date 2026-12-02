@@ -82,4 +82,6 @@ A function must be in the function catalog of the dialect (PostgreSQL or SQLite)
 
 Skipped statements are not checked, change nothing in the schema, and are typed `unknown` by `query`. Most are harmless (`GRANT`, `SET`, `BEGIN`, PostgreSQL's `CREATE INDEX`, `COMMENT`). Some of them change the schema in the real database, and later queries then fail against the old schema: PostgreSQL `CREATE TEMP TABLE`, `ALTER SCHEMA … RENAME`, `ALTER VIEW …`. Keep such changes out of the typed chain.
 
+Triggers are accepted in migrations and ignored: `CREATE TRIGGER` and `DROP TRIGGER` in a PostgreSQL chain (PGT-21) and `CREATE TRIGGER … BEGIN … END` in a SQLite chain (SQLT-23, the body may hold `;`) are skipped like the statements above. A trigger does not change the schema type and is not checked: its body is never parsed, and what it does to rows at run time (for example filling a column) is not reflected in query types. Later statements in the chain are processed normally.
+
 Very long statements are a limit of the TypeScript compiler, not of dbtyper: an expression with about thirty chained `+`, more than about 200 positional parameters, or a very long migration chain can end in TypeScript's own "excessively deep" error (TS2589) instead of a dbtyper error. Split the statement or the migration.
