@@ -42,6 +42,43 @@ export type ParseOptionalWindowClause<
 		? ParseWindowDefinitions<SkipToken<Tokens>, Db, Scope, Params, {}, null>
 		: [Tokens, { windows: {}; reads: null }]
 
+/** `WINDOW <N> AS (` at the window specification (#235: split out of {@link ParseWindowDefinitions}, nesting depth). */
+type ParseWindowDefinitionSpec<
+	Tokens extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Scope extends ScopeMap,
+	Params extends ExpressionParamsShape,
+	Defs extends WindowDefs,
+	Reads,
+	N extends string,
+> =
+	ParseWindowSpec<Tokens, ExprEnvOf<Db, Params, Scope>> extends [infer R3 extends ParserMonad, infer Spec, infer _Env]
+		? Spec extends WindowSpecAst
+			? WindowDefinitionError<Spec, Defs, Db, Scope, Params> extends infer F
+				? F extends DbtyperErrorShape
+					? SkipFailedExpression<R3, F>
+					: F extends WindowFlags
+						? PeekToken<R3> extends TokenKey<",">
+							? ParseWindowDefinitions<
+									SkipToken<R3>,
+									Db,
+									Scope,
+									Params,
+									Defs & { [K in N]: F },
+									MergeViewReads<Reads, ViewReads<Db, Spec, Scope>>
+								>
+							: [
+									R3,
+									{
+										windows: Defs & { [K in N]: F }
+										reads: MergeViewReads<Reads, ViewReads<Db, Spec, Scope>>
+									},
+								]
+						: never
+				: never
+			: [R3, Spec]
+		: never
+
 type ParseWindowDefinitions<
 	Tokens extends ParserMonad,
 	Db extends JsqlDatabaseShape,
@@ -57,36 +94,7 @@ type ParseWindowDefinitions<
 				? PeekToken<R1> extends TokenKey<"as">
 					? SkipToken<R1> extends infer R2 extends ParserMonad
 						? PeekToken<R2> extends TokenKey<"(">
-							? ParseWindowSpec<SkipToken<R2>, ExprEnvOf<Db, Params, Scope>> extends [
-									infer R3 extends ParserMonad,
-									infer Spec,
-									infer _Env,
-								]
-								? Spec extends WindowSpecAst
-									? WindowDefinitionError<Spec, Defs, Db, Scope, Params> extends infer F
-										? F extends DbtyperErrorShape
-											? SkipFailedExpression<R3, F>
-											: F extends WindowFlags
-												? PeekToken<R3> extends TokenKey<",">
-													? ParseWindowDefinitions<
-															SkipToken<R3>,
-															Db,
-															Scope,
-															Params,
-															Defs & { [K in N]: F },
-															MergeViewReads<Reads, ViewReads<Db, Spec, Scope>>
-														>
-													: [
-															R3,
-															{
-																windows: Defs & { [K in N]: F }
-																reads: MergeViewReads<Reads, ViewReads<Db, Spec, Scope>>
-															},
-														]
-												: never
-										: never
-									: [R3, Spec]
-								: never
+							? ParseWindowDefinitionSpec<SkipToken<R2>, Db, Scope, Params, Defs, Reads, N>
 							: SkipFailedExpression<R2, FormatError<Errors["EXPECTED_OPEN_PAREN_AFTER_OVER"], []>>
 						: never
 					: SkipFailedExpression<R1, FormatError<Errors["EXPECTED_OPEN_PAREN_AFTER_OVER"], []>>

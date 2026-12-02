@@ -1,5 +1,7 @@
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
-import type { ParserMonad } from "../lexer/parser-monad.ts"
+import type { ParserMonad, SkipToken } from "../lexer/parser-monad.ts"
+import type { IsParamProbeFound, ProbeBindingsOf } from "../core/param-probe.ts"
+import type { BindOnceProbes } from "../core/param-probe-once.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
 import type { EmptyExpressionParams, ExpressionParamsShape, ParseExpressionAST } from "./parse-expression.ts"
 import type { ExprEnvOf } from "./parse-expression-ast.ts"
@@ -32,23 +34,70 @@ export type ParseWhereExpression<
 	]
 		? Ast extends DbtyperErrorShape
 			? SkipFailedExpression<Rw, Ast>
-			: ResolveExpressionAST<Ast, Db, Scope, Params> extends infer R
-				? R extends DbtyperErrorShape
-					? SkipFailedExpression<Rw, WithErrorClause<R, Clause>>
-					: R extends SqlTypeShape
-						? IsConditionType<Db, R> extends true
-							? Narrow extends true
-								? [Rw, { reads: ViewReads<Db, Ast, Scope>; targets: [NarrowTargets<Ast>] }]
-								: [Rw, ViewReads<Db, Ast, Scope>] // null, but a CREATE VIEW's types read (#210)
-							: SkipFailedExpression<
-									Rw,
-									// CORE-6 (#164): a parameter as the whole condition is a boolean
-									ConditionProbeOr<
-										Db,
-										R,
-										FormatError<Errors["EXPRESSION_MUST_BE_BOOLEAN"], [R["type"]]>
-									>
-								>
-						: SkipFailedExpression<Rw, FormatError<Errors["EXPRESSION_MUST_BE_BOOLEAN"], ["unknown"]>>
+			: ConditionError<Ast, Db, Scope, Params, Clause> extends infer E
+				? E extends DbtyperErrorShape
+					? ConditionProbes<E, Ast, Db, Scope, Params, Clause, E> extends infer Found
+						? Found extends readonly unknown[]
+							? ValidCondition<SkipToken<Rw, Found>, Ast, Db, Scope, Narrow>
+							: Found extends DbtyperErrorShape
+								? SkipFailedExpression<Rw, Found>
+								: never
+						: never
+					: ValidCondition<Rw, Ast, Db, Scope, Narrow>
 				: never
 		: never
+
+type ValidCondition<
+	Rw extends ParserMonad,
+	Ast,
+	Db extends JsqlDatabaseShape,
+	Scope extends ScopeMap,
+	Narrow,
+> = Narrow extends true
+	? [Rw, { reads: ViewReads<Db, Ast, Scope>; targets: [NarrowTargets<Ast>] }]
+	: [Rw, ViewReads<Db, Ast, Scope>] // null, but a CREATE VIEW's types read (#210)
+
+/** The error of the condition `Ast`, `null` for a valid one. */
+type ConditionError<
+	Ast,
+	Db extends JsqlDatabaseShape,
+	Scope extends ScopeMap,
+	Params extends ExpressionParamsShape,
+	Clause extends string,
+> =
+	ResolveExpressionAST<Ast, Db, Scope, Params> extends infer R
+		? R extends DbtyperErrorShape
+			? WithErrorClause<R, Clause>
+			: R extends SqlTypeShape
+				? IsConditionType<Db, R> extends true
+					? null
+					: // CORE-6 (#164): a parameter as the whole condition is a boolean
+						ConditionProbeOr<Db, R, FormatError<Errors["EXPRESSION_MUST_BE_BOOLEAN"], [R["type"]]>>
+				: FormatError<Errors["EXPRESSION_MUST_BE_BOOLEAN"], ["unknown"]>
+		: never
+
+/**
+ * #234, one pass (src/core/param-probe.ts): the condition found parameter types (`E`). When all of them belong to
+ * parameters the text names once, the condition is checked again with them, until it finds no more: the pairs found
+ * (the caller records them and goes on) or the error of the condition with its parameters typed. Otherwise `First`,
+ * the error of the first check, which ends the round as before.
+ */
+type ConditionProbes<
+	E,
+	Ast,
+	Db extends JsqlDatabaseShape,
+	Scope extends ScopeMap,
+	Params extends ExpressionParamsShape,
+	Clause extends string,
+	First,
+	Acc extends readonly unknown[] = [],
+> =
+	BindOnceProbes<Params, E> extends infer Bound extends ExpressionParamsShape
+		? ConditionError<Ast, Db, Scope, Bound, Clause> extends infer E2
+			? E2 extends null
+				? [...Acc, ...ProbeBindingsOf<E>]
+				: IsParamProbeFound<E2> extends true
+					? ConditionProbes<E2, Ast, Db, Scope, Bound, Clause, First, [...Acc, ...ProbeBindingsOf<E>]>
+					: E2
+			: never
+		: First

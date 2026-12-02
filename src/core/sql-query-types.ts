@@ -5,7 +5,7 @@ import type { SqlTypeShapeToTs } from "./sql-to-ts-conversion.ts"
 import type { ExpressionParamsShape } from "../parser/parse-expression.ts"
 import type { ApplyStatements } from "../parser/parse-sql-statement.ts"
 import type { SqlSelectResultTs, IsNoRowsResult } from "./sql-select-result-helper.ts"
-import type { DeriveParamColumn, DeriveQueryParams, ParamDisplay } from "./param-probe.ts"
+import type { DerivedInOnePass, DeriveParamColumn, DeriveQueryParams, ParamDisplay } from "./param-probe.ts"
 import type { Dialects, ParserSyntax, ParserSyntaxOf } from "./dialect.ts"
 import type { DriverConfig, ParamsDriverConfig } from "./sql-driver.ts"
 import type { SqlMigrations } from "./sql-migrations.ts"
@@ -31,6 +31,7 @@ type CheckParamValues<
 	Stmt extends string,
 	Params extends ExpressionParamsShape,
 	Values,
+	Parse = Params,
 > = {
 	[K in ParamKeys<Params>]: K extends keyof Values
 		? Params[K] extends infer S extends SqlTypeShape
@@ -51,7 +52,7 @@ type CheckParamValues<
 		: never
 }[ParamKeys<Params>] extends infer E
 	? [E] extends [never]
-		? Params
+		? Parse
 		: E
 	: never
 
@@ -102,9 +103,26 @@ export type QueryParams<Config extends DriverConfig, Db extends JsqlDatabaseShap
 	DeriveQueryParams<Db, Stmt, ParserSyntaxOf<ParamsDriverConfig<Config, Values>>, Values> extends infer P
 		? P extends DbtyperErrorShape
 			? P
-			: P extends ExpressionParamsShape
-				? CheckParamValues<Config, Db, Stmt, P, Values>
-				: never
+			: P extends DerivedInOnePass<infer Parse, infer Types>
+				? CheckParamValues<Config, Db, Stmt, Types, Values, Parse>
+				: P extends ExpressionParamsShape
+					? CheckParamValues<Config, Db, Stmt, P, Values>
+					: never
+		: never
+
+/**
+ * The SQL types of a query's parameters (CORE-6), or the error of {@link QueryParams}. `QueryParams` itself is what the
+ * parser is run with, and after a run that typed parameters where they stand (#234) those are still probes in it.
+ */
+export type QueryParamSqlTypes<Config extends DriverConfig, Db extends JsqlDatabaseShape, Stmt extends string, Values> =
+	DeriveQueryParams<Db, Stmt, ParserSyntaxOf<ParamsDriverConfig<Config, Values>>, Values> extends infer P
+		? P extends DbtyperErrorShape
+			? P
+			: P extends DerivedInOnePass<ExpressionParamsShape, infer Types>
+				? CheckParamValues<Config, Db, Stmt, Types, Values>
+				: P extends ExpressionParamsShape
+					? CheckParamValues<Config, Db, Stmt, P, Values>
+					: never
 		: never
 
 type FormatErrorText<Code extends number, Msg extends string> = `error [dbtyper:${Code}]: ${Msg}`
@@ -156,7 +174,7 @@ type IsDdlStatement<
 	Text extends string,
 	Params extends ExpressionParamsShape | null,
 	Syntax extends ParserSyntax,
-> = ApplyStatements<Db, Text, Params, Syntax> extends [unknown, unknown, { ddl: true }] ? true : false
+> = ApplyStatements<Db, Text, Params, Syntax> extends [unknown, unknown, { ddl: true }, ...unknown[]] ? true : false
 
 /** Return type for .query() - typed array for SELECT/RETURNING, an empty row list for statements without rows (CORE-13) */
 export type QueryReturnType<
