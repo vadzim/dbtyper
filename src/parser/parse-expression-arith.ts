@@ -19,6 +19,7 @@ import type {
 	ScalarAstNonNumericForMulHead,
 	ParseCallAfterName,
 	ParsePostfixArrayIndexTail,
+	PostfixWordToken,
 } from "./parse-expression-primary.ts"
 import type { TryOperandScalarUntyped } from "./parse-expression-paren.ts"
 
@@ -40,7 +41,7 @@ export type TypedLiteralTail<
 > =
 	PeekToken<Tokens> extends ArithOpToken
 		? ParseArithTailAfterFirstScalarUntyped<Tokens, TypedLiteralCast<TypeName, Lit>, Env>
-		: PeekToken<Tokens> extends TokenKey<"at time zone" | "at local"> // #250: `timestamp '…' at time zone 'utc'`
+		: PeekToken<Tokens> extends PostfixWordToken // #250, #281: `timestamp '…' at time zone 'utc'`, `… collate "C"`
 			? ParsePostfixArrayIndexTail<Tokens, TypedLiteralCast<TypeName, Lit>, Env> extends [
 					infer R1 extends ParserMonad,
 					infer A1,

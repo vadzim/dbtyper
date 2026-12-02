@@ -417,6 +417,10 @@ const errors = {
 		code: 1226,
 		msg: ["Expected VALUES after DEFAULT in INSERT"],
 	},
+	RESERVED_WORD_AS_NAME: {
+		code: 1227,
+		msg: ["`", "` is a reserved word in ", '; quote it to use it as a name: "', '"'],
+	},
 	EXPECTED_CONFLICT_AFTER_ON_IN_INSERT: {
 		code: 1210,
 		msg: ["Expected CONFLICT after ON in INSERT"],
