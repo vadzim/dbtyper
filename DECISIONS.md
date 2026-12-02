@@ -897,3 +897,13 @@ Follow-up (#225): both real SQLite drivers return `SqliteDriverConfig<_, true>` 
 - **SPEC-Q SQLT-Q-SYSTEM-TABLES.** The spec has no line on built-in catalog tables. Options: A) built-in read-only table with its real columns in every SQLite chain; B) leave to `queryUntyped`; took A.
 - **Research.** Query builders do not type it: [rwsdk's Kysely-derived introspector](https://app.unpkg.com/rwsdk@1.5.7/files/dist/runtime/lib/db/DOSqliteIntrospector.js) hand-writes `sqlite_master` queries; Kysely has `db.introspection` instead of a typed table.
 - **Not covered.** `pragma_table_info(...)` table-valued functions (remainder: needs argument parsing and per-pragma column rows).
+## 2026-12-02 ALTER TABLE constraint actions (#245, track A)
+
+- **What.** `RENAME CONSTRAINT old TO new` renames the constraint fact: its name (PGT-25, `ON CONFLICT ON CONSTRAINT`), the columns it involves, its FOREIGN KEY references and, for the PRIMARY KEY, the key's name (`JsqlDbRenameConstraintName`, src/core/jsql-constraints.ts). A name the table does not have changes nothing, like DROP CONSTRAINT (the state does not know every constraint name). `ALTER CONSTRAINT …` and `VALIDATE CONSTRAINT name` change no type and are skipped to `,` / `;`. `ADD … NOT VALID` then `VALIDATE CONSTRAINT` is the zero-downtime pattern ([PostgreSQL, ALTER TABLE](https://www.postgresql.org/docs/current/sql-altertable.html), "VALIDATE CONSTRAINT"); corpus-pg: lemmy 48 statements, supabase/auth 1.
+- **SQLite.** None of the three exists there: the other-dialect error 1900 (data row `pg-constraint-action`, DSEL-5).
+- **New codes.** 5409 "Expected constraint name … in RENAME CONSTRAINT", 5410 "Expected TO in RENAME CONSTRAINT" (the RENAME COLUMN codes 5400–5402 name the wrong statement).
+
+## 2026-12-02 INSERT … SELECT gaps (#244, track A)
+
+- **What.** (1) `INSERT INTO t (cols) (SELECT …)` reads the parenthesized query with the one parser of #157/#247 (`ParseParenQuery`, which now also takes the CTE scope of `WITH … INSERT`). (2) A SELECT without FROM may be followed by `RETURNING` or `ON` (`ON CONFLICT`): the select list ends there and the INSERT reads the rest, as after VALUES (DML-21). A plain `SELECT 1 RETURNING …` stays an error (1105, the statement expects `;`). Corpus-pg: harbor, documenso (parenthesized), river (`insert … select unnest(@a::bigint[]) returning …`, a common bulk-insert idiom).
+- **Not covered.** `INSERT INTO t (SELECT …)` without a column list: the `(` is read as the column list.

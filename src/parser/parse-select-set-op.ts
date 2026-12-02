@@ -130,18 +130,19 @@ type ParseSetOperationSelect<
 			: SkipFailedExpression<R0, FormatError<Errors["EXPECTED_SELECT_AFTER_SET_OPERATOR"], []>>
 
 /**
- * #157, #247: `(SELECT …) [UNION (SELECT …) …]` after its `(`, typed like the query without the parentheses; the text
+ * #157, #247, #244: `(SELECT …) [UNION (SELECT …) …]` after its `(`, typed like the query without the parentheses; the text
  * after the query (`;`) is left to the caller. `[rest, db, result or error]`, like `ParseSelectExpression`.
  */
 export type ParseParenQuery<
 	Tokens extends ParserMonad,
 	Db extends JsqlDatabaseShape,
 	Params extends ExpressionParamsShape,
+	CteBase extends ScopeMap = {},
 > =
-	ParseParenEnclosedSelect<Tokens, Db, Params> extends [infer R1 extends ParserMonad, infer Res]
+	ParseParenEnclosedSelect<Tokens, Db, Params, {}, CteBase> extends [infer R1 extends ParserMonad, infer Res]
 		? Res extends DbtyperErrorShape
 			? [R1, Db, Res]
 			: Res extends JsqlSelectStatementResult
-				? ParseSetOperationTail<R1, Db, Res, Params, {}, {}, true>
+				? ParseSetOperationTail<R1, Db, Res, Params, CteBase, {}, true>
 				: never
 		: never

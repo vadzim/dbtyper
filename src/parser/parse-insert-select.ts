@@ -1,5 +1,7 @@
 import type { JsqlDatabaseShape, JsqlSelectStatementResult, JsqlDataShape } from "../core/jsql-shapes.ts"
-import type { SkipToken } from "../lexer/parser-monad.ts"
+import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { TokenKey } from "../lexer/sql-lexer.ts"
+import type { ParseParenQuery } from "./parse-select-set-op.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
 import type { CteDefsOnly, ScopeMap } from "./parser-scope.ts"
@@ -22,7 +24,7 @@ export type ParseInsertWithSelect<
 	Cols extends readonly string[],
 > =
 	// DML-21: the CTEs of a `WITH … INSERT … SELECT` are FROM items of the SELECT; the target table is not
-	ParseSelectExpression<SkipToken<Tokens>, Db & { positionalSelect: true }, Params, {}, CteDefsOnly<Scope>> extends [
+	ParseInsertQuery<Tokens, Db & { positionalSelect: true }, Params, CteDefsOnly<Scope>> extends [
 		infer RSelect extends ParserMonad,
 		infer _Db2,
 		infer SelectRes,
@@ -51,6 +53,17 @@ export type ParseInsertWithSelect<
 					: never
 				: never
 		: never
+
+/** The query at `SELECT`, or at `(` of a parenthesized one (#244, typed as without the parentheses). */
+type ParseInsertQuery<
+	Tokens extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Params extends ExpressionParamsShape,
+	CteBase extends ScopeMap,
+> =
+	PeekToken<Tokens> extends TokenKey<"(">
+		? ParseParenQuery<SkipToken<Tokens>, Db, Params, CteBase>
+		: ParseSelectExpression<SkipToken<Tokens>, Db, Params, {}, CteBase>
 
 type ValidateInsertSelectColumns<
 	Tbl extends JsqlDataShape,
