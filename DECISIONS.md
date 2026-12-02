@@ -979,6 +979,10 @@ Follow-up (#225): both real SQLite drivers return `SqliteDriverConfig<_, true>` 
 - **Codes.** 1818, 2607, 2608, 3215.
 - **Cost.** tsconfig.test.json without the new test: 22,048,538 → 22,069,528 instantiations (+0.10%).
 
+## #268 EXPR-33 row comparisons on SQLite
+
+No source change was needed: the PostgreSQL row-comparison code (#252) already types `(a, b) op (c, d)` on SQLite (comparison is `number` there, nullable if an element is; 2607/2608 as in the spec). Added `test/sqlite/expr-33-row-comparison.test-d.ts` and a real-SQLite check on both drivers (`test/runtime/expr-33-row-comparison-sqlite.test.ts`: results 0/1/null; SQLite itself rejects mismatched lengths and a bare row, matching 2608/2607). No spec difference except that SQLite's boolean is 0/1.
+
 ## 2026-12-02 Aggregate nullability under GROUP BY (#269, held for spec PR #39; CORE-30, SQLT-81, CORE-Q9 for now A)
 
 - **What.** `count` stays non-null. The other catalog aggregates fall into the two classes of CORE-30, written as data in the `nulls` column of the function catalogs (DLCT-4): `agg-rows` (NULL only on no rows: PostgreSQL `array_agg`, `json[b]_agg`, `json[b]_object_agg`) is non-null under a qualifying GROUP BY whatever the argument; `agg-values` (also NULL on all-NULL input: `sum`, `avg`, `min`, `max`, `string_agg`, `bool_and`/`bool_or`/`every`, SQLite `group_concat`) only when no argument is nullable. SQLite `json_group_array` / `json_group_object` are `non-null` rows (SQLT-49). Without GROUP BY (or with HAVING alone), with `FILTER` or with `OVER` every one stays nullable.
