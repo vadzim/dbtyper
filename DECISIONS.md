@@ -866,3 +866,7 @@ Follow-up (#225): both real SQLite drivers return `SqliteDriverConfig<_, true>` 
 
 - **What.** The other-dialect phrase `insert or` (DSEL-6) became the three phrases `insert or abort|fail|rollback` (beside `insert or replace|ignore`), so `CREATE TRIGGER … AFTER INSERT OR UPDATE|DELETE|TRUNCATE` in a PostgreSQL chain is skipped (PGT-21) instead of failing the whole `apply` with 1901. Data rows in `src/core/dialect-constructs.ts` only.
 - **Not chosen.** Turning the phrase detector off inside skipped statements: the detector reads tokens without statement context, and a skipped statement can still carry a real other-dialect construct the user should hear about. The narrower phrase fixes every corpus case (atuin, lemmy: 47 statements) without that change.
+
+## 2026-12-02 `ALTER TABLE [IF EXISTS] ONLY t` (#241, track A)
+
+- **What.** `ONLY` before the table name of ALTER TABLE is read and dropped: it only stops recursion to inheritance children ([PostgreSQL, ALTER TABLE](https://www.postgresql.org/docs/current/sql-altertable.html)), which dbtyper does not model, so the table changes as without it. pg_dump writes every constraint as `ALTER TABLE ONLY` (corpus-pg: supabase/auth, lemmy). In a SQLite chain the phrase `alter table only` is the other-dialect error 1900 (a data row `pg-alter-table-only`, DSEL-5).

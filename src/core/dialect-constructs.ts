@@ -68,6 +68,7 @@ export type DialectOnlyConstructs = {
 	"pg-unlogged-table": { only: "postgres"; name: "UNLOGGED TABLE"; hint: "Use CREATE TABLE" }
 	"pg-domain": { only: "postgres"; name: "DOMAIN"; hint: "Use the base type with a CHECK constraint" }
 	"pg-alter-table-if-exists": { only: "postgres"; name: "ALTER TABLE IF EXISTS"; hint: "" }
+	"pg-alter-table-only": { only: "postgres"; name: "ALTER TABLE ONLY"; hint: "Use ALTER TABLE" }
 	"pg-alter-table-owner": { only: "postgres"; name: "OWNER TO / ROW LEVEL SECURITY"; hint: "" }
 	"pg-column-if-exists": { only: "postgres"; name: "IF [NOT] EXISTS on a column"; hint: "" }
 	"pg-default-expression": {
@@ -124,6 +125,7 @@ type DialectPhrases = {
 	"create domain": "pg-domain"
 	"drop domain": "pg-domain"
 	"alter table if": "pg-alter-table-if-exists"
+	"alter table only": "pg-alter-table-only"
 }
 
 type PhraseHead<P> = P extends `${infer Head} ${string}` ? Head : P
