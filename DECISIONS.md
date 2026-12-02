@@ -1065,3 +1065,7 @@ No source change was needed: the PostgreSQL row-comparison code (#252) already t
 - **How.** After `(` in FROM, a name (not a word that starts a query: `select`, `with`, `values`, `delete`, …) or another `(` starts a group (`ParseParenFromItem`, src/parser/parse-select-from.ts); anything else stays a derived table (1102 as before). The group is parsed with only the CTEs in scope, so a RIGHT/FULL join inside it makes only its own left side nullable, then its items join the outer scope like one item (an outer join around the group makes all of them nullable).
 - **Not covered.** An alias on the group (`(a JOIN b ON …) AS j`, which hides the inner names) is not parsed (1105); `(t)` without a join is accepted although PostgreSQL rejects it.
 - **Cost.** tsconfig.test.json without the new test: 22,491,853 → 22,493,526 instantiations (+0.01%).
+
+## 2026-12-02 Short type names in casts (#282, track A; bug, TYPE-3)
+
+- **Cause.** A cast to a name with no cast row (`timestamptz`, `timetz`) kept the name as written, so the driver's type map (keyed by the canonical name) had no entry: 3506. Column declarations were normalized already. `DialectCastRow` (src/core/dialect-types.ts) now gives the canonical name, so `x::timestamptz`, `CAST(x AS timestamptz)` and `:p::timestamptz[]` are `Date`, and the arithmetic and `unnest` errors that followed from it are gone.

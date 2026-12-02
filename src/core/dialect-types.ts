@@ -126,7 +126,7 @@ type NamedCastRows = {
 
 /**
  * DLCT-5: the CAST row of a written type name in the chain's dialect: `[type name of the result, guard]`. A `named`
- * dialect reads {@link NamedCastRows}, keyed by the canonical name ({@link NormalizeSqlTypeName}); an `affinity` dialect gives the type of the name's affinity (SQLT-6), from any value.
+ * dialect reads {@link NamedCastRows}, keyed by the canonical name ({@link NormalizeSqlTypeName}), which an unlisted name gives as its type; an `affinity` dialect gives the type of the name's affinity (SQLT-6), from any value.
  */
 export type DialectCastRow<Db, N extends string> =
 	DialectFact<Db, "declaredTypes"> extends "affinity"
@@ -134,7 +134,7 @@ export type DialectCastRow<Db, N extends string> =
 		: NormalizeSqlTypeName<N> extends infer Norm extends string
 			? Norm extends keyof NamedCastRows
 				? NamedCastRows[Norm]
-				: [N, "none"]
+				: [Norm, "none"] // #282: the canonical name (`timestamptz` is `timestamp with time zone`)
 			: never
 
 /**
