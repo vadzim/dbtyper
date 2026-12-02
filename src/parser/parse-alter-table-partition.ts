@@ -350,17 +350,18 @@ export type ParseAlterStorageOptions<
 	PeekToken<Tokens> extends TokenKey<"("> | TokenIdent<"tablespace">
 		? DbDialectOnlyError<Db, "pg-alter-table-set-options"> extends infer OnlyErr extends DbtyperErrorShape
 			? SkipFailedStatement<Tokens, Db, OnlyErr>
-			: StorageOptionsMissing<Tokens> extends infer Missing extends DbtyperErrorShape
+			: StorageOptionsMissing<PeekToken<Tokens>, PeekToken<SkipToken<Tokens>>> extends infer Missing extends
+						DbtyperErrorShape
 				? SkipFailedStatement<Tokens, Db, Missing>
 				: ParseAlterSkipAction<Tokens, Db, Sch, Tab>
 		: SkipFailedStatement<Tokens, Db, FormatError<Errors["UNSUPPORTED_ALTER_TABLE_ACTION"], []>>
 
 /** PGT-50: `()` without an option, `TABLESPACE` without a name (`null` otherwise). */
-type StorageOptionsMissing<Tokens extends ParserMonad> =
-	PeekToken<Tokens> extends TokenKey<"(">
-		? PeekToken<SkipToken<Tokens>> extends TokenKey<")">
+type StorageOptionsMissing<First, Second> =
+	First extends TokenKey<"(">
+		? Second extends TokenKey<")">
 			? FormatError<Errors["EXPECTED_NAME"], []>
 			: null
-		: AsIdent<PeekToken<SkipToken<Tokens>>> extends TokenIdent<string>
+		: AsIdent<Second> extends TokenIdent<string>
 			? null
 			: FormatError<Errors["EXPECTED_NAME"], []>
