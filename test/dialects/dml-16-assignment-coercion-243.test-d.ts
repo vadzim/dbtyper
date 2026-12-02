@@ -17,9 +17,9 @@ const _chain = sqlMigrations({ driver: mockDriver })
 	.apply(`create table m (id serial primary key, kind mood not null);`)
 	.apply(`create table s (id serial primary key, secret varchar not null default gen_random_uuid());`)
 	.apply(`create table s2 (id serial primary key, made text default now(), day text default current_date);`)
-const db = _chain.database()
+const _db = _chain.database()
 
-type Err<S extends string> = Code<GetQueryError<typeof db, S>>
+type Err<S extends string> = Code<GetQueryError<typeof _db, S>>
 
 // INSERT … SELECT (2508 before)
 expectType<Err<`insert into u (id, note) select id, gen_random_uuid() from t`>>(toBe<null>())
@@ -44,7 +44,7 @@ expectType<Code<GetApplyError<typeof _chain, `create table s3 (id int primary ke
 )
 
 // SQLite: the storage-class check stays (SQLT-43)
-const lite = sqlMigrations({ driver: sqliteMockDriver })
+const _lite = sqlMigrations({ driver: sqliteMockDriver })
 	.apply(`create table t (id integer primary key not null, note text, n integer);`)
 	.database()
-expectType<Code<GetQueryError<typeof lite, `insert into t (id, note) select id, id + 1 from t`>>>(toBe<2508>())
+expectType<Code<GetQueryError<typeof _lite, `insert into t (id, note) select id, id + 1 from t`>>>(toBe<2508>())
