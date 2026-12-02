@@ -5,6 +5,8 @@ import type { TokenIdent } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
+import type { DbDialectOnlyError } from "../core/dialect.ts"
+import type { DialectConstruct } from "../core/dialect-constructs.ts"
 import type { SqliteStrictTypeNames } from "../core/dialect-types.ts"
 import type { SkipFailedStatement } from "./skip-statement.ts"
 import type { JsqlCreateTable, JsqlCreateRowidTable, JsqlDbReplaceData } from "../core/jsql-utils.ts"
@@ -35,7 +37,7 @@ export type ParseRowidTableEnd<
 	Stack extends readonly ColumnDef[],
 > =
 	SkipToken<Tokens> extends infer R1 extends ParserMonad
-		? ParseTableOptions<R1, { strict: false; withoutRowid: false }> extends [
+		? ParseTableOptions<R1, { strict: false; withoutRowid: false }, Db> extends [
 				infer R2 extends ParserMonad,
 				infer Opts,
 			]
@@ -59,22 +61,37 @@ type StrictViolation<Stack extends readonly ColumnDef[]> = true extends {
 	? true
 	: false
 
-/** `STRICT`, `WITHOUT ROWID`, in any order, comma separated; `[rest, options | error]`. */
-type ParseTableOptions<Tokens extends ParserMonad, Acc extends TableOptions> =
+/**
+ * `STRICT`, `WITHOUT ROWID`, in any order, comma separated; `[rest, options | error]`. PostgreSQL's `PARTITION BY`,
+ * `WITH (…)`, `WITHOUT OIDS` and `TABLESPACE` are 1900 (SQLT-18, SQLT-53).
+ */
+type ParseTableOptions<Tokens extends ParserMonad, Acc extends TableOptions, Db extends JsqlDatabaseShape> =
 	PeekToken<Tokens> extends TokenIdent<"strict">
-		? AfterTableOption<SkipToken<Tokens>, { strict: true; withoutRowid: Acc["withoutRowid"] }>
+		? AfterTableOption<SkipToken<Tokens>, { strict: true; withoutRowid: Acc["withoutRowid"] }, Db>
 		: PeekToken<Tokens> extends TokenIdent<"without">
 			? SkipToken<Tokens> extends infer R1 extends ParserMonad
 				? PeekToken<R1> extends TokenIdent<"rowid">
-					? AfterTableOption<SkipToken<R1>, { strict: Acc["strict"]; withoutRowid: true }>
-					: [R1, FormatError<Errors["EXPECTED_TABLE_OPTION_IN_CREATE_TABLE"], []>]
+					? AfterTableOption<SkipToken<R1>, { strict: Acc["strict"]; withoutRowid: true }, Db>
+					: PeekToken<R1> extends TokenIdent<"oids">
+						? [R1, PgOnly<Db, "pg-table-storage">]
+						: [R1, FormatError<Errors["EXPECTED_TABLE_OPTION_IN_CREATE_TABLE"], []>]
 				: never
 			: PeekToken<Tokens> extends TokenKey<";"> | TokenEot
 				? [Tokens, Acc]
-				: [Tokens, FormatError<Errors["EXPECTED_TABLE_OPTION_IN_CREATE_TABLE"], []>]
+				: PeekToken<Tokens> extends TokenKey<"partition">
+					? [Tokens, PgOnly<Db, "pg-partition">]
+					: PeekToken<Tokens> extends TokenIdent<"with" | "tablespace">
+						? [Tokens, PgOnly<Db, "pg-table-storage">]
+						: [Tokens, FormatError<Errors["EXPECTED_TABLE_OPTION_IN_CREATE_TABLE"], []>]
 
-type AfterTableOption<Tokens extends ParserMonad, Acc extends TableOptions> =
-	PeekToken<Tokens> extends TokenKey<","> ? ParseTableOptions<SkipToken<Tokens>, Acc> : [Tokens, Acc]
+/** The other-dialect error of `Construct`, or the generic table-option error when the dialect has the construct. */
+type PgOnly<Db extends JsqlDatabaseShape, Construct extends DialectConstruct> =
+	DbDialectOnlyError<Db, Construct> extends infer E extends DbtyperErrorShape
+		? E
+		: FormatError<Errors["EXPECTED_TABLE_OPTION_IN_CREATE_TABLE"], []>
+
+type AfterTableOption<Tokens extends ParserMonad, Acc extends TableOptions, Db extends JsqlDatabaseShape> =
+	PeekToken<Tokens> extends TokenKey<","> ? ParseTableOptions<SkipToken<Tokens>, Acc, Db> : [Tokens, Acc]
 
 /** SQLT-18: a WITHOUT ROWID table needs a PRIMARY KEY (a column or a table constraint). */
 type RowidTableBuilt<

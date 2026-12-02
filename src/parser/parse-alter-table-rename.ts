@@ -14,6 +14,7 @@ import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts
 import type { DbDialectOnlyError } from "../core/dialect.ts"
 import type { JsqlDbRenameConstraintName } from "../core/jsql-constraints.ts"
 import type { SkipFailedExpression, SkipFailedStatement } from "./skip-statement.ts"
+import type { PartitionGuard } from "./parse-alter-table-partition.ts"
 import type { FinishAlterStatement, ParseAlterActions, ParseAlterAfterOptionalColumnKw } from "./parse-alter-table.ts"
 
 type ParseAlterRenameAfterToKw<
@@ -29,23 +30,25 @@ type ParseAlterRenameAfterToKw<
 				? JsqlDbGetColumnType<Db, Sch, Tab, Old> extends null
 					? [R3, Db, FormatError<Errors["COLUMN_DOES_NOT_EXIST"], [Old]>]
 					: JsqlDbGetColumnType<Db, Sch, Tab, New> extends null
-						? // #150: the column keeps its place in the declaration order
-							JsqlDbRenameColumn<
-								Db,
-								Sch,
-								Tab,
-								Old,
-								New,
-								PeekToken<R3> extends { written: infer W extends string } ? W : never
-							> extends infer NewDb extends JsqlDatabaseShape
-							? ParseAlterActions<
-									SkipToken<R3>,
-									// #207: the FOREIGN KEYs that reference the column follow it
-									JsqlDbRenameRefs<NewDb, `${Sch}.${Tab}.${Old}`, `${Sch}.${Tab}.${New}`>,
-									Sch,
-									Tab
-								>
-							: SkipFailedStatement<R3, Db, FormatError<Errors["COLUMN_RENAME_FAILED"], []>>
+						? PartitionGuard<Db, Sch, Tab, Old, "rename"> extends infer PartErr extends DbtyperErrorShape
+							? SkipFailedStatement<R3, Db, PartErr>
+							: // #150: the column keeps its place in the declaration order
+								JsqlDbRenameColumn<
+										Db,
+										Sch,
+										Tab,
+										Old,
+										New,
+										PeekToken<R3> extends { written: infer W extends string } ? W : never
+								  > extends infer NewDb extends JsqlDatabaseShape
+								? ParseAlterActions<
+										SkipToken<R3>,
+										// #207: the FOREIGN KEYs that reference the column follow it
+										JsqlDbRenameRefs<NewDb, `${Sch}.${Tab}.${Old}`, `${Sch}.${Tab}.${New}`>,
+										Sch,
+										Tab
+									>
+								: SkipFailedStatement<R3, Db, FormatError<Errors["COLUMN_RENAME_FAILED"], []>>
 						: SkipFailedStatement<R3, Db, FormatError<Errors["COLUMN_ALREADY_EXISTS"], [New]>>
 				: SkipFailedExpression<
 							R3,

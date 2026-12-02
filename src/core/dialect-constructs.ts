@@ -89,6 +89,15 @@ export type DialectOnlyConstructs = {
 	}
 	"pg-alter-table-owner": { only: "postgres"; name: "OWNER TO / ROW LEVEL SECURITY"; hint: "" }
 	"pg-column-if-exists": { only: "postgres"; name: "IF [NOT] EXISTS on a column"; hint: "" }
+	// PGT-49, PGT-50 (SQLT-18, SQLT-53): partitioned tables and storage options
+	"pg-partition": { only: "postgres"; name: "PARTITION BY / PARTITION OF"; hint: "" }
+	"pg-attach-partition": { only: "postgres"; name: "ATTACH / DETACH PARTITION"; hint: "" }
+	"pg-table-storage": { only: "postgres"; name: "WITH (…) / WITHOUT OIDS / TABLESPACE"; hint: "" }
+	"pg-alter-table-set-options": {
+		only: "postgres"
+		name: "ALTER TABLE … SET (…) / RESET (…) / SET TABLESPACE"
+		hint: ""
+	}
 	"pg-default-expression": {
 		only: "postgres"
 		name: "DEFAULT expression without parentheses"

@@ -13,6 +13,11 @@ import type { SkipBracketedUntil } from "./skip-statement.ts"
 import type { ParseAlterAddColumn, ParseAlterDropColumn } from "./parse-alter-table-add-drop.ts"
 import type { ParseAlterColumnAfterAlterKw, ParseAlterConstraintSkip } from "./parse-alter-table-alter-column.ts"
 import type { ParseAlterRenameColumn } from "./parse-alter-table-rename.ts"
+import type {
+	ParseAlterFollowed,
+	ParseAlterPartitionMove,
+	ParseAlterStorageOptions,
+} from "./parse-alter-table-partition.ts"
 
 export type SkipUntilCommaOrSemi<Tokens extends ParserMonad> = SkipBracketedUntil<
 	Tokens,
@@ -91,11 +96,18 @@ type ParseAlterOneAction<
 										DbtyperErrorShape
 									? SkipFailedStatement<Tokens, Db, OnlyErr>
 									: ParseAlterSkipAction<Tokens, Db, Sch, Tab>
-								: SkipFailedStatement<
-										Tokens,
-										Db,
-										FormatError<Errors["UNSUPPORTED_ALTER_TABLE_ACTION"], []>
-									>
+								: PeekToken<Tokens> extends TokenIdent<"attach" | "detach">
+									? ParseAlterPartitionMove<Tokens, Db, Sch, Tab>
+									: PeekToken<Tokens> extends TokenIdent<"reset"> | TokenKey<"set">
+										? // PGT-50: `SET (…)`, `RESET (…)`, `SET TABLESPACE`
+											SkipToken<Tokens> extends infer R1 extends ParserMonad
+											? ParseAlterStorageOptions<R1, Db, Sch, Tab>
+											: never
+										: SkipFailedStatement<
+												Tokens,
+												Db,
+												FormatError<Errors["UNSUPPORTED_ALTER_TABLE_ACTION"], []>
+											>
 		: JsqlDbGetData<Db, Sch, Tab> extends null
 			? [Tokens, Db, FormatError<Errors["TABLE_KEY_MISMATCH_IN_ALTER_TABLE"], []>]
 			: SkipFailedStatement<Tokens, Db, FormatError<Errors["ALTER_TABLE_APPLIES_ONLY_TO_BASE_TABLES"], []>>
@@ -112,7 +124,8 @@ type ParseAlterAfterQualified<
 			? PeekToken<R> extends TokenKey<";"> | TokenEot
 				? // `alter table users;`: an ALTER TABLE needs at least one action
 					SkipFailedStatement<R, Db, FormatError<Errors["EXPECTED_ALTER_TABLE_ACTION"], []>>
-				: ParseAlterActions<R, Db, Sch & string, Tab & string>
+				: // PGT-49: the partitions of a partitioned table follow its change
+					ParseAlterFollowed<R, Db, Sch & string, Tab & string>
 			: never
 		: SkipFailedStatement<R, Db, FormatError<Errors["TABLE_DOES_NOT_EXIST"], []>>
 	: [R, Db, Err extends DbtyperErrorShape ? Err : FormatError<Errors["INVALID_ALTER_TABLE_NAME"], []>]

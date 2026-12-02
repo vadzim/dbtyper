@@ -1275,6 +1275,15 @@ const errors = {
 		code: 3216,
 		msg: ["Type ", " is not an enum; ALTER TYPE changes enums only here: drop the type and create it again"],
 	},
+	// PGT-49: partitioned tables
+	PARTITION_INHERITED_COLUMN_CHANGE: {
+		code: 3217,
+		msg: ["Cannot change inherited column ", " of partition ", "; change it on the parent table"],
+	},
+	PARTITION_KEY_COLUMN_CHANGE: {
+		code: 3218,
+		msg: ["Column ", " is part of the partition key of ", ""],
+	},
 
 	// Constraint Violations
 	MISSING_NOT_NULL_COLUMN_IN_INSERT: {

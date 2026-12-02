@@ -22,6 +22,7 @@ import type { ParseSelectExpression } from "./parse-select.ts"
 import type { ParseCreateTableBody } from "./parse-create-table-columns.ts"
 import type { UnionToStringTuple } from "./set-operation-types.ts"
 import type { WithoutPending } from "./parse-create-table-pending.ts"
+import type { ParseCreatePartitionOf, ParseTableTail } from "./parse-create-table-partition.ts"
 
 export type ParseCreateTable<
 	Tokens extends ParserMonad,
@@ -162,7 +163,9 @@ type ParseCreateTableOpenParenOrAs<
 > =
 	PeekToken<Tokens> extends TokenKey<"as">
 		? ParseCreateTableAsSelect<SkipToken<Tokens>, Db, Schema, Table, Params>
-		: ParseCreateTableOpenParen<Tokens, Db, Schema, Table>
+		: PeekToken<Tokens> extends TokenKey<"partition">
+			? ParseCreatePartitionOf<Tokens, Db, Schema, Table>
+			: ParseCreateTableOpenParen<Tokens, Db, Schema, Table>
 
 /** `CREATE TABLE name AS SELECT …` (CORE-19): the columns are the SELECT's output columns, all nullable. */
 type ParseCreateTableAsSelect<
@@ -249,18 +252,17 @@ type ParseCreateTableOpenParen<
 			: never
 		: never
 
-/** After `)`, read `;` or end. */
-export type ParseCreateTableCloseParenAndSemi<Tokens extends ParserMonad, NewDb extends JsqlDatabaseShape> =
+/** After `)`: the table tail (PGT-49, PGT-50: `PARTITION BY`, `WITH`, `TABLESPACE`), then `;` or the end. */
+export type ParseCreateTableCloseParenAndSemi<
+	Tokens extends ParserMonad,
+	NewDb extends JsqlDatabaseShape,
+	Schema extends string,
+	Table extends string,
+> =
 	PeekToken<Tokens> extends TokenKey<")">
-		? CreateTableSemicolon<SkipToken<Tokens>, NewDb>
+		? ParseTableTail<SkipToken<Tokens>, NewDb, Schema, Table>
 		: SkipFailedStatement<
 				SkipToken<Tokens>,
 				NewDb,
 				FormatError<Errors["EXPECTED_CLOSE_PAREN_BEFORE_END_OF_CREATE_TABLE"], []>
 			>
-
-/** After the `)` of a CREATE TABLE (#227: a step of its own, see `VarcharLengthClose` in parse-sql-type-words.ts). */
-type CreateTableSemicolon<R1 extends ParserMonad, NewDb extends JsqlDatabaseShape> =
-	PeekToken<R1> extends TokenKey<";"> | TokenEot
-		? [SkipToken<R1>, NewDb, null]
-		: SkipFailedStatement<SkipToken<R1>, NewDb, FormatError<Errors["EXPECTED_SEMICOLON"], ["CREATE TABLE"]>>

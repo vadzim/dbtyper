@@ -2,7 +2,7 @@
 
 <!-- Generated from src/dbtyper-error.ts by scripts/gen-error-codes.ts (npm run gen-error-codes). Do not edit by hand. -->
 
-dbtyper has **354 active error codes** and 72 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
+dbtyper has **356 active error codes** and 72 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
 
 A code is never reused. A removed error stays in the registry as `OBSOLETE_<code>_<name>` (see the end of this page), because codes are used in online help.
 
@@ -31,7 +31,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 2900-2999 | Type/Numeric Operations       |            1 |
 | 3000-3099 | Type/Array Operations         |            2 |
 | 3100-3199 | Type/Subquery                 |            4 |
-| 3200-3299 | Semantic/Duplicate-Existence  |           17 |
+| 3200-3299 | Semantic/Duplicate-Existence  |           19 |
 | 3300-3399 | Semantic/Constraint           |            9 |
 | 3400-3499 | Semantic/SELECT               |           17 |
 | 3500-3599 | Semantic/Statement            |           11 |
@@ -369,6 +369,8 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 3214 | `TABLE_IS_REFERENCED_BY_A_FOREIGN_KEY`                | Table … is referenced by the foreign key …; drop the constraint first or use CASCADE (SCHEMA-32) |
 | 3215 | `TYPE_ALREADY_EXISTS`                                 | Type … already exists; pick another name or drop that type first                                 |
 | 3216 | `ALTER_TYPE_OF_A_TYPE_THAT_IS_NO_ENUM`                | Type … is not an enum; ALTER TYPE changes enums only here: drop the type and create it again     |
+| 3217 | `PARTITION_INHERITED_COLUMN_CHANGE`                   | Cannot change inherited column … of partition …; change it on the parent table                   |
+| 3218 | `PARTITION_KEY_COLUMN_CHANGE`                         | Column … is part of the partition key of …                                                       |
 
 ## 3300-3399: Semantic/Constraint
 

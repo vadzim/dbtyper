@@ -17,6 +17,7 @@ import type { SkipFailedExpression, SkipFailedStatement } from "./skip-statement
 import type { ParseOneColumnAfterColName } from "./parse-create-table-columns.ts"
 import type { ColumnNameToken, WithColumnSpelling } from "./parse-create-table-pending.ts"
 import type { ParseAlterActions, ParseAlterAfterOptionalColumnKw, ParseAlterSkipAction } from "./parse-alter-table.ts"
+import type { PartitionGuard } from "./parse-alter-table-partition.ts"
 import type { ParseAlterAddConstraint } from "./parse-alter-table-add-constraint.ts"
 
 export type ParseAlterAddColumn<
@@ -60,14 +61,16 @@ type ParseAlterAddColumnNamed<
 > =
 	ColumnNameToken<PeekToken<R1>, Db> extends TokenIdent<infer Col extends string>
 		? JsqlDbGetColumnType<Db, Sch, Tab, Col> extends null
-			? ParseAlterAddColumnDefinition<
-					SkipToken<R1>,
-					WithColumnSpelling<Db, Col, ColumnNameToken<PeekToken<R1>, Db>>,
-					Db,
-					Sch,
-					Tab,
-					Col
-				>
+			? PartitionGuard<Db, Sch, Tab, Col, "add"> extends infer PartErr extends DbtyperErrorShape
+				? SkipFailedStatement<R1, Db, PartErr>
+				: ParseAlterAddColumnDefinition<
+						SkipToken<R1>,
+						WithColumnSpelling<Db, Col, ColumnNameToken<PeekToken<R1>, Db>>,
+						Db,
+						Sch,
+						Tab,
+						Col
+					>
 			: IfNotExists extends true
 				? ParseAlterSkipAction<R1, Db, Sch, Tab>
 				: SkipFailedStatement<R1, Db, FormatError<Errors["COLUMN_ALREADY_EXISTS"], [Col]>>
@@ -167,7 +170,16 @@ type ParseAlterDropColumnNamed<
 			? IfExists extends true
 				? ParseAlterDropColumnTail<SkipToken<R1>, Db, Sch, Tab>
 				: [R1, Db, FormatError<Errors["COLUMN_DOES_NOT_EXIST"], [Col]>]
-			: ParseAlterDropColumnTail<SkipToken<R1>, JsqlDbReplaceColumn<Db, Sch, Tab, Col, null>, Sch, Tab, Db, Col>
+			: PartitionGuard<Db, Sch, Tab, Col, "drop"> extends infer PartErr extends DbtyperErrorShape
+				? SkipFailedStatement<R1, Db, PartErr>
+				: ParseAlterDropColumnTail<
+						SkipToken<R1>,
+						JsqlDbReplaceColumn<Db, Sch, Tab, Col, null>,
+						Sch,
+						Tab,
+						Db,
+						Col
+					>
 		: SkipFailedStatement<R1, Db, FormatError<Errors["EXPECTED_COLUMN_NAME"], ["after DROP COLUMN"]>>
 
 /**
