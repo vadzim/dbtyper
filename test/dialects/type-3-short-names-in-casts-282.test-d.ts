@@ -18,7 +18,7 @@ const _r2 = await db.query(`select (:now::timestamptz) - interval '1 day' as x`,
 expectType<typeof _r2>(toBe<{ x: Date }[]>())
 const _r3 = await db.query(`select :ts::timestamptz[] as x`, { ts: [new Date()] })
 expectType<typeof _r3>(toBe<{ x: readonly Date[] }[]>())
-const p4 = `select id from t where d > :now::timestamptz` as const
-expectType<QueryParamTypes<typeof db, typeof p4, { now: Date }>>(toBe<{ now: Date | string }>())
+const _p4 = `select id from t where d > :now::timestamptz` as const
+expectType<QueryParamTypes<typeof db, typeof _p4, { now: Date }>>(toBe<{ now: Date | string }>())
 const _r5 = await db.query(`insert into t (id, d) values (1, :at::timestamptz)`, { at: new Date() })
 expectType<typeof _r5>(toBe<[]>())
