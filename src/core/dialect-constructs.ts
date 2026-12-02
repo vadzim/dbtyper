@@ -79,6 +79,12 @@ export type DialectOnlyConstructs = {
 		hint: "Rebuild the table (create, copy, drop, rename)"
 	}
 	"pg-alter-table-only": { only: "postgres"; name: "ALTER TABLE ONLY"; hint: "Use ALTER TABLE" }
+	// #250: checked by the expression parser (parse-expression-at-time-zone.ts): `at` is no keyword
+	"pg-at-time-zone": {
+		only: "postgres"
+		name: "AT TIME ZONE / AT LOCAL"
+		hint: "Store UTC and convert in the application"
+	}
 	"pg-alter-table-owner": { only: "postgres"; name: "OWNER TO / ROW LEVEL SECURITY"; hint: "" }
 	"pg-column-if-exists": { only: "postgres"; name: "IF [NOT] EXISTS on a column"; hint: "" }
 	"pg-default-expression": {

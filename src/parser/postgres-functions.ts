@@ -1,4 +1,4 @@
-import type { SqlBigint, SqlInteger, SqlText } from "../core/sql-type-shape.ts"
+import type { SqlBigint, SqlInteger, SqlText, SqlType } from "../core/sql-type-shape.ts"
 
 /**
  * PGT-27…PGT-33: the result of every PostgreSQL function, as data (a row per function, like `SqliteFunctions`).
@@ -9,7 +9,8 @@ import type { SqlBigint, SqlInteger, SqlText } from "../core/sql-type-shape.ts"
  *   `arg` the type of the first argument, `arg2` the type of the second, `common` the common numeric/other type of all
  *   arguments, `first-value` the type of the first argument that is not a NULL literal, `sum`/`avg` per argument type
  *   (PGT-27), `array-of-arg` an array of the first argument's type, `text[]` an array of text, `numeric-or-double`
- *   `numeric` when an argument is `numeric`, else `double precision` (`power`, `sqrt`, `sign`; #153).
+ *   `numeric` when an argument is `numeric`, else `double precision` (`power`, `sqrt`, `sign`; #153), `at-time-zone`
+ *   the type `AT TIME ZONE` gives for the second argument (#250).
  * `nulls` (CORE-2): the names of {@link IsResultNullable}: `args` nullable when any argument is; `non-null`; `null`
  *   always nullable (aggregates over an empty set); `all` nullable only when every argument is (`greatest`,
  *   `coalesce`); `lag` for `lag`/`lead`.
@@ -95,6 +96,8 @@ export type PostgresFunctions = {
 	to_timestamp: ["timestamp with time zone", "args", "scalar", null, null]
 	make_date: ["date", "args", "scalar", null, null]
 	make_interval: ["interval", "args", "scalar", null, null]
+	// #250: `x AT TIME ZONE z` is parsed as this call (parse-expression-at-time-zone.ts)
+	timezone: ["at-time-zone", "args", "scalar", null, [SqlText, SqlType<"timestamp with time zone">]]
 	gen_random_uuid: ["uuid", "non-null", "scalar", "noArgs", null]
 	uuid_generate_v4: ["uuid", "non-null", "scalar", "noArgs", null]
 	// PGT-31 JSON

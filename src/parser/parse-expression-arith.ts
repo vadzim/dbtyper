@@ -10,7 +10,7 @@ import type {
 } from "./parse-expression-ast.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
-import type { TokenKey, TokenString } from "../lexer/sql-lexer.ts"
+import type { TokenIdent, TokenKey, TokenString } from "../lexer/sql-lexer.ts"
 import type { MaximalIdentChain } from "./resolve-expression.ts"
 import type { SkipFailedExpressionWithEnv } from "./skip-statement.ts"
 import type { ParsePgCastSuffixTail } from "./parse-expression-cast.ts"
@@ -40,7 +40,17 @@ export type TypedLiteralTail<
 > =
 	PeekToken<Tokens> extends ArithOpToken
 		? ParseArithTailAfterFirstScalarUntyped<Tokens, TypedLiteralCast<TypeName, Lit>, Env>
-		: [Tokens, TypedLiteralCast<TypeName, Lit>, Env]
+		: PeekToken<Tokens> extends TokenIdent<"at"> // #250: `timestamp '…' at time zone 'utc'`
+			? ParsePostfixArrayIndexTail<Tokens, TypedLiteralCast<TypeName, Lit>, Env> extends [
+					infer R1 extends ParserMonad,
+					infer A1,
+					infer Env1 extends ExprParseEnv,
+				]
+				? [A1, PeekToken<R1>] extends [ScalarExprAst, ArithOpToken]
+					? ParseArithTailAfterFirstScalarUntyped<R1, A1 & ScalarExprAst, Env1>
+					: [R1, A1, Env1]
+				: never
+			: [Tokens, TypedLiteralCast<TypeName, Lit>, Env]
 
 /** EXPR-2, EXPR-5, EXPR-6: a column reference or a function call as a right operand or unary-minus operand. */
 export type TryColumnOperandScalarUntyped<Tokens extends ParserMonad, Env extends ExprParseEnv> =
