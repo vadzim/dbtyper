@@ -26,6 +26,7 @@ import type {
 	ParseArithTailAfterFirstScalarUntyped,
 } from "./parse-expression-arith.ts"
 import type { NestedTooDeepError, NestedEnv, EnvDepthIsAtLimit } from "./parse-expression-paren.ts"
+import type { ParseAtTimeZone } from "./parse-expression-at-time-zone.ts"
 
 export type ScalarAstNonNumericForMulHead<Db, E extends ScalarExprAst> = E extends { kind: "string" }
 	? true
@@ -143,7 +144,8 @@ export type ParsePostfixArrayIndexTail<
 
 /**
  * `<expr> COLLATE <name>` (name: identifier or quoted identifier): a postfix that keeps the operand's type, so it is
- * read and dropped. May repeat (`x COLLATE a COLLATE b`).
+ * read and dropped. May repeat (`x COLLATE a COLLATE b`). Also `AT TIME ZONE` / `AT LOCAL` (#250), which bind as
+ * tightly ({@link ParseAtTimeZone}).
  */
 type ParseCollateTail<Tokens extends ParserMonad, Acc extends ScalarExprAst, Env extends ExprParseEnv> =
 	PeekToken<Tokens> extends TokenIdent<"collate">
@@ -152,7 +154,20 @@ type ParseCollateTail<Tokens extends ParserMonad, Acc extends ScalarExprAst, Env
 				? ParseCollateTail<SkipToken<R1>, Acc, Env>
 				: SkipFailedExpressionWithEnv<R1, FormatError<Errors["EXPECTED_COLLATION_NAME"], []>, Env>
 			: never
-		: [Tokens, Acc, Env]
+		: PeekToken<Tokens> extends TokenKey<"at time zone" | "at local">
+			? ParseAtTimeZone<Tokens, Acc, Env> extends [
+					infer R2 extends ParserMonad,
+					infer A2,
+					infer Env2 extends ExprParseEnv,
+				]
+				? A2 extends ScalarExprAst
+					? ParseCollateTail<R2, A2, Env2>
+					: [R2, A2, Env2]
+				: never
+			: [Tokens, Acc, Env]
+
+/** A token that starts a postfix of {@link ParseCollateTail}. */
+type PostfixWordToken = TokenIdent<"collate"> | TokenKey<"at time zone" | "at local">
 
 /** A function call (`Call`) and what may follow it: `::type`, `COLLATE`, an arithmetic tail (#235: nesting depth). */
 type CallSuffixes<
@@ -162,7 +177,7 @@ type CallSuffixes<
 	EnvCall extends ExprParseEnv,
 	ArithTail extends boolean,
 > = Call extends ScalarExprAst
-	? PeekToken<Rcall> extends TokenKey<"::"> | TokenIdent<"collate">
+	? PeekToken<Rcall> extends TokenKey<"::"> | PostfixWordToken
 		? ParsePgCastSuffixTail<Rcall, Call, Env["db"]> extends [
 				infer Rcs extends ParserMonad,
 				infer Casted extends ScalarExprAst,
@@ -223,7 +238,7 @@ export type ParseCallAfterName<
 			: never
 
 /** A token after an identifier chain that makes it more than a plain name: a call, a typed literal, a cast, an operator, COLLATE. */
-type IdentChainTailToken = TokenKey<"("> | TokenKey<"::"> | TokenString<string> | ArithOpToken | TokenIdent<"collate">
+type IdentChainTailToken = TokenKey<"("> | TokenKey<"::"> | TokenString<string> | ArithOpToken | PostfixWordToken
 
 /**
  * An expression that starts with an identifier chain. The common case, a plain name followed by none of
@@ -284,7 +299,7 @@ type ParseIdentChainTail<
 								]
 								? PeekToken<Rcast> extends ArithOpToken
 									? ParseArithTailAfterFirstScalarUntyped<Rcast, Casted, Env>
-									: PeekToken<Rcast> extends TokenIdent<"collate"> // `s::text collate "C"`
+									: PeekToken<Rcast> extends PostfixWordToken // `s::text collate "C"`, `x::timestamp at time zone 'utc'`
 										? ParseCollateTail<Rcast, Casted, Env> extends [
 												infer Rcc extends ParserMonad,
 												infer CastC,
@@ -300,7 +315,7 @@ type ParseIdentChainTail<
 								: never
 							: Pa extends ArithOpToken
 								? ParseArithTailAfterFirstScalarUntyped<Rm, AstCol<Parts, W>, Env>
-								: Pa extends TokenIdent<"collate">
+								: Pa extends PostfixWordToken
 									? ParseCollateTail<Rm, AstCol<Parts, W>, Env> extends [
 											infer Rcl extends ParserMonad,
 											infer Col,
