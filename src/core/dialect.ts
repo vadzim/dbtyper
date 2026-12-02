@@ -149,6 +149,11 @@ export type DialectName = keyof Dialects
  * in alphabetical order).
  * `textDefaultTypes`: the column types whose `DEFAULT` may be a TEXT value although an INSERT value may not (SQLite
  * converts text that looks like a number by the column's affinity, STRICT tables too: SQLT-77).
+ * `commaJoinScope`: what the ON of a JOIN after a `,` FROM item sees (SEL-43): "group" = the items of its own join chain
+ * only, as a JOIN binds tighter than the comma (PostgreSQL); "all" = every item to its left (SQLite, where the comma is
+ * a join operator of equal rank).
+ * `forwardCtes`: a CTE body may read a CTE defined after it in the same WITH list (SQLite; PostgreSQL without
+ * RECURSIVE: 2200; SEL-45).
  * `systemTables`: the built-in read-only tables a FROM may name ({@link SqliteSystemTables}, #255); `{}` = none.
  * Function facts (SQLT-44…SQLT-52, #76; #175): `functionCatalog` is the dialect's function data ({@link FunctionCatalogFacts}):
  * `rows` the table of functions (`PostgresFunctions`, `SqliteFunctions`; grammar and resolver helpers in
@@ -232,6 +237,8 @@ export type Dialects = {
 		dropReferencedColumn: "cascade"
 		checkedReferences: true
 		textDefaultTypes: never
+		commaJoinScope: "group"
+		forwardCtes: false
 		functionCatalog: {
 			rows: PostgresFunctions
 			tables: {}
@@ -318,6 +325,8 @@ export type Dialects = {
 		dropReferencedColumn: "keep"
 		checkedReferences: false
 		textDefaultTypes: "integer" | "real" | "numeric"
+		commaJoinScope: "all"
+		forwardCtes: true
 		functionCatalog: {
 			rows: SqliteFunctions
 			tables: SqliteTableFunctions

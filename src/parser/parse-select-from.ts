@@ -21,48 +21,30 @@ import type { CteAsFromEntry, ParseParenDerivedSelect } from "./parse-select-sub
 import type { JoinScopeOnly } from "./parse-select.ts"
 import type { ParseJoinChain } from "./parse-select-join.ts"
 
-/**
- * One FROM item. `Items` "table-function": only a table-valued function call may come (the item after a `,`, SQLT-72);
- * anything else is the comma-list error (SEL "Not yet", SQLT-Q15), said at the comma, not at the first use of its table.
- */
+/** One FROM item (a `,` item too: SEL-43, SQLT-72), as `[rest, error | null, scope]`. */
 export type ParseFromTableRef<
 	Tokens extends ParserMonad,
 	Db extends JsqlDatabaseShape,
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape = EmptyExpressionParams,
-	Items extends "any" | "table-function" = "any",
 > =
 	PeekToken<Tokens> extends infer Tok
 		? SkipToken<Tokens> extends infer R1 extends ParserMonad
 			? Tok extends TokenKey<"(">
-				? Items extends "any"
-					? ParseParenDerivedSelect<R1, Db, Scope, Params>
-					: CommaListError<R1>
+				? ParseParenDerivedSelect<R1, Db, Scope, Params>
 				: AsIdent<Tok> extends TokenIdent<infer A extends string>
-					? A extends (Items extends "any" ? FromFunctionName : never) | TableFunctionName<Db>
+					? A extends FromFunctionName | TableFunctionName<Db>
 						? PeekToken<R1> extends TokenKey<"(">
 							? ParseFromFunction<R1, A, Db, Scope, Params>
-							: Items extends "any"
-								? ParseFromTableAfterLeadingIdent<R1, Db, A, Scope>
-								: CommaListError<R1>
-						: Items extends "any"
-							? ParseFromTableAfterLeadingIdent<R1, Db, A, Scope>
-							: CommaListError<R1>
-					: Items extends "any"
-						? [
-								R1,
-								FormatError<Errors["EXPECTED_TABLE_NAME_OR_OPEN_PAREN_IN_FROM"], []>,
-								ParserRefErrorThirdSentinel,
-							]
-						: CommaListError<R1>
+							: ParseFromTableAfterLeadingIdent<R1, Db, A, Scope>
+						: ParseFromTableAfterLeadingIdent<R1, Db, A, Scope>
+					: [
+							R1,
+							FormatError<Errors["EXPECTED_TABLE_NAME_OR_OPEN_PAREN_IN_FROM"], []>,
+							ParserRefErrorThirdSentinel,
+						]
 			: never
 		: never
-
-type CommaListError<R extends ParserMonad> = [
-	R,
-	FormatError<Errors["EXPECTED_ALIAS_OR_JOIN_CLAUSE_AFTER_TABLE"], []>,
-	ParserRefErrorThirdSentinel,
-]
 
 /** PGT-32: set-returning functions that may be a FROM item. */
 type FromFunctionName = "unnest" | "generate_series"

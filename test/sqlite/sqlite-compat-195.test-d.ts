@@ -91,10 +91,9 @@ const bareDefault = sqlMigrations({ driver: sqliteDriver })
 	.database()
 const _bare = await bareDefault.query(`select kind, source, mode from jobs`)
 expectType<typeof _bare>(toBe<Array<{ kind: string | null; source: string; mode: number | string }>>())
+// SQLT-77: a TEXT default on an INTEGER column is accepted (SQLite converts it by the column's affinity)
 const _bareIntoInteger = `create table e (n integer default standard);` as const
-expectType<GetApplyError<typeof _empty, typeof _bareIntoInteger>>(
-	toBe<DbtyperError<2507, "Incompatible value type for column n">>(),
-)
+expectType<GetApplyError<typeof _empty, typeof _bareIntoInteger>>(toBe<null>())
 const _qualifiedDefault = `create table e (n text default a.b);` as const
 expectType<GetApplyError<typeof _empty, typeof _qualifiedDefault>>(
 	toBe<

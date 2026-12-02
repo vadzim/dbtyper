@@ -87,11 +87,9 @@ const _leftId = await db.query(`select j.id from c left join json_each(c.tags) j
 expectType<typeof _leftId>(toBe<{ id: number | null }[]>())
 const _cross = await db.query(`select t.fullkey from c cross join json_tree(c.tags) t`)
 expectType<typeof _cross>(toBe<{ fullkey: string }[]>())
-// @ts-expect-error
-await db.query(`select c.id from c, c as d`)
-expectType<GetQueryError<typeof db, `select c.id from c, c as d`>>(
-	toBe<DbtyperError<1115, "Expected alias or join clause after table">>(),
-)
+// SEL-43: any FROM item may follow a comma
+const _commaTable = await db.query(`select c.id from c, c as d`)
+expectType<typeof _commaTable>(toBe<{ id: number }[]>())
 // @ts-expect-error
 await db.query(`select * from json_each()`)
 expectType<GetQueryError<typeof db, `select * from json_each()`>>(
@@ -127,6 +125,6 @@ expectType<GetQueryError<typeof pg, `select * from json_tree('[]')`>>(toBe<PgTre
 // @ts-expect-error
 await pg.query(`select c.id from c, json_each(c.tags)`)
 expectType<GetQueryError<typeof pg, `select c.id from c, json_each(c.tags)`>>(
-	toBe<DbtyperError<1115, "Expected alias or join clause after table">>(),
+	toBe<DbtyperError<2200, "Unknown table json_each in FROM">>(),
 )
 type PgTreeError = DbtyperError<2200, "Unknown table json_tree in FROM">
