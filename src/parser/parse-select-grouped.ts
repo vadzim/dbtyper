@@ -5,7 +5,7 @@ import type { RawSelectItem } from "./parse-select.ts"
 import type { SelectGroupClauseMeta } from "./parse-select-group-by.ts"
 import type { SelectItemsNeedGroupedProjRules } from "./parse-select-grouped-aggregate.ts"
 import type { ExprValidInsideGroupedSelection } from "./parse-select-grouped-valid.ts"
-import type { HasGroupingCall, UngroupedGroupingError } from "./parse-select-grouping.ts"
+import type { HasGroupingCall, ItemsWindowGroupingError, UngroupedGroupingError } from "./parse-select-grouping.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { JsqlDbGetTable, JsqlTablePrimaryKey } from "../core/jsql-utils.ts"
@@ -201,7 +201,10 @@ export type GroupedProjValidationOutcome<
 > = Grouping extends true
 	? UngroupedGroupingError<Items, Meta> extends infer E extends DbtyperErrorShape
 		? E
-		: GroupedProjRulesOutcome<Db, Items, Meta, Scope>
+		: ItemsWindowGroupingError<Db, Items, Scope, readonly [Items, Meta["group_key_asts"]]> extends infer W extends
+					DbtyperErrorShape
+			? W // PGT-52, #302: `grouping` in an OVER clause of a grouped SELECT
+			: GroupedProjRulesOutcome<Db, Items, Meta, Scope>
 	: GroupedProjRulesOutcome<Db, Items, Meta, Scope>
 
 /**

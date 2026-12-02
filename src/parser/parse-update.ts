@@ -63,7 +63,7 @@ type ParseUpdateFromClause<
 					? MergedScope extends ScopeMap
 						? PeekToken<RFrom> extends TokenKey<"where">
 							? SkipToken<RFrom> extends infer Rw0 extends ParserMonad
-								? ParseWhereExpression<Rw0, Db, MergedScope, Params, "WHERE", true> extends [
+								? ParseWhereExpression<Rw0, Db, MergedScope, Params, "WHERE", true, "none"> extends [
 										infer Rw extends ParserMonad,
 										infer We,
 									]
@@ -106,7 +106,7 @@ type FinishUpdateStatement<
 		? ParseUpdateFromClause<SkipToken<Tokens>, Db, Scope, Params, Res, Tbl>
 		: PeekToken<Tokens> extends TokenKey<"where">
 			? SkipToken<Tokens> extends infer Rw0 extends ParserMonad
-				? ParseWhereExpression<Rw0, Db, Scope, Params, "WHERE", true> extends [
+				? ParseWhereExpression<Rw0, Db, Scope, Params, "WHERE", true, "none"> extends [
 						infer Rw extends ParserMonad,
 						infer We,
 					]

@@ -1,5 +1,5 @@
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
-import type { ParserMonad, SkipToken } from "../lexer/parser-monad.ts"
+import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { IsParamProbeFound, ProbeBindingsOf } from "../core/param-probe.ts"
 import type { BindOnceProbes } from "../core/param-probe-once.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
@@ -13,12 +13,13 @@ import type { ScopeMap } from "./parser-scope.ts"
 import type { SkipFailedExpression } from "./skip-statement.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { NarrowTargets } from "./narrow-not-null.ts"
-import type { GroupingContext, GroupingPlacementError } from "./parse-select-grouping.ts"
+import type { GroupingContext, GroupingPlacementError, NoGroupingClause } from "./parse-select-grouping.ts"
 
 /**
  * WHERE predicate: tuple `[rest, error | null]` (not monad-registered; use from statement parsers). With `Narrow`, a
  * valid condition gives `[rest, { reads, targets }]`, `targets` the columns it proves non-null (CORE-24, `NarrowTargets`;
- * read them with `ReadsOf` and `TargetsOf`). `Grp` (PGT-52, `GroupingContext`, `null` by default): a `grouping` call is 3419 in a WHERE, and in a HAVING when an argument is not a key.
+ * read them with `ReadsOf` and `TargetsOf`). `Grp` (PGT-52, `GroupingContext`, `null` by default): a `grouping` call is 3419 in a WHERE, and in a HAVING when an argument is not a key; `"none"`: a
+ * condition where the call never stands (JOIN ON, UPDATE / DELETE WHERE, ON CONFLICT), 3419 too.
  */
 export type ParseWhereExpression<
 	Tokens extends ParserMonad,
@@ -27,7 +28,22 @@ export type ParseWhereExpression<
 	Params extends ExpressionParamsShape = EmptyExpressionParams,
 	Clause extends string = "WHERE",
 	Narrow extends boolean = false,
-	Grp extends GroupingContext | null = null,
+	Grp extends GroupingContext | null | "none" = null,
+> = Grp extends "none"
+	? // PGT-52 (#302): a condition where `grouping` never stands, checked only when the text names the word
+		SkipToken<Tokens, "mentions grouping"> extends infer Tg extends ParserMonad
+		? WhereExpression<Tg, Db, Scope, Params, Clause, Narrow, NoGroupingClause<PeekToken<Tg>>>
+		: never
+	: WhereExpression<Tokens, Db, Scope, Params, Clause, Narrow, Grp & (GroupingContext | null)>
+
+type WhereExpression<
+	Tokens extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Scope extends ScopeMap,
+	Params extends ExpressionParamsShape,
+	Clause extends string,
+	Narrow extends boolean,
+	Grp extends GroupingContext | null,
 > =
 	ParseExpressionAST<Tokens, ExprEnvOf<Db, Params, Scope>> extends [
 		infer Rw extends ParserMonad,

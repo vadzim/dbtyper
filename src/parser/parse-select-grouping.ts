@@ -4,6 +4,7 @@ import type { RawSelectItem } from "./parse-select.ts"
 import type { GroupKeysForCheck } from "./parse-select-grouped.ts"
 import type { ExprValidInsideGroupedSelection } from "./parse-select-grouped-valid.ts"
 import type { ScopeMap } from "./parser-scope.ts"
+import type { WindowSpecAst } from "./parse-expression-ast.ts"
 
 /**
  * PGT-52: `grouping(e, …)` in the select list of a grouped SELECT needs every argument to be a GROUP BY key. The general
@@ -14,7 +15,8 @@ import type { ScopeMap } from "./parser-scope.ts"
  * Placement: `grouping` outside a grouped SELECT's select list, HAVING and ORDER BY is 3419 too. The text of a SELECT is
  * tested once with `SkipToken<…, "mentions grouping">` (one template test); only a SELECT that names the word hands its clause
  * parsers a `GroupingContext`, so any other query pays a few instantiations (a walk of every select item up front
- * cost +1.6%). Not checked: a `grouping` call in JOIN ON, and in UPDATE / DELETE / ON CONFLICT conditions.
+ * cost +1.6%). A condition where the call never stands (JOIN ON, UPDATE / DELETE WHERE, ON CONFLICT) gets
+ * {@link NoGroupingClause}; window definitions are checked by {@link WindowGroupingError} (#302).
  */
 
 /** The fields of a node that hold no sub-expression (a subquery is another query level, with its own GROUPING). */
@@ -94,3 +96,43 @@ export type UngroupedGroupingError<
 type ItemHasGrouping<Item> = Item extends { kind: "expr"; ast: infer A extends ScalarExprAst }
 	? HasGroupingCall<A>
 	: false
+
+/**
+ * PGT-52 (#302): the context of a condition where `grouping` never stands (JOIN ON, UPDATE / DELETE WHERE, the ON
+ * CONFLICT conditions), so any call is 3419; `null` (nothing walked) when `Token`, tagged by
+ * `SkipToken<…, "mentions grouping">`, says the text from it on does not name the word.
+ */
+export type NoGroupingClause<Token> = Token extends { mentions: true } ? readonly [readonly [], null] : null
+
+/** The window specifications (`OVER (…)`) of the window calls inside `T`. */
+type WindowSpecsIn<T> = T extends { kind: "window_function"; over: infer O }
+	? O
+	: T extends object
+		? WindowSpecsIn<T[Exclude<keyof T, LeafKeys>]>
+		: never
+
+/**
+ * PGT-52 (#302): `grouping` in a window definition, as PostgreSQL's parse_agg.c allows it: in PARTITION BY and ORDER BY
+ * by the rule of the select list (`Ctx`: every argument a GROUP BY key, no GROUP BY: 3419), in a frame offset never
+ * (3419). `Specs`: a union of specifications. `null` when fine.
+ */
+export type WindowGroupingError<Db, Specs, Scope extends ScopeMap, Ctx extends GroupingContext> = true extends (
+	Specs extends WindowSpecAst ? HasGroupingCall<Specs["frame"]> : never
+)
+	? GroupingError
+	: GroupingPlacementError<
+			Db,
+			Specs extends WindowSpecAst ? Specs["partition_by"][number] | Specs["order_by"][number]["expr"] : never,
+			Scope,
+			Ctx
+		>
+
+/** {@link WindowGroupingError} of the OVER clauses of the select items. */
+export type ItemsWindowGroupingError<
+	Db,
+	Items extends readonly RawSelectItem[],
+	Scope extends ScopeMap,
+	Ctx extends GroupingContext,
+> = WindowGroupingError<Db, WindowSpecsIn<ItemAsts<Items[number]>>, Scope, Ctx>
+
+type ItemAsts<Item> = Item extends { kind: "expr"; ast: infer A } ? A : never

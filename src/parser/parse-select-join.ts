@@ -323,7 +323,7 @@ type ParseJoinOn<
 	Narrowed extends NarrowPair,
 > =
 	SkipToken<Tokens> extends infer R1 extends ParserMonad
-		? ParseWhereExpression<R1, Db, Scope, Params, "JOIN ON", Kind extends "inner" ? true : false> extends [
+		? ParseWhereExpression<R1, Db, Scope, Params, "JOIN ON", Kind extends "inner" ? true : false, "none"> extends [
 				infer R2 extends ParserMonad,
 				infer Err,
 			]

@@ -47,7 +47,7 @@ type ParseDeleteAfterFrom<
 							: ParseDeleteUsingClause<SkipToken<R>, Db, Third, Params>
 						: PeekToken<R> extends TokenKey<"where">
 							? SkipToken<R> extends infer Rw0 extends ParserMonad
-								? ParseWhereExpression<Rw0, Db, Third, Params, "WHERE", true> extends [
+								? ParseWhereExpression<Rw0, Db, Third, Params, "WHERE", true, "none"> extends [
 										infer Rw extends ParserMonad,
 										infer We,
 									]
@@ -79,7 +79,7 @@ type ParseDeleteUsingClause<
 					? MergedScope extends ScopeMap
 						? PeekToken<RUsing> extends TokenKey<"where">
 							? SkipToken<RUsing> extends infer Rw0 extends ParserMonad
-								? ParseWhereExpression<Rw0, Db, MergedScope, Params, "WHERE", true> extends [
+								? ParseWhereExpression<Rw0, Db, MergedScope, Params, "WHERE", true, "none"> extends [
 										infer Rw extends ParserMonad,
 										infer We,
 									]

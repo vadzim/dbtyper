@@ -2,7 +2,7 @@
 
 <!-- Generated from src/dbtyper-error.ts by scripts/gen-error-codes.ts (npm run gen-error-codes). Do not edit by hand. -->
 
-dbtyper has **364 active error codes** and 73 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
+dbtyper has **365 active error codes** and 73 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
 
 A code is never reused. A removed error stays in the registry as `OBSOLETE_<code>_<name>` (see the end of this page), because codes are used in online help.
 
@@ -35,7 +35,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 3300-3399 | Semantic/Constraint           |            9 |
 | 3400-3499 | Semantic/SELECT               |           17 |
 | 3500-3599 | Semantic/Statement            |           11 |
-| 3600-3699 | Semantic/Function             |           26 |
+| 3600-3699 | Semantic/Function             |           27 |
 | 3700-3799 | DDL/CREATE SCHEMA             |            3 |
 | 3800-3899 | DDL/DROP SCHEMA               |            2 |
 | 3900-3999 | DDL/CREATE VIEW               |            9 |
@@ -457,6 +457,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 3643 | `NOT_AN_AGGREGATE_FUNCTION`                   | … is not an aggregate function                                                  |
 | 3644 | `ORDERED_SET_AGGREGATE_ARGUMENT_TYPE`         | …: …                                                                            |
 | 3645 | `AGGREGATE_ORDER_BY_IN_WINDOW_CALL`           | Aggregate ORDER BY is not allowed with OVER; order inside the window            |
+| 3646 | `FUNCTION_ARGUMENT_TYPE`                      | …() argument … must be …, got …                                                 |
 
 ## 3700-3799: DDL/CREATE SCHEMA
 

@@ -1577,6 +1577,10 @@ const errors = {
 		code: 3644,
 		msg: ["", ": ", ""],
 	},
+	FUNCTION_ARGUMENT_TYPE: {
+		code: 3646,
+		msg: ["", "() argument ", " must be ", ", got ", ""],
+	},
 
 	// DDL-Specific Errors
 	// CREATE SCHEMA

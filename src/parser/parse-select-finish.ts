@@ -38,7 +38,13 @@ type SelectAfterWhereAndGroupHaving<
 			: GroupedProjValidationOutcome<Db, Items, Meta, Scope, Grouping> extends infer V
 				? V extends DbtyperErrorShape
 					? [T1, Db, V]
-					: ParseOptionalWindowClause<T1, Db, Scope, Params> extends [infer Tw extends ParserMonad, infer Wc]
+					: ParseOptionalWindowClause<
+								T1,
+								Db,
+								Scope,
+								Params,
+								Grouping extends true ? readonly [Items, Meta["group_key_asts"]] : null
+						  > extends [infer Tw extends ParserMonad, infer Wc]
 						? Wc extends DbtyperErrorShape
 							? [Tw, Db, Wc]
 							: Wc extends { windows: infer Wins extends WindowDefs; reads: infer Wr }

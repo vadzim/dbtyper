@@ -11,6 +11,7 @@ import type {
 	IsWindowOnlyRow,
 } from "./function-catalog.ts"
 import type { CatalogArityError } from "./function-catalog-arity.ts"
+import type { CatalogArgTypeError } from "./function-catalog-arg-types.ts"
 import type { CatalogRowResult } from "./function-catalog-result.ts"
 import type { EnumPeerCheck } from "./parse-enum-checks.ts"
 import type { EmptyExpressionParams, ExpressionParamsShape, ScalarExprAst } from "./parse-expression.ts"
@@ -96,17 +97,24 @@ type ResolveCatalogRowCall<
 						? CatalogArityError<Row, ArgsRes, L> extends infer Arity
 							? Arity extends DbtyperErrorShape
 								? Arity
-								: IsTableRow<Row> extends true
-									? SqlUnknown
-									: EnumPeerCheck<Db, L, ArgsRes, Args> extends infer Peer extends DbtyperErrorShape
-										? Peer
-										: Windowed extends false
-											? IsWindowOnlyRow<Row> extends true
-												? FormatError<Errors["WINDOW_FUNCTION_REQUIRES_OVER_CLAUSE"], [Name]>
-												: CatalogRowResult<C, Row, ArgsRes>
-											: IsWindowCapableRow<Row> extends true
-												? CatalogRowResult<C, Row, ArgsRes>
-												: UnknownFunction<Db, C, Name, L>
+								: CatalogArgTypeError<Row, ArgsRes, Args, Name> extends infer Ae extends
+											DbtyperErrorShape
+									? Ae // PGT-30, PGT-52 (#302)
+									: IsTableRow<Row> extends true
+										? SqlUnknown
+										: EnumPeerCheck<Db, L, ArgsRes, Args> extends infer Peer extends
+													DbtyperErrorShape
+											? Peer
+											: Windowed extends false
+												? IsWindowOnlyRow<Row> extends true
+													? FormatError<
+															Errors["WINDOW_FUNCTION_REQUIRES_OVER_CLAUSE"],
+															[Name]
+														>
+													: CatalogRowResult<C, Row, ArgsRes>
+												: IsWindowCapableRow<Row> extends true
+													? CatalogRowResult<C, Row, ArgsRes>
+													: UnknownFunction<Db, C, Name, L>
 							: never
 						: never
 					: never

@@ -6,7 +6,7 @@ import type { Dec } from "../core/type-utils.ts"
  * The function catalog grammar shared by the dialects (#116 item 4). A dialect's data file (`SqliteFunctions`,
  * `PostgresFunctions`) is one row per function name (SQLite: `name/N` for exactly N arguments); the dialect fact
  * `functionCatalog` ({@link FunctionCatalogFacts}, called `C` below) holds the table (`rows`) and ONE resolver (`ResolveCatalogFunctionCall` in
- * resolve-function.ts) reads it. A row is `[result, nulls, kind, arity, params]`:
+ * resolve-function.ts) reads it. A row is `[result, nulls, kind, arity, params, args?]`:
  *
  * - `result`: a type name of the dialect's type map, or a code (`arg` the type of the first argument, `arg2` of the
  *   second, `common` the common type of all arguments, `common-tail` of all but the first, `numeric-or-double` (`numeric` when an argument is, else `double precision`), `at-time-zone` (timestamptz ↔ timestamp, time → timetz, #250), `first-value` the first
@@ -20,6 +20,8 @@ import type { Dec } from "../core/type-utils.ts"
  * - `params`: the SQL type a parameter gets as argument N (CORE-6: a tuple of types by position, or `{ head; cycle }`:
  *   the `head` types, then the `cycle` types repeated, SQLT-75), `"peer"` (the type
  *   of another argument), or `null` (a parameter there is not typed).
+ * - `args` (optional, #302): the kind of value argument N must be, a key of `ArgKinds` (function-catalog-arg-types.ts),
+ *   `null` for a position that is not checked; a row without it checks no argument type.
  *
  * This file holds the row lookup and row predicates; the argument-count rules are in function-catalog-arity.ts and the
  * result codes and nullability names in function-catalog-result.ts.
@@ -71,7 +73,14 @@ type IsAggregateRow<Row> = [Row] extends [never]
  * CORE-6: the SQL type a parameter gets as argument `Index` of a call; `never` when the row gives none. `"peer"`
  * rows are handled by the caller ({@link IsPeerTypedRow}).
  */
-export type RowArgType<Row, Index extends number> = Row extends readonly [string, string, string, unknown, infer P]
+export type RowArgType<Row, Index extends number> = Row extends readonly [
+	string,
+	string,
+	string,
+	unknown,
+	infer P,
+	...unknown[],
+]
 	? P extends { head: infer H extends readonly unknown[]; cycle: infer C extends readonly SqlTypeShape[] }
 		? CycleArgType<H, C, Index>
 		: P extends readonly unknown[]
@@ -107,4 +116,6 @@ type CycleArgType<
 			: never
 
 /** A row whose arguments all share one type: a parameter takes the type of another argument. */
-export type IsPeerTypedRow<Row> = Row extends readonly [string, string, string, unknown, "peer"] ? true : false
+export type IsPeerTypedRow<Row> = Row extends readonly [string, string, string, unknown, "peer", ...unknown[]]
+	? true
+	: false

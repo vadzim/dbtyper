@@ -62,6 +62,6 @@ type BareCallOr<V, Db extends JsqlDatabaseShape, Scope extends ScopeMap, Parts> 
 
 type IsBareRow<Row> = [Row] extends [never]
 	? false
-	: Row extends readonly [unknown, unknown, unknown, "bare" | "bareOpt", unknown]
+	: Row extends readonly [unknown, unknown, unknown, "bare" | "bareOpt", ...unknown[]]
 		? true
 		: false
