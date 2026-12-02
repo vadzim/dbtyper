@@ -48,7 +48,7 @@ export type ResolveSelectListFrom<
 				>
 			: FormatError<Errors["SELECT_STAR_REQUIRES_A_SINGLE_FROM_TABLE"], []>
 		: FormatError<Errors["SELECT_STAR_REQUIRES_A_SINGLE_FROM_TABLE"], []>
-	: ResolveSelectList<Items, Db, Scope, Params> extends infer Res
+	: ResolveSelectList<Items, Db, Scope, Params, FromScope> extends infer Res
 		? Res extends DbtyperErrorShape
 			? Res
 			: Res extends JsqlSelectStatementResult
@@ -58,12 +58,14 @@ export type ResolveSelectListFrom<
 						IsSingleItem<Items>,
 						[],
 						IsPositionalSelect<Db>,
-						NamesDb<Db, Items>
+						NamesDb<Db, Items>,
+						[],
+						FromScope
 					> extends infer Names extends readonly string[]
 					? IsPositionalSelect<Db> extends true
 						? // #166, #248: matched by position (INSERT … SELECT, a later set-operation arm), a repeated name is fine
 							WithViewUserTypes<
-								Res & { order: Names } & LiteralItemAsts<Items, Names>,
+								Res & { order: Names } & LiteralItemAsts<Items, Names> & ParamItemNames<Items, Names>,
 								Items,
 								Db,
 								FromScope,
@@ -95,6 +97,25 @@ type LiteralItemAsts<Items extends readonly RawSelectItem[], Names extends reado
 	? [keyof M] extends [never]
 		? {}
 		: { literal_asts: M }
+	: never
+
+/**
+ * CORE-7: in a positional SELECT, the output names of the bare parameter items, named (`:a`) or positional (`$1`, `?`) (`param_items`), so `INSERT … SELECT :a`
+ * can give the parameter the target column's type; `{}` when there are none.
+ */
+type ParamItemNames<Items extends readonly RawSelectItem[], Names extends readonly string[]> = {
+	[
+		K in keyof Items & `${number}` as Items[K] extends
+			{ kind: "param" } | { kind: "expr"; ast: { kind: "positional-param" } }
+			? K extends keyof Names
+				? Names[K]
+				: never
+			: never
+	]: true
+} extends infer M
+	? [keyof M] extends [never]
+		? {}
+		: { param_items: M }
 	: never
 
 /**
@@ -183,7 +204,8 @@ export type ResolveSelectList<
 	Db extends JsqlDatabaseShape,
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
-> = ResolveSelectListAcc<Items, Db, Scope, Params, never>
+	FromScope extends ScopeMap = Scope,
+> = ResolveSelectListAcc<Items, Db, Scope, Params, never, [], FromScope>
 
 type LookupSelectParam<Params extends ExpressionParamsShape, Name extends string> = Name extends keyof Params
 	? ReadParam<Params[Name]> extends infer S
@@ -272,16 +294,19 @@ type ResolveItem<
 	Items extends readonly RawSelectItem[],
 	Sqls extends SelectEntry,
 	Before extends readonly 1[],
+	FromScope extends ScopeMap,
 > = H extends { kind: "star" }
-	? SingleAliasScope<Scope> extends true
-		? ScopeEntryOfSingle<Scope> extends infer E extends ScopeEntry
+	? // SEL-46: a bare `*` reads the FROM items of this level only, wherever it stands in the list
+		SingleAliasScope<FromScope> extends true
+		? ScopeEntryOfSingle<FromScope> extends infer E extends ScopeEntry
 			? ResolveSelectListAcc<
 					Items,
 					Db,
 					Scope,
 					Params,
 					Sqls | RecordEntries<StarColumns<KeyDb<Db>, E>>,
-					[...Before, 1]
+					[...Before, 1],
+					FromScope
 				>
 			: FormatError<Errors["SELECT_STAR_REQUIRES_A_SINGLE_FROM_TABLE"], []>
 		: FormatError<Errors["SELECT_STAR_REQUIRES_A_SINGLE_FROM_TABLE"], []>
@@ -299,7 +324,8 @@ type ResolveItem<
 							Scope,
 							Params,
 							Sqls | RecordEntries<StarColumns<KeyDb<Db>, E>>,
-							[...Before, 1]
+							[...Before, 1],
+							FromScope
 						>
 					: FormatError<Errors["UNKNOWN_TABLE"], [Sch, "SELECT ... *"]>
 				: FormatError<Errors["UNKNOWN_TABLE"], [Tab, "SELECT ... *"]>
@@ -312,7 +338,8 @@ type ResolveItem<
 								Scope,
 								Params,
 								Sqls | RecordEntries<StarColumns<KeyDb<Db>, E>>,
-								[...Before, 1]
+								[...Before, 1],
+								FromScope
 							>
 						: FormatError<Errors["UNKNOWN_ALIAS_IN_SELECT_STAR"], []>
 					: FormatError<Errors["UNKNOWN_ALIAS_IN_SELECT_STAR"], []>
@@ -337,16 +364,25 @@ type ResolveItem<
 												Scope,
 												Params,
 												Sqls | [UniqueOutName<O, Sqls[0], true, Before>, Ev],
-												[...Before, 1]
+												[...Before, 1],
+												FromScope
 											>
-										: ResolveSelectListAcc<Items, Db, Scope, Params, Sqls | [O, Ev], [...Before, 1]>
+										: ResolveSelectListAcc<
+												Items,
+												Db,
+												Scope,
+												Params,
+												Sqls | [O, Ev],
+												[...Before, 1],
+												FromScope
+											>
 								: never
 							: never
 					: never
 		: H extends { kind: "param"; param: infer P extends string; as?: infer As }
 			? ResolveParamItem<P, As, Params> extends infer PR
 				? PR extends { add: infer Add extends SelectEntry }
-					? ResolveSelectListAcc<Items, Db, Scope, Params, Sqls | Add, [...Before, 1]>
+					? ResolveSelectListAcc<Items, Db, Scope, Params, Sqls | Add, [...Before, 1], FromScope>
 					: PR
 				: never
 			: never
@@ -371,7 +407,8 @@ type ResolveSelectListAcc<
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
 	Sqls extends SelectEntry,
-	Before extends readonly 1[] = [],
+	Before extends readonly 1[],
+	FromScope extends ScopeMap,
 > = Before["length"] extends Items["length"]
 	? { kind: "select"; returning: EntriesToRecord<Sqls> }
-	: ResolveItem<Items[Before["length"]], Db, Scope, Params, Items, Sqls, Before>
+	: ResolveItem<Items[Before["length"]], Db, Scope, Params, Items, Sqls, Before, FromScope>

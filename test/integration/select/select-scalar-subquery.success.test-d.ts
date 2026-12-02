@@ -16,7 +16,7 @@ expectType<typeof _result>(
 		{
 			name: string | null
 			id: string | null
-			post_count: string | null
+			post_count: string // CORE-31 (#300)
 		}[]
 	>(),
 )

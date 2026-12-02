@@ -12,6 +12,7 @@ import type { JsqlDataGetColumnType } from "../core/jsql-utils.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { EnumAssignmentCheck, WithEnumCheck } from "./parse-enum-checks.ts"
 import type { AssignmentFits } from "./parser-validate-mutation-value.ts"
+import type { CollectParamProbes, ParamProbeFound, ProbeKeyOf } from "../core/param-probe.ts"
 
 export type ParseInsertWithSelect<
 	Tokens extends ParserMonad,
@@ -107,6 +108,7 @@ type ValidateInsertSelectColumnTypes<
 	AllCols extends readonly string[],
 	Db,
 	Idx extends readonly unknown[] = [],
+	Found = null,
 > =
 	SelectOrder<SelectRes> extends infer O extends readonly string[]
 		? InsertCols extends readonly [infer Col extends string, ...infer RestCols extends readonly string[]]
@@ -114,29 +116,62 @@ type ValidateInsertSelectColumnTypes<
 				? SelName extends keyof SelectRes["returning"]
 					? SelectRes["returning"][SelName] extends infer SelectType extends SqlTypeShape
 						? JsqlDataGetColumnType<Tbl, Col> extends infer InsertType extends SqlTypeShape
-							? WithEnumCheck<
-									EnumAssignmentCheck<Db, InsertType, LiteralAst<SelectRes, SelName>>,
-									AssignmentFits<Db, SelectType, InsertType, LiteralAst<SelectRes, SelName>>
-								> extends infer Fit
-								? Fit extends true
-									? ValidateInsertSelectColumnTypes<
-											Tbl,
-											RestCols,
-											SelectRes,
-											AllCols,
-											Db,
-											readonly [...Idx, 0]
-										>
-									: Fit extends DbtyperErrorShape
-										? Fit
-										: FormatError<Errors["INSERT_SELECT_TYPE_MISMATCH_FOR_COLUMN"], [Col]>
-								: never
+							? IsDirectParamItem<SelectRes, SelName, SelectType> extends true
+								? // CORE-7 (CORE-Q10 A): a bare parameter item takes the type of its target column, as in VALUES
+									ValidateInsertSelectColumnTypes<
+										Tbl,
+										RestCols,
+										SelectRes,
+										AllCols,
+										Db,
+										readonly [...Idx, 0],
+										Found extends null
+											? ParamProbeFound<ProbeKeyOf<SelectType>, InsertType>
+											: CollectParamProbes<
+													Found,
+													ParamProbeFound<ProbeKeyOf<SelectType>, InsertType>
+												>
+									>
+								: WithEnumCheck<
+											EnumAssignmentCheck<Db, InsertType, LiteralAst<SelectRes, SelName>>,
+											AssignmentFits<Db, SelectType, InsertType, LiteralAst<SelectRes, SelName>>
+									  > extends infer Fit
+									? Fit extends true
+										? ValidateInsertSelectColumnTypes<
+												Tbl,
+												RestCols,
+												SelectRes,
+												AllCols,
+												Db,
+												readonly [...Idx, 0],
+												Found
+											>
+										: Found extends null
+											? Fit extends DbtyperErrorShape
+												? Fit
+												: FormatError<Errors["INSERT_SELECT_TYPE_MISMATCH_FOR_COLUMN"], [Col]>
+											: Found
+									: never
 							: FormatError<Errors["UNKNOWN_COLUMN"], [Col, "INSERT"]>
 						: FormatError<Errors["SELECT_RESULT_MISSING_COLUMN"], []>
 					: FormatError<Errors["SELECT_RESULT_COLUMN_INDEX_OUT_OF_BOUNDS"], []>
 				: FormatError<Errors["SELECT_RESULT_COLUMN_INDEX_OUT_OF_BOUNDS"], []>
-			: true
+			: Found extends null
+				? true
+				: Found
 		: true
+
+/**
+ * CORE-7: the item `SelName` is a bare parameter of the SELECT that stands directly under the INSERT, still untyped
+ * (`param_items`, recorded by the positional select; a derived table, a CTE or a set operation gives no such mark).
+ */
+type IsDirectParamItem<SelectRes, SelName extends string, SelectType> = SelectType extends { type: "param-probe" }
+	? SelectRes extends { param_items: infer P }
+		? SelName extends keyof P
+			? true
+			: false
+		: false
+	: false
 
 /**
  * #243: the string literal a SELECT item of `INSERT … SELECT` is (`literal_asts`, recorded by the positional select),

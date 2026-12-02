@@ -81,7 +81,7 @@ type SelectAfterWhereAndGroupHaving<
 															Params,
 															SelectOutputNames<Res>,
 															Wins
-													  > extends [infer Rt extends ParserMonad, infer Te]
+													  > extends [infer Rt extends ParserMonad, infer Te, ...infer Rest]
 													? Te extends DbtyperErrorShape
 														? [Rt, Db, Te]
 														: [PeekToken<Tw>, PeekToken<Rt>] extends [
@@ -96,13 +96,40 @@ type SelectAfterWhereAndGroupHaving<
 																		[]
 																	>
 																>
-															: [Rt, Db, AddViewReads<Res, Te>]
+															: [
+																	Rt,
+																	Db,
+																	AddOneRowMark<
+																		AddViewReads<Res, Te>,
+																		Items,
+																		Meta,
+																		Rest[0]
+																	>,
+																]
 													: never
 											: never
 								: never
 						: never
 				: never
 		: never
+
+/**
+ * CORE-31: a SELECT with no GROUP BY, HAVING or paging carries its items (`one_row_items`), so a scalar subquery can ask
+ * whether it is an aggregate query that always returns one row (the aggregate test needs the dialect, which only the
+ * expression resolver has).
+ */
+type AddOneRowMark<
+	Res,
+	Items extends readonly RawSelectItem[],
+	Meta extends SelectGroupClauseMeta,
+	Paged,
+> = Meta["has_having_clause"] extends true
+	? Res
+	: Meta["have_explicit_group_by"] extends true
+		? Res
+		: Paged extends true
+			? Res
+			: Res & { one_row_items: Items }
 
 type SetOperationToken = TokenKey<"union" | "intersect" | "except">
 
@@ -128,7 +155,7 @@ export type ParseSelectTrailingClauses<
 					? SkipFailedExpression<T2, E2>
 					: PeekToken<T2> extends TokenKey<"window">
 						? SkipFailedExpression<T2, FormatError<Errors["WINDOW_CLAUSE_MISPLACED"], []>> // FN-34
-						: [T2, E1] // E1: the user types a CREATE VIEW's ORDER BY reads (#212), else null
+						: [T2, E1, PeekToken<T1> extends TokenKey<"limit" | "offset" | "fetch"> ? true : false] // E1: the user types a CREATE VIEW's ORDER BY reads (#212), else null; then: was there paging (CORE-31)
 				: never
 		: never
 

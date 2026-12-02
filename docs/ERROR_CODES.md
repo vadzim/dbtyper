@@ -2,7 +2,7 @@
 
 <!-- Generated from src/dbtyper-error.ts by scripts/gen-error-codes.ts (npm run gen-error-codes). Do not edit by hand. -->
 
-dbtyper has **365 active error codes** and 72 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
+dbtyper has **364 active error codes** and 73 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
 
 A code is never reused. A removed error stays in the registry as `OBSOLETE_<code>_<name>` (see the end of this page), because codes are used in online help.
 
@@ -33,7 +33,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 3100-3199 | Type/Subquery                 |            5 |
 | 3200-3299 | Semantic/Duplicate-Existence  |           19 |
 | 3300-3399 | Semantic/Constraint           |            9 |
-| 3400-3499 | Semantic/SELECT               |           18 |
+| 3400-3499 | Semantic/SELECT               |           17 |
 | 3500-3599 | Semantic/Statement            |           11 |
 | 3600-3699 | Semantic/Function             |           26 |
 | 3700-3799 | DDL/CREATE SCHEMA             |            3 |
@@ -393,7 +393,6 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 
 | Code | Name                                                                          | Message                                                                                                                   |
 | ---- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| 3400 | `SELECT_STAR_MUST_BE_THE_ONLY_PROJECTION_IN_THE_LIST`                         | SELECT \* must be the only projection in the list                                                                         |
 | 3401 | `SELECT_STAR_REQUIRES_A_SINGLE_FROM_TABLE`                                    | SELECT \* requires a single FROM table                                                                                    |
 | 3402 | `SCALAR_EXPRESSION_IN_SELECT_REQUIRES_AS_ALIAS`                               | Scalar expression in SELECT requires AS alias                                                                             |
 | 3403 | `GROUPED_SELECT_REQUIRES_COLUMN_TO_APPEAR_IN_GROUP_BY_OR_INSIDE_AN_AGGREGATE` | Grouped SELECT requires column to appear in GROUP BY or inside an aggregate                                               |
@@ -699,6 +698,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 2804 | `CANNOT_CONCATENATE_TEXT_WITH_TYPE`                           |
 | 2805 | `CANNOT_CONCATENATE_TYPE_WITH_TEXT`                           |
 | 2807 | `FUNCTION_EXPECTS_TEXT_ARGUMENT`                              |
+| 3400 | `SELECT_STAR_MUST_BE_THE_ONLY_PROJECTION_IN_THE_LIST`         |
 | 3606 | `INVALID_LAG_LEAD_ARGUMENTS`                                  |
 | 3701 | `EXPECTED_SEMICOLON_AFTER_SCHEMA_NAME_IN_CREATE_SCHEMA`       |
 | 3801 | `EXPECTED_SEMICOLON_AFTER_DROP_SCHEMA`                        |

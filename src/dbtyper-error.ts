@@ -1338,7 +1338,7 @@ const errors = {
 	},
 
 	// SELECT Constraints
-	SELECT_STAR_MUST_BE_THE_ONLY_PROJECTION_IN_THE_LIST: {
+	OBSOLETE_3400_SELECT_STAR_MUST_BE_THE_ONLY_PROJECTION_IN_THE_LIST: {
 		code: 3400,
 		msg: ["SELECT * must be the only projection in the list"],
 	},

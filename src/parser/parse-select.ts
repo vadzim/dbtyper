@@ -1,4 +1,3 @@
-import type { AstLeaf } from "./parse-expression-ast.ts"
 import type { JsqlDatabaseShape, JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
 import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenEot } from "../lexer/sql-lexer.ts"
@@ -134,15 +133,6 @@ export type ParseSelectStatement<
 				: SkipFailedStatement<R1, Db2, FormatError<Errors["EXPECTED_SEMICOLON"], ["SELECT"]>>
 		: never
 
-type SelectListStarInvalid<Items extends readonly RawSelectItem[]> = Items extends readonly [
-	AstLeaf<"star">,
-	...infer Rest extends readonly RawSelectItem[],
-]
-	? Rest extends readonly []
-		? false
-		: true
-	: false
-
 /** `SELECT <Items> FROM`, at the first FROM item (#235: split out of {@link ParseSelectAfterDistinct}, nesting depth). */
 type SelectFromClause<
 	AfterFrom extends ParserMonad,
@@ -233,71 +223,58 @@ type ParseSelectAfterDistinct<
 			? Items extends DbtyperErrorShape
 				? [AfterList, Db, Items]
 				: Items extends readonly RawSelectItem[]
-					? SelectListStarInvalid<Items> extends true
-						? [
-								AfterList,
+					? PeekToken<AfterList> extends TokenKey<"from">
+						? SelectFromClause<
+								SkipToken<AfterList>,
 								Db,
-								FormatError<Errors["SELECT_STAR_MUST_BE_THE_ONLY_PROJECTION_IN_THE_LIST"], []>,
-							]
-						: PeekToken<AfterList> extends TokenKey<"from">
-							? SelectFromClause<
-									SkipToken<AfterList>,
-									Db,
-									Params,
-									CteBase,
-									OuterScope,
-									OnAsts,
-									Trailing,
-									Items
-								>
-							: PeekToken<AfterList> extends
-										| TokenKey<";">
-										| TokenKey<")">
-										| TokenKey<"union">
-										| TokenKey<"intersect">
-										| TokenKey<"except">
-										| TokenKey<"where">
-										| TokenKey<"group">
-										| TokenKey<"having">
-										| TokenKey<"window">
-										| TokenKey<"order">
-										| TokenKey<"limit">
-										| TokenKey<"offset">
-										| TokenKey<"fetch">
-										| TokenKey<"returning"> // #244: INSERT … SELECT 1 RETURNING …
-										| TokenKey<"on"> // #244: INSERT … SELECT 1 ON CONFLICT …
-										| TokenEot
-								? MergeScope<{}, MarkOuterScope<OuterScope>> extends infer MergedScope extends ScopeMap
-									? ResolveSelectListFrom<Items, Db, {}, MergedScope, Params> extends infer Res
-										? Res extends DbtyperErrorShape
-											? [AfterList, Db, WithErrorClause<Res, "SELECT list">]
-											: DistinctOnError<
-														OnAsts,
-														Db,
-														MergedScope,
-														Params
-												  > extends infer OnErr extends DbtyperErrorShape
-												? [AfterList, Db, OnErr]
-												: FinishSelectStatement<
-														AfterList,
-														Db,
-														AddViewReads<
-															Res,
-															DistinctOnError<OnAsts, Db, MergedScope, Params>
-														>,
-														MergedScope,
-														Params,
-														Items,
-														Trailing,
-														{}
-													>
-										: never
+								Params,
+								CteBase,
+								OuterScope,
+								OnAsts,
+								Trailing,
+								Items
+							>
+						: PeekToken<AfterList> extends
+									| TokenKey<";">
+									| TokenKey<")">
+									| TokenKey<"union">
+									| TokenKey<"intersect">
+									| TokenKey<"except">
+									| TokenKey<"where">
+									| TokenKey<"group">
+									| TokenKey<"having">
+									| TokenKey<"window">
+									| TokenKey<"order">
+									| TokenKey<"limit">
+									| TokenKey<"offset">
+									| TokenKey<"fetch">
+									| TokenKey<"returning"> // #244: INSERT … SELECT 1 RETURNING …
+									| TokenKey<"on"> // #244: INSERT … SELECT 1 ON CONFLICT …
+									| TokenEot
+							? MergeScope<{}, MarkOuterScope<OuterScope>> extends infer MergedScope extends ScopeMap
+								? ResolveSelectListFrom<Items, Db, {}, MergedScope, Params> extends infer Res
+									? Res extends DbtyperErrorShape
+										? [AfterList, Db, WithErrorClause<Res, "SELECT list">]
+										: DistinctOnError<OnAsts, Db, MergedScope, Params> extends infer OnErr extends
+													DbtyperErrorShape
+											? [AfterList, Db, OnErr]
+											: FinishSelectStatement<
+													AfterList,
+													Db,
+													AddViewReads<Res, DistinctOnError<OnAsts, Db, MergedScope, Params>>,
+													MergedScope,
+													Params,
+													Items,
+													Trailing,
+													{}
+												>
 									: never
-								: SkipFailedStatement<
-										AfterList,
-										Db,
-										FormatError<Errors["EXPECTED_FROM_AFTER_SELECT_LIST"], []>
-									>
+								: never
+							: SkipFailedStatement<
+									AfterList,
+									Db,
+									FormatError<Errors["EXPECTED_FROM_AFTER_SELECT_LIST"], []>
+								>
 					: never
 			: never
 		: never

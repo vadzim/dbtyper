@@ -25,7 +25,7 @@ Each file holds one concern (MOD-1); a long concern is split into `name-*.ts` fi
 - `resolve-expression.ts` (AST to type: the per-kind table) with `-compare`, `-case`, `-collections` (array constructor, IN, ANY/ALL, subqueries), `-ident` (identifier chains, parameter lookup), `-params` (parameter probing, NULL propagation); `resolve-column-ref.ts`, `resolve-operators.ts`, `resolve-cast.ts`, `resolve-function.ts`.
 - Function catalogs: `function-catalog.ts` is the one row grammar and the `Catalogs` table (rows and hints per catalog kind); `function-catalog-arity.ts` the argument-count rules that are compile errors; `function-catalog-result.ts` the result codes and nullability names of a row; `function-catalog-operators.ts` the `op-…` result codes of operator rows (a dialect's `operatorRows`: `PostgresOperators`, `SqliteOperators`, #281); `postgres-functions.ts` and `sqlite-functions.ts` are data, one row per function.
 - Narrowing (CORE-24…CORE-29): `narrow-not-null.ts` (the columns a WHERE / ON / HAVING proves non-null and the narrowed scope).
-- Scope and helpers: `parser-scope.ts`, `scope-unqualified-helpers.ts`, `set-operation-types.ts`, `parser-validate-mutation-value.ts`, `parser-ref-error-third-sentinel.ts`.
+- Scope and helpers: `parser-scope.ts`, `scope-unqualified-helpers.ts`, `set-operation-types.ts`, `scalar-subquery-one-row.ts` (aggregate scalar subqueries that return one row, CORE-31), `parser-validate-mutation-value.ts`, `parser-ref-error-third-sentinel.ts`.
 
 **`src/core`**
 

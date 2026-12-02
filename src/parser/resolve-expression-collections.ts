@@ -10,6 +10,7 @@ import type {
 	ScalarExprAst,
 	SingleProjectionColumn,
 } from "./parse-expression.ts"
+import type { ReturnsExactlyOneRow } from "./scalar-subquery-one-row.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { MergeComparison, SameComparisonClass } from "./resolve-expression-compare.ts"
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
@@ -90,11 +91,14 @@ export type ResolveInListItemsAgainstLeft<
 		: never
 	: FormatError<Errors["IN_LIST_MUST_NOT_BE_EMPTY"], []>
 
-export type ResolveScalarSubquerySel<S extends JsqlSelectStatementResult> =
+export type ResolveScalarSubquerySel<S extends JsqlSelectStatementResult, Db = null> =
 	SingleProjectionColumn<S["returning"]> extends true
 		? keyof S["returning"] extends infer K extends keyof S["returning"]
 			? S["returning"][K] extends infer ColType extends SqlTypeShape
-				? Nullable<ColType> // CORE-4: a scalar subquery may return no row
+				? // CORE-4: a scalar subquery may return no row, unless it is an aggregate query (CORE-31): then it is nullable only through its item
+					ReturnsExactlyOneRow<S, Db> extends true
+					? ColType
+					: Nullable<ColType>
 				: FormatError<Errors["SCALAR_SUBQUERY_COLUMN_INFERENCE_FAILED"], []>
 			: FormatError<Errors["SCALAR_SUBQUERY_COLUMN_INFERENCE_FAILED"], []>
 		: FormatError<Errors["SCALAR_SUBQUERY_MUST_PROJECT_EXACTLY_ONE_COLUMN"], []>

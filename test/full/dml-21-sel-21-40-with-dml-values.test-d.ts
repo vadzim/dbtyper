@@ -67,7 +67,7 @@ expectType<typeof _p7>(toBe<Array<{ id: string }>>())
 const _l7 = await lite.query(
 	`with c as (select id, name from users_backup) update users set name = (select name from c where c.id = users.id) returning (select count(*) from c) as n;`,
 )
-expectType<typeof _l7>(toBe<Array<{ n: number | null }>>())
+expectType<typeof _l7>(toBe<Array<{ n: number }>>()) // CORE-31 (#300)
 const _l8 = await lite.query(
 	`with recursive n (i) as (select 'a' union all select i || 'a' from n where length(i) < 3) delete from users where name in (select i from n);`,
 )

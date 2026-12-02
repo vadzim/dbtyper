@@ -315,7 +315,7 @@ type ExpressionResolvers<
 		kind: "scalar_subquery"
 		sel: infer Sel extends JsqlSelectStatementResult
 	}
-		? ResolveScalarSubquerySel<Sel>
+		? ResolveScalarSubquerySel<Sel, Db>
 		: never
 	array_subquery: Ast extends {
 		kind: "array_subquery"
