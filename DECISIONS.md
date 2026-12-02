@@ -1077,3 +1077,4 @@ No source change was needed: the PostgreSQL row-comparison code (#252) already t
 ## 2026-12-02 Short type names in casts (#282, track A; bug, TYPE-3)
 
 - **Cause.** A cast to a name with no cast row (`timestamptz`, `timetz`) kept the name as written, so the driver's type map (keyed by the canonical name) had no entry: 3506. Column declarations were normalized already. `DialectCastRow` (src/core/dialect-types.ts) now gives the canonical name, so `x::timestamptz`, `CAST(x AS timestamptz)` and `:p::timestamptz[]` are `Date`, and the arithmetic and `unnest` errors that followed from it are gone.
+- **Cost.** tsconfig.test.json without the new test: 22,702,876 → 22,702,197 instantiations (−0.003%).
