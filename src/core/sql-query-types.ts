@@ -10,6 +10,7 @@ import type { Dialects, ParserSyntax, ParserSyntaxOf } from "./dialect.ts"
 import type { DriverConfig, ParamsDriverConfig } from "./sql-driver.ts"
 import type { SqlMigrations } from "./sql-migrations.ts"
 import type { DataBase } from "./sql-database.ts"
+import type { SqlCompletions } from "./sql-completions.ts"
 
 export type SqlSelectRowObject<
 	Config extends DriverConfig,
@@ -142,10 +143,10 @@ export type CheckSqlValidForStream<
 	Params extends ExpressionParamsShape | DbtyperErrorShape | null,
 > =
 	Params extends DbtyperError<infer PCode, infer PMsg>
-		? FormatErrorText<PCode, PMsg>
+		? FormatErrorText<PCode, PMsg> | SqlCompletions<Db, Stmt, PCode, PMsg>
 		: Params extends ExpressionParamsShape | null
 			? SqlSelectResultTs<Config, Db, Stmt, Params> extends DbtyperError<infer Code, infer Msg>
-				? FormatErrorText<Code, Msg>
+				? FormatErrorText<Code, Msg> | SqlCompletions<Db, Stmt, Code, Msg>
 				: Stmt
 			: never
 
@@ -156,10 +157,10 @@ export type CheckSqlValid<
 	Params extends ExpressionParamsShape | DbtyperErrorShape | null,
 > =
 	Params extends DbtyperError<infer PCode, infer PMsg>
-		? FormatErrorText<PCode, PMsg>
+		? FormatErrorText<PCode, PMsg> | SqlCompletions<Db, Stmt, PCode, PMsg>
 		: Params extends ExpressionParamsShape | null
 			? ApplyStatements<Db, Stmt, Params, ParserSyntaxOf<Config>>[1] extends DbtyperError<infer Code, infer Msg>
-				? FormatErrorText<Code, Msg>
+				? FormatErrorText<Code, Msg> | SqlCompletions<Db, Stmt, Code, Msg>
 				: // CORE-14: a result column with no TypeScript mapping is an error, never `unknown`
 					SqlSelectResultTs<Config, Db, Stmt, Params> extends DbtyperError<infer Code, infer Msg>
 					? IsNoRowsResult<DbtyperError<Code, Msg>> extends true

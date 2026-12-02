@@ -16,6 +16,8 @@ export interface EditorSession {
 	open(): Promise<void>
 	hover(at: Position): Promise<string>
 	completion(at: Position): Promise<string[]>
+	/** SPIKE (completions): the server's whole answer to a completion request at `at`, invoked or by a trigger character. */
+	completionRaw(at: Position, triggerCharacter?: string): Promise<any>
 	/** Inserts `text` at `at` (empty `text` with `deleteOne`: deletes the character at `at`). */
 	edit(at: Position, text: string, deleteOne: boolean): Promise<void>
 	/** Peak resident memory of the server process in MB (Linux /proc), or undefined. */
@@ -109,6 +111,14 @@ export function tsserverSession(tsserverJs: string, file: string, projectRoot: s
 			const body = await request("completionInfo", { ...loc(at), triggerCharacter: "." })
 			return (body?.entries ?? []).map((e: { name: string }) => e.name)
 		},
+		completionRaw(at, triggerCharacter) {
+			return request(
+				"completionInfo",
+				triggerCharacter === undefined
+					? { ...loc(at), triggerKind: 1 }
+					: { ...loc(at), triggerKind: 2, triggerCharacter },
+			)
+		},
 		async edit(at, text, deleteOne) {
 			const end = deleteOne
 				? { endLine: at.line + 1, endOffset: at.character + 2 }
@@ -168,7 +178,16 @@ export function lspSession(tscExe: string, file: string, projectRoot: string): E
 			await request("initialize", {
 				processId: process.pid,
 				rootUri: pathToFileURL(projectRoot).href,
-				capabilities: { textDocument: { hover: { contentFormat: ["plaintext"] }, completion: {} } },
+				capabilities: {
+					textDocument: {
+						hover: { contentFormat: ["plaintext"] },
+						// what VS Code declares, as far as it shapes the answer (the edit range of the list)
+						completion: {
+							completionItem: { insertReplaceSupport: true, labelDetailsSupport: true },
+							completionList: { itemDefaults: ["commitCharacters", "editRange", "insertTextFormat"] },
+						},
+					},
+				},
 				workspaceFolders: [{ uri: pathToFileURL(projectRoot).href, name: "fixture" }],
 			})
 			send({ method: "initialized", params: {} })
@@ -192,6 +211,13 @@ export function lspSession(tscExe: string, file: string, projectRoot: string): E
 			})
 			const items = Array.isArray(result) ? result : (result?.items ?? [])
 			return items.map((i: { label: string }) => i.label)
+		},
+		completionRaw(position, triggerCharacter) {
+			return request("textDocument/completion", {
+				textDocument: { uri },
+				position,
+				context: triggerCharacter === undefined ? { triggerKind: 1 } : { triggerKind: 2, triggerCharacter },
+			})
 		},
 		async edit(at, insert, deleteOne) {
 			const start = offsetOf(at)
