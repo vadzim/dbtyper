@@ -30,6 +30,7 @@ import type { Errors } from "../dbtyper-error.ts"
 import type {
 	PostgresFunctions,
 	PostgresNamedParams,
+	PostgresOperators,
 	PostgresSqliteOnlyFunctions,
 } from "../parser/postgres-functions.ts"
 import type {
@@ -159,7 +160,7 @@ export type DialectName = keyof Dialects
  * (`else` for the types not listed), `numericOrder` the dialect's {@link Dialects} fact of that name, `namedParams` the
  * parameter names a function takes in named notation (`name => value`, #251; a function not listed takes none).
  * Operator and DML facts (SQLT-30…SQLT-43, #73): `operatorRows`: the operators whose result is not that of the shared
- * expression parser, as function rows over `[left, right]` (`SqliteOperators`: `||`, `->`, `->>`); `globRegexp`: the `GLOB` and `REGEXP`
+ * expression parser, as function rows over `[left, right]` (`SqliteOperators`: `||`, `->`, `->>`; `PostgresOperators`, #281); `globRegexp`: the `GLOB` and `REGEXP`
  * operators exist (`REGEXP` is always error 1917 until users can declare functions, SQLT-34, FN-Q1); `isOperand`: what may follow `IS [NOT]`
  * ("null" = only NULL as in the shared parser, "value" = any value or `DISTINCT FROM`, null-safe, SQLT-33); `rowNullTest`:
  * a row value may be tested with `IS [NOT] NULL` (#281; SQLite: "row value misused"); `limitComma`:
@@ -251,7 +252,7 @@ export type Dialects = {
 			numericOrder: PostgresNumericOrder
 			namedParams: PostgresNamedParams
 		}
-		operatorRows: {}
+		operatorRows: PostgresOperators
 		globRegexp: false
 		numericOrder: PostgresNumericOrder
 		numberLiterals: { fraction: "numeric"; big: "bigint" }

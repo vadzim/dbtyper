@@ -28,6 +28,26 @@ export type PostgresNamedParams = {
 	make_timestamptz: "year" | "month" | "mday" | "hour" | "min" | "sec" | "timezone"
 }
 
+/**
+ * #281: PostgreSQL's operators whose result is not that of the shared expression parser, as rows of the same grammar
+ * over `[left, right]` (the dialect's `operatorRows`, like `SqliteOperators`); the `op-…` result codes are in
+ * function-catalog-operators.ts. `-` is read only when neither the numeric nor the datetime rule applies.
+ */
+export type PostgresOperators = {
+	"->": ["op-json-path", "non-null"]
+	"#>": ["op-json-path", "non-null"]
+	"->>": ["text", "null"]
+	"#>>": ["text", "null"]
+	"@>": ["op-contains", "non-null"]
+	"<@": ["op-contains", "non-null"]
+	"?": ["op-key-test", "non-null"]
+	"?|": ["op-key-test", "non-null"]
+	"?&": ["op-key-test", "non-null"]
+	"&&": ["boolean", "non-null"]
+	"||": ["op-concat", "non-null"]
+	"-": ["op-jsonb-delete", "non-null"]
+}
+
 export type PostgresFunctions = {
 	// PGT-27 aggregates
 	count: ["bigint", "non-null", "aggregate", null, null]
@@ -144,7 +164,7 @@ export type PostgresFunctions = {
 	setval: ["bigint", "args", "scalar", null, null]
 	lastval: ["bigint", "non-null", "scalar", "noArgs", null]
 	version: ["text", "non-null", "scalar", "noArgs", null]
-	current_schema: ["text", "non-null", "scalar", null, null]
+	current_schema: ["text", "non-null", "scalar", "bare", null] // #281: also written without parentheses
 	current_database: ["text", "non-null", "scalar", "noArgs", null]
 	current_setting: ["text", "args", "scalar", null, [SqlText]]
 	set_config: ["text", "args", "scalar", null, null]
@@ -156,8 +176,9 @@ export type PostgresFunctions = {
 	// #249 JSON paths and set-returning JSON functions (typed in the select list like generate_series)
 	jsonb_array_elements: ["jsonb", "non-null", "scalar", null, null]
 	json_array_elements: ["json", "non-null", "scalar", null, null]
-	jsonb_array_elements_text: ["text", "non-null", "scalar", null, null]
-	json_array_elements_text: ["text", "non-null", "scalar", null, null]
+	// #281: a JSON `null` element is SQL NULL
+	jsonb_array_elements_text: ["text", "null", "scalar", null, null]
+	json_array_elements_text: ["text", "null", "scalar", null, null]
 	jsonb_object_keys: ["text", "non-null", "scalar", null, null]
 	json_object_keys: ["text", "non-null", "scalar", null, null]
 	jsonb_path_exists: ["boolean", "args", "scalar", null, null]
