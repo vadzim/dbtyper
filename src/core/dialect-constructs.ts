@@ -81,7 +81,7 @@ export type DialectOnlyConstructs = {
 	"pg-alter-table-only": { only: "postgres"; name: "ALTER TABLE ONLY"; hint: "Use ALTER TABLE" }
 	// #251: checked by the call parser (parse-function-call.ts)
 	"pg-named-arg": { only: "postgres"; name: "Named argument `name => value`"; hint: "Pass the argument by position" }
-	// #250: checked by the expression parser (parse-expression-at-time-zone.ts): `at` is no keyword
+	// #250, #281: tagged by the lexer (`at time zone` where the lexer fact `atTimeZone` is false): `at` is no keyword
 	"pg-at-time-zone": {
 		only: "postgres"
 		name: "AT TIME ZONE / AT LOCAL"

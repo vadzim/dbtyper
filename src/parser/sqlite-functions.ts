@@ -90,7 +90,7 @@ export type SqliteFunctions = {
 	current_date: ["text", "non-null", "scalar", null, null]
 	current_time: ["text", "non-null", "scalar", null, null]
 	current_timestamp: ["text", "non-null", "scalar", null, null]
-	// SQLT-49 JSON (`json_group_array` / `json_group_object` give `[]` / `{}` for no rows: never null, CORE-30).
+	// SQLT-49 JSON (#305, #306: `json_array`, `json_object`, `json_quote` never give NULL: `json_array(null)` is `[null]`, `json_quote(null)` is `null`; `json_group_array` / `json_group_object` give `[]` / `{}` for no rows: never null, CORE-30).
 	// JSON-13: the calls whose result SQLite embeds as JSON in another JSON function have kind `json` (or
 	// `json-aggregate`) and the result code `text/<build>` (resolve-json.ts): `object`, `array`, `agg`, `object-agg` give
 	// a structural type (`JsonText<S>` in rows), `parse` (`json(x)`) keeps its argument's, `edit` none.
@@ -102,7 +102,7 @@ export type SqliteFunctions = {
 	json_set: ["text/edit", "args", "json", null, JsonSet]
 	json_remove: ["text/edit", "args", "json", null, JsonPaths]
 	json_patch: ["text/edit", "args", "json", null, [SqlText, SqlText]]
-	json_quote: ["text/edit", "args", "json", null, [JsonValue]]
+	json_quote: ["text/edit", "non-null", "json", null, [JsonValue]]
 	json_group_array: ["text/agg", "non-null", "json-aggregate", null, [JsonValue]]
 	json_group_object: ["text/object-agg", "non-null", "json-aggregate", null, [SqlText, JsonValue]]
 	json_array_length: ["integer", "args", "scalar", null, [SqlText, SqlText]]

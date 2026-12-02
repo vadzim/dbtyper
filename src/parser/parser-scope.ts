@@ -17,6 +17,8 @@ export type ScopeEntry = {
 	spelled?: unknown
 	/** A CTE or subquery: its output order (DML-20), which `*` follows. */
 	order?: unknown
+	/** PGT-26: a data-modifying CTE without RETURNING: it has no columns and cannot be read (2200). */
+	noReturning?: true
 }
 
 /** Union of the hidden column names of a scope entry (`never` when none). */

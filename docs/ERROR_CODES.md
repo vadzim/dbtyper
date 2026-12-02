@@ -2,7 +2,7 @@
 
 <!-- Generated from src/dbtyper-error.ts by scripts/gen-error-codes.ts (npm run gen-error-codes). Do not edit by hand. -->
 
-dbtyper has **357 active error codes** and 72 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
+dbtyper has **359 active error codes** and 72 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
 
 A code is never reused. A removed error stays in the registry as `OBSOLETE_<code>_<name>` (see the end of this page), because codes are used in online help.
 
@@ -12,7 +12,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | --------- | ----------------------------- | -----------: |
 | 1000-1099 | Lexer/Tokenization            |           11 |
 | 1100-1199 | Parser/SELECT Statement       |           25 |
-| 1200-1299 | Parser/INSERT Statement       |           18 |
+| 1200-1299 | Parser/INSERT Statement       |           19 |
 | 1300-1399 | Parser/UPDATE Statement       |            4 |
 | 1400-1499 | Parser/DELETE Statement       |            2 |
 | 1500-1599 | Parser/CREATE TABLE           |           18 |
@@ -31,7 +31,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 2900-2999 | Type/Numeric Operations       |            1 |
 | 3000-3099 | Type/Array Operations         |            2 |
 | 3100-3199 | Type/Subquery                 |            4 |
-| 3200-3299 | Semantic/Duplicate-Existence  |           16 |
+| 3200-3299 | Semantic/Duplicate-Existence  |           17 |
 | 3300-3399 | Semantic/Constraint           |            9 |
 | 3400-3499 | Semantic/SELECT               |           17 |
 | 3500-3599 | Semantic/Statement            |           11 |
@@ -102,26 +102,27 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 
 ## 1200-1299: Parser/INSERT Statement
 
-| Code | Name                                                         | Message                                                   |
-| ---- | ------------------------------------------------------------ | --------------------------------------------------------- |
-| 1200 | `EXPECTED_INTO_AFTER_INSERT`                                 | Expected INTO after INSERT                                |
-| 1202 | `EXPECTED_OPEN_PAREN_AFTER_VALUES_IN_INSERT`                 | Expected \`(\` after VALUES in INSERT                     |
-| 1203 | `EXPECTED_CLOSE_PAREN_AFTER_INSERT_VALUES`                   | Expected \`)\` after INSERT values                        |
-| 1204 | `EXPECTED_OPEN_PAREN_AFTER_COMMA_BETWEEN_INSERT_VALUES_ROWS` | Expected \`(\` after \`,\` between INSERT VALUES rows     |
-| 1205 | `EXPECTED_OPEN_PAREN_COLUMN_LIST_AFTER_TABLE_IN_INSERT`      | Expected \`(\` (column list) after table in INSERT        |
-| 1206 | `EXPECTED_COLUMN_NAME`                                       | Expected column name …                                    |
-| 1207 | `EXPECTED_COMMA_OR_CLOSE_PAREN_IN_INSERT_COLUMN_LIST`        | Expected \`,\` or \`)\` in INSERT column list             |
-| 1208 | `EXPECTED_COMMA_BETWEEN_INSERT_VALUES`                       | Expected \`,\` between INSERT values                      |
-| 1209 | `EXPECTED_VALUES_OR_SELECT_AFTER_COLUMN_LIST_IN_INSERT`      | Expected VALUES or SELECT after column list in INSERT     |
-| 1210 | `EXPECTED_CONFLICT_AFTER_ON_IN_INSERT`                       | Expected CONFLICT after ON in INSERT                      |
-| 1211 | `EXPECTED_OPEN_PAREN_AFTER_ON_CONFLICT_IN_INSERT`            | Expected \`(\` after ON CONFLICT in INSERT                |
-| 1213 | `EXPECTED_COMMA_OR_CLOSE_PAREN_IN_ON_CONFLICT_COLUMN_LIST`   | Expected \`,\` or \`)\` in ON CONFLICT column list        |
-| 1214 | `EXPECTED_DO_AFTER_ON_CONFLICT_COLUMN_LIST_IN_INSERT`        | Expected DO after ON CONFLICT column list in INSERT       |
-| 1215 | `EXPECTED_DO_AFTER_ON_CONFLICT_COLUMNS_IN_INSERT`            | Expected DO after ON CONFLICT columns in INSERT           |
-| 1216 | `EXPECTED_UPDATE_AFTER_DO_IN_INSERT_ON_CONFLICT`             | Expected UPDATE or NOTHING after DO in INSERT ON CONFLICT |
-| 1217 | `EXPECTED_SET_AFTER_UPDATE_IN_INSERT_ON_CONFLICT`            | Expected SET after UPDATE in INSERT ON CONFLICT           |
-| 1219 | `EXPECTED_EQUALS_AFTER_COLUMN_IN_ON_CONFLICT_UPDATE`         | Expected \`=\` after column in ON CONFLICT UPDATE         |
-| 1226 | `EXPECTED_VALUES_AFTER_DEFAULT_IN_INSERT`                    | Expected VALUES after DEFAULT in INSERT                   |
+| Code | Name                                                         | Message                                                          |
+| ---- | ------------------------------------------------------------ | ---------------------------------------------------------------- |
+| 1200 | `EXPECTED_INTO_AFTER_INSERT`                                 | Expected INTO after INSERT                                       |
+| 1202 | `EXPECTED_OPEN_PAREN_AFTER_VALUES_IN_INSERT`                 | Expected \`(\` after VALUES in INSERT                            |
+| 1203 | `EXPECTED_CLOSE_PAREN_AFTER_INSERT_VALUES`                   | Expected \`)\` after INSERT values                               |
+| 1204 | `EXPECTED_OPEN_PAREN_AFTER_COMMA_BETWEEN_INSERT_VALUES_ROWS` | Expected \`(\` after \`,\` between INSERT VALUES rows            |
+| 1205 | `EXPECTED_OPEN_PAREN_COLUMN_LIST_AFTER_TABLE_IN_INSERT`      | Expected \`(\` (column list) after table in INSERT               |
+| 1206 | `EXPECTED_COLUMN_NAME`                                       | Expected column name …                                           |
+| 1207 | `EXPECTED_COMMA_OR_CLOSE_PAREN_IN_INSERT_COLUMN_LIST`        | Expected \`,\` or \`)\` in INSERT column list                    |
+| 1208 | `EXPECTED_COMMA_BETWEEN_INSERT_VALUES`                       | Expected \`,\` between INSERT values                             |
+| 1209 | `EXPECTED_VALUES_OR_SELECT_AFTER_COLUMN_LIST_IN_INSERT`      | Expected VALUES or SELECT after column list in INSERT            |
+| 1210 | `EXPECTED_CONFLICT_AFTER_ON_IN_INSERT`                       | Expected CONFLICT after ON in INSERT                             |
+| 1211 | `EXPECTED_OPEN_PAREN_AFTER_ON_CONFLICT_IN_INSERT`            | Expected \`(\` after ON CONFLICT in INSERT                       |
+| 1213 | `EXPECTED_COMMA_OR_CLOSE_PAREN_IN_ON_CONFLICT_COLUMN_LIST`   | Expected \`,\` or \`)\` in ON CONFLICT column list               |
+| 1214 | `EXPECTED_DO_AFTER_ON_CONFLICT_COLUMN_LIST_IN_INSERT`        | Expected DO after ON CONFLICT column list in INSERT              |
+| 1215 | `EXPECTED_DO_AFTER_ON_CONFLICT_COLUMNS_IN_INSERT`            | Expected DO after ON CONFLICT columns in INSERT                  |
+| 1216 | `EXPECTED_UPDATE_AFTER_DO_IN_INSERT_ON_CONFLICT`             | Expected UPDATE or NOTHING after DO in INSERT ON CONFLICT        |
+| 1217 | `EXPECTED_SET_AFTER_UPDATE_IN_INSERT_ON_CONFLICT`            | Expected SET after UPDATE in INSERT ON CONFLICT                  |
+| 1219 | `EXPECTED_EQUALS_AFTER_COLUMN_IN_ON_CONFLICT_UPDATE`         | Expected \`=\` after column in ON CONFLICT UPDATE                |
+| 1226 | `EXPECTED_VALUES_AFTER_DEFAULT_IN_INSERT`                    | Expected VALUES after DEFAULT in INSERT                          |
+| 1227 | `RESERVED_WORD_AS_NAME`                                      | \`…\` is a reserved word in …; quote it to use it as a name: "…" |
 
 ## 1300-1399: Parser/UPDATE Statement
 
@@ -296,17 +297,17 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 
 ## 2600-2699: Type/Boolean
 
-| Code | Name                                    | Message                                                                          |
-| ---- | --------------------------------------- | -------------------------------------------------------------------------------- |
-| 2600 | `EXPRESSION_MUST_BE_BOOLEAN`            | Expression must be boolean, but has a type ….                                    |
-| 2601 | `CASE_WHEN_MUST_BE_BOOLEAN`             | CASE WHEN must be boolean                                                        |
-| 2602 | `NOT_REQUIRES_BOOLEAN_OPERAND`          | NOT requires a boolean operand                                                   |
-| 2603 | `NOT_ARGUMENT_MUST_BE_BOOLEAN_NOT_NULL` | NOT argument must be boolean, not NULL                                           |
-| 2604 | `AND_OPERANDS_MUST_BE_BOOLEAN`          | AND operands must be boolean                                                     |
-| 2605 | `OR_OPERANDS_MUST_BE_BOOLEAN`           | OR operands must be boolean                                                      |
-| 2606 | `NULL_NOT_VALID_BOOLEAN_OPERAND`        | NULL is not a valid boolean operand (use IS NULL)                                |
-| 2607 | `ROW_VALUE_ONLY_IN_COMPARISON`          | A row value \`(a, b, …)\` is only allowed in a comparison with another row value |
-| 2608 | `ROW_VALUES_DIFFER_IN_LENGTH`           | Row values in a comparison must have the same number of elements: … and …        |
+| Code | Name                                    | Message                                                                                                                                                                                                                          |
+| ---- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2600 | `EXPRESSION_MUST_BE_BOOLEAN`            | Expression must be boolean, but has a type ….                                                                                                                                                                                    |
+| 2601 | `CASE_WHEN_MUST_BE_BOOLEAN`             | CASE WHEN must be boolean                                                                                                                                                                                                        |
+| 2602 | `NOT_REQUIRES_BOOLEAN_OPERAND`          | NOT requires a boolean operand                                                                                                                                                                                                   |
+| 2603 | `NOT_ARGUMENT_MUST_BE_BOOLEAN_NOT_NULL` | NOT argument must be boolean, not NULL                                                                                                                                                                                           |
+| 2604 | `AND_OPERANDS_MUST_BE_BOOLEAN`          | AND operands must be boolean                                                                                                                                                                                                     |
+| 2605 | `OR_OPERANDS_MUST_BE_BOOLEAN`           | OR operands must be boolean                                                                                                                                                                                                      |
+| 2606 | `NULL_NOT_VALID_BOOLEAN_OPERAND`        | NULL is not a valid boolean operand (use IS NULL)                                                                                                                                                                                |
+| 2607 | `ROW_VALUE_ONLY_IN_COMPARISON`          | A row value \`(a, b, …)\` is only allowed compared with another row value or a subquery (\`=\`, \`\<\`, \`IN\`, \`IS DISTINCT FROM\`) or, in PostgreSQL, tested with \`IS \[NOT\] NULL\`; compare its items one by one elsewhere |
+| 2608 | `ROW_VALUES_DIFFER_IN_LENGTH`           | Row values in a comparison must have the same number of elements: … and …                                                                                                                                                        |
 
 ## 2700-2799: Type/NULL Handling
 
@@ -361,7 +362,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 3204 | `TABLE_DOES_NOT_EXIST_USE_IF_EXISTS`                  | Table does not exist; use IF EXISTS                                                              |
 | 3205 | `TYPE_ALREADY_EXISTS_USE_IF_NOT_EXISTS`               | Type already exists; use IF NOT EXISTS                                                           |
 | 3206 | `TYPE_DOES_NOT_EXIST_USE_IF_EXISTS`                   | Type does not exist; use IF EXISTS                                                               |
-| 3207 | `TYPE_DOES_NOT_EXIST_OR_IS_NOT_AN_ENUM_USE_IF_EXISTS` | Type does not exist or is not an enum; use IF EXISTS                                             |
+| 3207 | `TYPE_DOES_NOT_EXIST_OR_IS_NOT_AN_ENUM_USE_IF_EXISTS` | Type does not exist; use IF EXISTS                                                               |
 | 3208 | `COLUMN_ALREADY_EXISTS`                               | Column … already exists                                                                          |
 | 3209 | `COLUMN_DOES_NOT_EXIST`                               | Column … does not exist                                                                          |
 | 3210 | `DUPLICATE_WITH_CLAUSE_NAME`                          | Duplicate WITH clause name                                                                       |
@@ -369,7 +370,8 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 3212 | `TYPE_IS_IN_USE_BY_A_COLUMN`                          | Type is used by a column; drop the column first or use CASCADE (TYPE-18)                         |
 | 3213 | `COLUMN_IS_REFERENCED_BY_A_FOREIGN_KEY`               | Column … is referenced by the foreign key …; drop the constraint first or use CASCADE            |
 | 3214 | `TABLE_IS_REFERENCED_BY_A_FOREIGN_KEY`                | Table … is referenced by the foreign key …; drop the constraint first or use CASCADE (SCHEMA-32) |
-| 3215 | `TYPE_ALREADY_EXISTS`                                 | Type … already exists                                                                            |
+| 3215 | `TYPE_ALREADY_EXISTS`                                 | Type … already exists; pick another name or drop that type first                                 |
+| 3216 | `ALTER_TYPE_OF_A_TYPE_THAT_IS_NO_ENUM`                | Type … is not an enum; ALTER TYPE changes enums only here: drop the type and create it again     |
 
 ## 3300-3399: Semantic/Constraint
 

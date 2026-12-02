@@ -102,28 +102,36 @@ export type ParseWithStatement<
 
 /** Optional `(col, …)` after a CTE name. Returns `[Tokens, names | error]`. */
 export type ParseCteColumnList<Tokens extends ParserMonad> =
-	PeekToken<Tokens> extends TokenKey<"("> ? ParseCteColumnNames<SkipToken<Tokens>, []> : [Tokens, null]
+	PeekToken<Tokens> extends TokenKey<"("> ? ParseParenNameList<SkipToken<Tokens>, []> : [Tokens, null]
 
-export type ParseCteColumnNames<
+/**
+ * `name, …)` of a parenthesized name list: a CTE's column list (`List` "cte"), or a `JOIN … USING (…)` list (#254,
+ * "using"); each list reports a missing name in its own words (#281: a USING list said "Expected CTE name in WITH").
+ */
+export type ParseParenNameList<
 	Tokens extends ParserMonad,
 	Acc extends readonly string[],
-	Written extends boolean = true,
+	List extends "cte" | "using" = "cte",
 > =
 	AsIdent<PeekToken<Tokens>> extends TokenIdent<infer N0 extends string>
-		? // SQLite (SQLT-67): a listed name is an output name, kept as written like an alias; `Written` false (a
-			// `USING` list, #254): the name as a column reference reads it (SQLT-27: folded in SQLite)
+		? // SQLite (SQLT-67): a listed CTE name is an output name, kept as written like an alias; in a USING list
+			// (#254) the name as a column reference reads it (SQLT-27: folded in SQLite)
 			(
-				Written extends true ? (PeekToken<Tokens> extends { written: infer W extends string } ? W : N0) : N0
+				List extends "cte" ? (PeekToken<Tokens> extends { written: infer W extends string } ? W : N0) : N0
 			) extends infer N extends string
 			? SkipToken<Tokens> extends infer R1 extends ParserMonad
 				? PeekToken<R1> extends TokenKey<",">
-					? ParseCteColumnNames<SkipToken<R1>, [...Acc, N], Written>
+					? ParseParenNameList<SkipToken<R1>, [...Acc, N], List>
 					: PeekToken<R1> extends TokenKey<")">
 						? [SkipToken<R1>, [...Acc, N]]
-						: SkipFailedExpression<R1, FormatError<Errors["EXPECTED_CTE_NAME_IN_WITH"], []>>
+						: SkipFailedExpression<R1, NameListError<List>>
 				: never
 			: never
-		: SkipFailedExpression<Tokens, FormatError<Errors["EXPECTED_CTE_NAME_IN_WITH"], []>>
+		: SkipFailedExpression<Tokens, NameListError<List>>
+
+type NameListError<List extends "cte" | "using"> = List extends "cte"
+	? FormatError<Errors["EXPECTED_CTE_NAME_IN_WITH"], []>
+	: FormatError<Errors["EXPECTED_COLUMN_NAME"], ["in JOIN … USING (…)"]>
 
 /** Apply the CTE column list (names by position); no list keeps the query's own names. */
 export type ApplyCteColumnList<
@@ -285,19 +293,23 @@ type ParseCteDml<
 				? FinishCteDml<R1, Res, Cols, CteName>
 				: never
 
-/** The RETURNING columns of the data-modifying CTE are its columns (none without RETURNING); then `)`. */
+/**
+ * The RETURNING columns of the data-modifying CTE are its columns (none without RETURNING: the statement's parser then
+ * gives `null` or its own result, #284); then `)`.
+ */
 type FinishCteDml<R1 extends ParserMonad, Res, Cols, CteName extends string> = Res extends DbtyperErrorShape
 	? SkipFailedExpression<R1, Res>
-	: Res extends { returning: infer Ret }
-		? ApplyCteColumnList<
-				{ kind: "select"; returning: Ret extends Record<string, SqlTypeShape> ? Ret : {} },
+	: ApplyCteColumnList<
+				{
+					kind: "select"
+					returning: Res extends { returning: infer Ret extends Record<string, SqlTypeShape> } ? Ret : {}
+				},
 				Cols,
 				CteName
-			> extends infer Named
-			? Named extends DbtyperErrorShape
-				? SkipFailedExpression<R1, Named>
-				: ConsumeClosingParen<R1, Named>
-			: never
+		  > extends infer Named
+		? Named extends DbtyperErrorShape
+			? SkipFailedExpression<R1, Named>
+			: ConsumeClosingParen<R1, Res extends { returning: object } ? Named : Named & { noReturning: true }> // PGT-26: reading it is 2200
 		: never
 
 /** One CTE after its name (`CteName`, read): the column list, `AS (`, the body (#235: nesting depth). */
@@ -363,7 +375,7 @@ export type ParseSelectWithCtes<
 > =
 	PeekToken<Tokens> extends infer TokCteName
 		? SkipToken<Tokens> extends infer R1 extends ParserMonad
-			? TokCteName extends TokenIdent<infer CteName extends string>
+			? AsIdent<TokCteName> extends TokenIdent<infer CteName extends string>
 				? CteName extends keyof Acc
 					? [R1, Db, FormatError<Errors["DUPLICATE_WITH_CLAUSE_NAME"], []>]
 					: ParseCteAfterName<R1, Db, Params, Acc, OuterScope, CteBase, Recursive, Top, CteName>

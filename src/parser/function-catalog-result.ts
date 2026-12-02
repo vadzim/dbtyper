@@ -2,6 +2,7 @@ import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts
 import type { FunctionCatalogFacts } from "../core/dialect.ts"
 import type { CoalesceJsonArgs } from "../core/json-shape-union.ts"
 import type { Nullable, SqlArray, SqlTypeShape, NonNull } from "../core/sql-type-shape.ts"
+import type { OperatorResult } from "./function-catalog-operators.ts"
 
 /**
  * The result of a catalog row: the result codes of the row grammar (see function-catalog.ts) and the nullability
@@ -101,7 +102,9 @@ type ResultShape<
 											? Shape<AtTimeZoneType<Arg2Type<Args>>>
 											: R extends "array-length" | "array-append" | "array-prepend" | "unnest"
 												? PgArrayFunctionResult<R, Args>
-												: Shape<R>
+												: R extends `op-${string}`
+													? OperatorResult<R, Args>
+													: Shape<R>
 
 type Arg2Type<Args extends readonly SqlTypeShape[]> = Args extends readonly [
 	unknown,

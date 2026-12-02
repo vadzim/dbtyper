@@ -30,6 +30,26 @@ export type PostgresNamedParams = {
 	make_timestamptz: "year" | "month" | "mday" | "hour" | "min" | "sec" | "timezone"
 }
 
+/**
+ * #281: PostgreSQL's operators whose result is not that of the shared expression parser, as rows of the same grammar
+ * over `[left, right]` (the dialect's `operatorRows`, like `SqliteOperators`); the `op-…` result codes are in
+ * function-catalog-operators.ts. `-` is read only when neither the numeric nor the datetime rule applies.
+ */
+export type PostgresOperators = {
+	"->": ["op-json-path", "non-null"]
+	"#>": ["op-json-path", "non-null"]
+	"->>": ["text", "null"]
+	"#>>": ["text", "null"]
+	"@>": ["op-contains", "non-null"]
+	"<@": ["op-contains", "non-null"]
+	"?": ["op-key-test", "non-null"]
+	"?|": ["op-key-test", "non-null"]
+	"?&": ["op-key-test", "non-null"]
+	"&&": ["boolean", "non-null"]
+	"||": ["op-concat", "non-null"]
+	"-": ["op-jsonb-delete", "non-null"]
+}
+
 export type PostgresFunctions = {
 	// PGT-27 aggregates; nullability CORE-30 (`agg-rows`: NULL only on no rows; `agg-values`: also on all-NULL input)
 	count: ["bigint", "non-null", "aggregate", null, null]
@@ -147,7 +167,7 @@ export type PostgresFunctions = {
 	setval: ["bigint", "args", "scalar", null, null]
 	lastval: ["bigint", "non-null", "scalar", "noArgs", null]
 	version: ["text", "non-null", "scalar", "noArgs", null]
-	current_schema: ["text", "non-null", "scalar", null, null]
+	current_schema: ["text", "non-null", "scalar", "bare", null] // #281: also written without parentheses
 	current_database: ["text", "non-null", "scalar", "noArgs", null]
 	current_setting: ["text", "args", "scalar", null, [SqlText]]
 	set_config: ["text", "args", "scalar", null, null]
@@ -159,8 +179,9 @@ export type PostgresFunctions = {
 	// #249 JSON paths and set-returning JSON functions (typed in the select list like generate_series)
 	jsonb_array_elements: ["jsonb", "non-null", "scalar", null, null]
 	json_array_elements: ["json", "non-null", "scalar", null, null]
-	jsonb_array_elements_text: ["text", "non-null", "scalar", null, null]
-	json_array_elements_text: ["text", "non-null", "scalar", null, null]
+	// #281: a JSON `null` element is SQL NULL
+	jsonb_array_elements_text: ["text", "null", "scalar", null, null]
+	json_array_elements_text: ["text", "null", "scalar", null, null]
 	jsonb_object_keys: ["text", "non-null", "scalar", null, null]
 	json_object_keys: ["text", "non-null", "scalar", null, null]
 	jsonb_path_exists: ["boolean", "args", "scalar", null, null]
@@ -232,4 +253,21 @@ export type PostgresSqliteOnlyFunctions = {
 	json_array: "use json_build_array(…)"
 	json_object: "use json_build_object(…)"
 	log2: ""
+}
+
+/**
+ * PGT-32, PGT-45 (#286): the one-column set-returning functions that may be a FROM item, with the name PostgreSQL gives
+ * their column: `value` for the functions declared with that OUT parameter, `null` for the others (named after the
+ * alias, else the function, like `unnest`). The element type is the select-list row of {@link PostgresFunctions}.
+ */
+export type PostgresFromFunctions = {
+	unnest: null
+	generate_series: null
+	jsonb_array_elements: "value"
+	json_array_elements: "value"
+	jsonb_array_elements_text: "value"
+	json_array_elements_text: "value"
+	jsonb_object_keys: null
+	json_object_keys: null
+	jsonb_path_query: null
 }

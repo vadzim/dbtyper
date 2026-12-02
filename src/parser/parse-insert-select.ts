@@ -23,9 +23,10 @@ export type ParseInsertWithSelect<
 	Sch extends string,
 	Tab extends string,
 	Cols extends readonly string[],
+	InParen extends boolean = false,
 > =
 	// DML-21: the CTEs of a `WITH … INSERT … SELECT` are FROM items of the SELECT; the target table is not
-	ParseInsertQuery<Tokens, Db & { positionalSelect: true }, Params, CteDefsOnly<Scope>> extends [
+	ParseInsertQuery<Tokens, Db & { positionalSelect: true }, Params, CteDefsOnly<Scope>, InParen> extends [
 		infer RSelect extends ParserMonad,
 		infer _Db2,
 		infer SelectRes,
@@ -55,14 +56,19 @@ export type ParseInsertWithSelect<
 				: never
 		: never
 
-/** The query at `SELECT`, or at `(` of a parenthesized one (#244, typed as without the parentheses). */
+/**
+ * The query at `SELECT`, or at `(` of a parenthesized one (#244, typed as without the parentheses); `InParen`: already
+ * after that `(` (#281: `INSERT INTO t (SELECT …)`).
+ */
 type ParseInsertQuery<
 	Tokens extends ParserMonad,
 	Db extends JsqlDatabaseShape,
 	Params extends ExpressionParamsShape,
 	CteBase extends ScopeMap,
-> =
-	PeekToken<Tokens> extends TokenKey<"(">
+	InParen extends boolean,
+> = InParen extends true
+	? ParseParenQuery<Tokens, Db, Params, CteBase>
+	: PeekToken<Tokens> extends TokenKey<"(">
 		? ParseParenQuery<SkipToken<Tokens>, Db, Params, CteBase>
 		: ParseSelectExpression<SkipToken<Tokens>, Db, Params, {}, CteBase>
 

@@ -11,7 +11,7 @@ import type { Dec } from "../core/type-utils.ts"
  * - `result`: a type name of the dialect's type map, or a code (`arg` the type of the first argument, `arg2` of the
  *   second, `common` the common type of all arguments, `common-tail` of all but the first, `numeric-or-double` (`numeric` when an argument is, else `double precision`), `at-time-zone` (timestamptz ↔ timestamp, time → timetz, #250), `first-value` the first
  *   argument that is not a NULL literal, `sum`/`avg` per argument type, `array-of-arg`, `text[]`, and the array
- *   functions `array-length`, `array-append`, `array-prepend`, `unnest`, which can give their own error, FN-19…FN-21), or `<base>/<build>` (`json/object`,
+ *   functions `array-length`, `array-append`, `array-prepend`, `unnest`, which can give their own error, FN-19…FN-21), the `op-…` codes of operator rows (function-catalog-operators.ts, #281), or `<base>/<build>` (`json/object`,
  *   `jsonb/array`, …, with kind `"json"`): a JSON-building call with a structural JSON type (resolve-json.ts); base
  *   `text` is SQLite's JSON text (`text/object`, `text/parse`, …, JSON-13).
  * - `nulls` (CORE-2): the names of {@link IsResultNullable}.

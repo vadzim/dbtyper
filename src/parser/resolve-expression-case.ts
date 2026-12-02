@@ -30,8 +30,22 @@ type ValidateCaseSimpleWhenMatch<
 type NextCaseAccAst<Acc extends SqlTypeShape | null, AccAst, TvAst> = Acc extends SqlTypeShape
 	? Acc["type"] extends "null"
 		? TvAst
-		: AccAst
+		: [AccAst, TvAst] extends [{ kind: "string" }, { kind: "string" }]
+			? AccAst | TvAst // #289: every string literal so far, so a later enum branch checks each against its labels
+			: AccAst
 	: TvAst
+
+/** #289: the type of an untyped string literal (`Ast`) branch next to an enum branch is the enum (PostgreSQL). */
+type CaseLiteralToEnum<W extends SqlTypeShape, Ast, Other extends SqlTypeShape> = Other["type"] extends "enum"
+	? W["type"] extends "enum"
+		? W
+		: [Ast] extends [{ kind: "string" }]
+			? Other
+			: W
+	: W
+
+/** `Result`, or the first enum-label error among `Check` (a union when several literals were checked). */
+type WithEnumChecks<Check, Result> = [Exclude<Check, true>] extends [never] ? Result : Exclude<Check, true>
 
 type MergeCaseThenAccum<
 	Acc extends SqlTypeShape | null,
@@ -39,6 +53,7 @@ type MergeCaseThenAccum<
 	AccAst = never,
 	TvAst = never,
 	Classes = {},
+	Db = never,
 > = Acc extends null
 	? Tv
 	: Acc extends SqlTypeShape
@@ -49,17 +64,22 @@ type MergeCaseThenAccum<
 			: Tv["type"] extends "null"
 				? Nullable<Acc>
 				: SameComparisonClass<Acc, Tv, AccAst, TvAst, Classes> extends true
-					? (
+					? CaseLiteralToEnum<
 							[AffinityCommonType<Acc, Tv, Classes>] extends [never]
 								? Acc
-								: AffinityCommonType<Acc, Tv, Classes>
-						) extends infer W0 extends SqlTypeShape
+								: AffinityCommonType<Acc, Tv, Classes>,
+							AccAst,
+							Tv
+						> extends infer W0 extends SqlTypeShape
 						? MergeJsonArgs<W0, Acc, Tv> extends infer W extends SqlTypeShape // JSON-8
-							? Acc["nullable"] extends true
-								? Nullable<W>
-								: Tv["nullable"] extends true
-									? Nullable<W>
-									: W
+							? WithEnumChecks<
+									EnumComparisonCheck<Db, Acc, AccAst, Tv, TvAst>,
+									Acc["nullable"] extends true
+										? Nullable<W>
+										: Tv["nullable"] extends true
+											? Nullable<W>
+											: W
+								>
 							: never
 						: never
 					: FormatError<Errors["INCOMPATIBLE_TYPES_IN_CASE"], []>
@@ -101,7 +121,8 @@ type ResolveCaseSearchedArms<
 										Tv,
 										AccAst,
 										A["then"],
-										ComparisonClassesOf<Db>
+										ComparisonClassesOf<Db>,
+										Db
 									> extends infer Merged
 									? Merged extends DbtyperErrorShape
 										? Merged
@@ -127,7 +148,7 @@ type ResolveCaseSearchedArms<
 			? Ev extends DbtyperErrorShape
 				? Ev
 				: Ev extends SqlTypeShape
-					? MergeCaseThenAccum<Acc, Ev, AccAst, ElseB, ComparisonClassesOf<Db>> extends infer F
+					? MergeCaseThenAccum<Acc, Ev, AccAst, ElseB, ComparisonClassesOf<Db>, Db> extends infer F
 						? F extends DbtyperErrorShape
 							? F
 							: F extends SqlTypeShape
@@ -165,7 +186,7 @@ type ResolveCaseSimpleThen<
 		? Tv extends DbtyperErrorShape
 			? Tv
 			: Tv extends SqlTypeShape
-				? MergeCaseThenAccum<Acc, Tv, AccAst, A["then"], ComparisonClassesOf<Db>> extends infer Merged
+				? MergeCaseThenAccum<Acc, Tv, AccAst, A["then"], ComparisonClassesOf<Db>, Db> extends infer Merged
 					? Merged extends DbtyperErrorShape
 						? Merged
 						: Merged extends SqlTypeShape
@@ -220,7 +241,7 @@ type ResolveCaseSimpleArms<
 			? Ev extends DbtyperErrorShape
 				? Ev
 				: Ev extends SqlTypeShape
-					? MergeCaseThenAccum<Acc, Ev, AccAst, ElseB, ComparisonClassesOf<Db>> extends infer F
+					? MergeCaseThenAccum<Acc, Ev, AccAst, ElseB, ComparisonClassesOf<Db>, Db> extends infer F
 						? F extends DbtyperErrorShape
 							? F
 							: F extends SqlTypeShape
