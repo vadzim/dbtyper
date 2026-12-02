@@ -299,7 +299,7 @@ type FinishCteDml<R1 extends ParserMonad, Res, Cols, CteName extends string> = R
 		  > extends infer Named
 		? Named extends DbtyperErrorShape
 			? SkipFailedExpression<R1, Named>
-			: ConsumeClosingParen<R1, Named>
+			: ConsumeClosingParen<R1, Res extends { returning: object } ? Named : Named & { noReturning: true }> // PGT-26: reading it is 2200
 		: never
 
 /** One CTE after its name (`CteName`, read): the column list, `AS (`, the body (#235: nesting depth). */

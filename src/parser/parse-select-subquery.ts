@@ -17,7 +17,8 @@ export type SelectResultToCteScopeEntry<Db extends JsqlDatabaseShape, Res extend
 	schema: "__cte__"
 	table: "__subquery__"
 } & OutputRelation<Db, Res["returning"], OutputOrder<Res>> &
-	ResUserTypes<Res> extends infer E extends ScopeEntry
+	ResUserTypes<Res> &
+	(Res extends { noReturning: true } ? { noReturning: true } : {}) extends infer E extends ScopeEntry
 	? E
 	: never
 

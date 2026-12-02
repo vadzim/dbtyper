@@ -220,12 +220,13 @@ type ParseDeleteAliasAfterTable<
 	Tbl extends JsqlDataShape,
 	Scope extends ScopeMap,
 	_Params extends ExpressionParamsShape,
-> =
-	ParseAlias<Tokens, Db, DeleteAliasRow, { table: Tab; indexes: IndexNamesOf<Tbl> }> extends [
-		infer R extends ParserMonad,
-		infer E,
-		infer Alias,
-	]
+> = [Db, PeekToken<Tokens>] extends [{ cteDml: true }, TokenKey<")">]
+	? [Tokens, null, MergeScope<Record<Tab, { schema: Sch; table: Tab; columns: TableScopeColumns<Tbl> }>, Scope>] // PGT-26: `(DELETE FROM t)`
+	: ParseAlias<Tokens, Db, DeleteAliasRow, { table: Tab; indexes: IndexNamesOf<Tbl> }> extends [
+				infer R extends ParserMonad,
+				infer E,
+				infer Alias,
+		  ]
 		? E extends null
 			? [
 					R,
