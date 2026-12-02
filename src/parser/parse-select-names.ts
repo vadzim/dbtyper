@@ -131,6 +131,18 @@ export type PositionalName<Positional extends boolean, Before extends readonly 1
 	: never
 
 /**
+ * #294: in a positional SELECT, an output name an earlier item already has (two unaliased `unnest(…)`, `a.name` and
+ * `b.name`) becomes the item's positional name, so each item keeps its own type for the position match.
+ */
+export type UniqueOutName<O extends string, Taken, Positional extends boolean, Before extends readonly 1[]> = [
+	Positional,
+] extends [true]
+	? O extends Taken
+		? PositionalName<true, Before>
+		: O
+	: O
+
+/**
  * The output names of a select list, in order. The loop counts the items with `Before` and reads `Items[Before["length"]]`
  * instead of splitting the tuple, and hands each item to a helper alias as a type argument (#179 item 2): splitting a
  * tuple costs one instantiation per element, a conditional type that infers from an item inside the loop costs a few
@@ -185,6 +197,16 @@ type ItemNames<
 							PositionalName<Positional, Before>,
 							Db
 					  > extends infer O extends string
-					? SelectItemNames<Items, Scope, Single, [...Acc, O], Positional, Db, [...Before, 1]>
+					? Positional extends true
+						? SelectItemNames<
+								Items,
+								Scope,
+								Single,
+								[...Acc, UniqueOutName<O, Acc[number], true, Before>],
+								Positional,
+								Db,
+								[...Before, 1]
+							>
+						: SelectItemNames<Items, Scope, Single, [...Acc, O], Positional, Db, [...Before, 1]>
 					: Acc
 		: Acc

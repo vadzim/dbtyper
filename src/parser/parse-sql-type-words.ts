@@ -19,18 +19,18 @@ import type { DialectColumnTypeName, NormalizeSqlTypeName } from "../core/dialec
  */
 type CollectSqlTypeWords<Tokens extends ParserMonad, Acc extends readonly string[], Words, Prefix extends string = ""> =
 	PeekToken<Tokens> extends TokenType<"ident" | "key", infer W extends string>
-		? Lowercase<W> extends "collate"
+		? W extends "collate"
 			? [Tokens, Acc]
 			: Prefix extends ""
 				? PeekToken<Tokens> extends TokenIdent<string>
-					? CollectSqlTypeWords<SkipToken<Tokens>, [...Acc, W], Words, Lowercase<W>>
+					? CollectSqlTypeWords<SkipToken<Tokens>, [...Acc, W], Words, W>
 					: [Tokens, Acc]
 				: Words extends "any"
 					? PeekToken<Tokens> extends TokenIdent<string>
 						? CollectSqlTypeWords<SkipToken<Tokens>, [...Acc, W], Words, Prefix>
 						: [Tokens, Acc]
-					: Lowercase<W> extends ContinuationOf<Words, Prefix>
-						? CollectSqlTypeWords<SkipToken<Tokens>, [...Acc, W], Words, `${Prefix} ${Lowercase<W>}`>
+					: W extends ContinuationOf<Words, Prefix>
+						? CollectSqlTypeWords<SkipToken<Tokens>, [...Acc, W], Words, `${Prefix} ${W}`>
 						: [Tokens, Acc]
 		: [Tokens, Acc]
 
@@ -39,14 +39,14 @@ type ContinuationOf<Words, Prefix extends string> = Prefix extends keyof Words ?
 /** PGT-8: the fields of an interval (`interval day to second`) do not change its type. */
 type WithoutIntervalFields<Name extends string> = Name extends `interval ${string}` ? "interval" : Name
 
-/** Convert type words to lowercase space-separated string */
+/** Type words as one space-separated name; the lexer already folded the unquoted ones and kept quoted ones as written (STMT-2, #258). */
 type TypeWordsToString<A extends readonly string[]> = A extends readonly [
 	infer H extends string,
 	...infer T extends readonly string[],
 ]
 	? T extends readonly []
-		? Lowercase<H>
-		: `${Lowercase<H>} ${TypeWordsToString<T>}`
+		? H
+		: `${H} ${TypeWordsToString<T>}`
 	: ""
 
 /** Parse numeric literal from token string */
@@ -189,13 +189,13 @@ export type ParseSqlType<
 > =
 	DialectFact<Db, "userTypes"> extends true
 		? PeekToken<Tokens> extends TokenIdent<infer Q extends string>
-			? Lowercase<Q> extends "collate"
+			? Q extends "collate"
 				? ParseUnqualifiedSqlType<Tokens, Db, KeepDeclared, Schema>
 				: SkipToken<Tokens> extends infer R1 extends ParserMonad
 					? PeekToken<R1> extends TokenKey<".">
 						? // PGT-13: `schema.type` (`app.status`): the schema says where a named type is looked up
 							ParseSqlType<SkipToken<R1>, Db, KeepDeclared, Q>
-						: ParseUnqualifiedSqlType<R1, Db, KeepDeclared, Schema, [Q], Lowercase<Q>>
+						: ParseUnqualifiedSqlType<R1, Db, KeepDeclared, Schema, [Q], Q>
 					: never
 			: ParseUnqualifiedSqlType<Tokens, Db, KeepDeclared, Schema>
 		: ParseUnqualifiedSqlType<Tokens, Db, KeepDeclared, Schema>
@@ -331,18 +331,18 @@ type ParseNullabilityOfDomain<Tokens extends ParserMonad, Shape extends SqlTypeS
  */
 export type ParseSqlTypeNameWords<Tokens extends ParserMonad, Db> =
 	PeekToken<Tokens> extends TokenIdent<infer Q extends string>
-		? Lowercase<Q> extends "collate"
+		? Q extends "collate"
 			? [Tokens, readonly []]
 			: SkipToken<Tokens> extends infer R1 extends ParserMonad
 				? PeekToken<R1> extends TokenKey<".">
 					? TypeNameWordsAfterSchema<SkipToken<R1>, Db, `${Q}.`>
-					: TypeNameWordsAfterFirst<R1, Db, readonly [], [Q], Lowercase<Q>>
+					: TypeNameWordsAfterFirst<R1, Db, readonly [], [Q], Q>
 				: never
 		: [Tokens, readonly []]
 
 type TypeNameWordsAfterSchema<Tokens extends ParserMonad, Db, Schema extends string> =
 	PeekToken<Tokens> extends TokenIdent<infer Q extends string>
-		? TypeNameWordsAfterFirst<SkipToken<Tokens>, Db, readonly [Schema], [Q], Lowercase<Q>>
+		? TypeNameWordsAfterFirst<SkipToken<Tokens>, Db, readonly [Schema], [Q], Q>
 		: SkipFailedExpression<Tokens, FormatError<Errors["EXPECTED_TYPE_NAME"], [""]>>
 
 type TypeNameWordsAfterFirst<

@@ -30,7 +30,8 @@ type SetKinds = {
 		columnContext: "in UPDATE SET"
 		noEquals: Errors["EXPECTED_EQUALS_AFTER_COLUMN_IN_UPDATE_SET"]
 		noEnd: Errors["EXPECTED_COMMA_FROM_WHERE_OR_END_AFTER_UPDATE_ASSIGNMENT"]
-		end: TokenKey<"from"> | TokenKey<"where"> | TokenKey<"returning"> | TokenKey<";"> | TokenEot
+		// `)`: the UPDATE of a data-modifying CTE (PGT-26, #284); elsewhere the statement end reports it
+		end: TokenKey<"from"> | TokenKey<"where"> | TokenKey<"returning"> | TokenKey<";"> | TokenKey<")"> | TokenEot
 	}
 	upsert: {
 		clause: "ON CONFLICT DO UPDATE SET"

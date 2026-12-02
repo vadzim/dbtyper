@@ -418,6 +418,10 @@ const errors = {
 		code: 1226,
 		msg: ["Expected VALUES after DEFAULT in INSERT"],
 	},
+	RESERVED_WORD_AS_NAME: {
+		code: 1227,
+		msg: ["`", "` is a reserved word in ", '; quote it to use it as a name: "', '"'],
+	},
 	EXPECTED_CONFLICT_AFTER_ON_IN_INSERT: {
 		code: 1210,
 		msg: ["Expected CONFLICT after ON in INSERT"],
@@ -793,6 +797,10 @@ const errors = {
 		code: 1817,
 		msg: ["Expected `exists` after `IF` in DROP TYPE"],
 	},
+	EXPECTED_VALUE_OR_TO_AFTER_RENAME_IN_ALTER_TYPE: {
+		code: 1818,
+		msg: ["Expected `VALUE` or `TO` after `RENAME` in ALTER TYPE"],
+	},
 
 	// Statement Validation
 	INVALID_ALTER_TABLE_NAME: {
@@ -1092,6 +1100,16 @@ const errors = {
 		code: 2606,
 		msg: ["NULL is not a valid boolean operand (use IS NULL)"],
 	},
+	ROW_VALUE_ONLY_IN_COMPARISON: {
+		code: 2607,
+		msg: [
+			"A row value `(a, b, …)` is only allowed compared with another row value or a subquery (`=`, `<`, `IN`, `IS DISTINCT FROM`) or, in PostgreSQL, tested with `IS [NOT] NULL`; compare its items one by one elsewhere",
+		],
+	},
+	ROW_VALUES_DIFFER_IN_LENGTH: {
+		code: 2608,
+		msg: ["Row values in a comparison must have the same number of elements: ", " and ", ""],
+	},
 
 	// NULL Handling
 	NULL_NOT_ALLOWED_NOT_NULL_COLUMN: {
@@ -1220,7 +1238,7 @@ const errors = {
 	},
 	TYPE_DOES_NOT_EXIST_OR_IS_NOT_AN_ENUM_USE_IF_EXISTS: {
 		code: 3207,
-		msg: ["Type does not exist or is not an enum; use IF EXISTS"],
+		msg: ["Type does not exist; use IF EXISTS"],
 	},
 	COLUMN_ALREADY_EXISTS: {
 		code: 3208,
@@ -1249,6 +1267,14 @@ const errors = {
 	TABLE_IS_REFERENCED_BY_A_FOREIGN_KEY: {
 		code: 3214,
 		msg: ["Table ", " is referenced by the foreign key ", "; drop the constraint first or use CASCADE (SCHEMA-32)"],
+	},
+	TYPE_ALREADY_EXISTS: {
+		code: 3215,
+		msg: ["Type ", " already exists; pick another name or drop that type first"],
+	},
+	ALTER_TYPE_OF_A_TYPE_THAT_IS_NO_ENUM: {
+		code: 3216,
+		msg: ["Type ", " is not an enum; ALTER TYPE changes enums only here: drop the type and create it again"],
 	},
 
 	// Constraint Violations
@@ -1498,6 +1524,11 @@ const errors = {
 	WINDOW_FUNCTION_REQUIRES_OVER_CLAUSE: {
 		code: 3620,
 		msg: ["Window function `", "` needs an OVER clause"],
+	},
+	// 3621…3629 are taken by the user-functions branch (#224)
+	UNKNOWN_NAMED_ARGUMENT: {
+		code: 3640,
+		msg: ["`", "` is no parameter name dbtyper knows for ", "(); pass the argument by position"],
 	},
 
 	// DDL-Specific Errors

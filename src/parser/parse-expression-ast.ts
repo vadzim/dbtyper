@@ -108,6 +108,11 @@ export interface AstScalarSubquery<Sel> {
 	kind: "scalar_subquery"
 	sel: Sel
 }
+/** #284: PostgreSQL `ARRAY(subquery)`, an array of the subquery's one column. */
+export interface AstArraySubquery<Sel> {
+	kind: "array_subquery"
+	sel: Sel
+}
 export interface AstExists<Sub> {
 	kind: "exists_subquery"
 	sub: Sub
@@ -145,6 +150,11 @@ export interface AstCast<K, E, Parts> {
 	kind: K
 	expr: E
 	type_parts: Parts
+}
+/** #252: a row value `(a, b, …)`; only a comparison with another row reads it (parse-expression-row.ts). */
+export interface AstRow<Items> {
+	kind: "row"
+	items: Items
 }
 export interface AstArrayCtor<Els> {
 	kind: "array_ctor"
@@ -225,6 +235,8 @@ export type ScalarExprAst =
 	| { kind: "in_subquery"; expr: ScalarExprAst; sub: JsqlSelectStatementResult }
 	| { kind: "scalar_subquery"; sel: JsqlSelectStatementResult }
 	| { kind: "exists_subquery"; sub: JsqlSelectStatementResult }
+	/** #284: PostgreSQL `ARRAY(subquery)`. */
+	| { kind: "array_subquery"; sel: JsqlSelectStatementResult }
 	/** PostgreSQL `= ANY(array_expr)` or `= ANY(subquery)` */
 	| { kind: "any_op"; op: string; left: ScalarExprAst; right: ScalarExprAst | JsqlSelectStatementResult }
 	/** PostgreSQL `= ALL(array_expr)` or `= ALL(subquery)` */
@@ -257,6 +269,7 @@ export type ScalarExprAst =
 			else_: ScalarExprAst | null
 	  }
 	| { kind: "custom_op"; op: string; left: ScalarExprAst; right: ScalarExprAst }
+	| { kind: "row"; items: readonly ScalarExprAst[] }
 	| { kind: "exp"; left: ScalarExprAst; right: ScalarExprAst }
 	| { kind: "mod"; left: ScalarExprAst; right: ScalarExprAst }
 	| {

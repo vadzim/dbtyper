@@ -11,6 +11,7 @@ type ArityRules = {
 	sum: [1, -1, "SUM_REQUIRES_AN_ARGUMENT"]
 	now: [0, 0, "NOW_TAKES_NO_ARGUMENTS"]
 	noArgs: [0, 0, "THIS_FUNCTION_TAKES_NO_ARGUMENTS"]
+	bare: [0, 0, "THIS_FUNCTION_TAKES_NO_ARGUMENTS"] // #281: also a name without parentheses (`current_schema`)
 	rowNumber: [0, 0, "ROW_NUMBER_TAKES_NO_ARGUMENTS"]
 	rankDenseRank: [0, 0, "RANK_DENSE_RANK_TAKES_NO_ARGUMENTS"]
 	lagLead: [1, -1, "LAG_LEAD_REQUIRES_AT_LEAST_1_ARGUMENT"]

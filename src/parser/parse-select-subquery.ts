@@ -1,14 +1,15 @@
 import type { JsqlDatabaseShape, JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
 import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
-import type { TokenKey } from "../lexer/sql-lexer.ts"
+import type { TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
 import type { ExpressionParamsShape } from "./parse-expression.ts"
 import type { ParseAlias } from "./parse-alias.ts"
 import type { ParserRefErrorThirdSentinel } from "./parser-ref-error-third-sentinel.ts"
-import type { MergeScope, OutputOrder, OutputRelation, ScopeEntry, ScopeMap } from "./parser-scope.ts"
+import type { CteDefsOnly, MergeScope, OutputOrder, OutputRelation, ScopeEntry, ScopeMap } from "./parser-scope.ts"
 import type { SkipFailedExpression } from "./skip-statement.ts"
 import type { ParseSelectExpression } from "./parse-select.ts"
+import type { ParseSelectWithCtes } from "./parse-select-cte.ts"
 
 /** Row shape of a parsed inner `SELECT` used as a derived table in `FROM` / `JOIN`. */
 /** A CTE definition: visible by name in FROM, but not itself a FROM item (see `FromItemsOnly`). */
@@ -16,7 +17,8 @@ export type SelectResultToCteScopeEntry<Db extends JsqlDatabaseShape, Res extend
 	schema: "__cte__"
 	table: "__subquery__"
 } & OutputRelation<Db, Res["returning"], OutputOrder<Res>> &
-	ResUserTypes<Res> extends infer E extends ScopeEntry
+	ResUserTypes<Res> &
+	(Res extends { noReturning: true } ? { noReturning: true } : {}) extends infer E extends ScopeEntry
 	? E
 	: never
 
@@ -86,6 +88,28 @@ type ParseAliasAfterDerived<
 			: never
 		: never
 
+/**
+ * The query inside parentheses at its first word: `SELECT …`, or (#281) `WITH [RECURSIVE] … SELECT …`, which
+ * PostgreSQL and SQLite both take wherever a parenthesized query stands. `[rest, db, result]` up to the `)`; 1101
+ * when the word starts no query.
+ */
+type ParseInnerQuery<
+	R1 extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Params extends ExpressionParamsShape,
+	OuterScope extends ScopeMap,
+	CteBase extends ScopeMap,
+> =
+	PeekToken<R1> extends TokenKey<"select">
+		? ParseSelectExpression<SkipToken<R1>, Db, Params, OuterScope, CteBase>
+		: PeekToken<R1> extends TokenIdent<"with">
+			? SkipToken<R1> extends infer R2 extends ParserMonad
+				? PeekToken<R2> extends TokenIdent<"recursive">
+					? ParseSelectWithCtes<SkipToken<R2>, Db, Params, {}, OuterScope, CteBase, true>
+					: ParseSelectWithCtes<R2, Db, Params, {}, OuterScope, CteBase, false>
+				: never
+			: [R1, Db, FormatError<Errors["EXPECTED_SELECT_IN_SUBQUERY"], []>]
+
 /** Inner `( SELECT … FROM … [WHERE …] )` ending with `)`; multi-column allowed (`EXISTS`, CTE, `IN (SELECT …)`). */
 export type ParseParenEnclosedSelect<
 	R1 extends ParserMonad,
@@ -94,19 +118,17 @@ export type ParseParenEnclosedSelect<
 	OuterScope extends ScopeMap = {},
 	CteBase extends ScopeMap = {},
 > =
-	PeekToken<R1> extends TokenKey<"select">
-		? ParseSelectExpression<SkipToken<R1>, Db, Params, OuterScope, CteBase> extends [
-				infer R2 extends ParserMonad,
-				infer _Db2 extends JsqlDatabaseShape,
-				infer Result,
-			]
-			? Result extends DbtyperErrorShape
-				? SkipFailedExpression<R2, Result>
-				: Result extends JsqlSelectStatementResult
-					? ConsumeClosingParen<R2, Result>
-					: never
-			: never
-		: SkipFailedExpression<R1, FormatError<Errors["EXPECTED_SELECT_IN_SUBQUERY"], []>>
+	ParseInnerQuery<R1, Db, Params, OuterScope, CteBase> extends [
+		infer R2 extends ParserMonad,
+		infer _Db2 extends JsqlDatabaseShape,
+		infer Result,
+	]
+		? Result extends DbtyperErrorShape
+			? SkipFailedExpression<R2, Result>
+			: Result extends JsqlSelectStatementResult
+				? ConsumeClosingParen<R2, Result>
+				: never
+		: never
 
 /** Scalar subquery: exactly one non-`*` projection. */
 export type ParseParenScalarSelect<
@@ -115,23 +137,21 @@ export type ParseParenScalarSelect<
 	Params extends ExpressionParamsShape,
 	OuterScope extends ScopeMap = {},
 > =
-	PeekToken<R1> extends TokenKey<"select">
-		? ParseSelectExpression<SkipToken<R1>, Db, Params, OuterScope> extends [
-				infer R2 extends ParserMonad,
-				infer _Db2 extends JsqlDatabaseShape,
-				infer Result,
-			]
-			? Result extends DbtyperErrorShape
-				? SkipFailedExpression<R2, Result>
-				: Result extends JsqlSelectStatementResult
-					? ValidateSingleColumn<Result> extends infer Validated
-						? Validated extends DbtyperErrorShape
-							? SkipFailedExpression<R2, Validated>
-							: ConsumeClosingParen<R2, Validated>
-						: never
+	ParseInnerQuery<R1, Db, Params, OuterScope, {}> extends [
+		infer R2 extends ParserMonad,
+		infer _Db2 extends JsqlDatabaseShape,
+		infer Result,
+	]
+		? Result extends DbtyperErrorShape
+			? SkipFailedExpression<R2, Result>
+			: Result extends JsqlSelectStatementResult
+				? ValidateSingleColumn<Result> extends infer Validated
+					? Validated extends DbtyperErrorShape
+						? SkipFailedExpression<R2, Validated>
+						: ConsumeClosingParen<R2, Validated>
 					: never
-			: never
-		: SkipFailedExpression<R1, FormatError<Errors["EXPECTED_SELECT_IN_SUBQUERY"], []>>
+				: never
+		: never
 
 export type ParseParenDerivedSelect<
 	R1 extends ParserMonad,
@@ -140,7 +160,7 @@ export type ParseParenDerivedSelect<
 	Params extends ExpressionParamsShape,
 > =
 	PeekToken<R1> extends TokenKey<"select">
-		? ParseSelectExpression<SkipToken<R1>, Db, Params, {}> extends [
+		? ParseSelectExpression<SkipToken<R1>, Db, Params, {}, CteDefsOnly<OuterScope>> extends [
 				infer R2 extends ParserMonad,
 				infer _Db2 extends JsqlDatabaseShape,
 				infer Result,
