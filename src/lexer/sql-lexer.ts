@@ -245,7 +245,6 @@ export type {
 	TokenNumber,
 	TokenParam,
 	TokenIndexedParam,
-	TokenNamedArg,
 	TokenEot,
 	TokenStreamHead,
 } from "./sql-lexer-tokens.ts"

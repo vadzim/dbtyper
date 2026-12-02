@@ -9,7 +9,6 @@ import type {
 	TokenInteger,
 	TokenParam,
 	TokenIndexedParam,
-	TokenNamedArg,
 } from "./sql-lexer-tokens.ts"
 import type { NameMark, ServiceWords } from "./sql-lexer-words.ts"
 import type {
@@ -183,9 +182,7 @@ type ReadWord<Word extends string, Tail extends string, Syntax extends string, L
 			: ReadPlainWord<Word, Tail, Syntax, L>
 		: L extends "at"
 			? ReadAtWord<Word, Tail, Syntax>
-			: Tail extends `${"=>" | ":="}${infer AfterArrow}`
-				? Return<TokenNamedArg<L>, AfterArrow>
-				: ReadPlainWord<Word, Tail, Syntax, L>
+			: ReadPlainWord<Word, Tail, Syntax, L>
 
 /**
  * #250: `AT TIME ZONE` and `AT LOCAL` are one key token each, so the expression parser sees the postfix in one token

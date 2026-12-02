@@ -1,6 +1,6 @@
 import type { DbtyperErrorShape } from "../dbtyper-error.ts"
 
-export type TokenKind = "ident" | "string" | "int" | "float" | "key" | "param" | "indexed_param" | "named_arg" | "eot"
+export type TokenKind = "ident" | "string" | "int" | "float" | "key" | "param" | "indexed_param" | "eot"
 
 export type TokenType<Kind extends TokenKind, Value extends string = ""> = { value: Value; kind: Kind }
 
@@ -13,8 +13,6 @@ export type TokenNumber<Num extends string> = TokenInteger<Num> | TokenFloat<Num
 export type TokenParam<Param extends string> = TokenType<"param", Param>
 export type TokenIndexedParam<Index extends string> = TokenType<"indexed_param", Index>
 export type TokenEot = TokenType<"eot">
-/** #251: `name =>` / `name :=` of a call's named notation, one token (the parser cannot look two tokens ahead). */
-export type TokenNamedArg<Name extends string> = TokenType<"named_arg", Name>
 
 export type TokenStreamHead = TokenType<TokenKind, string> | DbtyperErrorShape
 

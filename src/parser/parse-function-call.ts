@@ -1,7 +1,7 @@
-import type { AstCall, AstLeaf, AstString, AstWindowCall, WindowSpecAst } from "./parse-expression-ast.ts"
+import type { AstCall, AstCol, AstLeaf, AstString, AstWindowCall, WindowSpecAst } from "./parse-expression-ast.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
-import type { AsIdent, TokenIdent, TokenKey, TokenNamedArg } from "../lexer/sql-lexer.ts"
+import type { AsIdent, TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { DbDialectOnlyError, DialectFact } from "../core/dialect.ts"
 import type {
 	ExprParseEnv,
@@ -20,11 +20,41 @@ type ParseFunctionArgsAccum<
 > =
 	PeekToken<Tokens> extends TokenKey<")">
 		? [SkipToken<Tokens>, Acc, Env]
-		: PeekToken<Tokens> extends TokenNamedArg<infer Param extends string>
-			? NamedArgError<Env["db"], Name, Param> extends infer E extends DbtyperErrorShape
-				? SkipFailedExpressionWithEnv<Tokens, E, Env>
-				: ParseFunctionArgValue<SkipToken<Tokens>, Env, Acc, Name>
-			: ParseFunctionArgValue<Tokens, Env, Acc, Name>
+		: ParseFunctionArgValue<Tokens, Env, Acc, Name>
+
+/**
+ * #251: `name => value` / `name := value`: the name was read as a column (`E`) and `R1` is at `=>` or `:`. The
+ * expression parser stops before both (`=>` is no operator), so no two-token lookahead is needed. The value is
+ * parsed as the argument, typed in the order written.
+ */
+type ParseNamedArgValue<
+	R1 extends ParserMonad,
+	E extends ScalarExprAst,
+	Env1 extends ExprParseEnv,
+	Acc extends readonly (ScalarExprAst | { kind: "star" })[],
+	Name extends string,
+> =
+	E extends AstCol<readonly [infer Param extends string], unknown>
+		? PeekToken<R1> extends TokenKey<"=>">
+			? NamedArgError<Env1["db"], Name, Param> extends infer Err extends DbtyperErrorShape
+				? SkipFailedExpressionWithEnv<SkipToken<R1>, Err, Env1>
+				: ParseFunctionArgValue<SkipToken<R1>, Env1, Acc, Name>
+			: SkipToken<R1> extends infer R2 extends ParserMonad
+				? PeekToken<R2> extends TokenKey<"=">
+					? NamedArgError<Env1["db"], Name, Param> extends infer Err extends DbtyperErrorShape
+						? SkipFailedExpressionWithEnv<SkipToken<R2>, Err, Env1>
+						: ParseFunctionArgValue<SkipToken<R2>, Env1, Acc, Name>
+					: SkipFailedExpressionWithEnv<
+							R2,
+							FormatError<Errors["EXPECTED_COMMA_OR_CLOSE_PAREN_IN_ARGUMENT_LIST"], []>,
+							Env1
+						>
+				: never
+		: SkipFailedExpressionWithEnv<
+				R1,
+				FormatError<Errors["EXPECTED_COMMA_OR_CLOSE_PAREN_IN_ARGUMENT_LIST"], []>,
+				Env1
+			>
 
 /**
  * #251: a named argument (`name => value`) is accepted for the parameter names of the dialect's catalog
@@ -57,11 +87,13 @@ type ParseFunctionArgValue<
 					: PeekToken<R1> extends
 								TokenKey<"," | "from" | "for"> | TokenIdent<"for"> // `substring(s from 1 for 2)`, `trim(x from y)`
 						? ParseFunctionArgsAccum<SkipToken<R1>, Env1, readonly [...Acc, E], Name>
-						: SkipFailedExpressionWithEnv<
-								R1,
-								FormatError<Errors["EXPECTED_COMMA_OR_CLOSE_PAREN_IN_ARGUMENT_LIST"], []>,
-								Env1
-							>
+						: PeekToken<R1> extends TokenKey<"=>" | ":">
+							? ParseNamedArgValue<R1, E, Env1, Acc, Name>
+							: SkipFailedExpressionWithEnv<
+									R1,
+									FormatError<Errors["EXPECTED_COMMA_OR_CLOSE_PAREN_IN_ARGUMENT_LIST"], []>,
+									Env1
+								>
 				: never
 		: never
 
