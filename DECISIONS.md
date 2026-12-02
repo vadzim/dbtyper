@@ -1065,3 +1065,11 @@ No source change was needed: the PostgreSQL row-comparison code (#252) already t
 - **How.** After `(` in FROM, a name (not a word that starts a query: `select`, `with`, `values`, `delete`, …) or another `(` starts a group (`ParseParenFromItem`, src/parser/parse-select-from.ts); anything else stays a derived table (1102 as before). The group is parsed with only the CTEs in scope, so a RIGHT/FULL join inside it makes only its own left side nullable, then its items join the outer scope like one item (an outer join around the group makes all of them nullable).
 - **Not covered.** An alias on the group (`(a JOIN b ON …) AS j`, which hides the inner names) is not parsed (1105); `(t)` without a join is accepted although PostgreSQL rejects it.
 - **Cost.** tsconfig.test.json without the new test: 22,491,853 → 22,493,526 instantiations (+0.01%).
+
+## 2026-12-02 `ARRAY(subquery)` and data-modifying CTEs without RETURNING (#284, track A; SPEC-Q PGT-ARRAY-SUBQUERY)
+
+- **Found.** The corpus-queries run: both shapes were accepted and typed `unknown` (the parser gave `never`, which the statement loop read as a skipped statement).
+- **`ARRAY(subquery)`.** A new AST node `array_subquery` (src/parser/parse-expression-primary.ts): the subquery is parsed like a scalar subquery (one column, 3100 otherwise) and typed as a non-null array of that column's type, as PostgreSQL does ([array constructors](https://www.postgresql.org/docs/current/sql-expressions.html#SQL-SYNTAX-ARRAY-CONSTRUCTORS): no rows give an empty array, not NULL). `ARRAY(` without SELECT/WITH is 1101.
+- **CTE without RETURNING.** `WITH x AS (UPDATE … ) …` failed on the `)` after the SET list (now an end of the SET list; elsewhere the statement end reports it, 1105), and an UPDATE or DELETE without RETURNING had no `returning` for the CTE: the CTE now has no columns then (PGT-26).
+- **SPEC-Q PGT-ARRAY-SUBQUERY.** No spec line for `ARRAY(subquery)`. Options: A) PostgreSQL's behaviour (non-null array of the column type); B) an error naming the unsupported construct. Took A.
+- **Cost.** tsconfig.test.json without the new test: 22,492,859 → 22,491,305 instantiations (−0.01%).

@@ -344,6 +344,7 @@ export type ExprValidInsideGroupedSelection<
 																												kind:
 																													| "scalar_subquery"
 																													| "exists_subquery"
+																													| "array_subquery"
 																										  }
 																										? true
 																										: false
