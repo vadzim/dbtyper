@@ -1125,3 +1125,9 @@ No source change was needed: the PostgreSQL row-comparison code (#252) already t
 
 - **Cause.** The CASE result took the first branch's type, so `CASE … THEN 'draft' ELSE status END` was text and the assignment to the enum column 2507. PostgreSQL resolves untyped literals to the type of the other branches ([UNION, CASE and related constructs](https://www.postgresql.org/docs/current/typeconv-union-case.html)): the CASE is now the enum when a branch is an enum and the others are string literals (src/parser/resolve-expression-case.ts), and every such literal is checked against the labels (2511; the literals seen so far are kept as a union of their ASTs). Literals alone stay text; a text column next to an enum stays 2502.
 - **Cost.** tsconfig.test.json without the new test: 23,080,494 → 23,082,061 instantiations (+0.007%).
+
+## 2026-12-02 Output names as PostgreSQL's FigureColname (#293, track A; SEL-7 @ spec 370157e)
+
+- **What.** An unaliased item is named as PostgreSQL names it ([parse_target.c, FigureColnameInternal](https://github.com/postgres/postgres/blob/master/src/backend/parser/parse_target.c)): `EXISTS` → `exists`, `ARRAY[…]` / `ARRAY(…)` → `array`, `ROW` → `row`, a scalar subquery → its column's name, `CASE` → its ELSE result's name when that has one, else `case`; columns, calls and casts as before (`FigureColname`, src/parser/parse-select-resolve.ts). Only an item that gets `?column?` needs an alias in a list of several items (3402). The old rule gave `?column?`, a key the driver never returns while the real one was missing from the row type.
+- **SEL-Q11 A.** A cast of an unnamed operand (`1::int`) stays `?column?`; PostgreSQL names it after the type (`int4`).
+- **SQLite** keys by the expression text (SQLT-28): unchanged.
