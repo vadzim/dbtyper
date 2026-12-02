@@ -293,17 +293,17 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 
 ## 2600-2699: Type/Boolean
 
-| Code | Name                                    | Message                                                                          |
-| ---- | --------------------------------------- | -------------------------------------------------------------------------------- |
-| 2600 | `EXPRESSION_MUST_BE_BOOLEAN`            | Expression must be boolean, but has a type ….                                    |
-| 2601 | `CASE_WHEN_MUST_BE_BOOLEAN`             | CASE WHEN must be boolean                                                        |
-| 2602 | `NOT_REQUIRES_BOOLEAN_OPERAND`          | NOT requires a boolean operand                                                   |
-| 2603 | `NOT_ARGUMENT_MUST_BE_BOOLEAN_NOT_NULL` | NOT argument must be boolean, not NULL                                           |
-| 2604 | `AND_OPERANDS_MUST_BE_BOOLEAN`          | AND operands must be boolean                                                     |
-| 2605 | `OR_OPERANDS_MUST_BE_BOOLEAN`           | OR operands must be boolean                                                      |
-| 2606 | `NULL_NOT_VALID_BOOLEAN_OPERAND`        | NULL is not a valid boolean operand (use IS NULL)                                |
-| 2607 | `ROW_VALUE_ONLY_IN_COMPARISON`          | A row value \`(a, b, …)\` is only allowed in a comparison with another row value |
-| 2608 | `ROW_VALUES_DIFFER_IN_LENGTH`           | Row values in a comparison must have the same number of elements: … and …        |
+| Code | Name                                    | Message                                                                                                                                                                                                                          |
+| ---- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2600 | `EXPRESSION_MUST_BE_BOOLEAN`            | Expression must be boolean, but has a type ….                                                                                                                                                                                    |
+| 2601 | `CASE_WHEN_MUST_BE_BOOLEAN`             | CASE WHEN must be boolean                                                                                                                                                                                                        |
+| 2602 | `NOT_REQUIRES_BOOLEAN_OPERAND`          | NOT requires a boolean operand                                                                                                                                                                                                   |
+| 2603 | `NOT_ARGUMENT_MUST_BE_BOOLEAN_NOT_NULL` | NOT argument must be boolean, not NULL                                                                                                                                                                                           |
+| 2604 | `AND_OPERANDS_MUST_BE_BOOLEAN`          | AND operands must be boolean                                                                                                                                                                                                     |
+| 2605 | `OR_OPERANDS_MUST_BE_BOOLEAN`           | OR operands must be boolean                                                                                                                                                                                                      |
+| 2606 | `NULL_NOT_VALID_BOOLEAN_OPERAND`        | NULL is not a valid boolean operand (use IS NULL)                                                                                                                                                                                |
+| 2607 | `ROW_VALUE_ONLY_IN_COMPARISON`          | A row value \`(a, b, …)\` is only allowed compared with another row value or a subquery (\`=\`, \`\<\`, \`IN\`, \`IS DISTINCT FROM\`) or, in PostgreSQL, tested with \`IS \[NOT\] NULL\`; compare its items one by one elsewhere |
+| 2608 | `ROW_VALUES_DIFFER_IN_LENGTH`           | Row values in a comparison must have the same number of elements: … and …                                                                                                                                                        |
 
 ## 2700-2799: Type/NULL Handling
 
