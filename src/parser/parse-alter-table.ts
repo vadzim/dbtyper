@@ -113,7 +113,12 @@ type ParseAlterAfterQualified<
 
 /** `ALTER TABLE IF EXISTS t …`: a no-op (skipped to `;`) when `t` does not exist. */
 type ParseAlterIfExists<Tokens extends ParserMonad, Db extends JsqlDatabaseShape> =
-	ParseQualifiedAlterTableName<SkipOnly<Tokens>, Db> extends [
+	PeekToken<Tokens> extends TokenKey<"only">
+		? ParseAlterIfExistsNamed<SkipToken<Tokens>, Db>
+		: ParseAlterIfExistsNamed<Tokens, Db>
+
+type ParseAlterIfExistsNamed<Tokens extends ParserMonad, Db extends JsqlDatabaseShape> =
+	ParseQualifiedAlterTableName<Tokens, Db> extends [
 		infer R extends ParserMonad,
 		infer E,
 		infer Sch extends string,
@@ -141,10 +146,11 @@ type ParseAlterAfterTableKeyword<Tokens extends ParserMonad, Db extends JsqlData
  * `ONLY` before the table name (#241): it only stops recursion to inheritance children, which are not modelled, so the
  * table is altered as without it. SQLite has no ONLY: the phrase `alter table only` is the other-dialect error (DSEL-5).
  */
-type SkipOnly<Tokens extends ParserMonad> = PeekToken<Tokens> extends TokenKey<"only"> ? SkipToken<Tokens> : Tokens
-
 type ParseAlterPlain<Tokens extends ParserMonad, Db extends JsqlDatabaseShape> =
-	ParseQualifiedAlterTableName<SkipOnly<Tokens>, Db> extends [
+	PeekToken<Tokens> extends TokenKey<"only"> ? ParseAlterNamed<SkipToken<Tokens>, Db> : ParseAlterNamed<Tokens, Db>
+
+type ParseAlterNamed<Tokens extends ParserMonad, Db extends JsqlDatabaseShape> =
+	ParseQualifiedAlterTableName<Tokens, Db> extends [
 		infer R extends ParserMonad,
 		infer E,
 		infer Sch extends string,
