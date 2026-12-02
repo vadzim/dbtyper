@@ -125,3 +125,14 @@ const _lower = await db.query(`select lower(age) as l from users`)
 expectType<typeof _lower>(toBe<{ l: string }[]>())
 const _ilike = await db.query(`select name ilike 'a%' is true as i, name not like 'a%' is not true as n from users`)
 expectType<typeof _ilike>(toBe<{ i: boolean; n: boolean }[]>())
+// regex operators and quantified comparisons are comparisons too (review of #302)
+const _regex = await db.query(
+	`select id from users where name ~ 'a' is true and name ~* 'a' is not false and name !~ 'a' is not null and name !~* 'a' is not true`,
+)
+expectType<typeof _regex>(toBe<{ id: number }[]>())
+const _quant = await db.query(
+	`select id from users where id = any (select user_id from posts) is true and id = all (array[1, 2]) is not false and id < some (select user_id from posts) is not null`,
+)
+expectType<typeof _quant>(toBe<{ id: number }[]>())
+const _glob = await lite.query(`select id from f where name glob 'a*' is not true`)
+expectType<typeof _glob>(toBe<{ id: number }[]>())
