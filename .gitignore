@@ -36,3 +36,4 @@ POLYCODE.md
 report.*.json
 
 .done-check/
+done-check-runs/
