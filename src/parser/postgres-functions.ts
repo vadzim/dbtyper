@@ -251,3 +251,20 @@ export type PostgresSqliteOnlyFunctions = {
 	json_object: "use json_build_object(…)"
 	log2: ""
 }
+
+/**
+ * PGT-32, PGT-45 (#286): the one-column set-returning functions that may be a FROM item, with the name PostgreSQL gives
+ * their column: `value` for the functions declared with that OUT parameter, `null` for the others (named after the
+ * alias, else the function, like `unnest`). The element type is the select-list row of {@link PostgresFunctions}.
+ */
+export type PostgresFromFunctions = {
+	unnest: null
+	generate_series: null
+	jsonb_array_elements: "value"
+	json_array_elements: "value"
+	jsonb_array_elements_text: "value"
+	json_array_elements_text: "value"
+	jsonb_object_keys: null
+	json_object_keys: null
+	jsonb_path_query: null
+}
