@@ -2,6 +2,12 @@
 
 Technical choices made while implementing the spec. Newest first. Each entry names its issue and spec IDs.
 
+## 2026-12-02 An empty ARRAY[] under a cast to an array type (#240, track A; bug; FN-16)
+
+- **Cause.** FN-16 makes an empty `ARRAY[]` error 3000; the cast around it was resolved after its operand, so `ARRAY[]::text[]` (Prisma's `String[] @default([])`, drizzle-kit's `.default([])`) was 3000 too, although PostgreSQL takes the element type from the cast.
+- **Fix.** `pg_cast` and `sql_cast` share one resolver, `ResolveCastAst` (resolve-cast.ts); its `CastOperandType` gives an empty `array_ctor` under a cast to `T[]` the operand type `unknown[]`, and the ordinary array cast rule makes it `T[]`. A bare `ARRAY[]` and `ARRAY[]::text` stay 3000. Column DEFAULTs and ADD COLUMN go through the same resolver. SPEC-Q FN-16 (options on #240; took A: a cast to an array type gives that type).
+- **Cost.** `tsc -p tsconfig.test.json --extendedDiagnostics`: 21,036,552 before; 21,041,821 after without the new test file (+0.03%); 21,075,012 with it.
+
 ## 2026-12-02 A later set-operation arm needs no aliases (#248, track A; bug; CORE-8, SEL-7)
 
 - **Cause.** Every arm of `UNION` / `INTERSECT` / `EXCEPT` was named like a standalone SELECT, so an unaliased expression in a later arm (`… union all select id, null::int from t`, emitted by lemmy's `CREATE TABLE … AS SELECT … UNION ALL …`) was 3402, although the output names come from the first arm only (CORE-8) and PostgreSQL and SQLite accept it.
