@@ -2,6 +2,7 @@
 // the requirement, so every query here is derived twice, in one pass and by the retry loop it replaces, and both must
 // give the same parameter types (CORE-6), the same error (CORE-7, PARAM-13, PARAM-14 and the parser's own) and the
 // same result; the expected value says which of the two the query took. Both dialects.
+// A stress file (#235): 182 queries derived twice cost about 2.9M instantiations, kept out of the everyday test check.
 import { sqlMigrations } from "../../src/core/sql-database.ts"
 import { postgresSqlDriver } from "../../src/postgres/index.ts"
 import { sqliteDriver } from "../test-utils/test-databases.ts"

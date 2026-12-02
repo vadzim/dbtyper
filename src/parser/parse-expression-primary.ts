@@ -154,6 +154,36 @@ type ParseCollateTail<Tokens extends ParserMonad, Acc extends ScalarExprAst, Env
 			: never
 		: [Tokens, Acc, Env]
 
+/** A function call (`Call`) and what may follow it: `::type`, `COLLATE`, an arithmetic tail (#235: nesting depth). */
+type CallSuffixes<
+	Rcall extends ParserMonad,
+	Call,
+	Env extends ExprParseEnv,
+	EnvCall extends ExprParseEnv,
+	ArithTail extends boolean,
+> = Call extends ScalarExprAst
+	? PeekToken<Rcall> extends TokenKey<"::"> | TokenIdent<"collate">
+		? ParsePgCastSuffixTail<Rcall, Call, Env["db"]> extends [
+				infer Rcs extends ParserMonad,
+				infer Casted extends ScalarExprAst,
+			]
+			? ParseCollateTail<Rcs, Casted, EnvCall> extends [
+					infer Rcc extends ParserMonad,
+					infer CallC,
+					infer EnvCc extends ExprParseEnv,
+				]
+				? CallC extends ScalarExprAst
+					? [ArithTail, PeekToken<Rcc>] extends [true, ArithOpToken]
+						? ParseArithTailAfterFirstScalarUntyped<Rcc, CallC, EnvCc>
+						: [Rcc, CallC, EnvCc]
+					: [Rcc, CallC, EnvCc]
+				: never
+			: never
+		: [ArithTail, PeekToken<Rcall>] extends [true, ArithOpToken]
+			? ParseArithTailAfterFirstScalarUntyped<Rcall, Call, EnvCall> // `now() - interval '1 day'`, `count(*) - 1`
+			: [Rcall, Call, EnvCall]
+	: [Rcall, Call, EnvCall]
+
 /**
  * A function call after its name (`Rm` is at `(`): the arguments one nesting level deeper ({@link NestingLimit}),
  * FILTER / OVER, then `::` and COLLATE. With `ArithTail` the arithmetic after it too (the leftmost operand of an
@@ -182,28 +212,7 @@ export type ParseCallAfterName<
 								infer Call,
 								infer EnvCall extends ExprParseEnv,
 							]
-							? Call extends ScalarExprAst
-								? PeekToken<Rcall> extends TokenKey<"::"> | TokenIdent<"collate">
-									? ParsePgCastSuffixTail<Rcall, Call, Env["db"]> extends [
-											infer Rcs extends ParserMonad,
-											infer Casted extends ScalarExprAst,
-										]
-										? ParseCollateTail<Rcs, Casted, EnvCall> extends [
-												infer Rcc extends ParserMonad,
-												infer CallC,
-												infer EnvCc extends ExprParseEnv,
-											]
-											? CallC extends ScalarExprAst
-												? [ArithTail, PeekToken<Rcc>] extends [true, ArithOpToken]
-													? ParseArithTailAfterFirstScalarUntyped<Rcc, CallC, EnvCc>
-													: [Rcc, CallC, EnvCc]
-												: [Rcc, CallC, EnvCc]
-											: never
-										: never
-									: [ArithTail, PeekToken<Rcall>] extends [true, ArithOpToken]
-										? ParseArithTailAfterFirstScalarUntyped<Rcall, Call, EnvCall> // `now() - interval '1 day'`, `count(*) - 1`
-										: [Rcall, Call, EnvCall]
-								: [Rcall, Call, EnvCall]
+							? CallSuffixes<Rcall, Call, Env, EnvCall, ArithTail>
 							: never
 						: SkipFailedExpressionWithEnv<
 								After,
