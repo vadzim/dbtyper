@@ -1139,3 +1139,10 @@ No source change was needed: the PostgreSQL row-comparison code (#252) already t
 - **SEL-Q11 A.** A cast of an unnamed operand (`1::int`) stays `?column?`; PostgreSQL names it after the type (`int4`).
 - **SQLite** keys by the expression text (SQLT-28): unchanged.
 - **Cost.** tsconfig.test.json without the new test: 23,138,450 → 23,159,354 instantiations (+0.09%; every unaliased item goes through the longer naming chain).
+
+## 2026-12-02 A derived table sees the CTEs of its statement (#304, track A; bug, SEL-19, SEL-20)
+
+- **Finding.** The issue's query (`with c as (select 1 as x) select id from t where exists (select 1 from c)`) was already typed on 718de6f in both dialects (#211); probing nearby shapes found the real gap: a derived table `(select … from c) s` was parsed with no CTEs in scope (`ParseParenDerivedSelect` passed `{}`), so it was 2200 at the top level, in a JOIN, in `UPDATE … FROM` and inside an EXISTS subquery. Both engines make a WITH query visible in every sub-SELECT of its statement ([PostgreSQL WITH queries](https://www.postgresql.org/docs/current/queries-with.html), [SQLite WITH clause](https://www.sqlite.org/lang_with.html)).
+- **Fix.** `ParseParenDerivedSelect` (src/parser/parse-select-subquery.ts) passes `CteDefsOnly<OuterScope>` as the inner SELECT's CTE base: the CTE definitions only, never the outer FROM items (SEL-19: no LATERAL; a derived table's entries are `__subquery__`, so an earlier derived table is not visible by name either). Tests: test/full/cte-visible-in-exists-304.test-d.ts.
+- **Not changed.** A comma-separated FROM list (`from c, u`) is 1115 with or without CTEs; `DELETE … USING (select …) s` is 1120.
+- **Cost.** tsconfig.test.json without the new test: 23,415,102 → 23,416,088 (+0.004%).

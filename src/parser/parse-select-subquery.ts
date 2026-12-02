@@ -6,7 +6,7 @@ import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts
 import type { ExpressionParamsShape } from "./parse-expression.ts"
 import type { ParseAlias } from "./parse-alias.ts"
 import type { ParserRefErrorThirdSentinel } from "./parser-ref-error-third-sentinel.ts"
-import type { MergeScope, OutputOrder, OutputRelation, ScopeEntry, ScopeMap } from "./parser-scope.ts"
+import type { CteDefsOnly, MergeScope, OutputOrder, OutputRelation, ScopeEntry, ScopeMap } from "./parser-scope.ts"
 import type { SkipFailedExpression } from "./skip-statement.ts"
 import type { ParseSelectExpression } from "./parse-select.ts"
 import type { ParseSelectWithCtes } from "./parse-select-cte.ts"
@@ -160,7 +160,7 @@ export type ParseParenDerivedSelect<
 	Params extends ExpressionParamsShape,
 > =
 	PeekToken<R1> extends TokenKey<"select">
-		? ParseSelectExpression<SkipToken<R1>, Db, Params, {}> extends [
+		? ParseSelectExpression<SkipToken<R1>, Db, Params, {}, CteDefsOnly<OuterScope>> extends [
 				infer R2 extends ParserMonad,
 				infer _Db2 extends JsqlDatabaseShape,
 				infer Result,
