@@ -2,6 +2,12 @@
 
 Technical choices made while implementing the spec. Newest first. Each entry names its issue and spec IDs.
 
+## 2026-12-02 jsonb concatenation and deletion (#242, track A; bug; PGT-24)
+
+- **Cause.** `||` knew text and arrays only (2800) and `-` numbers and date/time only (2501), so `metadata || jsonb_build_object(…)` and `data - 'k'` (river, harbor, dokploy) failed.
+- **Fix** (src/parser/resolve-operators-jsonb.ts). `jsonb || jsonb` is jsonb; an untyped string literal on the other side counts as jsonb (PostgreSQL resolves `data || '{"b":2}'` to `jsonb || jsonb`); `jsonb || <text column>` stays text (EXPR-Q6, PostgreSQL's `anynonarray || text`). `jsonb - text | integer | text[]` is jsonb. Both are nullable if either operand is. `json` (not jsonb) has neither operator, as in PostgreSQL. The rules key on the operand type `jsonb`, which exists only in PostgreSQL chains, so no dialect fact is needed. SPEC-Q PGT-24 (options on #242; took A).
+- **Cost.** `tsc -p tsconfig.test.json --extendedDiagnostics`: 21,139,423 before; 21,139,550 after without the new test file; 21,180,578 with it.
+
 ## 2026-12-02 An empty ARRAY[] under a cast to an array type (#240, track A; bug; FN-16)
 
 - **Cause.** FN-16 makes an empty `ARRAY[]` error 3000; the cast around it was resolved after its operand, so `ARRAY[]::text[]` (Prisma's `String[] @default([])`, drizzle-kit's `.default([])`) was 3000 too, although PostgreSQL takes the element type from the cast.
