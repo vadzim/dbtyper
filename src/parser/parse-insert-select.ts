@@ -12,6 +12,7 @@ import type { JsqlDataGetColumnType } from "../core/jsql-utils.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { EnumAssignmentCheck, WithEnumCheck } from "./parse-enum-checks.ts"
 import type { AssignmentFits } from "./parser-validate-mutation-value.ts"
+import type { JsonAssignmentCheck } from "../core/json-types.ts"
 
 export type ParseInsertWithSelect<
 	Tokens extends ParserMonad,
@@ -111,19 +112,27 @@ type ValidateInsertSelectColumnTypes<
 							? WithEnumCheck<
 									EnumAssignmentCheck<Db, InsertType, LiteralAst<SelectRes, SelName>>,
 									AssignmentFits<Db, SelectType, InsertType, LiteralAst<SelectRes, SelName>>
-								> extends infer Fit
-								? Fit extends true
-									? ValidateInsertSelectColumnTypes<
-											Tbl,
-											RestCols,
-											SelectRes,
-											AllCols,
-											Db,
-											readonly [...Idx, 0]
-										>
-									: Fit extends DbtyperErrorShape
-										? Fit
-										: FormatError<Errors["INSERT_SELECT_TYPE_MISMATCH_FOR_COLUMN"], [Col]>
+								> extends infer Fit0
+								? (
+										Fit0 extends true
+											? InsertType extends { arg: { declared: true } } // JSON-11: a declared JSON type
+												? JsonAssignmentCheck<InsertType, SelectType, Col, true>
+												: true
+											: Fit0
+									) extends infer Fit
+									? Fit extends true
+										? ValidateInsertSelectColumnTypes<
+												Tbl,
+												RestCols,
+												SelectRes,
+												AllCols,
+												Db,
+												readonly [...Idx, 0]
+											>
+										: Fit extends DbtyperErrorShape
+											? Fit
+											: FormatError<Errors["INSERT_SELECT_TYPE_MISMATCH_FOR_COLUMN"], [Col]>
+									: never
 								: never
 							: FormatError<Errors["UNKNOWN_COLUMN"], [Col, "INSERT"]>
 						: FormatError<Errors["SELECT_RESULT_MISSING_COLUMN"], []>

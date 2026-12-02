@@ -995,6 +995,11 @@ const errors = {
 			" positional parameters; pass fewer values or split it into several statements",
 		],
 	},
+	// JSON-10: a `jsonTypes` key of `sqlMigrations` that names no json/jsonb (SQLite: JSON) column of the final schema
+	JSON_TYPES_KEY_NAMES_NO_JSON_COLUMN: {
+		code: 2408,
+		msg: ["jsonTypes key ", " names no ", " column"],
+	},
 
 	// Type System Errors
 	// Type Compatibility

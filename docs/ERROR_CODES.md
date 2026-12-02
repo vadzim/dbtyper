@@ -2,7 +2,7 @@
 
 <!-- Generated from src/dbtyper-error.ts by scripts/gen-error-codes.ts (npm run gen-error-codes). Do not edit by hand. -->
 
-dbtyper has **354 active error codes** and 72 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
+dbtyper has **355 active error codes** and 72 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
 
 A code is never reused. A removed error stays in the registry as `OBSOLETE_<code>_<name>` (see the end of this page), because codes are used in online help.
 
@@ -23,7 +23,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 2100-2199 | Validation/Statement          |           11 |
 | 2200-2299 | Resolution/Table-Schema       |            5 |
 | 2300-2399 | Resolution/Column             |            4 |
-| 2400-2499 | Resolution/Other              |            6 |
+| 2400-2499 | Resolution/Other              |            7 |
 | 2500-2599 | Type/Compatibility            |           14 |
 | 2600-2699 | Type/Boolean                  |            9 |
 | 2700-2799 | Type/NULL Handling            |            5 |
@@ -271,6 +271,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 2405 | `CANNOT_INFER_PARAMETER_TYPE`         | cannot infer the type of parameter …; use CAST(… AS …)                                                      |
 | 2406 | `PARAMETER_PROBE_READ`                | internal: a parameter was read                                                                              |
 | 2407 | `TOO_MANY_PARAMETERS`                 | A statement may have at most … positional parameters; pass fewer values or split it into several statements |
+| 2408 | `JSON_TYPES_KEY_NAMES_NO_JSON_COLUMN` | jsonTypes key … names no … column                                                                           |
 
 ## 2500-2599: Type/Compatibility
 

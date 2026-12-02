@@ -226,7 +226,10 @@ type ParseOneColumnTyped<
 							table: Table
 							stack: Stack
 							name: ColName
-							type: { type: TypeShape["type"]; arg: TypeShape["arg"]; nullable: TypeShape["nullable"] }
+							// JSON-10: a SQLite column declared JSON is TEXT marked `arg: "json"`, so a `jsonTypes` key may name it
+							type: TypeShape extends { type: "text"; declared: "json" }
+								? { type: "text"; arg: "json"; nullable: TypeShape["nullable"] }
+								: { type: TypeShape["type"]; arg: TypeShape["arg"]; nullable: TypeShape["nullable"] }
 							declared: TypeShape extends { declared: infer Declared extends string } ? Declared : ""
 							alter: Alter
 						},

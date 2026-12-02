@@ -8,6 +8,7 @@ import type { SameComparisonClass } from "./resolve-expression.ts"
 import type { IsSqlTextType } from "./resolve-operators.ts"
 import type { JsqlDataGetColumnType } from "../core/jsql-utils.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
+import type { JsonAssignmentCheck } from "../core/json-types.ts"
 import type { ShapeComparisonClass } from "../core/comparison-classes.ts"
 
 /** The facts recorded for a column (`column_facts`): its entry, or `{}` when it has none. */
@@ -51,7 +52,9 @@ type ValidateMutationValueBySql<
 			? FormatError<Errors["NULL_NOT_ALLOWED_NOT_NULL_COLUMN"], [Col]>
 			: true
 		: AssignmentFits<Db, Val, ColSql, ValAst> extends true
-			? true
+			? ColSql extends { arg: { declared: true } } // JSON-11: a declared JSON type
+				? JsonAssignmentCheck<ColSql, Val, Col, false>
+				: true
 			: ValueMismatchError<Db, Col, ColSql["type"]>
 
 /**

@@ -153,10 +153,14 @@ export type DataBase<Db extends JsqlDatabaseShape, Config extends DriverConfig> 
 
 	migrations: readonly MigrationExport[]
 	defaultSchema: string
+	/** JSON-9: the `jsonTypes` object passed to `sqlMigrations`, as passed (`undefined` without one); dbtyper never reads it. */
+	readonly jsonTypes: unknown
 }
 
 // Public entry of the database API; the parts live in sql-driver.ts, sql-migrations.ts and sql-query-types.ts.
 export { createDriver } from "./sql-driver.ts"
 export type { DriverConfig, SqlDriver, SqlDriverParams } from "./sql-driver.ts"
 export { migration, sqlMigrations } from "./sql-migrations.ts"
+export { jsonType, parseJsonText, type JsonText } from "./json-types.ts"
+export type { JsonValue } from "./json-value.ts"
 export type { GetApplyError, GetQueryError, GetStreamError } from "./sql-query-types.ts"

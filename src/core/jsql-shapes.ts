@@ -30,6 +30,8 @@ export type JsqlDatabaseShape = {
 	 * so a value aggregate can be non-null (CORE-30); never in a finished state.
 	 */
 	groupedRows?: true
+	/** JSON-9: the `jsonTypes` declarations of the chain, `JsonDecl` per key (src/core/json-types.ts); absent without `jsonTypes`. */
+	json_types?: unknown
 }
 
 export type JsqlSchemaShape = {

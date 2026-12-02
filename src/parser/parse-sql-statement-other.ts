@@ -6,6 +6,7 @@ import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
+import type { DeclareJsonColumns } from "../core/json-types.ts"
 import type { ParseAlterTable } from "./parse-alter-table.ts"
 import type { ParseAlterType } from "./parse-alter-type.ts"
 import type { ParseCreateDomain } from "./parse-create-domain.ts"
@@ -33,7 +34,10 @@ export type AsDdlResult<
 	Rest extends ParserMonad,
 	Db extends JsqlDatabaseShape,
 	Result,
-> = Result extends DbtyperErrorShape ? [Rest, Db, Result] : [Rest, Db, DdlMarker]
+> = Result extends DbtyperErrorShape
+	? [Rest, Db, Result]
+	: // JSON-10: a chain with `jsonTypes` declares the JSON columns this statement created (src/core/json-types.ts)
+		[Rest, Db extends { json_types: unknown } ? DeclareJsonColumns<Db> : Db, DdlMarker]
 
 /**
  * A statement no parser handles (STMT-18, STMT-19): a known statement keyword is skipped (but the words of the
