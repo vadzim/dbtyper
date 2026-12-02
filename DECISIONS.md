@@ -919,5 +919,7 @@ Follow-up (#225): both real SQLite drivers return `SqliteDriverConfig<_, true>` 
 ## 2026-12-02 Quoted mixed-case type names keep their case (#258, track A)
 
 - **What.** A type name is the words the lexer gives (STMT-2: an unquoted word folded to lower case, a quoted one as written); the type parser (`parse-sql-type-words.ts`) and the cast name (`SqlCastTypeNorm`, `resolve-cast.ts`) no longer lower-case them again. Before, `CREATE TYPE "Role"` registered `Role` while a column `"role" "Role"` and a cast `::"Role"` looked up `role`, so every Prisma enum column failed with 3506. Now `"Role"` and `role` are two types, as in PostgreSQL, for columns, `"Role"[]`, `public."Role"`, casts, `ALTER TYPE "Role" ADD/RENAME VALUE`, `DROP TYPE` and domains (`"Email"`). An unquoted non-ASCII word also keeps its non-ASCII case now (the lexer folds ASCII only, like PostgreSQL). CREATE FUNCTION is skipped, so its signatures need nothing.
-- **Cost.** tsconfig.test.json without the new test: 21,721,355 → 21,714,036 instantiations (−0.03%).
-- **Side effect.** A quoted built-in name in upper case (`"INT"`) is no longer `int` in PostgreSQL (it is not there either); `"int4"` still is. SQLite folds quoted names in the lexer (SQLT-27): unchanged.
+- **Cost.** tsconfig.test.json without the new test: 21,721,355 → 21,705,008 instantiations (−0.08%).
+- **Type map too.** The driver's type map and the comparison classes are looked up by the name as is (`sql-to-ts-conversion.ts`, `comparison-classes.ts`), so a composite `"Date"` is not `date` and `"TEXT"` (no such type in PostgreSQL) is 3506, not `string` (found by the spec-compliance review).
+- **Side effect.** A quoted built-in name in upper case (`"INT"`) is no longer `int` in PostgreSQL (it is not there either); `"int4"` still is.
+- **Not covered.** `ALTER TYPE … RENAME TO` is not parsed (1814), quoted or not; a separate gap. SQLite folds quoted names in the lexer (SQLT-27): unchanged.

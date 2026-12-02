@@ -66,3 +66,13 @@ const _drop = sqlMigrations({ driver: mockDriver })
 const _d1 = await _drop.query(`select r, 'USER'::"Role" as c from d`)
 expectType<typeof _d1>(toBe<{ r: "USER"; c: "USER" }[]>())
 expectType<Code<GetQueryError<typeof _drop, `select 'x'::role as c`>>>(toBe<3506>())
+
+// STMT-2: a quoted name that is a built-in in another case is another type: "Date" is a composite type here, not
+// date, and "TEXT" does not exist; neither has a TypeScript mapping (CORE-14, 3506)
+const _builtin = sqlMigrations({ driver: mockDriver })
+	.apply(`create type "Date" as (x int); create table b (a "Date", h "TEXT", d date)`)
+	.database()
+const _b1 = await _builtin.query(`select d from b`)
+expectType<typeof _b1>(toBe<{ d: Date | null }[]>())
+expectType<Code<GetQueryError<typeof _builtin, `select a from b`>>>(toBe<3506>())
+expectType<Code<GetQueryError<typeof _builtin, `select h from b`>>>(toBe<3506>())
