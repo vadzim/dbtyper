@@ -21,7 +21,7 @@ const cases: Record<string, string> = {
 describe("EDIT-12 (held spec PR #38): completion inside a query string", () => {
 	for (const [name, source] of Object.entries(cases))
 		it(`EDIT-12: ${name}: under ${LIMIT} instantiations`, () => {
-			const { instantiations } = completionCost(source)
+			const instantiations = completionCost(source)
 			assert.ok(instantiations < LIMIT, `${instantiations} instantiations`)
 		})
 })

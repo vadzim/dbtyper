@@ -67,10 +67,10 @@ import { mockDriver } from "../../test-utils/test-databases.ts"
 
 /**
  * What a completion request (Ctrl+Space) at `|` in `source` costs: the instantiations the language service's checker
- * makes for it after the file is checked, and the number of entries. `source` sits where compileSnippets puts its
+ * makes for it after the file is checked. `source` sits where compileSnippets puts its
  * snippets.
  */
-export function completionCost(source: string): { instantiations: number; entries: number } {
+export function completionCost(source: string): number {
 	const at = source.indexOf("|")
 	if (at < 0) throw new Error("completionCost: no | in the source")
 	const text = source.slice(0, at) + source.slice(at + 1)
@@ -92,8 +92,8 @@ export function completionCost(source: string): { instantiations: number; entrie
 		readFile: f => (f === file ? text : ts.sys.readFile(f)),
 	})
 	service.getSemanticDiagnostics(file)
-	const checker = service.getProgram()!.getTypeChecker()
-	const before = checker.getInstantiationCount()
-	const result = service.getCompletionsAtPosition(file, at, { triggerKind: ts.CompletionTriggerKind.Invoked })
-	return { instantiations: checker.getInstantiationCount() - before, entries: result?.entries.length ?? 0 }
+	const program = service.getProgram()!
+	const before = program.getInstantiationCount()
+	service.getCompletionsAtPosition(file, at, { triggerKind: ts.CompletionTriggerKind.Invoked })
+	return program.getInstantiationCount() - before
 }
