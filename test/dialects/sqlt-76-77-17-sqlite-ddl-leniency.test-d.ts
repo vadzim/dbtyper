@@ -9,7 +9,7 @@ import { expectType, toBe } from "../test-utils/type-test-utils.ts"
 type Code<E> = E extends DbtyperError<infer C, string> ? C : E
 
 const lite = sqlMigrations({ driver: sqliteMockDriver })
-const pg = sqlMigrations({ driver: mockDriver })
+const _pg = sqlMigrations({ driver: mockDriver })
 
 // Check SQLT-76
 const _fwd = lite
@@ -34,18 +34,18 @@ expectType<
 	>
 >(toBe<null>())
 // Check CORE-17 / SQLT-76: PostgreSQL keeps the error
-expectType<GetApplyError<typeof pg, `create table a (id integer primary key, b_id integer references b (id))`>>(
+expectType<GetApplyError<typeof _pg, `create table a (id integer primary key, b_id integer references b (id))`>>(
 	toBe<DbtyperError<2200, "Unknown table b in REFERENCES">>(),
 )
 expectType<
 	GetApplyError<
-		typeof pg,
+		typeof _pg,
 		`create table b (id integer primary key); create table a (id integer primary key, b_id integer references b (id))`
 	>
 >(toBe<null>())
 expectType<
 	GetApplyError<
-		typeof pg,
+		typeof _pg,
 		`create table b (id integer primary key); create table a (id integer primary key, b_id integer references b (nope))`
 	>
 >(toBe<DbtyperError<2300, "Unknown column nope in REFERENCES">>())
@@ -68,4 +68,4 @@ expectType<typeof _sts>(toBe<{ ts: number }[]>())
 // SQLT-43 still checks INSERT values
 expectType<Code<GetQueryError<typeof _m, `insert into m (created_ts) values ('x')`>>>(toBe<2510>())
 // PostgreSQL keeps CORE-16
-expectType<Code<GetApplyError<typeof pg, `create table t (age integer default 'x')`>>>(toBe<2507>())
+expectType<Code<GetApplyError<typeof _pg, `create table t (age integer default 'x')`>>>(toBe<2507>())

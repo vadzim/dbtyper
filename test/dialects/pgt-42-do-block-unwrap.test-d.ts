@@ -28,9 +28,9 @@ EXCEPTION
  WHEN duplicate_object THEN null;
 END $x$;` as const
 expectType<GetApplyError<typeof m1, typeof drizzle>>(toBe<null>())
-const m3 = m1.apply(drizzle).apply(`create table t2 (c a2)`)
+const _m3 = m1.apply(drizzle).apply(`create table t2 (c a2)`)
 // a2 was never created: it is not an enum, so the column has no TypeScript type (PGT-15)
-expectType<Code<GetQueryError<ReturnType<typeof m3.database>, `select c from t2`>>>(toBe<3506>())
+expectType<Code<GetQueryError<ReturnType<typeof _m3.database>, `select c from t2`>>>(toBe<3506>())
 
 // any other error is reported as for the statement outside the block
 expectType<

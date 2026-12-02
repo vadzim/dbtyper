@@ -5,11 +5,11 @@ import { mockDriver, sqliteMockDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
 
 const ddl = `create table items (id text not null, kind text)`
-const lite = sqlMigrations({ driver: sqliteMockDriver }).apply(ddl)
-const pg = sqlMigrations({ driver: mockDriver }).apply(ddl).database()
+const _lite = sqlMigrations({ driver: sqliteMockDriver }).apply(ddl)
+const _pg = sqlMigrations({ driver: mockDriver }).apply(ddl).database()
 
 // Check ERR-25
-expectType<GetQueryError<ReturnType<typeof lite.database>, `insert into items (id) values ("internal")`>>(
+expectType<GetQueryError<ReturnType<typeof _lite.database>, `insert into items (id) values ("internal")`>>(
 	toBe<
 		DbtyperError<
 			2300,
@@ -17,16 +17,16 @@ expectType<GetQueryError<ReturnType<typeof lite.database>, `insert into items (i
 		>
 	>(),
 )
-expectType<GetQueryError<typeof pg, `select id from items where id = "x"`>>(
+expectType<GetQueryError<typeof _pg, `select id from items where id = "x"`>>(
 	toBe<
 		DbtyperError<2300, "Unknown column x in WHERE; double quotes are identifiers; use single quotes for strings">
 	>(),
 )
-expectType<GetQueryError<typeof pg, `select ghost from items`>>(
+expectType<GetQueryError<typeof _pg, `select ghost from items`>>(
 	toBe<DbtyperError<2300, "Unknown column ghost in SELECT list">>(),
 )
 // in a migration too (pingvin-share's seed statements)
-expectType<GetApplyError<typeof lite, `insert into items (id, kind) values ('a', "Internal")`>>(
+expectType<GetApplyError<typeof _lite, `insert into items (id, kind) values ('a', "Internal")`>>(
 	toBe<
 		DbtyperError<
 			2300,

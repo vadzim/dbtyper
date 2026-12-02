@@ -11,7 +11,7 @@ type Code<E> = E extends DbtyperError<infer C, string> ? C : E
 const ddl = `create table users (id integer not null, name text not null);
 	create table orders (id integer not null, user_id integer not null, total integer not null)`
 const pg = sqlMigrations({ driver: mockDriver }).apply(ddl).database()
-const lite = sqlMigrations({ driver: sqliteMockDriver }).apply(ddl).database()
+const _lite = sqlMigrations({ driver: sqliteMockDriver }).apply(ddl).database()
 type Ids = { id: number }[]
 
 // Check SEL-44
@@ -72,9 +72,9 @@ const _i = await pg.query(`select id from users where id = 1 order by id limit 1
 expectType<typeof _i>(toBe<Ids>())
 
 // Check SQLT-53
-expectType<GetQueryError<typeof lite, `select id from users for update`>>(
+expectType<GetQueryError<typeof _lite, `select id from users for update`>>(
 	toBe<
 		DbtyperError<1900, "FOR UPDATE is PostgreSQL-only; this database is SQLite. SQLite has no row locks: omit it">
 	>(),
 )
-expectType<Code<GetQueryError<typeof lite, `select id from users for no key update`>>>(toBe<1900>())
+expectType<Code<GetQueryError<typeof _lite, `select id from users for no key update`>>>(toBe<1900>())
