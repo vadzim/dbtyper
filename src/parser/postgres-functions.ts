@@ -1,4 +1,4 @@
-import type { SqlInteger, SqlText } from "../core/sql-type-shape.ts"
+import type { SqlBigint, SqlInteger, SqlText } from "../core/sql-type-shape.ts"
 
 /**
  * PGT-27…PGT-33: the result of every PostgreSQL function, as data (a row per function, like `SqliteFunctions`).
@@ -119,6 +119,49 @@ export type PostgresFunctions = {
 	string_to_array: ["text[]", "args", "scalar", null, null]
 	array_to_string: ["text", "args", "scalar", null, null]
 	generate_series: ["arg", "args", "scalar", null, null]
+	// #249 (FN-1, SPEC-Q FN-26: PostgreSQL's documented signatures) sequences, session, advisory locks
+	nextval: ["bigint", "args", "scalar", null, [SqlText]]
+	currval: ["bigint", "args", "scalar", null, [SqlText]]
+	setval: ["bigint", "args", "scalar", null, null]
+	lastval: ["bigint", "non-null", "scalar", "noArgs", null]
+	version: ["text", "non-null", "scalar", "noArgs", null]
+	current_schema: ["text", "non-null", "scalar", null, null]
+	current_database: ["text", "non-null", "scalar", "noArgs", null]
+	current_setting: ["text", "args", "scalar", null, [SqlText]]
+	set_config: ["text", "args", "scalar", null, null]
+	pg_advisory_lock: ["void", "non-null", "scalar", null, [SqlBigint, SqlBigint]]
+	pg_advisory_xact_lock: ["void", "non-null", "scalar", null, [SqlBigint, SqlBigint]]
+	pg_advisory_unlock: ["boolean", "non-null", "scalar", null, [SqlBigint, SqlBigint]]
+	pg_try_advisory_lock: ["boolean", "non-null", "scalar", null, [SqlBigint, SqlBigint]]
+	pg_try_advisory_xact_lock: ["boolean", "non-null", "scalar", null, [SqlBigint, SqlBigint]]
+	// #249 JSON paths and set-returning JSON functions (typed in the select list like generate_series)
+	jsonb_array_elements: ["jsonb", "non-null", "scalar", null, null]
+	json_array_elements: ["json", "non-null", "scalar", null, null]
+	jsonb_array_elements_text: ["text", "non-null", "scalar", null, null]
+	json_array_elements_text: ["text", "non-null", "scalar", null, null]
+	jsonb_object_keys: ["text", "non-null", "scalar", null, null]
+	json_object_keys: ["text", "non-null", "scalar", null, null]
+	jsonb_path_exists: ["boolean", "args", "scalar", null, null]
+	jsonb_path_match: ["boolean", "args", "scalar", null, null]
+	jsonb_path_query: ["jsonb", "non-null", "scalar", null, null]
+	jsonb_path_query_array: ["jsonb", "args", "scalar", null, null]
+	jsonb_path_query_first: ["jsonb", "null", "scalar", null, null]
+	jsonb_pretty: ["text", "args", "scalar", null, null]
+	jsonb_insert: ["jsonb", "args", "scalar", null, null]
+	row_to_json: ["json", "args", "scalar", null, null]
+	// #249 other cheap built-ins
+	exp: ["numeric-or-double", "args", "scalar", null, null]
+	ln: ["numeric-or-double", "args", "scalar", null, null]
+	log: ["numeric-or-double", "args", "scalar", null, null]
+	ceiling: ["arg", "args", "scalar", null, null]
+	chr: ["text", "args", "scalar", null, [SqlInteger]]
+	ascii: ["integer", "args", "scalar", null, [SqlText]]
+	translate: ["text", "args", "scalar", null, [SqlText, SqlText, SqlText]]
+	to_hex: ["text", "args", "scalar", null, null]
+	quote_ident: ["text", "args", "scalar", null, [SqlText]]
+	quote_literal: ["text", "args", "scalar", null, null]
+	to_number: ["numeric", "args", "scalar", null, [SqlText, SqlText]]
+	to_date: ["date", "args", "scalar", null, [SqlText, SqlText]]
 	// FN-19…FN-21: own errors in the result and the arity
 	array_length: ["array-length", "args", "scalar", "arrayLength", null]
 	array_append: ["array-append", "args", "scalar", "arrayAppend", null]
