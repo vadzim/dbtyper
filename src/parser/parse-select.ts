@@ -162,11 +162,13 @@ type SelectFromClause<
 	Items extends readonly RawSelectItem[],
 > =
 	// DML-21: a subquery of a `WITH … UPDATE | DELETE | INSERT` sees the CTEs of the outer scope in FROM
-	ParseFromJoinScope<AfterFrom, Db, MergeScope<CteBase, CteDefsOnly<OuterScope>>, Params> extends [
-		infer R extends ParserMonad,
-		infer Mid,
-		infer Tail,
-	]
+	ParseFromJoinScope<
+		AfterFrom,
+		Db,
+		MergeScope<CteBase, CteDefsOnly<OuterScope>>,
+		Params,
+		MergeScope<CteBase, MarkOuterScope<OuterScope>>
+	> extends [infer R extends ParserMonad, infer Mid, infer Tail]
 		? Mid extends DbtyperErrorShape
 			? Tail extends ParserRefErrorThirdSentinel
 				? [R, Db, Mid]

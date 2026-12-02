@@ -2,7 +2,7 @@
 
 <!-- Generated from src/dbtyper-error.ts by scripts/gen-error-codes.ts (npm run gen-error-codes). Do not edit by hand. -->
 
-dbtyper has **347 active error codes** and 72 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
+dbtyper has **348 active error codes** and 72 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
 
 A code is never reused. A removed error stays in the registry as `OBSOLETE_<code>_<name>` (see the end of this page), because codes are used in online help.
 
@@ -11,7 +11,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | Range     | Category                      | Active codes |
 | --------- | ----------------------------- | -----------: |
 | 1000-1099 | Lexer/Tokenization            |           11 |
-| 1100-1199 | Parser/SELECT Statement       |           25 |
+| 1100-1199 | Parser/SELECT Statement       |           26 |
 | 1200-1299 | Parser/INSERT Statement       |           18 |
 | 1300-1399 | Parser/UPDATE Statement       |            4 |
 | 1400-1499 | Parser/DELETE Statement       |            2 |
@@ -72,33 +72,34 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 
 ## 1100-1199: Parser/SELECT Statement
 
-| Code | Name                                              | Message                                                     |
-| ---- | ------------------------------------------------- | ----------------------------------------------------------- |
-| 1100 | `EXPECTED_SELECT_AFTER_WITH`                      | Expected SELECT, INSERT, UPDATE or DELETE after WITH clause |
-| 1101 | `EXPECTED_SELECT_IN_SUBQUERY`                     | Expected SELECT in subquery                                 |
-| 1102 | `EXPECTED_SELECT_IN_DERIVED_TABLE`                | Expected SELECT in derived table                            |
-| 1103 | `EXPECTED_SELECT_IN_EXISTS_SUBQUERY`              | Expected SELECT in EXISTS subquery                          |
-| 1104 | `EXPECTED_SELECT_OR_WITH_AFTER_AS_IN_CREATE_VIEW` | Expected SELECT or WITH after AS in CREATE VIEW             |
-| 1105 | `EXPECTED_SEMICOLON`                              | Expected semicolon after …                                  |
-| 1106 | `EXPECTED_FROM_AFTER_SELECT_LIST`                 | Expected FROM after SELECT list                             |
-| 1107 | `EXPECTED_BY_AFTER_GROUP`                         | Expected BY after GROUP                                     |
-| 1108 | `EXPECTED_BY_AFTER_ORDER`                         | Expected BY after ORDER                                     |
-| 1109 | `EXPECTED_BY_AFTER_ORDER_IN_OVER_CLAUSE`          | Expected BY after ORDER in OVER clause                      |
-| 1110 | `EXPECTED_BY_AFTER_PARTITION`                     | Expected BY after PARTITION                                 |
-| 1111 | `EXPECTED_CTE_NAME_IN_WITH`                       | Expected CTE name in WITH                                   |
-| 1112 | `EXPECTED_ALIAS_AFTER_CTE`                        | Expected alias after CTE                                    |
-| 1113 | `EXPECTED_ALIAS_AFTER_DERIVED_TABLE`              | Expected alias after derived table                          |
-| 1114 | `EXPECTED_ALIAS_NAME_AFTER_AS`                    | Expected alias name after AS                                |
-| 1115 | `EXPECTED_ALIAS_OR_JOIN_CLAUSE_AFTER_TABLE`       | Expected alias or join clause after table                   |
-| 1116 | `EXPECTED_OPEN_PAREN_AFTER_AS_IN_WITH`            | Expected open paren after AS in WITH                        |
-| 1117 | `EXPECTED_END_AFTER_CASE`                         | Expected END after CASE                                     |
-| 1118 | `EXPECTED_WHEN_AFTER_CASE_EXPRESSION`             | Expected WHEN after CASE expression                         |
-| 1119 | `EXPECTED_WHEN_ELSE_OR_END_IN_CASE`               | Expected WHEN ELSE or END in CASE                           |
-| 1120 | `EXPECTED_TABLE_NAME`                             | Expected table name …                                       |
-| 1121 | `EXPECTED_TABLE_NAME_OR_OPEN_PAREN_IN_FROM`       | Expected table name or \`(\` in FROM                        |
-| 1122 | `EXPECTED_INDEX_NAME_AFTER_INDEXED_BY`            | Expected index name after INDEXED BY                        |
-| 1123 | `EXPECTED_OPEN_PAREN_IN_VALUES`                   | Expected \`(\` before a VALUES row                          |
-| 1124 | `EXPECTED_COMMA_OR_CLOSE_PAREN_IN_VALUES_ROW`     | Expected \`,\` or \`)\` in a VALUES row                     |
+| Code | Name                                              | Message                                                                                               |
+| ---- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| 1100 | `EXPECTED_SELECT_AFTER_WITH`                      | Expected SELECT, INSERT, UPDATE or DELETE after WITH clause                                           |
+| 1101 | `EXPECTED_SELECT_IN_SUBQUERY`                     | Expected SELECT in subquery                                                                           |
+| 1102 | `EXPECTED_SELECT_IN_DERIVED_TABLE`                | Expected SELECT in derived table                                                                      |
+| 1103 | `EXPECTED_SELECT_IN_EXISTS_SUBQUERY`              | Expected SELECT in EXISTS subquery                                                                    |
+| 1104 | `EXPECTED_SELECT_OR_WITH_AFTER_AS_IN_CREATE_VIEW` | Expected SELECT or WITH after AS in CREATE VIEW                                                       |
+| 1105 | `EXPECTED_SEMICOLON`                              | Expected semicolon after …                                                                            |
+| 1106 | `EXPECTED_FROM_AFTER_SELECT_LIST`                 | Expected FROM after SELECT list                                                                       |
+| 1107 | `EXPECTED_BY_AFTER_GROUP`                         | Expected BY after GROUP                                                                               |
+| 1108 | `EXPECTED_BY_AFTER_ORDER`                         | Expected BY after ORDER                                                                               |
+| 1109 | `EXPECTED_BY_AFTER_ORDER_IN_OVER_CLAUSE`          | Expected BY after ORDER in OVER clause                                                                |
+| 1110 | `EXPECTED_BY_AFTER_PARTITION`                     | Expected BY after PARTITION                                                                           |
+| 1111 | `EXPECTED_CTE_NAME_IN_WITH`                       | Expected CTE name in WITH                                                                             |
+| 1112 | `EXPECTED_ALIAS_AFTER_CTE`                        | Expected alias after CTE                                                                              |
+| 1113 | `EXPECTED_ALIAS_AFTER_DERIVED_TABLE`              | Expected alias after derived table                                                                    |
+| 1114 | `EXPECTED_ALIAS_NAME_AFTER_AS`                    | Expected alias name after AS                                                                          |
+| 1115 | `EXPECTED_ALIAS_OR_JOIN_CLAUSE_AFTER_TABLE`       | Expected alias or join clause after table                                                             |
+| 1116 | `EXPECTED_OPEN_PAREN_AFTER_AS_IN_WITH`            | Expected open paren after AS in WITH                                                                  |
+| 1117 | `EXPECTED_END_AFTER_CASE`                         | Expected END after CASE                                                                               |
+| 1118 | `EXPECTED_WHEN_AFTER_CASE_EXPRESSION`             | Expected WHEN after CASE expression                                                                   |
+| 1119 | `EXPECTED_WHEN_ELSE_OR_END_IN_CASE`               | Expected WHEN ELSE or END in CASE                                                                     |
+| 1120 | `EXPECTED_TABLE_NAME`                             | Expected table name …                                                                                 |
+| 1121 | `EXPECTED_TABLE_NAME_OR_OPEN_PAREN_IN_FROM`       | Expected table name or \`(\` in FROM                                                                  |
+| 1122 | `EXPECTED_INDEX_NAME_AFTER_INDEXED_BY`            | Expected index name after INDEXED BY                                                                  |
+| 1123 | `EXPECTED_OPEN_PAREN_IN_VALUES`                   | Expected \`(\` before a VALUES row                                                                    |
+| 1124 | `EXPECTED_COMMA_OR_CLOSE_PAREN_IN_VALUES_ROW`     | Expected \`,\` or \`)\` in a VALUES row                                                               |
+| 1125 | `LATERAL_JOIN_TYPE_MUST_BE_INNER_OR_LEFT`         | … JOIN LATERAL is not allowed: a LATERAL item can only be joined with \[INNER \| CROSS \| LEFT\] JOIN |
 
 ## 1200-1299: Parser/INSERT Statement
 
@@ -385,7 +386,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 3400 | `SELECT_STAR_MUST_BE_THE_ONLY_PROJECTION_IN_THE_LIST`                         | SELECT \* must be the only projection in the list                                                                         |
 | 3401 | `SELECT_STAR_REQUIRES_A_SINGLE_FROM_TABLE`                                    | SELECT \* requires a single FROM table                                                                                    |
 | 3402 | `SCALAR_EXPRESSION_IN_SELECT_REQUIRES_AS_ALIAS`                               | Scalar expression in SELECT requires AS alias                                                                             |
-| 3403 | `GROUPED_SELECT_REQUIRES_COLUMN_TO_APPEAR_IN_GROUP_BY_OR_INSIDE_AN_AGGREGATE` | Grouped SELECT requires column to appear in GROUP BY or inside an aggregate                                               |
+| 3403 | `GROUPED_SELECT_REQUIRES_COLUMN_TO_APPEAR_IN_GROUP_BY_OR_INSIDE_AN_AGGREGATE` | Grouped SELECT requires column to appear in GROUP BY or inside an aggregate…                                              |
 | 3404 | `AMBIGUOUS_UNQUALIFIED_COLUMN`                                                | Ambiguous unqualified column …                                                                                            |
 | 3405 | `QUALIFIED_TABLE_STAR_IS_ONLY_VALID_IN_SELECT_LISTS`                          | Qualified table .\* is only valid in SELECT lists                                                                         |
 | 3406 | `SELECT_RESULT_COLUMN_INDEX_OUT_OF_BOUNDS`                                    | SELECT result column index out of bounds                                                                                  |

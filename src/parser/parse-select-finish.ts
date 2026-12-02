@@ -54,7 +54,7 @@ type SelectAfterWhereAndGroupHaving<
 										MergeScope<GroupedColumnsOnly<From, Keys>, Outer>
 									> extends [infer _Rl extends ParserMonad, infer Regrouped]
 									? Regrouped extends DbtyperErrorShape
-										? [T1, Db, UngroupedInSubqueryError]
+										? [T1, Db, UngroupedInSubqueryError<Regrouped>]
 										: SelectAfterGroupClauses<
 												T1,
 												Db,
@@ -87,9 +87,20 @@ type SelectAfterWhereAndGroupHaving<
 				: never
 		: never
 
-type UngroupedInSubqueryError = FormatError<
+/**
+ * SEL-36: 3403 for a select-list subquery that reads an ungrouped column of this level, naming the column when the
+ * error of the regrouped parse names it. An aggregate inside the subquery is the subquery's own, so it does not group
+ * an outer column (SEL-Q7: PostgreSQL treats an aggregate of outer columns only as the outer query's; here it is 3403).
+ */
+type UngroupedInSubqueryError<E> = FormatError<
 	Errors["GROUPED_SELECT_REQUIRES_COLUMN_TO_APPEAR_IN_GROUP_BY_OR_INSIDE_AN_AGGREGATE"],
-	[]
+	[
+		`: ${E extends { __sql_parser_error__: `Unknown qualified column ${infer Q}.${infer C}` }
+			? `${Q}.${C} is`
+			: E extends { __sql_parser_error__: `Unknown column ${infer C} in ${string}` }
+				? `${C} is`
+				: "a column of this query is"} read by a subquery in the SELECT list; an aggregate inside the subquery does not count, so add the column to GROUP BY or aggregate it outside the subquery`,
+	]
 >
 
 /** After GROUP BY / HAVING and their checks: WINDOW, then ORDER BY and paging. */

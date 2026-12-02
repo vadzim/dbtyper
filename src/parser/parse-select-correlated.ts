@@ -42,7 +42,8 @@ export type ParseSelectListLookahead<
 						SkipToken<AtEnd>,
 						Db,
 						MergeScope<CteBase, CteDefsOnly<OuterScope>>,
-						Params
+						Params,
+						MergedOuterScope
 					> extends [infer R extends ParserMonad, infer Mid, infer Tail]
 					? Mid extends null
 						? CorrelatedSelectList<

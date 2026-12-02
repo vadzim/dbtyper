@@ -31,16 +31,18 @@ export type ParseFromTableRef<
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape = EmptyExpressionParams,
 	Items extends "any" | "table-function" = "any",
+	/** PGT-37: the enclosing queries' scope (marked outer), seen by a LATERAL subquery. */
+	Enclosing extends ScopeMap = {},
 > =
 	PeekToken<Tokens> extends infer Tok
 		? SkipToken<Tokens> extends infer R1 extends ParserMonad
 			? Tok extends TokenKey<"(">
 				? Items extends "any"
-					? ParseParenDerivedSelect<R1, Db, Scope, Params>
+					? ParseParenDerivedSelect<R1, Db, Scope, Params, false, Enclosing>
 					: CommaListError<R1>
 				: Tok extends TokenKey<"lateral">
 					? Items extends "any"
-						? ParseLateralDerived<R1, Db, Scope, Params>
+						? ParseLateralDerived<R1, Db, Scope, Params, Enclosing>
 						: CommaListError<R1>
 					: AsIdent<Tok> extends TokenIdent<infer A extends string>
 						? A extends (Items extends "any" ? FromFunctionName : never) | TableFunctionName<Db>
@@ -64,16 +66,17 @@ export type ParseFromTableRef<
 
 /**
  * PGT-37: `LATERAL (select …) alias` (the lexer rejects LATERAL on SQLite, SQLT-53): the subquery sees the FROM items
- * before it. Not yet: a LATERAL function call.
+ * before it and the enclosing queries' scopes (`Enclosing`). Not yet: a LATERAL function call.
  */
 type ParseLateralDerived<
 	R1 extends ParserMonad,
 	Db extends JsqlDatabaseShape,
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
+	Enclosing extends ScopeMap,
 > =
 	PeekToken<R1> extends TokenKey<"(">
-		? ParseParenDerivedSelect<SkipToken<R1>, Db, Scope, Params, true>
+		? ParseParenDerivedSelect<SkipToken<R1>, Db, Scope, Params, true, Enclosing>
 		: [R1, FormatError<Errors["EXPECTED_TABLE_NAME_OR_OPEN_PAREN_IN_FROM"], []>, ParserRefErrorThirdSentinel]
 
 type CommaListError<R extends ParserMonad> = [
@@ -210,8 +213,14 @@ export type ParseFromJoinScope<
 	Db extends JsqlDatabaseShape,
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape = EmptyExpressionParams,
+	/** PGT-37: the enclosing queries' scope (marked outer), seen by a LATERAL subquery. */
+	Enclosing extends ScopeMap = {},
 > =
-	ParseFromTableRef<Tokens, Db, Scope, Params> extends [infer R0 extends ParserMonad, infer Mid, infer Third]
+	ParseFromTableRef<Tokens, Db, Scope, Params, "any", Enclosing> extends [
+		infer R0 extends ParserMonad,
+		infer Mid,
+		infer Third,
+	]
 		? Mid extends DbtyperErrorShape
 			? Third extends ParserRefErrorThirdSentinel
 				? [R0, Mid, ParserRefErrorThirdSentinel]
@@ -220,7 +229,7 @@ export type ParseFromJoinScope<
 				? [JoinScopeOnly<Third>] extends [never]
 					? never
 					: JoinScopeOnly<Third> extends ScopeMap
-						? ParseJoinChain<R0, Db, JoinScopeOnly<Third>, Params>
+						? ParseJoinChain<R0, Db, JoinScopeOnly<Third>, Params, never, Enclosing>
 						: never
 				: never
 		: never

@@ -21,7 +21,7 @@ expectType<ReturnedError>(
 	toBe<
 		DbtyperError<
 			2307,
-			"Unknown qualified column u.id. A derived table cannot see the FROM items before it; use JOIN LATERAL or a JOIN"
+			"Unknown qualified column u.id. A derived table cannot see outer columns; use JOIN LATERAL or a JOIN"
 		>
 	>(),
 )

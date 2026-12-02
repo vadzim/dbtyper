@@ -91,7 +91,7 @@ type GroupedSelectItemOutcome<Db, Item, GroupKeys extends readonly ScalarExprAst
 }
 	? ExprValidInsideGroupedSelection<Db, Ast, GroupKeys, false> extends true
 		? true
-		: FormatError<Errors["GROUPED_SELECT_REQUIRES_COLUMN_TO_APPEAR_IN_GROUP_BY_OR_INSIDE_AN_AGGREGATE"], []>
+		: FormatError<Errors["GROUPED_SELECT_REQUIRES_COLUMN_TO_APPEAR_IN_GROUP_BY_OR_INSIDE_AN_AGGREGATE"], [""]>
 	: Item extends { kind: "star" } | { kind: "param" }
 		? true
 		: never

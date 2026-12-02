@@ -135,21 +135,26 @@ export type ParseParenScalarSelect<
 		: SkipFailedExpression<R1, FormatError<Errors["EXPECTED_SELECT_IN_SUBQUERY"], []>>
 
 /**
- * SEL-19: a derived table that names a FROM item before it (`join (select … u.id …) t` after `from users u`) gets
- * 2307 with the reason and the way out: `JOIN LATERAL` where the dialect has it (PGT-37), else a JOIN or a correlated
+ * SEL-19: a derived table that names a FROM item before it (`join (select … u.id …) t` after `from users u`), or an
+ * item of an enclosing query (inside a select-list subquery), gets 2307 with the reason and the way out: `JOIN LATERAL` where the dialect has it (PGT-37), else a JOIN or a correlated
  * subquery in the select list (SEL-35).
  */
-type DerivedOuterColumnHint<E extends DbtyperErrorShape, Db extends JsqlDatabaseShape, OuterScope extends ScopeMap> =
+type DerivedOuterColumnHint<
+	E extends DbtyperErrorShape,
+	Db extends JsqlDatabaseShape,
+	OuterScope extends ScopeMap,
+	Enclosing extends ScopeMap,
+> =
 	E extends DbtyperError<Errors["UNKNOWN_QUALIFIED_COLUMN"]["code"], `Unknown qualified column ${infer Q}.${infer C}`>
-		? Q extends keyof FromItemsOnly<OuterScope>
+		? Q extends keyof FromItemsOnly<OuterScope> | keyof FromItemsOnly<Enclosing>
 			? FormatError<
 					Errors["UNKNOWN_QUALIFIED_COLUMN"],
 					[
 						Q,
 						C,
 						DbDialectOnlyError<Db, "pg-lateral"> extends null
-							? ". A derived table cannot see the FROM items before it; use JOIN LATERAL or a JOIN"
-							: ". A derived table cannot see the FROM items before it; use a JOIN or a subquery in the select list",
+							? ". A derived table cannot see outer columns; use JOIN LATERAL or a JOIN"
+							: ". A derived table cannot see outer columns; use a JOIN or a subquery in the select list",
 					]
 				>
 			: E
@@ -161,18 +166,20 @@ export type ParseParenDerivedSelect<
 	OuterScope extends ScopeMap,
 	Params extends ExpressionParamsShape,
 	Lateral extends boolean = false,
+	/** PGT-37: the enclosing queries' scope (marked outer): a LATERAL subquery sees it, a plain one gets the SEL-19 hint. */
+	Enclosing extends ScopeMap = {},
 > =
 	PeekToken<R1> extends TokenKey<"select">
 		? ParseSelectExpression<
 				SkipToken<R1>,
 				Db,
 				Params,
-				Lateral extends true ? FromItemsOnly<OuterScope> : {}
+				Lateral extends true ? MergeScope<FromItemsOnly<OuterScope>, Enclosing> : {}
 			> extends [infer R2 extends ParserMonad, infer _Db2 extends JsqlDatabaseShape, infer Result]
 			? Result extends DbtyperErrorShape
 				? [
 						R2,
-						Lateral extends true ? Result : DerivedOuterColumnHint<Result, Db, OuterScope>,
+						Lateral extends true ? Result : DerivedOuterColumnHint<Result, Db, OuterScope, Enclosing>,
 						ParserRefErrorThirdSentinel,
 					]
 				: Result extends JsqlSelectStatementResult

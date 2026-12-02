@@ -1,5 +1,5 @@
 // Integration Test: SEL-19, SEL-23, SEL-35, SEL-36, PGT-37 Checks (verification/select.md, verification/postgres.md
-// @ dbtyper-spec 6de0607, design/correlated-subqueries): correlated select-list subqueries, LATERAL
+// @ dbtyper-spec 25f8801, design/correlated-subqueries): correlated select-list subqueries, LATERAL
 import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
 import { mockDriver, sqliteMockDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
@@ -89,6 +89,34 @@ const _sel36 = await pg.query(
 	`select u.name, (select count(*) from orders o where o.user_id = u.id) as n from users u group by u.name, u.id`,
 )
 expectType<typeof _sel36>(toBe<{ name: string; n: string | null }[]>())
+// SEL-36: the 3403 of a subquery names the column and says why
+expectType<GetQueryError<typeof pg, typeof q36>>(
+	toBe<
+		DbtyperError<
+			3403,
+			"Grouped SELECT requires column to appear in GROUP BY or inside an aggregate: u.id is read by a subquery in the SELECT list; an aggregate inside the subquery does not count, so add the column to GROUP BY or aggregate it outside the subquery"
+		>
+	>(),
+)
+// SEL-36, SEL-Q7: an aggregate of only outer columns inside the subquery is 3403 (PostgreSQL: the outer query's)
+const q36e = `select u.name, (select max(u.id) from orders o) as m from users u group by u.name` as const
+// @ts-expect-error
+await pg.query(q36e)
+expectType<GetQueryError<typeof pg, typeof q36e>>(
+	toBe<
+		DbtyperError<
+			3403,
+			"Grouped SELECT requires column to appear in GROUP BY or inside an aggregate: u.id is read by a subquery in the SELECT list; an aggregate inside the subquery does not count, so add the column to GROUP BY or aggregate it outside the subquery"
+		>
+	>(),
+)
+// SEL-36: the plain 3403 is unchanged
+const q36f = `select u.id from users u group by u.name` as const
+// @ts-expect-error
+await pg.query(q36f)
+expectType<GetQueryError<typeof pg, typeof q36f>>(
+	toBe<DbtyperError<3403, "Grouped SELECT requires column to appear in GROUP BY or inside an aggregate">>(),
+)
 // SEL-36 with SEL-27: grouping by the primary key groups every column of the table
 const _sel36b = await pg.query(
 	`select a.name, (select count(*) from orders o where o.user_id = a.id) as n from accounts a group by a.id`,
@@ -112,7 +140,7 @@ expectType<GetQueryError<typeof pg, typeof q19>>(
 	toBe<
 		DbtyperError<
 			2307,
-			"Unknown qualified column u.id. A derived table cannot see the FROM items before it; use JOIN LATERAL or a JOIN"
+			"Unknown qualified column u.id. A derived table cannot see outer columns; use JOIN LATERAL or a JOIN"
 		>
 	>(),
 )
@@ -122,7 +150,30 @@ expectType<GetQueryError<typeof sl, typeof q19>>(
 	toBe<
 		DbtyperError<
 			2307,
-			"Unknown qualified column u.id. A derived table cannot see the FROM items before it; use a JOIN or a subquery in the select list"
+			"Unknown qualified column u.id. A derived table cannot see outer columns; use a JOIN or a subquery in the select list"
+		>
+	>(),
+)
+
+// SEL-19: a derived table inside a select-list subquery that names an enclosing query's column gets the hint too
+const q19b = `select (select t.x from (select u.id as x) t) as r from users u` as const
+// @ts-expect-error
+await pg.query(q19b)
+expectType<GetQueryError<typeof pg, typeof q19b>>(
+	toBe<
+		DbtyperError<
+			2307,
+			"Unknown qualified column u.id. A derived table cannot see outer columns; use JOIN LATERAL or a JOIN"
+		>
+	>(),
+)
+// @ts-expect-error
+await sl.query(q19b)
+expectType<GetQueryError<typeof sl, typeof q19b>>(
+	toBe<
+		DbtyperError<
+			2307,
+			"Unknown qualified column u.id. A derived table cannot see outer columns; use a JOIN or a subquery in the select list"
 		>
 	>(),
 )
@@ -172,3 +223,44 @@ const q37e = `select u.id from users u cross join lateral generate_series(1, u.i
 // @ts-expect-error
 await pg.query(q37e)
 expectType<Code<GetQueryError<typeof pg, typeof q37e>>>(toBe<1121>())
+// PGT-37: a LATERAL subquery also sees the enclosing queries' FROM items (SEL-24 levels)
+const _pgt37f = await pg.query(
+	`select (select t.x from users u2 cross join lateral (select u.id + u2.id as x) t limit 1) as r from users u`,
+)
+expectType<typeof _pgt37f>(toBe<{ r: number | null }[]>())
+const _pgt37g = await pg.query(
+	`select u.id, t.x from users u cross join lateral (select s.y as x from orders o cross join lateral (select u.id + o.id as y) s) t`,
+)
+expectType<typeof _pgt37g>(toBe<{ id: number; x: number }[]>())
+const _pgt37h = await pg.query(
+	`select u.id from users u where exists (select 1 from orders o left join lateral (select o2.total from orders o2 where o2.user_id = u.id and o2.id = o.id) t on true)`,
+)
+expectType<typeof _pgt37h>(toBe<{ id: number }[]>())
+// PGT-37: an enclosing level's name does not leak into a plain derived table at that level
+const q37g = `select (select t.x from users u2 join (select u.id as x) t on true limit 1) as r from users u` as const
+// @ts-expect-error
+await pg.query(q37g)
+expectType<Code<GetQueryError<typeof pg, typeof q37g>>>(toBe<2307>())
+// PGT-37: RIGHT and FULL JOIN LATERAL are a compile error, as in PostgreSQL
+const q37h =
+	`select u.id from users u right join lateral (select o.id from orders o where o.user_id = u.id) t on true` as const
+// @ts-expect-error
+await pg.query(q37h)
+expectType<GetQueryError<typeof pg, typeof q37h>>(
+	toBe<
+		DbtyperError<
+			1125,
+			"RIGHT JOIN LATERAL is not allowed: a LATERAL item can only be joined with [INNER | CROSS | LEFT] JOIN"
+		>
+	>(),
+)
+const q37i =
+	`select u.id from users u full outer join lateral (select o.id from orders o where o.user_id = u.id) t on true` as const
+// @ts-expect-error
+await pg.query(q37i)
+expectType<Code<GetQueryError<typeof pg, typeof q37i>>>(toBe<1125>())
+const q37j =
+	`select u.id from users u natural full join lateral (select o.id from orders o where o.user_id = u.id) t` as const
+// @ts-expect-error
+await pg.query(q37j)
+expectType<Code<GetQueryError<typeof pg, typeof q37j>>>(toBe<1125>())

@@ -370,6 +370,11 @@ const errors = {
 		code: 1124,
 		msg: ["Expected `,` or `)` in a VALUES row"],
 	},
+	// PGT-37: PostgreSQL "the combining JOIN type must be INNER or LEFT for a LATERAL reference"
+	LATERAL_JOIN_TYPE_MUST_BE_INNER_OR_LEFT: {
+		code: 1125,
+		msg: ["", " JOIN LATERAL is not allowed: a LATERAL item can only be joined with [INNER | CROSS | LEFT] JOIN"],
+	},
 
 	// INSERT Statement
 	EXPECTED_INTO_AFTER_INSERT: {
@@ -1304,7 +1309,7 @@ const errors = {
 	},
 	GROUPED_SELECT_REQUIRES_COLUMN_TO_APPEAR_IN_GROUP_BY_OR_INSIDE_AN_AGGREGATE: {
 		code: 3403,
-		msg: ["Grouped SELECT requires column to appear in GROUP BY or inside an aggregate"],
+		msg: ["Grouped SELECT requires column to appear in GROUP BY or inside an aggregate", ""],
 	},
 	AMBIGUOUS_UNQUALIFIED_COLUMN: {
 		code: 3404,
