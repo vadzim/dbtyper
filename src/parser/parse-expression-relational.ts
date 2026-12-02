@@ -274,42 +274,47 @@ type ParseRelScalarUntyped<Tokens extends ParserMonad, Env extends ExprParseEnv>
 				: never
 		: never
 
-export type ParseNotScalarUntyped<Tokens extends ParserMonad, Env extends ExprParseEnv> =
-	PeekToken<Tokens> extends TokenKey<"exists">
-		? SkipToken<Tokens> extends infer Rex0 extends ParserMonad
-			? PeekToken<Rex0> extends TokenKey<"(">
-				? SkipToken<Rex0> extends infer Rex1 extends ParserMonad
-					? PeekToken<Rex1> extends TokenKey<"select"> | TokenIdent<"with">
-						? ParseParenEnclosedSelect<Rex1, Env["db"], Env["params"], Env["outerScope"]> extends [
-								infer Rex2 extends ParserMonad,
-								infer Sub,
-							]
-							? Sub extends DbtyperErrorShape
-								? SkipFailedExpressionWithEnv<Rex2, Sub, Env>
-								: Sub extends JsqlSelectStatementResult
-									? [Rex2, AstExists<Sub>, Env]
-									: never
-							: never
-						: SkipFailedExpressionWithEnv<
-								Rex1,
-								FormatError<Errors["EXPECTED_SELECT_IN_EXISTS_SUBQUERY"], []>,
-								Env
-							>
-					: never
-				: SkipFailedExpressionWithEnv<Rex0, FormatError<Errors["EXPECTED_OPEN_PAREN_AFTER_EXISTS"], []>, Env>
-			: never
-		: PeekToken<Tokens> extends TokenKey<"not">
-			? SkipToken<Tokens> extends infer Rn extends ParserMonad
-				? ParseNotScalarUntyped<Rn, Env> extends [
-						infer Ru extends ParserMonad,
-						infer U,
-						infer EnvU extends ExprParseEnv,
-					]
-					? U extends DbtyperErrorShape
-						? SkipFailedExpressionWithEnv<Ru, U, EnvU>
-						: U extends ScalarExprAst
-							? [Ru, AstUnary<"not", U>, EnvU]
-							: never
-					: never
+/**
+ * EXPR-16, #287: `EXISTS (SELECT …)`, an operand like any other (PostgreSQL's `c_expr`), so a cast, a comparison or an
+ * operator may follow it. Called at `EXISTS`.
+ */
+export type ParseExistsOperand<Tokens extends ParserMonad, Env extends ExprParseEnv> =
+	SkipToken<Tokens> extends infer Rex0 extends ParserMonad
+		? PeekToken<Rex0> extends TokenKey<"(">
+			? SkipToken<Rex0> extends infer Rex1 extends ParserMonad
+				? PeekToken<Rex1> extends TokenKey<"select"> | TokenIdent<"with">
+					? ParseParenEnclosedSelect<Rex1, Env["db"], Env["params"], Env["outerScope"]> extends [
+							infer Rex2 extends ParserMonad,
+							infer Sub,
+						]
+						? Sub extends DbtyperErrorShape
+							? SkipFailedExpressionWithEnv<Rex2, Sub, Env>
+							: Sub extends JsqlSelectStatementResult
+								? [Rex2, AstExists<Sub>, Env]
+								: never
+						: never
+					: SkipFailedExpressionWithEnv<
+							Rex1,
+							FormatError<Errors["EXPECTED_SELECT_IN_EXISTS_SUBQUERY"], []>,
+							Env
+						>
 				: never
-			: ParseRelScalarUntyped<Tokens, Env>
+			: SkipFailedExpressionWithEnv<Rex0, FormatError<Errors["EXPECTED_OPEN_PAREN_AFTER_EXISTS"], []>, Env>
+		: never
+
+export type ParseNotScalarUntyped<Tokens extends ParserMonad, Env extends ExprParseEnv> =
+	PeekToken<Tokens> extends TokenKey<"not">
+		? SkipToken<Tokens> extends infer Rn extends ParserMonad
+			? ParseNotScalarUntyped<Rn, Env> extends [
+					infer Ru extends ParserMonad,
+					infer U,
+					infer EnvU extends ExprParseEnv,
+				]
+				? U extends DbtyperErrorShape
+					? SkipFailedExpressionWithEnv<Ru, U, EnvU>
+					: U extends ScalarExprAst
+						? [Ru, AstUnary<"not", U>, EnvU]
+						: never
+				: never
+			: never
+		: ParseRelScalarUntyped<Tokens, Env>

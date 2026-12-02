@@ -1085,6 +1085,12 @@ No source change was needed: the PostgreSQL row-comparison code (#252) already t
 - **Cause.** A cast to a name with no cast row (`timestamptz`, `timetz`) kept the name as written, so the driver's type map (keyed by the canonical name) had no entry: 3506. Column declarations were normalized already. `DialectCastRow` (src/core/dialect-types.ts) now gives the canonical name, so `x::timestamptz`, `CAST(x AS timestamptz)` and `:p::timestamptz[]` are `Date`, and the arithmetic and `unnest` errors that followed from it are gone.
 - **Cost.** tsconfig.test.json without the new test: 22,702,876 → 22,702,197 instantiations (−0.003%).
 
+## 2026-12-02 `EXISTS (…)` is an operand: `SELECT EXISTS (…)::boolean` (#287, track A; bug)
+
+- **What.** `EXISTS (SELECT …)` was parsed only at the start of a NOT/AND/OR operand and returned as a whole, so nothing could follow it but `AND`/`OR`: `exists (…)::boolean` (a common sqlc idiom for a non-null bool), `exists (…) = false` gave 1106/1105. It is now an operand next to `CAST` and `CASE` (`ParseExistsOperand`, src/parser/parse-expression-relational.ts, called from `TryOperandScalarUntyped`), as in PostgreSQL's grammar, where `EXISTS select_with_parens` is a `c_expr` ([gram.y](https://github.com/postgres/postgres/blob/master/src/backend/parser/gram.y)); SQLite's `[NOT] EXISTS (select)` is an `expr` too ([SQLite expressions](https://www.sqlite.org/lang_expr.html)). `NOT EXISTS` is `NOT` over that operand. Casts, comparisons, operators and postfixes after it come from the operand path; the AST and its typing (EXPR-16, CORE-4) are unchanged.
+- **Not covered.** `exists (…)::int` gives 4503 (boolean → integer), although PostgreSQL allows that cast: a cast-table question, not this parse.
+- **Cost.** tsconfig.test.json without the new test: 22,745,922 → 22,762,708 instantiations (+0.07%; every operand tests one more keyword).
+
 ## 2026-12-02 `NULL::T` is a NULL of type T (#290, track A; bug)
 
 - **Cause.** The cast resolver (src/parser/resolve-cast.ts) gave the `null` type back for a NULL operand, so `NULL::bigint AS hits` view columns were `null` and `hits + 1` was 2701. PostgreSQL types the constant by the cast ([type conversion, value storage](https://www.postgresql.org/docs/current/typeconv-query.html)); it is now nullable T: built-ins, enums and domains, and `NULL::T[]` is a nullable array (not an array of NULLs). A bare `NULL` stays `null`.
