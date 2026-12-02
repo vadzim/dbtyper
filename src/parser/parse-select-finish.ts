@@ -88,18 +88,33 @@ type SelectAfterWhereAndGroupHaving<
 													? Te extends DbtyperErrorShape
 														? [Rt, Db, Te]
 														: [PeekToken<Tw>, PeekToken<Rt>] extends [
-																	TokenKey<"order" | "limit" | "offset" | "fetch">,
+																	TokenIdent<"for">,
 																	SetOperationToken,
 															  ]
-															? SkipFailedStatement<
+															? // SEL-44: a locking clause on a branch of a set operation
+																SkipFailedStatement<
 																	Rt,
 																	Db,
 																	FormatError<
-																		Errors["ORDER_OR_LIMIT_BEFORE_SET_OPERATOR"],
-																		[]
+																		Errors["LOCKING_CLAUSE_NOT_ALLOWED"],
+																		["FOR UPDATE", "UNION/INTERSECT/EXCEPT"]
 																	>
 																>
-															: [Rt, Db, AddViewReads<Res, Te>]
+															: [PeekToken<Tw>, PeekToken<Rt>] extends [
+																		TokenKey<
+																			"order" | "limit" | "offset" | "fetch"
+																		>,
+																		SetOperationToken,
+																  ]
+																? SkipFailedStatement<
+																		Rt,
+																		Db,
+																		FormatError<
+																			Errors["ORDER_OR_LIMIT_BEFORE_SET_OPERATOR"],
+																			[]
+																		>
+																	>
+																: [Rt, Db, AddViewReads<Res, Te>]
 													: never
 											: never
 								: never

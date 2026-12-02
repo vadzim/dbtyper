@@ -58,6 +58,8 @@ expectType<
 	>
 >(toBe<null>())
 expectType<GetApplyError<typeof m, `do $$ begin update m set v = 'ok'; end $$;`>>(toBe<null>())
+expectType<GetApplyError<typeof m, `do $$ begin alter table m rename constraint m_c to m_d; end $$;`>>(toBe<null>())
+expectType<Code<GetApplyError<typeof m, `do $$ begin alter table m rename column v to w; end $$;`>>>(toBe<1938>())
 // a block of the PGT-42 shape is unwrapped, never 1938
 const y = m.apply(`do $$ begin create table y (id int not null); exception when duplicate_object then null; end $$;`)
 const _y = await y.database().query(`select id from y`)

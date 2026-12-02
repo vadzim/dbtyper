@@ -36,21 +36,29 @@ type StatementPart<S extends string> = S extends `${infer P};${string}` ? ` ${P}
 type ConstraintWord = "constraint" | "primary" | "unique" | "foreign" | "check" | "exclude"
 
 /** An ALTER TABLE that renames the table, adds / drops / renames / alters a column, or adds a primary key. */
-type AlterTableChangesSchema<S extends string> = S extends `${string} rename ${string}`
-	? true
-	: S extends `${string} primary key${string}`
-		? S extends `${string} drop ${string}`
-			? true
-			: S extends `${string} add ${string}`
+type AlterTableChangesSchema<S extends string> =
+	RenameChangesSchema<S> extends true
+		? true
+		: S extends `${string} primary key${string}`
+			? S extends `${string} drop ${string}`
 				? true
-				: false
-		: S extends `${string} alter ${infer W} ${string}`
-			? W extends "constraint"
-				? false
-				: true
-			: AddOrDropColumn<S, "add"> extends true
-				? true
-				: AddOrDropColumn<S, "drop">
+				: S extends `${string} add ${string}`
+					? true
+					: false
+			: S extends `${string} alter ${infer W} ${string}`
+				? W extends "constraint"
+					? false
+					: true
+				: AddOrDropColumn<S, "add"> extends true
+					? true
+					: AddOrDropColumn<S, "drop">
+
+/** `RENAME TO` (the table) or `RENAME [COLUMN] a TO b`; `RENAME CONSTRAINT` does not count. */
+type RenameChangesSchema<S extends string> = S extends `${string} rename ${infer Rest}`
+	? TrimSpaces<Rest> extends `constraint ${string}`
+		? RenameChangesSchema<Rest>
+		: true
+	: false
 
 type AddOrDropColumn<S extends string, Verb extends string> = S extends `${string} ${Verb} ${infer Rest}`
 	? TrimSpaces<Rest> extends `${ConstraintWord} ${string}` | `${ConstraintWord}(${string}`

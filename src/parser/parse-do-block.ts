@@ -102,34 +102,44 @@ type ApplyDoBody<Rest extends ParserMonad, Db extends JsqlDatabaseShape, Inner e
 
 type IdempotentBodyOrNull<Body extends string> = [IdempotentBody<Body>] extends [never] ? null : IdempotentBody<Body>
 
-/** `[inner statements]` when the body is `BEGIN <inner> EXCEPTION WHEN duplicate_object THEN null; END`, else `never`. */
+/**
+ * `[inner statements]` when the body is `BEGIN <inner> EXCEPTION WHEN duplicate_object THEN null; END` in any case,
+ * else `never`. Read from its last two `;`-separated parts, so an `exception` inside the statements does not matter.
+ */
 type IdempotentBody<Body extends string> =
-	AfterWord<TrimStart<Body>, "begin" | "BEGIN" | "Begin"> extends infer After extends string
-		? After extends `${Whitespace}${string}`
-			? SplitAtException<After, "exception" | "EXCEPTION" | "Exception">
+	LastTwoParts<TrimEndOf<Body>> extends [
+		infer Pre extends string,
+		infer Handler extends string,
+		infer End extends string,
+	]
+		? [NoWhitespace<Lowercase<Handler>>, NoWhitespace<Lowercase<End>>] extends [
+				"exceptionwhenduplicate_objectthennull",
+				"end",
+			]
+			? AfterBegin<TrimStart<Pre>>
 			: never
 		: never
 
-/** The text after `Word` (one of its spellings) at the start of `S`. */
-type AfterWord<S extends string, Word extends string> = Word extends unknown
-	? S extends `${Word}${infer After}`
-		? After
-		: never
+/** `[before, second-last part, last part]` of a text split at `;` (`before` ends with its `;`). */
+type LastTwoParts<S extends string, Pre extends string = ""> = S extends `${infer A};${infer B}`
+	? B extends `${string};${string}`
+		? LastTwoParts<B, `${Pre}${A};`>
+		: [Pre, A, B]
 	: never
 
-/** Splits at the first `EXCEPTION` (in one of its spellings) whose handler is `WHEN duplicate_object THEN null; END`. */
-type SplitAtException<S extends string, Word extends string> = Word extends unknown
-	? S extends `${infer Inner}${Word}${infer Tail}`
-		? DuplicateObjectHandler<Inner, Tail>
-		: never
-	: never
-
-type DuplicateObjectHandler<Inner extends string, Tail extends string> =
-	NoWhitespace<Lowercase<Tail>> extends "whenduplicate_objectthennull;end" | "whenduplicate_objectthennull;end;"
-		? Inner extends `${string};${string}`
-			? [Inner]
+/** The text after a leading `BEGIN` (any case) and a whitespace, as `[text]`; `never` without one. */
+type AfterBegin<S extends string> = S extends `${infer C1}${infer C2}${infer C3}${infer C4}${infer C5}${infer R}`
+	? Lowercase<`${C1}${C2}${C3}${C4}${C5}`> extends "begin"
+		? R extends `${Whitespace}${string}`
+			? R extends `${string};${string}`
+				? [R]
+				: never
 			: never
 		: never
+	: never
+
+/** `S` without trailing whitespace and `;`. */
+type TrimEndOf<S extends string> = S extends `${infer P}${Whitespace | ";"}` ? TrimEndOf<P> : S
 
 type TrimStart<S extends string> = S extends `${Whitespace}${infer R}` ? TrimStart<R> : S
 

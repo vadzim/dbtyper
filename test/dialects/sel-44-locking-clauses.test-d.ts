@@ -42,6 +42,7 @@ expectType<GetQueryError<typeof pg, `select user_id, count(*) as c from orders g
 expectType<GetQueryError<typeof pg, `select distinct name from users for update;`>>(
 	toBe<DbtyperError<3418, "FOR UPDATE is not allowed with DISTINCT">>(),
 )
+expectType<Code<GetQueryError<typeof pg, `select id from users for update union select id from orders;`>>>(toBe<3418>())
 expectType<GetQueryError<typeof pg, `select id from users union select id from orders for update;`>>(
 	toBe<DbtyperError<3418, "FOR UPDATE is not allowed with UNION/INTERSECT/EXCEPT">>(),
 )

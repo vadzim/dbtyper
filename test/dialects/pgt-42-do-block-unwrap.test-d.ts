@@ -70,3 +70,10 @@ expectType<typeof _y>(toBe<{ id: number }[]>())
 
 // PGT-21: a DO block of another shape without DDL stays skipped
 expectType<GetApplyError<typeof pg, `do $$ begin perform 1; end $$;`>>(toBe<null>())
+
+// any case, and an `exception` inside the statements does not hide the handler
+const _mixed = pg.apply(
+	`do $$ bEgIn create table z (note text default 'exception'); ExCePtIoN wHeN duplicate_object tHeN NULL; EnD; $$;`,
+)
+const _z = await _mixed.database().query(`select note from z`)
+expectType<typeof _z>(toBe<{ note: string | null }[]>())
