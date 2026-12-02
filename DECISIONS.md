@@ -1115,3 +1115,8 @@ No source change was needed: the PostgreSQL row-comparison code (#252) already t
 - **Research.** Tools that parse SQL themselves trip over the same thing ([sqlc#1979](https://github.com/sqlc-dev/sqlc/issues/1979): "column does not exist" with `jsonb_each` in FROM, with and without an alias); the PostgreSQL list advises set-returning functions in FROM rather than the select list ([pgsql-general](https://www.postgresql.org/message-id/b474e5dd-3506-f5d9-e982-33ae9b759e17%40gmx.net)).
 - **Not covered.** `jsonb_each`/`json_each` (two columns), `WITH ORDINALITY`, `ROWS FROM`, `LATERAL`.
 - **Cost.** tsconfig.test.json without the new test: 22,825,757 → 22,830,492 instantiations (+0.02%).
+
+## 2026-12-02 `:p = ANY(array_column)` (#292, track A; bug, CORE-6)
+
+- **Cause.** `ANY` / `ALL` / `SOME` over an array typed the result but not a parameter on the left, so `:r = any(roles)` was 2405. The parameter now takes the array's element type, non-null (src/parser/resolve-expression-collections.ts), the mirror of `id = ANY(:ids)` (FN-22).
+- **Cost.** tsconfig.test.json without the new test: 22,982,607 → 22,983,887 instantiations (+0.006%).
