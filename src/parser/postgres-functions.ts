@@ -15,6 +15,19 @@ import type { SqlBigint, SqlInteger, SqlText, SqlType } from "../core/sql-type-s
  *   always nullable (aggregates over an empty set); `all` nullable only when every argument is (`greatest`,
  *   `coalesce`); `lag` for `lag`/`lead`.
  */
+/**
+ * #251: the parameter names of the built-ins that are called in named notation (`make_interval(secs => 5)`), from
+ * PostgreSQL's catalog (`pg_proc.proargnames`). Only functions whose result does not depend on which argument is
+ * where: the arguments are typed in the order written.
+ */
+export type PostgresNamedParams = {
+	make_interval: "years" | "months" | "weeks" | "days" | "hours" | "mins" | "secs"
+	make_date: "year" | "month" | "day"
+	make_time: "hour" | "min" | "sec"
+	make_timestamp: "year" | "month" | "mday" | "hour" | "min" | "sec"
+	make_timestamptz: "year" | "month" | "mday" | "hour" | "min" | "sec" | "timezone"
+}
+
 export type PostgresFunctions = {
 	// PGT-27 aggregates
 	count: ["bigint", "non-null", "aggregate", null, null]
@@ -96,6 +109,9 @@ export type PostgresFunctions = {
 	to_timestamp: ["timestamp with time zone", "args", "scalar", null, null]
 	make_date: ["date", "args", "scalar", null, null]
 	make_interval: ["interval", "args", "scalar", null, null]
+	make_time: ["time", "args", "scalar", null, null]
+	make_timestamp: ["timestamp", "args", "scalar", null, null]
+	make_timestamptz: ["timestamp with time zone", "args", "scalar", null, null]
 	// #250: `x AT TIME ZONE z` is parsed as this call (parse-expression-at-time-zone.ts)
 	timezone: ["at-time-zone", "args", "scalar", null, [SqlText, SqlType<"timestamp with time zone">]]
 	gen_random_uuid: ["uuid", "non-null", "scalar", "noArgs", null]

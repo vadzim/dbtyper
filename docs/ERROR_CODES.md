@@ -2,7 +2,7 @@
 
 <!-- Generated from src/dbtyper-error.ts by scripts/gen-error-codes.ts (npm run gen-error-codes). Do not edit by hand. -->
 
-dbtyper has **347 active error codes** and 72 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
+dbtyper has **348 active error codes** and 72 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
 
 A code is never reused. A removed error stays in the registry as `OBSOLETE_<code>_<name>` (see the end of this page), because codes are used in online help.
 
@@ -35,7 +35,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 3300-3399 | Semantic/Constraint           |            9 |
 | 3400-3499 | Semantic/SELECT               |           17 |
 | 3500-3599 | Semantic/Statement            |           11 |
-| 3600-3699 | Semantic/Function             |           20 |
+| 3600-3699 | Semantic/Function             |           21 |
 | 3700-3799 | DDL/CREATE SCHEMA             |            3 |
 | 3800-3899 | DDL/DROP SCHEMA               |            2 |
 | 3900-3999 | DDL/CREATE VIEW               |            9 |
@@ -418,28 +418,29 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 
 ## 3600-3699: Semantic/Function
 
-| Code | Name                                          | Message                                      |
-| ---- | --------------------------------------------- | -------------------------------------------- |
-| 3600 | `THIS_FUNCTION_TAKES_NO_ARGUMENTS`            | This function takes no arguments             |
-| 3601 | `FUNCTION_REQUIRES_AT_LEAST_ONE_ARGUMENT`     | Function requires at least one argument      |
-| 3602 | `ROW_NUMBER_TAKES_NO_ARGUMENTS`               | ROW\_NUMBER() takes no arguments             |
-| 3603 | `RANK_DENSE_RANK_TAKES_NO_ARGUMENTS`          | RANK/DENSE\_RANK takes no arguments          |
-| 3604 | `NOW_TAKES_NO_ARGUMENTS`                      | now() takes no arguments                     |
-| 3605 | `LAG_LEAD_REQUIRES_AT_LEAST_1_ARGUMENT`       | LAG/LEAD requires at least 1 argument        |
-| 3607 | `COALESCE_REQUIRES_AT_LEAST_ONE_ARGUMENT`     | coalesce() requires at least one argument    |
-| 3608 | `SUM_REQUIRES_AN_ARGUMENT`                    | sum() requires an argument                   |
-| 3609 | `ARRAY_APPEND_REQUIRES_2_ARGUMENTS`           | array\_append requires 2 arguments           |
-| 3610 | `ARRAY_APPEND_EXPECTS_ARRAY_ELEMENT`          | array\_append expects (array, element)       |
-| 3611 | `ARRAY_PREPEND_REQUIRES_2_ARGUMENTS`          | array\_prepend requires 2 arguments          |
-| 3612 | `ARRAY_PREPEND_EXPECTS_ELEMENT_ARRAY`         | array\_prepend expects (element, array)      |
-| 3613 | `ARRAY_LENGTH_REQUIRES_2_ARGUMENTS`           | array\_length requires 2 arguments           |
-| 3614 | `ARRAY_LENGTH_EXPECTS_ARRAY_INTEGER`          | array\_length expects (array, integer)       |
-| 3615 | `UNNEST_REQUIRES_1_ARGUMENT`                  | unnest requires 1 argument                   |
-| 3616 | `UNNEST_EXPECTS_AN_ARRAY`                     | unnest expects an array                      |
-| 3617 | `QUALIFIED_FUNCTION_NAMES_ARE_NOT_SUPPORTED`  | Qualified function names are not supported   |
-| 3618 | `STAR_IS_ONLY_ALLOWED_AS_COUNT_STAR_ARGUMENT` | \`\*\` is only allowed as COUNT(\*) argument |
-| 3619 | `UNKNOWN_FUNCTION`                            | Unknown function: …                          |
-| 3620 | `WINDOW_FUNCTION_REQUIRES_OVER_CLAUSE`        | Window function \`…\` needs an OVER clause   |
+| Code | Name                                          | Message                                                                         |
+| ---- | --------------------------------------------- | ------------------------------------------------------------------------------- |
+| 3600 | `THIS_FUNCTION_TAKES_NO_ARGUMENTS`            | This function takes no arguments                                                |
+| 3601 | `FUNCTION_REQUIRES_AT_LEAST_ONE_ARGUMENT`     | Function requires at least one argument                                         |
+| 3602 | `ROW_NUMBER_TAKES_NO_ARGUMENTS`               | ROW\_NUMBER() takes no arguments                                                |
+| 3603 | `RANK_DENSE_RANK_TAKES_NO_ARGUMENTS`          | RANK/DENSE\_RANK takes no arguments                                             |
+| 3604 | `NOW_TAKES_NO_ARGUMENTS`                      | now() takes no arguments                                                        |
+| 3605 | `LAG_LEAD_REQUIRES_AT_LEAST_1_ARGUMENT`       | LAG/LEAD requires at least 1 argument                                           |
+| 3607 | `COALESCE_REQUIRES_AT_LEAST_ONE_ARGUMENT`     | coalesce() requires at least one argument                                       |
+| 3608 | `SUM_REQUIRES_AN_ARGUMENT`                    | sum() requires an argument                                                      |
+| 3609 | `ARRAY_APPEND_REQUIRES_2_ARGUMENTS`           | array\_append requires 2 arguments                                              |
+| 3610 | `ARRAY_APPEND_EXPECTS_ARRAY_ELEMENT`          | array\_append expects (array, element)                                          |
+| 3611 | `ARRAY_PREPEND_REQUIRES_2_ARGUMENTS`          | array\_prepend requires 2 arguments                                             |
+| 3612 | `ARRAY_PREPEND_EXPECTS_ELEMENT_ARRAY`         | array\_prepend expects (element, array)                                         |
+| 3613 | `ARRAY_LENGTH_REQUIRES_2_ARGUMENTS`           | array\_length requires 2 arguments                                              |
+| 3614 | `ARRAY_LENGTH_EXPECTS_ARRAY_INTEGER`          | array\_length expects (array, integer)                                          |
+| 3615 | `UNNEST_REQUIRES_1_ARGUMENT`                  | unnest requires 1 argument                                                      |
+| 3616 | `UNNEST_EXPECTS_AN_ARRAY`                     | unnest expects an array                                                         |
+| 3617 | `QUALIFIED_FUNCTION_NAMES_ARE_NOT_SUPPORTED`  | Qualified function names are not supported                                      |
+| 3618 | `STAR_IS_ONLY_ALLOWED_AS_COUNT_STAR_ARGUMENT` | \`\*\` is only allowed as COUNT(\*) argument                                    |
+| 3619 | `UNKNOWN_FUNCTION`                            | Unknown function: …                                                             |
+| 3620 | `WINDOW_FUNCTION_REQUIRES_OVER_CLAUSE`        | Window function \`…\` needs an OVER clause                                      |
+| 3640 | `UNKNOWN_NAMED_ARGUMENT`                      | \`…\` is no parameter name dbtyper knows for …(); pass the argument by position |
 
 ## 3700-3799: DDL/CREATE SCHEMA
 
