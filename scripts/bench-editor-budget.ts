@@ -15,6 +15,11 @@ type TableRow = { what: string; values: Record<string, string> }
 export const BUDGET = {
 	hoverAfterEditMs: { "lsp 7": 2000, "tsserver 6": 5000 } as Record<string, number>,
 	peakRssMb: 1500,
+	/**
+	 * EDIT-12 (held spec PR #38), #279: a completion request inside a query string. Warm only: after an edit the
+	 * request first rebuilds the migration chain, as a hover does, so it gets the hover limit (SPEC-Q EDIT-12, took A).
+	 */
+	sqlCompletionMs: 150,
 }
 
 /**
@@ -72,6 +77,7 @@ export function budgetFailures(
 	columns: string[],
 	scale: number,
 	rssLimits: Record<string, number>,
+	sqlCompletion = false,
 ): string[] {
 	const failures: string[] = []
 	for (const column of columns) {
@@ -83,6 +89,17 @@ export function budgetFailures(
 			const rss = num(rows.find(r => r.what === `${label} peak RSS, MB`)?.values[column])
 			const rssMax = rssLimits[label] ?? BUDGET.peakRssMb
 			if (!(rss <= rssMax)) failures.push(`${column}: ${label} peak RSS ${rss} MB > ${rssMax} MB`)
+			if (sqlCompletion)
+				for (const [when, ms] of [
+					["warm", BUDGET.sqlCompletionMs],
+					["after edit", limit],
+				] as const) {
+					const value = num(rows.find(r => r.what === `${label} sql completion ${when}, ms`)?.values[column])
+					if (!(value <= ms * scale))
+						failures.push(
+							`${column}: ${label} SQL completion ${when} ${value} ms > ${Math.round(ms * scale)} ms`,
+						)
+				}
 		}
 	}
 	return failures

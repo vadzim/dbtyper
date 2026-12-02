@@ -1,4 +1,4 @@
-// #246 (PostgreSQL): in an `E'…'` string a backslash escapes the next character, so `E'it\'s'` is one string.
+// #246 (PostgreSQL; EXPR-1: a string literal is text): in an `E'…'` string a backslash escapes the next character, so `E'it\'s'` is one string.
 import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
 import { mockDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"

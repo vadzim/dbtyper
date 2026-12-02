@@ -4,6 +4,10 @@ import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts
 import type { ExpressionParamsShape } from "./parse-expression.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { ResolveColumnRefValue } from "./resolve-column-ref.ts"
+import type { DialectFact } from "../core/dialect.ts"
+import type { CatalogRow } from "./function-catalog.ts"
+import type { AstCall } from "./parse-expression-ast.ts"
+import type { ResolveExpressionAST } from "./resolve-expression.ts"
 
 /**
  * PARAM-14: reading a parameter the usage probe (src/core/param-probe.ts) has marked is an error that says "used";
@@ -36,8 +40,28 @@ export type ResolveIdentChainValue<
 > =
 	ResolveColumnRefValue<Db, Scope, Parts> extends infer V
 		? V extends DbtyperErrorShape
-			? V
+			? BareCallOr<V, Db, Scope, Parts>
 			: V extends { sql: infer Sql extends SqlTypeShape }
 				? Sql
 				: never
 		: never
+
+/**
+ * #281: a name that is no column but a catalog function of arity `bare` (PostgreSQL's `current_schema`) is that call
+ * without parentheses, as the engine reads it; anything else keeps the column error `V`.
+ */
+type BareCallOr<V, Db extends JsqlDatabaseShape, Scope extends ScopeMap, Parts> = V extends {
+	__sql_parser_error_code__: 2300
+}
+	? Parts extends readonly [infer N extends string]
+		? IsBareRow<CatalogRow<DialectFact<Db, "functionCatalog">, N, 0>> extends true
+			? ResolveExpressionAST<AstCall<N, readonly []>, Db, Scope>
+			: V
+		: V
+	: V
+
+type IsBareRow<Row> = [Row] extends [never]
+	? false
+	: Row extends readonly [unknown, unknown, unknown, "bare", unknown]
+		? true
+		: false

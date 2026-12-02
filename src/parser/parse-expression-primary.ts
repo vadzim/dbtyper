@@ -1,6 +1,7 @@
 import type {
 	AstAliasStar,
 	AstArrayCtor,
+	AstArraySubquery,
 	AstArrayIndex,
 	AstCol,
 	AstQualifiedStar,
@@ -26,6 +27,9 @@ import type {
 	ParseArithTailAfterFirstScalarUntyped,
 } from "./parse-expression-arith.ts"
 import type { NestedTooDeepError, NestedEnv, EnvDepthIsAtLimit } from "./parse-expression-paren.ts"
+import type { ParseAtTimeZone } from "./parse-expression-at-time-zone.ts"
+import type { ParseParenScalarSelect } from "./parse-select-subquery.ts"
+import type { JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
 
 export type ScalarAstNonNumericForMulHead<Db, E extends ScalarExprAst> = E extends { kind: "string" }
 	? true
@@ -61,7 +65,7 @@ export type ScalarAstNonNumericForMulHead<Db, E extends ScalarExprAst> = E exten
 								? true
 								: E extends { kind: "in_subquery" }
 									? true
-									: E extends { kind: "array_ctor" }
+									: E extends { kind: "array_ctor" | "array_subquery" }
 										? true
 										: E extends { kind: "array_index" }
 											? true
@@ -96,23 +100,38 @@ type ParseArrayCtorElementsAccum<
 			: never
 
 export type ParseArrayCtorAfterArrayKw<Tokens extends ParserMonad, Env extends ExprParseEnv> =
-	PeekToken<Tokens> extends TokenKey<"[">
-		? SkipToken<Tokens> extends infer R1 extends ParserMonad
-			? PeekToken<R1> extends TokenKey<"]">
-				? [SkipToken<R1>, AstArrayCtor<readonly []>, Env]
-				: ParseArrayCtorElementsAccum<R1, readonly [], Env> extends [
-							infer R2 extends ParserMonad,
-							infer Out,
-							infer Env2 extends ExprParseEnv,
-					  ]
-					? Out extends DbtyperErrorShape
-						? SkipFailedExpressionWithEnv<R2, Out, Env2>
-						: Out extends readonly ScalarExprAst[]
-							? [R2, AstArrayCtor<Out>, Env2]
-							: never
-					: never
+	PeekToken<Tokens> extends TokenKey<"(">
+		? ParseArraySubquery<SkipToken<Tokens>, Env>
+		: PeekToken<Tokens> extends TokenKey<"[">
+			? SkipToken<Tokens> extends infer R1 extends ParserMonad
+				? PeekToken<R1> extends TokenKey<"]">
+					? [SkipToken<R1>, AstArrayCtor<readonly []>, Env]
+					: ParseArrayCtorElementsAccum<R1, readonly [], Env> extends [
+								infer R2 extends ParserMonad,
+								infer Out,
+								infer Env2 extends ExprParseEnv,
+						  ]
+						? Out extends DbtyperErrorShape
+							? SkipFailedExpressionWithEnv<R2, Out, Env2>
+							: Out extends readonly ScalarExprAst[]
+								? [R2, AstArrayCtor<Out>, Env2]
+								: never
+						: never
+				: never
 			: never
-		: never
+
+/** #284: `ARRAY(SELECT …)` (`Tokens` after `(`): the subquery must project one column, as for a scalar subquery. */
+type ParseArraySubquery<Tokens extends ParserMonad, Env extends ExprParseEnv> =
+	PeekToken<Tokens> extends TokenKey<"select"> | TokenIdent<"with">
+		? ParseParenScalarSelect<Tokens, Env["db"], Env["params"], Env["outerScope"]> extends [
+				infer R extends ParserMonad,
+				infer Sub,
+			]
+			? Sub extends JsqlSelectStatementResult
+				? [R, AstArraySubquery<Sub>, Env]
+				: [R, Sub, Env]
+			: never
+		: [Tokens, FormatError<Errors["EXPECTED_SELECT_IN_SUBQUERY"], []>, Env]
 
 export type ParsePostfixArrayIndexTail<
 	Tokens extends ParserMonad,
@@ -139,20 +158,34 @@ export type ParsePostfixArrayIndexTail<
 						: never
 				: never
 			: never
-		: ParseCollateTail<Tokens, Acc, Env>
+		: ParsePostfixWordTail<Tokens, Acc, Env>
 
 /**
  * `<expr> COLLATE <name>` (name: identifier or quoted identifier): a postfix that keeps the operand's type, so it is
- * read and dropped. May repeat (`x COLLATE a COLLATE b`).
+ * read and dropped. May repeat (`x COLLATE a COLLATE b`). Also `AT TIME ZONE` / `AT LOCAL` (#250), which bind as
+ * tightly ({@link ParseAtTimeZone}).
  */
-type ParseCollateTail<Tokens extends ParserMonad, Acc extends ScalarExprAst, Env extends ExprParseEnv> =
+type ParsePostfixWordTail<Tokens extends ParserMonad, Acc extends ScalarExprAst, Env extends ExprParseEnv> =
 	PeekToken<Tokens> extends TokenIdent<"collate">
 		? SkipToken<Tokens> extends infer R1 extends ParserMonad
 			? AsIdent<PeekToken<R1>> extends TokenIdent<string>
-				? ParseCollateTail<SkipToken<R1>, Acc, Env>
+				? ParsePostfixWordTail<SkipToken<R1>, Acc, Env>
 				: SkipFailedExpressionWithEnv<R1, FormatError<Errors["EXPECTED_COLLATION_NAME"], []>, Env>
 			: never
-		: [Tokens, Acc, Env]
+		: PeekToken<Tokens> extends TokenKey<"at time zone" | "at local">
+			? ParseAtTimeZone<Tokens, Acc, Env> extends [
+					infer R2 extends ParserMonad,
+					infer A2,
+					infer Env2 extends ExprParseEnv,
+				]
+				? A2 extends ScalarExprAst
+					? ParsePostfixWordTail<R2, A2, Env2>
+					: [R2, A2, Env2]
+				: never
+			: [Tokens, Acc, Env]
+
+/** A token that starts a postfix of {@link ParsePostfixWordTail}: the one list of them (#281). */
+export type PostfixWordToken = TokenIdent<"collate"> | TokenKey<"at time zone" | "at local">
 
 /** A function call (`Call`) and what may follow it: `::type`, `COLLATE`, an arithmetic tail (#235: nesting depth). */
 type CallSuffixes<
@@ -162,12 +195,12 @@ type CallSuffixes<
 	EnvCall extends ExprParseEnv,
 	ArithTail extends boolean,
 > = Call extends ScalarExprAst
-	? PeekToken<Rcall> extends TokenKey<"::"> | TokenIdent<"collate">
+	? PeekToken<Rcall> extends TokenKey<"::"> | PostfixWordToken
 		? ParsePgCastSuffixTail<Rcall, Call, Env["db"]> extends [
 				infer Rcs extends ParserMonad,
 				infer Casted extends ScalarExprAst,
 			]
-			? ParseCollateTail<Rcs, Casted, EnvCall> extends [
+			? ParsePostfixWordTail<Rcs, Casted, EnvCall> extends [
 					infer Rcc extends ParserMonad,
 					infer CallC,
 					infer EnvCc extends ExprParseEnv,
@@ -223,7 +256,7 @@ export type ParseCallAfterName<
 			: never
 
 /** A token after an identifier chain that makes it more than a plain name: a call, a typed literal, a cast, an operator, COLLATE. */
-type IdentChainTailToken = TokenKey<"("> | TokenKey<"::"> | TokenString<string> | ArithOpToken | TokenIdent<"collate">
+type IdentChainTailToken = TokenKey<"("> | TokenKey<"::"> | TokenString<string> | ArithOpToken | PostfixWordToken
 
 /**
  * An expression that starts with an identifier chain. The common case, a plain name followed by none of
@@ -284,8 +317,8 @@ type ParseIdentChainTail<
 								]
 								? PeekToken<Rcast> extends ArithOpToken
 									? ParseArithTailAfterFirstScalarUntyped<Rcast, Casted, Env>
-									: PeekToken<Rcast> extends TokenIdent<"collate"> // `s::text collate "C"`
-										? ParseCollateTail<Rcast, Casted, Env> extends [
+									: PeekToken<Rcast> extends PostfixWordToken // `s::text collate "C"`, `x::timestamp at time zone 'utc'`
+										? ParsePostfixWordTail<Rcast, Casted, Env> extends [
 												infer Rcc extends ParserMonad,
 												infer CastC,
 												infer EnvCc extends ExprParseEnv,
@@ -300,8 +333,8 @@ type ParseIdentChainTail<
 								: never
 							: Pa extends ArithOpToken
 								? ParseArithTailAfterFirstScalarUntyped<Rm, AstCol<Parts, W>, Env>
-								: Pa extends TokenIdent<"collate">
-									? ParseCollateTail<Rm, AstCol<Parts, W>, Env> extends [
+								: Pa extends PostfixWordToken
+									? ParsePostfixWordTail<Rm, AstCol<Parts, W>, Env> extends [
 											infer Rcl extends ParserMonad,
 											infer Col,
 											infer EnvCl extends ExprParseEnv,

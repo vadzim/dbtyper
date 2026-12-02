@@ -21,6 +21,7 @@ import type {
 	ResolveInListItemsAgainstLeft,
 	ResolveInSubqueryAst,
 	ResolveScalarSubquerySel,
+	ResolveArraySubquerySel,
 } from "./resolve-expression-collections.ts"
 import type {
 	MergeComparison,
@@ -137,6 +138,7 @@ type ExpressionResolvers<
 			: never
 		: never
 	qualified_table_star: FormatError<Errors["QUALIFIED_TABLE_STAR_IS_ONLY_VALID_IN_SELECT_LISTS"], []>
+	row: FormatError<Errors["ROW_VALUE_ONLY_IN_COMPARISON"], []> // #252
 	alias_table_star: FormatError<Errors["QUALIFIED_TABLE_STAR_IS_ONLY_VALID_IN_SELECT_LISTS"], []>
 	array_ctor: Ast extends {
 		kind: "array_ctor"
@@ -295,6 +297,12 @@ type ExpressionResolvers<
 		sel: infer Sel extends JsqlSelectStatementResult
 	}
 		? ResolveScalarSubquerySel<Sel>
+		: never
+	array_subquery: Ast extends {
+		kind: "array_subquery"
+		sel: infer Sel extends JsqlSelectStatementResult
+	}
+		? ResolveArraySubquerySel<Sel>
 		: never
 	in_subquery: Ast extends {
 		kind: "in_subquery"
