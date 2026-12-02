@@ -257,7 +257,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | ---- | ------------------------------------ | ------------------------------ |
 | 2300 | `UNKNOWN_COLUMN`                     | Unknown column … in …          |
 | 2306 | `UNKNOWN_COLUMN_SCHEMA_TABLE_COLUMN` | Unknown column ….….…           |
-| 2307 | `UNKNOWN_QUALIFIED_COLUMN`           | Unknown qualified column ….…   |
+| 2307 | `UNKNOWN_QUALIFIED_COLUMN`           | Unknown qualified column ….……  |
 | 2308 | `UNKNOWN_ALIAS_IN_SELECT_STAR`       | Unknown alias in SELECT ... \* |
 
 ## 2400-2499: Resolution/Other

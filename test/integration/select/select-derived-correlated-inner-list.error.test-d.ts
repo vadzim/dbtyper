@@ -1,4 +1,4 @@
-// Integration Test: SELECT
+// Integration Test: SELECT (SEL-19: the hint names LATERAL)
 import { sqlMigrations, type GetQueryError } from "../../../src/core/sql-database.ts"
 import { mockDriver } from "../../test-utils/test-databases.ts"
 import { expectType, toBe } from "../../test-utils/type-test-utils.ts"
@@ -16,4 +16,7 @@ await db.query(query)
 
 type ReturnedError = GetQueryError<typeof db, typeof query>
 
-expectType<ReturnedError>(toBe<DbtyperError<2307, "Unknown qualified column u.id">>())
+expectType<ReturnedError>(toBe<DbtyperError<
+		2307,
+		"Unknown qualified column u.id. A derived table cannot see the FROM items before it; use JOIN LATERAL or a JOIN"
+	>>())
