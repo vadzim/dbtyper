@@ -1,4 +1,12 @@
-import type { AstCall, AstCol, AstLeaf, AstString, AstWindowCall, WindowSpecAst } from "./parse-expression-ast.ts"
+import type {
+	AstCall,
+	AstFilteredCall,
+	AstCol,
+	AstLeaf,
+	AstString,
+	AstWindowCall,
+	WindowSpecAst,
+} from "./parse-expression-ast.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { AsIdent, TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
@@ -201,7 +209,7 @@ export type ParseOptionalOverClause<
 			]
 			? FErr extends DbtyperErrorShape
 				? SkipFailedExpressionWithEnv<RF, FErr, EnvF>
-				: ParseOverAfterFilter<RF, FnName, Args, EnvF>
+				: ParseOverAfterFilter<RF, FnName, Args, EnvF, true>
 			: never
 		: ParseOverAfterFilter<Tokens, FnName, Args, Env>
 
@@ -210,6 +218,7 @@ type ParseOverAfterFilter<
 	FnName extends string,
 	Args extends readonly (ScalarExprAst | { kind: "star" })[],
 	Env extends ExprParseEnv,
+	Filtered extends boolean = false,
 > =
 	PeekToken<Tokens> extends TokenKey<"over">
 		? SkipToken<Tokens> extends infer R1 extends ParserMonad
@@ -243,10 +252,10 @@ type ParseOverAfterFilter<
 						]
 					: SkipFailedExpressionWithEnv<R1, FormatError<Errors["EXPECTED_OPEN_PAREN_AFTER_OVER"], []>, Env>
 			: never
-		: [Tokens, AstCall<FnName, Args>, Env]
+		: [Tokens, Filtered extends true ? AstFilteredCall<FnName, Args> : AstCall<FnName, Args>, Env]
 
 /**
- * SQLT-51: `FILTER (WHERE <expr>)` after an aggregate call. Returns `[rest, error or null, env]`. The condition is parsed; it does not change the result type.
+ * SQLT-51: `FILTER (WHERE <expr>)` after an aggregate call. Returns `[rest, error or null, env]`. The condition is parsed; the call is marked filtered (it stays nullable under GROUP BY, CORE-30).
  */
 type ParseFilterClause<Tokens extends ParserMonad, Env extends ExprParseEnv> =
 	SkipToken<Tokens> extends infer R1 extends ParserMonad

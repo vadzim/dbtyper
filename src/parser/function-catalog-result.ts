@@ -121,17 +121,21 @@ type AtTimeZoneType<T extends string> = T extends "timestamp" | "timestamp witho
 		? "time with time zone"
 		: "timestamp"
 
-/** The result of a row of dialect `C` for resolved argument types (CORE-2 per the row). */
+/**
+ * The result of a row of dialect `C` for resolved argument types (CORE-2 per the row). `Grouped`: an aggregate call
+ * whose every group holds at least one input row (CORE-30: a qualifying GROUP BY, no FILTER, no OVER).
+ */
 export type CatalogRowResult<
 	C extends FunctionCatalogFacts,
 	Row,
 	Args extends readonly SqlTypeShape[],
+	Grouped extends boolean = false,
 > = Row extends readonly [infer R extends string, infer N extends string, ...unknown[]]
 	? ResultShape<C, R, Args> extends infer S
 		? S extends DbtyperErrorShape
 			? S
 			: S extends SqlTypeShape
-				? IsResultNullable<N, Args> extends true
+				? IsResultNullable<N, Args, Grouped> extends true
 					? Nullable<S>
 					: S
 				: never
@@ -165,28 +169,44 @@ type AllNullable<Args extends readonly SqlTypeShape[]> = Args extends readonly [
 		: false
 	: true
 
-/** CORE-2 for one row: is the result nullable, given the argument types. */
-type IsResultNullable<N extends string, Args extends readonly SqlTypeShape[]> = N extends "non-null"
+/**
+ * CORE-2 for one row: is the result nullable, given the argument types. The two aggregate classes of CORE-30:
+ * `agg-rows` NULL only on no rows (`array_agg`, `json_agg`, …), non-null when `Grouped`; `agg-values` NULL also when
+ * every input is NULL (`sum`, `max`, `string_agg`, …), non-null when `Grouped` and no argument is nullable.
+ */
+type IsResultNullable<
+	N extends string,
+	Args extends readonly SqlTypeShape[],
+	Grouped extends boolean,
+> = N extends "non-null"
 	? false
-	: N extends "null"
-		? true
-		: N extends "all"
-			? Args extends readonly []
-				? false
-				: AllNullable<Args>
-			: N extends "tail"
-				? AnyNullable<Tail<Args>>
-				: N extends "first"
-					? Args extends readonly [infer F extends SqlTypeShape, ...unknown[]]
-						? F["nullable"]
-						: false
-					: N extends "lag"
-						? Args extends readonly [SqlTypeShape, SqlTypeShape, infer D extends SqlTypeShape]
-							? D["nullable"] extends true
-								? true
+	: N extends "agg-rows"
+		? Grouped extends true
+			? false
+			: true
+		: N extends "agg-values"
+			? Grouped extends true
+				? AnyNullable<Args>
+				: true
+			: N extends "null"
+				? true
+				: N extends "all"
+					? Args extends readonly []
+						? false
+						: AllNullable<Args>
+					: N extends "tail"
+						? AnyNullable<Tail<Args>>
+						: N extends "first"
+							? Args extends readonly [infer F extends SqlTypeShape, ...unknown[]]
+								? F["nullable"]
+								: false
+							: N extends "lag"
+								? Args extends readonly [SqlTypeShape, SqlTypeShape, infer D extends SqlTypeShape]
+									? D["nullable"] extends true
+										? true
+										: AnyNullable<Args>
+									: true
 								: AnyNullable<Args>
-							: true
-						: AnyNullable<Args>
 
 /** FN-19…FN-21: the array functions check their argument types (the argument count is the row's arity). */
 type PgArrayFunctionResult<R extends string, Args extends readonly SqlTypeShape[]> = R extends "array-length"

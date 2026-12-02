@@ -25,6 +25,11 @@ export type JsqlDatabaseShape = {
 	pendingView?: true
 	/** Set while the SELECT of an `INSERT … SELECT` is parsed: the columns match by position, so no output name is needed (#166). */
 	positionalSelect?: true
+	/**
+	 * Set while the select list of a SELECT with a qualifying GROUP BY is resolved: every group holds at least one row,
+	 * so a value aggregate can be non-null (CORE-30); never in a finished state.
+	 */
+	groupedRows?: true
 }
 
 export type JsqlSchemaShape = {

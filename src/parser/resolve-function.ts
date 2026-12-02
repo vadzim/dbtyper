@@ -61,12 +61,13 @@ type ResolveCatalogFunctionCall<
 	Params extends ExpressionParamsShape,
 	Windowed extends boolean,
 	InFrom extends boolean,
+	Grouped extends boolean = false,
 	L extends string = Lowercase<Name>,
 	C extends FunctionCatalogFacts = DialectFact<Db, "functionCatalog">,
 > =
 	IsCatalogFunction<C, L> extends true
 		? IsTableRow<CatalogRow<C, L, Args["length"]>> extends InFrom
-			? ResolveCatalogRowCall<Name, Args, Db, Scope, Params, Windowed, L, C>
+			? ResolveCatalogRowCall<Name, Args, Db, Scope, Params, Windowed, Grouped, L, C>
 			: UnknownFunction<Db, C, Name, L>
 		: UnknownFunction<Db, C, Name, L>
 
@@ -78,12 +79,13 @@ type ResolveCatalogRowCall<
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
 	Windowed extends boolean,
+	Grouped extends boolean,
 	L extends string,
 	C extends FunctionCatalogFacts,
 > =
 	ArgsTupleContainsStar<Args> extends true
 		? L extends "count"
-			? CatalogRowResult<C, CatalogRow<C, "count", 0>, []>
+			? CatalogRowResult<C, CatalogRow<C, "count", 0>, [], Grouped>
 			: FormatError<Errors["STAR_IS_ONLY_ALLOWED_AS_COUNT_STAR_ARGUMENT"], []>
 		: ResolveFunctionArgsList<Args, Db, Scope, Params> extends infer ArgsRes
 			? ArgsRes extends DbtyperErrorShape
@@ -100,7 +102,7 @@ type ResolveCatalogRowCall<
 										: Windowed extends false
 											? IsWindowOnlyRow<Row> extends true
 												? FormatError<Errors["WINDOW_FUNCTION_REQUIRES_OVER_CLAUSE"], [Name]>
-												: CatalogRowResult<C, Row, ArgsRes>
+												: CatalogRowResult<C, Row, ArgsRes, Grouped>
 											: IsWindowCapableRow<Row> extends true
 												? CatalogRowResult<C, Row, ArgsRes>
 												: UnknownFunction<Db, C, Name, L>
@@ -126,7 +128,11 @@ type UnknownFunction<
 		: never
 	: FormatError<Errors["UNKNOWN_FUNCTION"], [Name]>
 
-/** CORE-2, CORE-3: nullability of a function call on top of its base result type. */
+/**
+ * CORE-2, CORE-30: nullability of a function call on top of its base result type. An aggregate is resolved as grouped
+ * (each group holds a row) in the select list of a SELECT with a qualifying GROUP BY (`groupedRows` on `Db`, set by
+ * parse-select-finish.ts), unless the call has FILTER (`Filtered`); a windowed call never is.
+ */
 export type ResolveFunctionCall<
 	Name extends string,
 	Args extends readonly (ScalarExprAst | { kind: "star" })[],
@@ -134,8 +140,17 @@ export type ResolveFunctionCall<
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape = EmptyExpressionParams,
 	InFrom extends boolean = false,
-	L extends string = Lowercase<Name>,
-> = ResolveCatalogFunctionCall<Name, Args, Db, Scope, Params, false, InFrom, L>
+	Filtered extends boolean = false,
+> = ResolveCatalogFunctionCall<
+	Name,
+	Args,
+	Db,
+	Scope,
+	Params,
+	false,
+	InFrom,
+	Db extends { groupedRows: true } ? (Filtered extends true ? false : true) : false
+>
 
 export type ResolveWindowFunction<
 	Name extends string,
@@ -143,8 +158,7 @@ export type ResolveWindowFunction<
 	Db extends JsqlDatabaseShape,
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape = EmptyExpressionParams,
-	L extends string = Lowercase<Name>,
-> = ResolveCatalogFunctionCall<Name, Args, Db, Scope, Params, true, false, L>
+> = ResolveCatalogFunctionCall<Name, Args, Db, Scope, Params, true, false>
 
 /**
  * FN-30 (#216): the columns of an inline `OVER (PARTITION BY … ORDER BY … frame)` resolve against the FROM scope, as

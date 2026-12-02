@@ -120,7 +120,15 @@ type ExpressionResolvers<
 		name: infer FnName extends string
 		args: infer FArgs extends readonly (ScalarExprAst | { kind: "star" })[]
 	}
-		? ResolveFunctionCall<FnName, FArgs, Db, Scope, Params, Ast extends { from: true } ? true : false>
+		? ResolveFunctionCall<
+				FnName,
+				FArgs,
+				Db,
+				Scope,
+				Params,
+				Ast extends { from: true } ? true : false,
+				Ast extends { filter: true } ? true : false
+			>
 		: never
 	window_function: Ast extends {
 		kind: "window_function"

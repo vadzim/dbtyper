@@ -186,7 +186,7 @@ export type SelectItemsNeedGroupedProjRules<
 		: RawSelectItemsHaveAggregateCall<Db, Items>
 
 /** Walks the items by index and hands each to a helper (splitting the tuple per step is quadratic, #179 item 2). */
-type RawSelectItemsHaveAggregateCall<
+export type RawSelectItemsHaveAggregateCall<
 	Db,
 	Items extends readonly RawSelectItem[],
 	Before extends readonly 1[] = [],

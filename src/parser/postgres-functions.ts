@@ -12,7 +12,7 @@ import type { SqlBigint, SqlInteger, SqlText, SqlType } from "../core/sql-type-s
  *   `numeric` when an argument is `numeric`, else `double precision` (`power`, `sqrt`, `sign`; #153), `at-time-zone`
  *   the type `AT TIME ZONE` gives for the second argument (#250).
  * `nulls` (CORE-2): the names of {@link IsResultNullable}: `args` nullable when any argument is; `non-null`; `null`
- *   always nullable (aggregates over an empty set); `all` nullable only when every argument is (`greatest`,
+ *   always nullable; `agg-rows` / `agg-values` the two aggregate classes of CORE-30 (nullable unless grouped); `all` nullable only when every argument is (`greatest`,
  *   `coalesce`); `lag` for `lag`/`lead`.
  */
 /**
@@ -29,21 +29,21 @@ export type PostgresNamedParams = {
 }
 
 export type PostgresFunctions = {
-	// PGT-27 aggregates
+	// PGT-27 aggregates; nullability CORE-30 (`agg-rows`: NULL only on no rows; `agg-values`: also on all-NULL input)
 	count: ["bigint", "non-null", "aggregate", null, null]
-	sum: ["sum", "null", "aggregate", "sum", null]
-	avg: ["avg", "null", "aggregate", "sum", null]
-	min: ["arg", "null", "aggregate", "atLeastOne", "peer"]
-	max: ["arg", "null", "aggregate", "atLeastOne", "peer"]
-	bool_and: ["boolean", "null", "aggregate", null, null]
-	bool_or: ["boolean", "null", "aggregate", null, null]
-	every: ["boolean", "null", "aggregate", null, null]
-	string_agg: ["text", "null", "aggregate", null, null]
-	array_agg: ["array-of-arg", "null", "aggregate", null, null]
-	json_agg: ["json", "null", "aggregate", null, null]
-	jsonb_agg: ["jsonb", "null", "aggregate", null, null]
-	json_object_agg: ["json", "null", "aggregate", null, null]
-	jsonb_object_agg: ["jsonb", "null", "aggregate", null, null]
+	sum: ["sum", "agg-values", "aggregate", "sum", null]
+	avg: ["avg", "agg-values", "aggregate", "sum", null]
+	min: ["arg", "agg-values", "aggregate", "atLeastOne", "peer"]
+	max: ["arg", "agg-values", "aggregate", "atLeastOne", "peer"]
+	bool_and: ["boolean", "agg-values", "aggregate", null, null]
+	bool_or: ["boolean", "agg-values", "aggregate", null, null]
+	every: ["boolean", "agg-values", "aggregate", null, null]
+	string_agg: ["text", "agg-values", "aggregate", null, null]
+	array_agg: ["array-of-arg", "agg-rows", "aggregate", null, null]
+	json_agg: ["json", "agg-rows", "aggregate", null, null]
+	jsonb_agg: ["jsonb", "agg-rows", "aggregate", null, null]
+	json_object_agg: ["json", "agg-rows", "aggregate", null, null]
+	jsonb_object_agg: ["jsonb", "agg-rows", "aggregate", null, null]
 	// PGT-28 text
 	length: ["integer", "args", "scalar", null, [SqlText]]
 	char_length: ["integer", "args", "scalar", null, [SqlText]]

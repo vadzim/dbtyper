@@ -1,4 +1,4 @@
-// SQLT-44 … SQLT-51: result types of SQLite functions; SQLT-52: other functions are unknown (FN-1).
+// SQLT-44 … SQLT-51, SQLT-81: result types of SQLite functions; SQLT-52: other functions are unknown (FN-1).
 import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import { sqliteDriver } from "../test-utils/test-databases.ts"
@@ -65,7 +65,7 @@ expectType<typeof _num>(
 	>(),
 )
 
-// SQLT-47
+// SQLT-81
 const _agg = await db.query(
 	`select count(*) as a, count(nick) as b, sum(age) as c, sum(score) as d, total(age) as e, avg(age) as f, min(age) as g, max(name) as h, group_concat(name) as i from t`,
 )
@@ -84,11 +84,18 @@ expectType<typeof _agg>(
 		}>
 	>(),
 )
-// SQLT-47: aggregates with FILTER
+// SQLT-81: aggregates with FILTER
 const _aggFilter = await db.query(
 	`select sum(age) filter (where age > 1) as j, count(*) filter (where name = 'a') as k from t`,
 )
 expectType<typeof _aggFilter>(toBe<Array<{ j: number | null; k: number }>>())
+// SQLT-81: under GROUP BY, non-null over non-null arguments (CORE-30)
+const _aggGrouped = await db.query(
+	`select name, sum(age) as c, sum(score) as d, avg(score) as f, min(score) as g, max(name) as h, group_concat(name) as i from t group by name`,
+)
+expectType<typeof _aggGrouped>(
+	toBe<Array<{ name: string; c: number | null; d: number; f: number; g: number; h: string; i: string }>>(),
+)
 
 // SQLT-48
 const _date = await db.query(`select datetime('now') as d, current_timestamp as c`)

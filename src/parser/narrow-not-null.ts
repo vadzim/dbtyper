@@ -131,7 +131,7 @@ export type NarrowSelect<
 		: never
 
 /** `Res` with the `returning` of `Again` (kept as it is when `Again` is an error). */
-type WithReturningOf<Res, Again> = Again extends DbtyperErrorShape
+export type WithReturningOf<Res, Again> = Again extends DbtyperErrorShape
 	? Res
 	: Again extends { returning: infer Ret }
 		? { [P in keyof Res]: P extends "returning" ? Ret : Res[P] }

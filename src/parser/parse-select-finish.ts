@@ -12,7 +12,8 @@ import type { HavingTargetsOf, ParseOptionalGroupHaving, SelectGroupClauseMeta }
 import type { GroupedProjValidationOutcome } from "./parse-select-grouped.ts"
 import type { ParseOptionalOrderByTokens, ParseOptionalPagingTokens } from "./parse-select-order-limit.ts"
 import type { ParseOptionalWindowClause, WindowDefs, WindowUsesError } from "./parse-select-window.ts"
-import type { HavingKeyTargets, NarrowSelect, NarrowSelectByPairs, ReadsOf, TargetsOf } from "./narrow-not-null.ts"
+import type { HavingKeyTargets, NarrowSelect, ReadsOf, TargetsOf } from "./narrow-not-null.ts"
+import type { GroupedSelectResult } from "./parse-select-grouped-rows.ts"
 import type { RawSelectItem } from "./parse-select.ts"
 
 type SelectAfterWhereAndGroupHaving<
@@ -52,8 +53,8 @@ type SelectAfterWhereAndGroupHaving<
 											AddViewReads<
 													AddViewReads<
 														AddViewReads<
-															// CORE-24: a HAVING test of a GROUP BY key column narrows it
-															NarrowSelectByPairs<
+															// CORE-24: a HAVING test of a GROUP BY key column narrows it; CORE-30: grouped aggregates
+															GroupedSelectResult<
 																Res0,
 																Items,
 																Db,
@@ -64,7 +65,8 @@ type SelectAfterWhereAndGroupHaving<
 																	NScope,
 																	HavingTargetsOf<Meta>,
 																	Meta["group_key_asts"]
-																>
+																>,
+																Meta["group_key_asts"]
 															>,
 															Gh
 														>,
