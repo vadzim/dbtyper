@@ -11,6 +11,7 @@ import type {
 	IsWord,
 	PartitionsOf,
 	ParseTableTail,
+	SkipGroup,
 	Unexpected,
 	WithProp,
 	WithoutProp,

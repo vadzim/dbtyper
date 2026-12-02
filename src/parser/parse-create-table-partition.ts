@@ -25,7 +25,7 @@ export type Unexpected<Tokens extends ParserMonad, Db extends JsqlDatabaseShape>
 >
 
 /** At `(`: `[rest after the matching paren, null]`, or `[rest, error]`. */
-type SkipGroup<Tokens extends ParserMonad> =
+export type SkipGroup<Tokens extends ParserMonad> =
 	PeekToken<Tokens> extends TokenKey<"(">
 		? SkipToken<Tokens> extends infer R1 extends ParserMonad
 			? SkipBracketedUntil<R1, TokenKey<")">> extends [infer R2 extends ParserMonad, infer E]
