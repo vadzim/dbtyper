@@ -1105,3 +1105,7 @@ No source change was needed: the PostgreSQL row-comparison code (#252) already t
 
 - **Cause.** The GROUP BY check (src/parser/parse-select-grouped-valid.ts) took a parameter as an ungrouped column, so `count(*) < :n::int` was 3403. A parameter is one value for the whole query, like a literal (PostgreSQL accepts it outside an aggregate); `:name`, `$n` and `?` now pass like literals.
 - **Cost.** tsconfig.test.json without the new test: 22,894,397 → 22,895,475 instantiations (+0.005%).
+
+## 2026-12-02 `:p = ANY(array_column)` (#292, track A; bug, CORE-6)
+
+- **Cause.** `ANY` / `ALL` / `SOME` over an array typed the result but not a parameter on the left, so `:r = any(roles)` was 2405. The parameter now takes the array's element type, non-null (src/parser/resolve-expression-collections.ts), the mirror of `id = ANY(:ids)` (FN-22).
