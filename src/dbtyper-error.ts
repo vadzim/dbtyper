@@ -1058,6 +1058,11 @@ const errors = {
 		code: 2513,
 		msg: ["Incompatible types in CASE WHEN value"],
 	},
+	// PGT-41: a string literal against a boolean that PostgreSQL's boolean input rejects
+	BOOLEAN_LITERAL_INVALID: {
+		code: 2515,
+		msg: ["'", "' is not a boolean value; use true or false"],
+	},
 	// SEL-41: `ORDER BY :col` sorts by the parameter's value, not by a column
 	PARAMETER_IN_ORDER_BY: {
 		code: 2514,

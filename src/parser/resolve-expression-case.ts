@@ -48,17 +48,21 @@ type MergeCaseThenAccum<
 			: Tv["type"] extends "null"
 				? Nullable<Acc>
 				: SameComparisonClass<Acc, Tv, AccAst, TvAst, Classes> extends true
-					? (
-							[AffinityCommonType<Acc, Tv, Classes>] extends [never]
-								? Acc
-								: AffinityCommonType<Acc, Tv, Classes>
-						) extends infer W extends SqlTypeShape
-						? Acc["nullable"] extends true
-							? Nullable<W>
-							: Tv["nullable"] extends true
-								? Nullable<W>
-								: W
-						: never
+					? // PGT-41: a string literal branch next to a boolean one must be a boolean spelling
+						WithEnumCheck<
+							EnumComparisonCheck<never, Acc, AccAst, Tv, TvAst>,
+							(
+								[AffinityCommonType<Acc, Tv, Classes>] extends [never]
+									? Acc
+									: AffinityCommonType<Acc, Tv, Classes>
+							) extends infer W extends SqlTypeShape
+								? Acc["nullable"] extends true
+									? Nullable<W>
+									: Tv["nullable"] extends true
+										? Nullable<W>
+										: W
+								: never
+						>
 					: FormatError<Errors["INCOMPATIBLE_TYPES_IN_CASE"], []>
 		: never
 
