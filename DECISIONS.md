@@ -1084,3 +1084,7 @@ No source change was needed: the PostgreSQL row-comparison code (#252) already t
 
 - **Cause.** A cast to a name with no cast row (`timestamptz`, `timetz`) kept the name as written, so the driver's type map (keyed by the canonical name) had no entry: 3506. Column declarations were normalized already. `DialectCastRow` (src/core/dialect-types.ts) now gives the canonical name, so `x::timestamptz`, `CAST(x AS timestamptz)` and `:p::timestamptz[]` are `Date`, and the arithmetic and `unnest` errors that followed from it are gone.
 - **Cost.** tsconfig.test.json without the new test: 22,702,876 → 22,702,197 instantiations (−0.003%).
+
+## 2026-12-02 `NULL::T` is a NULL of type T (#290, track A; bug)
+
+- **Cause.** The cast resolver (src/parser/resolve-cast.ts) gave the `null` type back for a NULL operand, so `NULL::bigint AS hits` view columns were `null` and `hits + 1` was 2701. PostgreSQL types the constant by the cast ([type conversion, value storage](https://www.postgresql.org/docs/current/typeconv-query.html)); it is now nullable T: built-ins, enums and domains, and `NULL::T[]` is a nullable array (not an array of NULLs). A bare `NULL` stays `null`.
