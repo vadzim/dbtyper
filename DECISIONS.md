@@ -1109,3 +1109,4 @@ No source change was needed: the PostgreSQL row-comparison code (#252) already t
 ## 2026-12-02 `:p = ANY(array_column)` (#292, track A; bug, CORE-6)
 
 - **Cause.** `ANY` / `ALL` / `SOME` over an array typed the result but not a parameter on the left, so `:r = any(roles)` was 2405. The parameter now takes the array's element type, non-null (src/parser/resolve-expression-collections.ts), the mirror of `id = ANY(:ids)` (FN-22).
+- **Cost.** tsconfig.test.json without the new test: 22,982,607 → 22,983,887 instantiations (+0.006%).
