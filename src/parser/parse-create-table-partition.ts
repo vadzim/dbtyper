@@ -28,11 +28,13 @@ export type Unexpected<Tokens extends ParserMonad, Db extends JsqlDatabaseShape>
 export type SkipGroup<Tokens extends ParserMonad> =
 	PeekToken<Tokens> extends TokenKey<"(">
 		? SkipToken<Tokens> extends infer R1 extends ParserMonad
-			? SkipBracketedUntil<R1, TokenKey<")">> extends [infer R2 extends ParserMonad, infer E]
-				? E extends DbtyperErrorShape
-					? [R2, E]
-					: [SkipToken<R2>, null]
-				: never
+			? PeekToken<R1> extends TokenKey<")">
+				? [R1, FormatError<Errors["EXPECTED_NAME"], []>] // PGT-50: `()` has no option
+				: SkipBracketedUntil<R1, TokenKey<")">> extends [infer R2 extends ParserMonad, infer E]
+					? E extends DbtyperErrorShape
+						? [R2, E]
+						: [SkipToken<R2>, null]
+					: never
 			: never
 		: [Tokens, FormatError<Errors["UNEXPECTED_TOKEN"], [TokenText<PeekToken<Tokens>>]>]
 

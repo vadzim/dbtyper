@@ -3,7 +3,7 @@ import type { JsqlDbGetData, JsqlDbReplaceData } from "../core/jsql-utils.ts"
 import type { NonNull, SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { ReplaceProp } from "../core/type-utils.ts"
 import type { PeekToken, SkipToken, ParserMonad } from "../lexer/parser-monad.ts"
-import type { TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
+import type { AsIdent, TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
 import type { DbDialectOnlyError } from "../core/dialect.ts"
 import type { ParseNameParts } from "./parse-qualified-name.ts"
@@ -350,5 +350,17 @@ export type ParseAlterStorageOptions<
 	PeekToken<Tokens> extends TokenKey<"("> | TokenIdent<"tablespace">
 		? DbDialectOnlyError<Db, "pg-alter-table-set-options"> extends infer OnlyErr extends DbtyperErrorShape
 			? SkipFailedStatement<Tokens, Db, OnlyErr>
-			: ParseAlterSkipAction<Tokens, Db, Sch, Tab>
+			: StorageOptionsMissing<Tokens> extends infer Missing extends DbtyperErrorShape
+				? SkipFailedStatement<Tokens, Db, Missing>
+				: ParseAlterSkipAction<Tokens, Db, Sch, Tab>
 		: SkipFailedStatement<Tokens, Db, FormatError<Errors["UNSUPPORTED_ALTER_TABLE_ACTION"], []>>
+
+/** PGT-50: `()` without an option, `TABLESPACE` without a name (`null` otherwise). */
+type StorageOptionsMissing<Tokens extends ParserMonad> =
+	PeekToken<Tokens> extends TokenKey<"(">
+		? PeekToken<SkipToken<Tokens>> extends TokenKey<")">
+			? FormatError<Errors["EXPECTED_NAME"], []>
+			: null
+		: AsIdent<PeekToken<SkipToken<Tokens>>> extends TokenIdent<string>
+			? null
+			: FormatError<Errors["EXPECTED_NAME"], []>
