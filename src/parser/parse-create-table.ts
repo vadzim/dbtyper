@@ -22,7 +22,8 @@ import type { ParseSelectExpression } from "./parse-select.ts"
 import type { ParseCreateTableBody } from "./parse-create-table-columns.ts"
 import type { UnionToStringTuple } from "./set-operation-types.ts"
 import type { WithoutPending } from "./parse-create-table-pending.ts"
-import type { ParseCreatePartitionOf, ParseTableTail } from "./parse-create-table-partition.ts"
+import type { ParseTableTail } from "./parse-create-table-partition.ts"
+import type { ParseCreatePartitionOf } from "./parse-create-table-partition-of.ts"
 
 export type ParseCreateTable<
 	Tokens extends ParserMonad,
