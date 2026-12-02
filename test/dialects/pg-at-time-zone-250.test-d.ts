@@ -50,12 +50,12 @@ const _atCol = await atDb.query(`select at, at at time zone 'utc' as local from 
 expectType<typeof _atCol>(toBe<{ at: Date; local: Date }[]>())
 
 // SQLite has no AT TIME ZONE (DSEL-5)
-const sqliteDb = sqlMigrations({ driver: sqliteMockDriver })
+const _sqliteDb = sqlMigrations({ driver: sqliteMockDriver })
 	.apply(`create table t (id integer primary key, ts text not null);`)
 	.database()
-expectType<GetQueryError<typeof sqliteDb, `select ts at time zone 'utc' as x from t`>["__sql_parser_error_code__"]>(
+expectType<GetQueryError<typeof _sqliteDb, `select ts at time zone 'utc' as x from t`>["__sql_parser_error_code__"]>(
 	toBe<1900>(),
 )
-const lite = sqlMigrations({ driver: sqliteMockDriver }).apply(`create table u (id integer primary key, ts text);`)
-type Code<S extends string> = GetApplyError<typeof lite, S> extends { __sql_parser_error_code__: infer C } ? C : null
+const _lite = sqlMigrations({ driver: sqliteMockDriver }).apply(`create table u (id integer primary key, ts text);`)
+type Code<S extends string> = GetApplyError<typeof _lite, S> extends { __sql_parser_error_code__: infer C } ? C : null
 expectType<Code<`update u set ts = ts at time zone 'utc';`>>(toBe<1900>())
