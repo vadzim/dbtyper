@@ -2,6 +2,14 @@
 
 Technical choices made while implementing the spec. Newest first. Each entry names its issue and spec IDs.
 
+## 2026-12-02 Parser cleanups and messages (#281 batch 6, track A; CORE-9, SQLT-27, PGT-19, PGT-30)
+
+- **`ONLY` (C3).** One step reads the optional `ONLY` before the ALTER TABLE name (`ParseAlterTableNameAfterOnly`, src/parser/parse-alter-table.ts) for both forms, with and without IF EXISTS; the two copies are gone.
+- **Postfix words (C4, F4).** `TypedLiteralTail` tests the one list of postfix tokens (`PostfixWordToken`, now exported) instead of its own copy of the `AT TIME ZONE` tokens, so `timestamp '…' collate "C"` is read like any operand's COLLATE. `ParseCollateTail` is renamed `ParsePostfixWordTail` (it also reads AT TIME ZONE / AT LOCAL).
+- **USING list (D1, F4).** The CTE column-list parser also read `JOIN … USING (…)` lists (#254) and said 1111 "Expected CTE name in WITH" for a bad one. It is now `ParseParenNameList` with the list kind as a parameter; a USING list reports 1206 "Expected column name in JOIN … USING (…)".
+- **Reserved word as a column name (D2).** In SQLite `create table t (index integer)` was 1206 "Expected column name in CREATE TABLE". A word the dialect reserves (lexer fact `reservedNames`, #253) is now the new 1227 "`index` is a reserved word in SQLite; quote it to use it as a name: "index"". Only the failing path reads the mark. Other name positions keep their codes.
+- **Codes.** 1227 (free on every `origin/feat/*` registry and in reserved-codes.txt; 1225 is a gap of unknown history, left alone).
+
 ## 2026-12-02 Parenthesized queries: `INSERT INTO t (SELECT …)`, `WITH` inside parentheses; literal items keyed by name (#281 batch 5, track A; DML-21, EXPR-17)
 
 - **INSERT (A7).** After the target, `(` followed by `SELECT` or `WITH` is a parenthesized query with no column list (`INSERT INTO t (SELECT …)` was 1206 "Expected column name in INSERT column list"); a column name can be neither word, as both are reserved in both engines. `((SELECT …))` is not covered.

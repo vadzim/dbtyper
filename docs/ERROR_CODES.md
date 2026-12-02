@@ -2,7 +2,7 @@
 
 <!-- Generated from src/dbtyper-error.ts by scripts/gen-error-codes.ts (npm run gen-error-codes). Do not edit by hand. -->
 
-dbtyper has **353 active error codes** and 72 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
+dbtyper has **354 active error codes** and 72 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
 
 A code is never reused. A removed error stays in the registry as `OBSOLETE_<code>_<name>` (see the end of this page), because codes are used in online help.
 
@@ -12,7 +12,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | --------- | ----------------------------- | -----------: |
 | 1000-1099 | Lexer/Tokenization            |           11 |
 | 1100-1199 | Parser/SELECT Statement       |           25 |
-| 1200-1299 | Parser/INSERT Statement       |           18 |
+| 1200-1299 | Parser/INSERT Statement       |           19 |
 | 1300-1399 | Parser/UPDATE Statement       |            4 |
 | 1400-1499 | Parser/DELETE Statement       |            2 |
 | 1500-1599 | Parser/CREATE TABLE           |           18 |
@@ -102,26 +102,27 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 
 ## 1200-1299: Parser/INSERT Statement
 
-| Code | Name                                                         | Message                                                   |
-| ---- | ------------------------------------------------------------ | --------------------------------------------------------- |
-| 1200 | `EXPECTED_INTO_AFTER_INSERT`                                 | Expected INTO after INSERT                                |
-| 1202 | `EXPECTED_OPEN_PAREN_AFTER_VALUES_IN_INSERT`                 | Expected \`(\` after VALUES in INSERT                     |
-| 1203 | `EXPECTED_CLOSE_PAREN_AFTER_INSERT_VALUES`                   | Expected \`)\` after INSERT values                        |
-| 1204 | `EXPECTED_OPEN_PAREN_AFTER_COMMA_BETWEEN_INSERT_VALUES_ROWS` | Expected \`(\` after \`,\` between INSERT VALUES rows     |
-| 1205 | `EXPECTED_OPEN_PAREN_COLUMN_LIST_AFTER_TABLE_IN_INSERT`      | Expected \`(\` (column list) after table in INSERT        |
-| 1206 | `EXPECTED_COLUMN_NAME`                                       | Expected column name …                                    |
-| 1207 | `EXPECTED_COMMA_OR_CLOSE_PAREN_IN_INSERT_COLUMN_LIST`        | Expected \`,\` or \`)\` in INSERT column list             |
-| 1208 | `EXPECTED_COMMA_BETWEEN_INSERT_VALUES`                       | Expected \`,\` between INSERT values                      |
-| 1209 | `EXPECTED_VALUES_OR_SELECT_AFTER_COLUMN_LIST_IN_INSERT`      | Expected VALUES or SELECT after column list in INSERT     |
-| 1210 | `EXPECTED_CONFLICT_AFTER_ON_IN_INSERT`                       | Expected CONFLICT after ON in INSERT                      |
-| 1211 | `EXPECTED_OPEN_PAREN_AFTER_ON_CONFLICT_IN_INSERT`            | Expected \`(\` after ON CONFLICT in INSERT                |
-| 1213 | `EXPECTED_COMMA_OR_CLOSE_PAREN_IN_ON_CONFLICT_COLUMN_LIST`   | Expected \`,\` or \`)\` in ON CONFLICT column list        |
-| 1214 | `EXPECTED_DO_AFTER_ON_CONFLICT_COLUMN_LIST_IN_INSERT`        | Expected DO after ON CONFLICT column list in INSERT       |
-| 1215 | `EXPECTED_DO_AFTER_ON_CONFLICT_COLUMNS_IN_INSERT`            | Expected DO after ON CONFLICT columns in INSERT           |
-| 1216 | `EXPECTED_UPDATE_AFTER_DO_IN_INSERT_ON_CONFLICT`             | Expected UPDATE or NOTHING after DO in INSERT ON CONFLICT |
-| 1217 | `EXPECTED_SET_AFTER_UPDATE_IN_INSERT_ON_CONFLICT`            | Expected SET after UPDATE in INSERT ON CONFLICT           |
-| 1219 | `EXPECTED_EQUALS_AFTER_COLUMN_IN_ON_CONFLICT_UPDATE`         | Expected \`=\` after column in ON CONFLICT UPDATE         |
-| 1226 | `EXPECTED_VALUES_AFTER_DEFAULT_IN_INSERT`                    | Expected VALUES after DEFAULT in INSERT                   |
+| Code | Name                                                         | Message                                                          |
+| ---- | ------------------------------------------------------------ | ---------------------------------------------------------------- |
+| 1200 | `EXPECTED_INTO_AFTER_INSERT`                                 | Expected INTO after INSERT                                       |
+| 1202 | `EXPECTED_OPEN_PAREN_AFTER_VALUES_IN_INSERT`                 | Expected \`(\` after VALUES in INSERT                            |
+| 1203 | `EXPECTED_CLOSE_PAREN_AFTER_INSERT_VALUES`                   | Expected \`)\` after INSERT values                               |
+| 1204 | `EXPECTED_OPEN_PAREN_AFTER_COMMA_BETWEEN_INSERT_VALUES_ROWS` | Expected \`(\` after \`,\` between INSERT VALUES rows            |
+| 1205 | `EXPECTED_OPEN_PAREN_COLUMN_LIST_AFTER_TABLE_IN_INSERT`      | Expected \`(\` (column list) after table in INSERT               |
+| 1206 | `EXPECTED_COLUMN_NAME`                                       | Expected column name …                                           |
+| 1207 | `EXPECTED_COMMA_OR_CLOSE_PAREN_IN_INSERT_COLUMN_LIST`        | Expected \`,\` or \`)\` in INSERT column list                    |
+| 1208 | `EXPECTED_COMMA_BETWEEN_INSERT_VALUES`                       | Expected \`,\` between INSERT values                             |
+| 1209 | `EXPECTED_VALUES_OR_SELECT_AFTER_COLUMN_LIST_IN_INSERT`      | Expected VALUES or SELECT after column list in INSERT            |
+| 1210 | `EXPECTED_CONFLICT_AFTER_ON_IN_INSERT`                       | Expected CONFLICT after ON in INSERT                             |
+| 1211 | `EXPECTED_OPEN_PAREN_AFTER_ON_CONFLICT_IN_INSERT`            | Expected \`(\` after ON CONFLICT in INSERT                       |
+| 1213 | `EXPECTED_COMMA_OR_CLOSE_PAREN_IN_ON_CONFLICT_COLUMN_LIST`   | Expected \`,\` or \`)\` in ON CONFLICT column list               |
+| 1214 | `EXPECTED_DO_AFTER_ON_CONFLICT_COLUMN_LIST_IN_INSERT`        | Expected DO after ON CONFLICT column list in INSERT              |
+| 1215 | `EXPECTED_DO_AFTER_ON_CONFLICT_COLUMNS_IN_INSERT`            | Expected DO after ON CONFLICT columns in INSERT                  |
+| 1216 | `EXPECTED_UPDATE_AFTER_DO_IN_INSERT_ON_CONFLICT`             | Expected UPDATE or NOTHING after DO in INSERT ON CONFLICT        |
+| 1217 | `EXPECTED_SET_AFTER_UPDATE_IN_INSERT_ON_CONFLICT`            | Expected SET after UPDATE in INSERT ON CONFLICT                  |
+| 1219 | `EXPECTED_EQUALS_AFTER_COLUMN_IN_ON_CONFLICT_UPDATE`         | Expected \`=\` after column in ON CONFLICT UPDATE                |
+| 1226 | `EXPECTED_VALUES_AFTER_DEFAULT_IN_INSERT`                    | Expected VALUES after DEFAULT in INSERT                          |
+| 1227 | `RESERVED_WORD_AS_NAME`                                      | \`…\` is a reserved word in …; quote it to use it as a name: "…" |
 
 ## 1300-1399: Parser/UPDATE Statement
 

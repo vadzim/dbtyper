@@ -140,18 +140,18 @@ export type ParsePostfixArrayIndexTail<
 						: never
 				: never
 			: never
-		: ParseCollateTail<Tokens, Acc, Env>
+		: ParsePostfixWordTail<Tokens, Acc, Env>
 
 /**
  * `<expr> COLLATE <name>` (name: identifier or quoted identifier): a postfix that keeps the operand's type, so it is
  * read and dropped. May repeat (`x COLLATE a COLLATE b`). Also `AT TIME ZONE` / `AT LOCAL` (#250), which bind as
  * tightly ({@link ParseAtTimeZone}).
  */
-type ParseCollateTail<Tokens extends ParserMonad, Acc extends ScalarExprAst, Env extends ExprParseEnv> =
+type ParsePostfixWordTail<Tokens extends ParserMonad, Acc extends ScalarExprAst, Env extends ExprParseEnv> =
 	PeekToken<Tokens> extends TokenIdent<"collate">
 		? SkipToken<Tokens> extends infer R1 extends ParserMonad
 			? AsIdent<PeekToken<R1>> extends TokenIdent<string>
-				? ParseCollateTail<SkipToken<R1>, Acc, Env>
+				? ParsePostfixWordTail<SkipToken<R1>, Acc, Env>
 				: SkipFailedExpressionWithEnv<R1, FormatError<Errors["EXPECTED_COLLATION_NAME"], []>, Env>
 			: never
 		: PeekToken<Tokens> extends TokenKey<"at time zone" | "at local">
@@ -161,13 +161,13 @@ type ParseCollateTail<Tokens extends ParserMonad, Acc extends ScalarExprAst, Env
 					infer Env2 extends ExprParseEnv,
 				]
 				? A2 extends ScalarExprAst
-					? ParseCollateTail<R2, A2, Env2>
+					? ParsePostfixWordTail<R2, A2, Env2>
 					: [R2, A2, Env2]
 				: never
 			: [Tokens, Acc, Env]
 
-/** A token that starts a postfix of {@link ParseCollateTail}. */
-type PostfixWordToken = TokenIdent<"collate"> | TokenKey<"at time zone" | "at local">
+/** A token that starts a postfix of {@link ParsePostfixWordTail}: the one list of them (#281). */
+export type PostfixWordToken = TokenIdent<"collate"> | TokenKey<"at time zone" | "at local">
 
 /** A function call (`Call`) and what may follow it: `::type`, `COLLATE`, an arithmetic tail (#235: nesting depth). */
 type CallSuffixes<
@@ -182,7 +182,7 @@ type CallSuffixes<
 				infer Rcs extends ParserMonad,
 				infer Casted extends ScalarExprAst,
 			]
-			? ParseCollateTail<Rcs, Casted, EnvCall> extends [
+			? ParsePostfixWordTail<Rcs, Casted, EnvCall> extends [
 					infer Rcc extends ParserMonad,
 					infer CallC,
 					infer EnvCc extends ExprParseEnv,
@@ -300,7 +300,7 @@ type ParseIdentChainTail<
 								? PeekToken<Rcast> extends ArithOpToken
 									? ParseArithTailAfterFirstScalarUntyped<Rcast, Casted, Env>
 									: PeekToken<Rcast> extends PostfixWordToken // `s::text collate "C"`, `x::timestamp at time zone 'utc'`
-										? ParseCollateTail<Rcast, Casted, Env> extends [
+										? ParsePostfixWordTail<Rcast, Casted, Env> extends [
 												infer Rcc extends ParserMonad,
 												infer CastC,
 												infer EnvCc extends ExprParseEnv,
@@ -316,7 +316,7 @@ type ParseIdentChainTail<
 							: Pa extends ArithOpToken
 								? ParseArithTailAfterFirstScalarUntyped<Rm, AstCol<Parts, W>, Env>
 								: Pa extends PostfixWordToken
-									? ParseCollateTail<Rm, AstCol<Parts, W>, Env> extends [
+									? ParsePostfixWordTail<Rm, AstCol<Parts, W>, Env> extends [
 											infer Rcl extends ParserMonad,
 											infer Col,
 											infer EnvCl extends ExprParseEnv,
