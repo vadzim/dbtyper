@@ -43,11 +43,11 @@ const _added = await db2.query(`select m from t`)
 expectType<typeof _added>(toBe<{ m: "x" | "z" | null }[]>())
 
 // errors: the new name is taken, no name after TO, neither VALUE nor TO after RENAME (was 1814 "after ADD")
-const base = sqlMigrations({ driver: mockDriver }).apply(
+const _base = sqlMigrations({ driver: mockDriver }).apply(
 	`create type mood as enum ('x'); create type other as enum ('o');`,
 )
 type ApplyCode<S extends string> =
-	GetApplyError<typeof base, S> extends { __sql_parser_error_code__: infer C } ? C : null
+	GetApplyError<typeof _base, S> extends { __sql_parser_error_code__: infer C } ? C : null
 expectType<ApplyCode<`alter type mood rename to other;`>>(toBe<3215>())
 expectType<ApplyCode<`alter type mood rename to;`>>(toBe<4105>())
 expectType<ApplyCode<`alter type mood rename x to y;`>>(toBe<1818>())
