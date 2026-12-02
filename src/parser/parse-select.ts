@@ -235,20 +235,40 @@ type ParseSelectAfterDistinct<
 	Trailing extends boolean = true,
 > =
 	MergeScope<CteBase, MarkOuterScope<OuterScope>> extends infer MergedOuterScope extends ScopeMap
-		? ParseSelectListLookahead<
-				Tokens,
-				PeekToken<Tokens, "stream">,
-				Db,
-				Params,
-				CteBase,
-				OuterScope,
-				OnAsts,
-				Trailing,
-				MergedOuterScope
-			>
+		? [keyof OuterScope] extends [never]
+			? // SEL-35, no enclosing query: a list subquery can only fail to see the FROM items, never bind a name
+				// elsewhere, so the one-pass parse is tried first and the look-ahead only after its error (no cost
+				// for a list that parses)
+				SelectListAndRest<
+					Tokens,
+					Db,
+					Params,
+					CteBase,
+					OuterScope,
+					OnAsts,
+					Trailing,
+					MergedOuterScope,
+					PeekToken<Tokens, "stream">
+				>
+			: // inside a subquery a name of the list could bind to an enclosing level: look ahead first
+				ParseSelectListLookahead<
+					Tokens,
+					PeekToken<Tokens, "stream">,
+					Db,
+					Params,
+					CteBase,
+					OuterScope,
+					OnAsts,
+					Trailing,
+					MergedOuterScope
+				>
 		: never
 
-/** The SELECT list in the scope seen before FROM (`MergedOuterScope`), then FROM and the rest of the statement. */
+/**
+ * The SELECT list in the scope seen before FROM (`MergedOuterScope`), then FROM and the rest of the statement. With
+ * `Retry` (the list position kept by `PeekToken<Tokens, "stream">`), an error in the list is tried again with the FROM
+ * items visible (SEL-35, parse-select-correlated.ts).
+ */
 export type SelectListAndRest<
 	Tokens extends ParserMonad,
 	Db extends JsqlDatabaseShape,
@@ -258,13 +278,26 @@ export type SelectListAndRest<
 	OnAsts extends readonly ScalarExprAst[],
 	Trailing extends boolean,
 	MergedOuterScope extends ScopeMap,
+	Retry = null,
 > = MergedOuterScope extends ScopeMap
 	? ParseRawSelectList<Tokens, Db, Params, MergedOuterScope> extends [
 			infer AfterList extends ParserMonad,
 			infer Items,
 		]
 		? Items extends DbtyperErrorShape
-			? [AfterList, Db, Items]
+			? Retry extends [infer Again extends ParserMonad]
+				? ParseSelectListLookahead<
+						Again,
+						Retry,
+						Db,
+						Params,
+						CteBase,
+						OuterScope,
+						OnAsts,
+						Trailing,
+						MergedOuterScope
+					>
+				: [AfterList, Db, Items]
 			: Items extends readonly RawSelectItem[]
 				? SelectListStarInvalid<Items> extends true
 					? [AfterList, Db, FormatError<Errors["SELECT_STAR_MUST_BE_THE_ONLY_PROJECTION_IN_THE_LIST"], []>]
