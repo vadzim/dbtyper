@@ -9,7 +9,7 @@ import { basename, join } from "node:path"
 export type ImportDialect = "postgres" | "sqlite"
 export type ImportFormat = "prisma" | "drizzle" | "golang-migrate" | "flyway"
 
-export type SourceMigration = {
+type SourceMigration = {
 	/** The source tool's name of the migration (folder or file name without the extension). */
 	name: string
 	/** Path of the SQL file, relative to the source directory. */
@@ -179,7 +179,7 @@ const READERS: Record<ImportFormat, (source: string) => MigrationHistory> = {
 	flyway: readFlyway,
 }
 
-export const IMPORT_FORMATS = Object.keys(READERS) as ImportFormat[]
+const IMPORT_FORMATS = Object.keys(READERS) as ImportFormat[]
 
 /** Reads the migration history at `source` (a directory) in the given tool's layout. */
 export function readMigrationHistory(format: ImportFormat, source: string): MigrationHistory {

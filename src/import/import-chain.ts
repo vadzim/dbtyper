@@ -16,7 +16,7 @@ export type ChainOptions = {
 	imports?: { dbtyper: string; driver: string }
 }
 
-export type ChainStep = {
+type ChainStep = {
 	/** 1-based line of the step's `.apply(` in the chain file: where `tsc` reports its error. */
 	line: number
 	/** Index into `history.migrations`. */
@@ -26,7 +26,7 @@ export type ChainStep = {
 	sql: string
 }
 
-export type RenderedChain = { text: string; dialect: ImportDialect; steps: ChainStep[] }
+type RenderedChain = { text: string; dialect: ImportDialect; steps: ChainStep[] }
 
 const DRIVER_TYPE = { postgres: "PostgresDriver", sqlite: "SqliteDriver" }
 
