@@ -1116,6 +1116,11 @@ No source change was needed: the PostgreSQL row-comparison code (#252) already t
 - **Not covered.** `jsonb_each`/`json_each` (two columns), `WITH ORDINALITY`, `ROWS FROM`, `LATERAL`.
 - **Cost.** tsconfig.test.json without the new test: 22,825,757 → 22,830,492 instantiations (+0.02%).
 
+## 2026-12-02 `:p = ANY(array_column)` (#292, track A; bug, CORE-6)
+
+- **Cause.** `ANY` / `ALL` / `SOME` over an array typed the result but not a parameter on the left, so `:r = any(roles)` was 2405. The parameter now takes the array's element type, non-null (src/parser/resolve-expression-collections.ts), the mirror of `id = ANY(:ids)` (FN-22).
+- **Cost.** tsconfig.test.json without the new test: 22,982,607 → 22,983,887 instantiations (+0.006%).
+
 ## 2026-12-02 INSERT … SELECT with repeated output names (#294, track A; bug, DML-7)
 
 - **Found.** The bulk-insert idiom `INSERT INTO t (a, b, c) SELECT 1, unnest(:s::text[]), unnest(:m::int[])` gave 2508 for `b`: the SELECT result is a record keyed by output name, and both unaliased `unnest` items are named `unnest`, so the second one's type overwrote the first before the position match (DML-7) read them. Two columns of the same name (`a.name, b.name`) had the same problem; a later set-operation arm too (3409).

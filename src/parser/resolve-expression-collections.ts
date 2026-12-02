@@ -173,9 +173,14 @@ export type ResolveAnyAllSomeOp<
 								? Rv
 								: Rv extends SqlTypeShape
 									? Rv["type"] extends "array" | "unknown"
-										? Rv["arg"] extends { nullable: true }
-											? Nullable<SqlBoolean> // CORE-2 (#155): NULL when nothing matches and an element is NULL
-											: SqlBoolean
+										? [Lv, Rv] extends [
+												{ type: "param-probe"; arg: infer LK extends string | number },
+												{ type: "array"; arg: infer El extends SqlTypeShape },
+											]
+											? ParamProbeFound<LK, NonNull<El>> // #292: `:p = ANY(array_col)`: the element type
+											: Rv["arg"] extends { nullable: true }
+												? Nullable<SqlBoolean> // CORE-2 (#155): NULL when nothing matches and an element is NULL
+												: SqlBoolean
 										: Rv extends { type: "param-probe"; arg: infer K extends string | number }
 											? ArrayParamProbe<K, Lv> // FN-22, CORE-6 (#163): a parameter is an array of the left type
 											: FormatError<Errors["ANY_ALL_SOME_REQUIRES_ARRAY_OR_SUBQUERY"], []>
