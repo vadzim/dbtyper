@@ -371,6 +371,7 @@ export type {
 	DialectOnlyError,
 	IsSingle,
 	LexerFact,
+	NameMarkWords,
 	OtherDialectFormError,
 	OtherDialectTitle,
 	ParserSyntax,
