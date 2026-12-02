@@ -21,7 +21,7 @@ type EffectError<
 	Effect extends string,
 > = string extends Effect
 	? FormatError<Errors["UNTYPED_EFFECT_NOT_LITERAL"], []>
-	: ApplyStatements<Db, Effect, null, EffectSyntax<Config>> extends [unknown, infer Error, infer Result]
+	: ApplyStatements<Db, Effect, null, EffectSyntax<Config>> extends [unknown, infer Error, infer Result, ...unknown[]]
 		? Error extends DbtyperError<number, string>
 			? Error
 			: // a DDL or skipped statement marks the result `ddl`; a text with no statement leaves it unmarked
