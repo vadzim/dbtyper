@@ -50,7 +50,7 @@ expectType<LiteM<`create sequense s;`>>(toBe<DbtyperError<1936, `Unknown stateme
 expectType<PgM<`drop vew v;`>>(toBe<DbtyperError<1936, `Unknown statement DROP vew${Untyped}`>>())
 expectType<LiteM<`drop vew v;`>>(toBe<DbtyperError<1936, `Unknown statement DROP vew${Untyped}`>>())
 
-// the skipped forms stay skipped (PGT-21, SQLT-23)
+// the skipped forms stay skipped (PGT-21, SQLT-23; `create or replace function` is FN-47, not a PGT-21 skip)
 expectType<
 	PgM<`create index i on users (id); create unique index j on users (name);
 	create or replace function f() returns int as $$ select 1 $$ language sql;

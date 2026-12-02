@@ -121,7 +121,6 @@ const d21a = base
 		create unique index on t (id);
 		drop index t_idx;
 		create extension if not exists "uuid-ossp";
-		create function f() returns trigger as $$ begin return new; end; $$ language plpgsql;
 		create procedure p() language sql as $$ select 1; $$;
 		create trigger tr before insert on t for each row execute function f();
 		create policy pol on t using (true);
@@ -147,7 +146,6 @@ const d21 = base
 		create unique index on t (id);
 		drop index t_idx;
 		create extension if not exists "uuid-ossp";
-		create function f() returns trigger as $$ begin return new; end; $$ language plpgsql;
 		create procedure p() language sql as $$ select 1; $$;
 		create trigger tr before insert on t for each row execute function f();
 		create policy pol on t using (true);
