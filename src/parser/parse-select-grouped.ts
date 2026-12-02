@@ -157,13 +157,15 @@ export type GroupedColumnsOnly<From extends ScopeMap, Keys extends readonly Scal
 				schema: From[A]["schema"]
 				table: From[A]["table"]
 				columns: {
-					[C in keyof From[A]["columns"] as C extends string
-						? GroupKeySetContainsColParts<readonly [A, C], Keys> extends true
-							? C
-							: GroupKeySetContainsColParts<readonly [C], Keys> extends true
+					[
+						C in keyof From[A]["columns"] as C extends string
+							? GroupKeySetContainsColParts<readonly [A, C], Keys> extends true
 								? C
-								: never
-						: never]: From[A]["columns"][C]
+								: GroupKeySetContainsColParts<readonly [C], Keys> extends true
+									? C
+									: never
+							: never
+					]: From[A]["columns"][C]
 				}
 			} & (From[A] extends { hidden: infer H } ? { hidden: H } : {})
 		: From[A]

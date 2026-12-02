@@ -17,7 +17,11 @@ await db.query(query)
 
 type ReturnedError = GetQueryError<typeof db, typeof query>
 
-expectType<ReturnedError>(toBe<DbtyperError<
-		2307,
-		"Unknown qualified column u.id. A derived table cannot see the FROM items before it; use JOIN LATERAL or a JOIN"
-	>>())
+expectType<ReturnedError>(
+	toBe<
+		DbtyperError<
+			2307,
+			"Unknown qualified column u.id. A derived table cannot see the FROM items before it; use JOIN LATERAL or a JOIN"
+		>
+	>(),
+)
