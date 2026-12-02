@@ -1066,6 +1066,14 @@ No source change was needed: the PostgreSQL row-comparison code (#252) already t
 - **Not covered.** An alias on the group (`(a JOIN b ON …) AS j`, which hides the inner names) is not parsed (1105); `(t)` without a join is accepted although PostgreSQL rejects it.
 - **Cost.** tsconfig.test.json without the new test: 22,491,853 → 22,493,526 instantiations (+0.01%).
 
+## 2026-12-02 `ARRAY(subquery)` and data-modifying CTEs without RETURNING (#284, track A; SPEC-Q PGT-ARRAY-SUBQUERY)
+
+- **Found.** The corpus-queries run: both shapes were accepted and typed `unknown` (the parser gave `never`, which the statement loop read as a skipped statement).
+- **`ARRAY(subquery)`.** A new AST node `array_subquery` (src/parser/parse-expression-primary.ts): the subquery is parsed like a scalar subquery (one column, 3100 otherwise) and typed as a non-null array of that column's type, as PostgreSQL does ([array constructors](https://www.postgresql.org/docs/current/sql-expressions.html#SQL-SYNTAX-ARRAY-CONSTRUCTORS): no rows give an empty array, not NULL). `ARRAY(` without SELECT/WITH is 1101.
+- **CTE without RETURNING.** `WITH x AS (UPDATE … ) …` failed on the `)` after the SET list (now an end of the SET list; elsewhere the statement end reports it, 1105), and an UPDATE or DELETE without RETURNING had no `returning` for the CTE: the CTE now has no columns then (PGT-26).
+- **SPEC-Q PGT-ARRAY-SUBQUERY.** No spec line for `ARRAY(subquery)`. Options: A) PostgreSQL's behaviour (non-null array of the column type); B) an error naming the unsupported construct. Took A.
+- **Cost.** tsconfig.test.json without the new test: 22,492,859 → 22,491,305 instantiations (−0.01%).
+
 ## 2026-12-02 Short type names in casts (#282, track A; bug, TYPE-3)
 
 - **Cause.** A cast to a name with no cast row (`timestamptz`, `timetz`) kept the name as written, so the driver's type map (keyed by the canonical name) had no entry: 3506. Column declarations were normalized already. `DialectCastRow` (src/core/dialect-types.ts) now gives the canonical name, so `x::timestamptz`, `CAST(x AS timestamptz)` and `:p::timestamptz[]` are `Date`, and the arithmetic and `unnest` errors that followed from it are gone.
