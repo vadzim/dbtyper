@@ -17,6 +17,6 @@ const _rows = await db.query(`select id, extra, more from t`)
 expectType<typeof _rows>(toBe<Array<{ id: number; extra: string | null; more: number }>>())
 
 // DSEL-5: SQLite has no ALTER TABLE ONLY
-const lite = sqlMigrations({ driver: sqliteMockDriver }).apply(`create table t (id integer primary key);`)
-type Code<S extends string> = GetApplyError<typeof lite, S> extends { __sql_parser_error_code__: infer C } ? C : null
+const _lite = sqlMigrations({ driver: sqliteMockDriver }).apply(`create table t (id integer primary key);`)
+type Code<S extends string> = GetApplyError<typeof _lite, S> extends { __sql_parser_error_code__: infer C } ? C : null
 expectType<Code<`alter table only t add column extra text;`>>(toBe<1900>())
