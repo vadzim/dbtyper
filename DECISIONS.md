@@ -1100,3 +1100,7 @@ No source change was needed: the PostgreSQL row-comparison code (#252) already t
 
 - **Cause.** Subtraction of two datetimes was an interval only for the same type name. PostgreSQL casts `timestamp` to `timestamptz` and `date` to `timestamp` implicitly ([datetime operators](https://www.postgresql.org/docs/current/functions-datetime.html#OPERATORS-DATETIME-TABLE)), so `timestamptz - timestamp`, `timestamp - date` and `date - timestamp` are intervals too (src/parser/resolve-operators.ts). Prisma maps DateTime to `timestamp(3)`, which is where `now() - col` met it.
 - **Cost.** tsconfig.test.json without the new test: 22,850,607 → 22,850,421 instantiations (−0.001%).
+
+## 2026-12-02 A parameter in a grouped SELECT (#285, track A; bug, SEL-27)
+
+- **Cause.** The GROUP BY check (src/parser/parse-select-grouped-valid.ts) took a parameter as an ungrouped column, so `count(*) < :n::int` was 3403. A parameter is one value for the whole query, like a literal (PostgreSQL accepts it outside an aggregate); `:name`, `$n` and `?` now pass like literals.
