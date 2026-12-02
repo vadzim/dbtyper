@@ -282,7 +282,7 @@ type ParseJoinAfterJoinKw<
 /** `USING (a, b)` column list after `USING`. Returns `[Tokens, names | error]`. */
 type ParseUsingColumnList<Tokens extends ParserMonad> =
 	PeekToken<Tokens> extends TokenKey<"(">
-		? ParseCteColumnNames<SkipToken<Tokens>, []>
+		? ParseCteColumnNames<SkipToken<Tokens>, [], false> // #254: column keys, not written spellings
 		: SkipFailedExpression<Tokens, FormatError<Errors["EXPECTED_ON_AFTER_JOIN_TABLE"], []>>
 
 type ParseJoinUsingChain<

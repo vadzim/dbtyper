@@ -2,6 +2,12 @@
 
 Technical choices made while implementing the spec. Newest first. Each entry names its issue and spec IDs.
 
+## 2026-12-02 JOIN … USING with a mixed-case column (#254, track A; bug; CORE-9, SQLT-27)
+
+- **Cause.** The `USING (…)` list was read by the CTE column-list parser, which keeps a SQLite name as written (SQLT-67: a CTE column is an output name), so `using (noteId)` looked for the key `noteId` while SQLite keys columns in lower case (Trilium).
+- **Fix.** `ParseCteColumnNames` takes `Written` (default true); the USING list passes false and gets the name as a column reference reads it: folded in SQLite (`noteId`, `NOTEID`, `"noteId"` all match), in PostgreSQL an unquoted name folded and a quoted one kept. The 3411 message now shows that key.
+- **Cost.** `tsc -p tsconfig.test.json --extendedDiagnostics`: 21,367,992 before; 21,368,661 after without the new test file; 21,411,631 with it.
+
 ## 2026-12-02 PostgreSQL assignment coercions into text and enum (#243, track A; bug; DML-16, DML-9, PGT-14, CORE-16)
 
 - **Cause.** INSERT VALUES, INSERT … SELECT, UPDATE SET and DEFAULT used the `=` class rules only, so `gen_random_uuid()` or `now()` into a text column (Prisma / drizzle text ids, lemmy) was 2507 / 2508, and `INSERT … SELECT 'x'` into an enum column was 2508 while `VALUES ('x')` passed (the SELECT result kept no AST for the label check).
