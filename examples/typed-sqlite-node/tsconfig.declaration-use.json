@@ -1,0 +1,6 @@
+{
+	// #312: type-checks declaration/use/ against the .d.ts files tsconfig.declaration.json emitted.
+	"extends": "./tsconfig.json",
+	"compilerOptions": { "noEmit": true, "preserveSymlinks": true },
+	"include": ["declaration/use/*.ts"]
+}
