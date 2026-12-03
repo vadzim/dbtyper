@@ -10,12 +10,16 @@
 # --run DIR   the Done-Checker run directory ({run}): scratch is DIR/done-check/scratch, ready file DIR/ready.
 #             Without it: .done-check/scratch and .done-check/ready inside the checkout (gitignored).
 # --no-pg     do not start PostgreSQL even when Docker is available (SQLite only).
+#             With --run (the Done-Checker's bwrap sandbox: loopback-only network namespace) PostgreSQL is never started:
+#             a container's published port lives in the host namespace and is unreachable from inside, and no postgres
+#             binary is installed to run in the sandbox. List the psql-only clauses in the harness's --notes file
+#             (briefs/done-check-notes.txt).
 # --no-wait   write the ready file and exit; the container keeps running (stop it with --stop).
 # The checker's command paths are relative to its working directory (the run directory with --run, else the checkout).
 set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-run=""; stop=0; pg=1; wait=1
+run=""; stop=0; pg=1; wait=1; sandboxed=0
 while [ $# -gt 0 ]; do
 	case "$1" in
 	--run) run=$2; shift ;;
@@ -29,6 +33,7 @@ done
 
 if [ -n "$run" ]; then
 	run=$(cd "$run" && pwd)
+	sandboxed=1; pg=0
 	scratch="$run/done-check/scratch"; ready="$run/ready"; rel="done-check/scratch"
 	tsc="code/node_modules/.bin/tsc"
 else
@@ -170,12 +175,18 @@ tmp="$ready.tmp"
 	echo "Files: $rel/src/sqlite.ts, $rel/src/postgres.ts (starters: a migration chain plus a query per dialect; edit them,"
 	echo "or add files under $rel/src/)."
 	echo "Typecheck (the row types are reported by tsc errors or by assigning to a wrong type): $tsc --noEmit -p $rel"
-	echo "Run a file (Node strips the types): node $rel/src/sqlite.ts"
+	if [ "$sandboxed" = 1 ]; then
+		echo "Run a file (Node strips the types): the node wrapper runs only files under done-check/probes/; write a probe there that"
+		echo "imports the scratch files or uses the built package (import from \"../scratch/node_modules/dbtyper/dist/...\" or"
+		echo "\"../scratch/src/sqlite.ts\"); the scratch folder is read-write."
+	else
+		echo "Run a file (Node strips the types): node $rel/src/sqlite.ts"
+	fi
 	echo "SQLite file: $rel/app.db (starter schema: table items; inspect with: sqlite3 $rel/app.db \".schema\")"
 	if [ -n "$pg_url" ]; then
 		echo "PostgreSQL 16 URL: $pg_url (also in $rel/pg-url; node $rel/src/postgres.ts; inspect: psql \"$pg_url\" -c '\\d items')"
 	else
-		echo "PostgreSQL: not available (no Docker); only the typecheck of PostgreSQL migrations and queries is possible."
+		echo "PostgreSQL: not available ($([ "$sandboxed" = 1 ] && echo "no network outside the sandbox" || echo "no Docker")); only the typecheck of PostgreSQL migrations and queries is possible."
 	fi
 } >"$tmp"
 mv "$tmp" "$ready"
