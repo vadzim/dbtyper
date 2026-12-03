@@ -20,6 +20,7 @@ type ArityRules = {
 	arrayPrepend: [2, 2, "ARRAY_PREPEND_REQUIRES_2_ARGUMENTS"]
 	unnest: [1, 1, "UNNEST_REQUIRES_1_ARGUMENT"]
 	jsonTable: [1, 2, "JSON_TABLE_FUNCTION_TAKES_1_OR_2_ARGUMENTS", "name"]
+	twoOrThree: [2, 3, "FUNCTION_TAKES_2_OR_3_ARGUMENTS", "name"] // #310: substr, substring
 }
 
 type EnoughArgs<Args extends readonly unknown[], Min extends number> = Min extends 0
