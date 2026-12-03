@@ -1139,3 +1139,68 @@ No source change was needed: the PostgreSQL row-comparison code (#252) already t
 - **SEL-Q11 A.** A cast of an unnamed operand (`1::int`) stays `?column?`; PostgreSQL names it after the type (`int4`).
 - **SQLite** keys by the expression text (SQLT-28): unchanged.
 - **Cost.** tsconfig.test.json without the new test: 23,138,450 → 23,159,354 instantiations (+0.09%; every unaliased item goes through the longer naming chain).
+
+## 2026-12-02 A derived table sees the CTEs of its statement (#304, track A; bug, SEL-19, SEL-20)
+
+- **Finding.** The issue's query (`with c as (select 1 as x) select id from t where exists (select 1 from c)`) was already typed on 718de6f in both dialects (#211); probing nearby shapes found the real gap: a derived table `(select … from c) s` was parsed with no CTEs in scope (`ParseParenDerivedSelect` passed `{}`), so it was 2200 at the top level, in a JOIN, in `UPDATE … FROM` and inside an EXISTS subquery. Both engines make a WITH query visible in every sub-SELECT of its statement ([PostgreSQL WITH queries](https://www.postgresql.org/docs/current/queries-with.html), [SQLite WITH clause](https://www.sqlite.org/lang_with.html)).
+- **Fix.** `ParseParenDerivedSelect` (src/parser/parse-select-subquery.ts) passes `CteDefsOnly<OuterScope>` as the inner SELECT's CTE base: the CTE definitions only, never the outer FROM items (SEL-19: no LATERAL; a derived table's entries are `__subquery__`, so an earlier derived table is not visible by name either). Tests: test/full/cte-visible-in-exists-304.test-d.ts.
+- **Not changed.** A comma-separated FROM list (`from c, u`) is 1115 with or without CTEs; `DELETE … USING (select …) s` is 1120.
+- **Cost.** tsconfig.test.json without the new test: 23,415,102 → 23,416,088 (+0.004%).
+
+## 2026-12-02 SQLite json_array / json_object never null (#305, track A; bug, SQLT-49)
+
+- **Fix.** The rows `json_array` and `json_object` of src/parser/sqlite-functions.ts are `non-null` (were `args`, nullable when an argument is): SQLite gives `[null]`, `{"a":null}`, `[]`, `{}` for `json_array(null)`, `json_object('a', null)` and the empty calls (checked on node:sqlite), as the SQLT-49 Check types them. The other json rows keep `args`. The held #42 branch (SQLT-82) already makes the `jsonb_` twins non-null; its SPEC-Q SQLT-82 option A for the json rows is now built.
+- **Not changed.** `json_quote(null)` gives the text `null` in SQLite but stays `args` (no spec line or issue says otherwise).
+- **Cost.** tsconfig.test.json without the new test: 23,611,758 → 23,611,500.
+
+## 2026-12-02 SQLite json_quote never null (#306, track A; SQLT-49)
+
+- **Fix.** The row `json_quote` of src/parser/sqlite-functions.ts is `non-null` (was `args`), as for `json_array` / `json_object` (#305): `json_quote(null)` is the text `null` in SQLite, as the SQLT-49 Check types it (`select json_quote(nick) as q from t` → `{ q: string }`). One catalog row; test: test/sqlite/sqlt-49-json-array-object-non-null-305.test-d.ts.
+
+## 2026-12-02 Done-Checker start script (#307, track A; tooling)
+
+- **What.** `scripts/done-check-start.sh` (spec-driven §6.7): `npm run build`; a scratch consumer in `<run>/done-check/scratch` (or `.done-check/scratch`, gitignored) with a strict tsconfig, `node_modules/dbtyper` linked to the checkout (so imports go through the exports map and `dist/`, like a user's), starter files `src/sqlite.ts` and `src/postgres.ts` (a two-migration chain plus a query each), a real `app.db` made with `sqlite3`; a postgres:16-alpine container on a free port when `docker info` works (URL in `scratch/pg-url`); a ready file (scratch path, commands, PG URL) written last. The script then sleeps; the harness's SIGTERM runs a trap that removes the container (`--stop` does the same by hand, `--no-wait` skips the sleep).
+- **Why under `{run}/done-check/`.** The checker may write only `./done-check/**` of its run directory, so the files it edits must live there, not in `code/` (read-only checkout). Because the run directory has no `node_modules`, the scratch has its own with symlinks (`dbtyper`, `postgres`, `@types/node`).
+- **Why `code/node_modules/.bin/tsc`, not `npx tsc`.** The checker's cwd is the run directory; `npx` there would download a TypeScript. The linked checkout's tsc is used by path.
+- **Not researched.** No design choice here beyond plumbing; the compose file of examples/typed-postgres uses the same image family.
+- **Flags.** `done-check run --spec <spec dir with product/ and verification/> --ids <IDS> --code <repo> --rev <sha containing the script> --link node_modules=<repo>/node_modules --start "scripts/done-check-start.sh --run {run}" --ready "{run}/ready" --ready-timeout 300 --allow "code/node_modules/.bin/tsc --noEmit -p done-check/scratch" --allow "node done-check/scratch/" --allow sqlite3 --allow psql`
+
+## 2026-12-02 README facts from xata's fact-check (#266 follow-up, track A; docs only)
+
+- **What.** (1) The README example now shows `name: string | null` (tsc prints `{ email: string; id: string; name: string | null; }[]` for `display_name as name` from `auth.users`, checked with examples/typed-postgres). (2) TypeSQL check time re-measured on `dc27482c` with xata's sql-bench (copy, `node_modules/dbtyper` linked to the worktree), TypeScript 7.1.0-beta, alternating tools, 5 runs each: dbtyper median 0.304 s (0.299-0.320), 895,860 instantiations; TypeSQL 9.2.1 median 0.213 s (0.196-0.219), 638,730; the README states the numbers with the run count and the ±20-30% session noise (xata saw 0.33 vs 0.23 s on `8c2c442`). The hover figures were not re-run and say so. (3) docs/SUPPORTED-SQL.md says precisely that triggers are skipped (PGT-21, SQLT-23); no text claimed they were unsupported.
+- **Not researched.** Docs only, no design choice.
+
+## 2026-12-03 Exported db with `declaration: true` (#312, track A; bug)
+
+- **Cause.** With `declaration: true`, `export const db = sqlMigrations(…).database()` (or a helper returning a query) emits a .d.ts that prints the schema state. The state keeps the names of the type aliases the chain built it with (`NotNullType`, `NonNull`, `SqlTypeOf`, `FromEntries`, `MergeRecords`, `JsqlConstraints`, `JsqlDomainType`, `JsqlColumnFactsOf`, the `SqlMigrations` interface of an exported chain). None was exported by the package, so an installed dbtyper gave TS2883 ("cannot be named without a reference to 'NotNullType'").
+- **Options.** A) export every type an inferred public type can reach from the package entry (type-only); B) rewrite the chain so no alias name survives (inline object types). Took A: B is fragile (any new alias in the state breaks it again, and an interface such as `SqlMigrations` must be exported anyway), and A is what TypeScript recommends for TS2742/TS2883 ([microsoft/TypeScript#47663](https://github.com/microsoft/TypeScript/issues/47663), [microsoft/TypeScript#5711](https://github.com/microsoft/TypeScript/issues/5711)): re-export the type from the entry so the declaration emitter can name it. The exports are reachability only, not a stable API (comment in src/index.ts).
+- **Test.** examples/typed-sqlite-node: `tsconfig.declaration.json` emits the declarations of `src/` and `declaration/` (a PostgreSQL and a SQLite schema with schemas, enums, domains, identity, generated, arrays, ALTER TABLE, views, CTAS, and exported query helpers) with `preserveSymlinks`, so "dbtyper" is seen at `node_modules/dbtyper` as an installed package is (the workspace link resolves to the repo otherwise and TS prints a relative path instead of failing); `tsconfig.declaration-use.json` type-checks a consumer of the emitted .d.ts. Both run in the example's `typecheck`, so in `test:ci`. Before the fix: TS2883 on `NotNullType`.
+
+## 2026-12-03 PostgreSQL array_length and the array bounds are nullable (#308, track A; bug, FN-19, FN-Q2, PGT-32)
+
+- **Fix.** The `array_length` row of src/parser/postgres-functions.ts is `null` (was `args`): PostgreSQL gives NULL for an empty array and for a dimension the array lacks (`array_length('{}'::int[], 1)`, found by xata's rc-a review on PG 17), whatever the argument's nullability. FN-Q2 keeps this for now A (nullable, the engine's behaviour); the FN-19 Check line still says `n: number` (SPEC-Q to the spec session).
+- **Same check.** `cardinality` stays `args` (it is 0 for an empty array, NULL only for a NULL array). New rows `array_upper`, `array_lower`, `array_ndims` (integer) and `array_dims` (text), all `null`: they were unknown functions (3619) and are NULL for an empty array ([PostgreSQL docs, array functions](https://www.postgresql.org/docs/current/functions-array.html)). No arity rule (no new error code); a wrong count is PostgreSQL's run-time error.
+- **Not researched further.** A catalog row fixed to the engine's documented behaviour; no design choice.
+
+## 2026-12-03 Upsert: an unqualified column in DO UPDATE is the target row in SQLite (#309, track A; bug, SQLT-40, PGT-24)
+
+- **Finding.** `insert into kv (key, value) values (?, 1) on conflict (key) do update set value = value + 1` gave 3404 in both dialects. SQLite runs it and reads the existing row (`value` 5 → 6 → 7, test/runtime/sqlt-40-upsert-unqualified-target-309.test.ts on better-sqlite3 and node:sqlite; [SQLite UPSERT](https://www.sqlite.org/lang_upsert.html): column names in a DO UPDATE refer to the original row, `excluded.` to the proposed one). PostgreSQL rejects it (`column reference "value" is ambiguous`, xata's rc-a review on PG 17), so 3404 stays there.
+- **Options.** A) a dialect fact, the engine's behaviour per dialect; B) the issue's guess that PostgreSQL reads the target too. Took A (B is not what PostgreSQL does).
+- **Fix.** Dialect fact `excludedUnqualified` (src/core/dialect.ts): `"ambiguous"` (PostgreSQL) or `"target"` (SQLite). `InsertExcludedScope` (moved to src/parser/parse-insert-on-conflict.ts, its only user) marks every `excluded` column `hidden` (the CORE-9 mechanism of `JOIN … USING`) where the fact is `"target"`, so the unqualified lookup sees the target only and `excluded.x` still resolves. `SqliteNameKeywords` moved to dialect-types.ts to keep dialect.ts under 400 lines.
+- **Not researched further.** Engine behaviour, checked in both engines' docs and SQLite itself; no design choice.
+
+## 2026-12-03 Aggregate in WHERE; substr arity (#310, track A; bug, PGT-28, SQLT-44, product/functions.md "aggregates are not used in WHERE")
+
+- **Finding.** `select id from t where count(*) > 1` and `select substr() from t` were accepted. Both engines reject them: SQLite (node:sqlite) `misuse of aggregate function count()` (also in JOIN ON and UPDATE/DELETE WHERE), `wrong number of arguments to function substr()` for 0, 1 and 4 arguments; PostgreSQL `aggregate functions are not allowed in WHERE` / `in JOIN conditions`, and no `substr` of 0, 1 or 4 arguments.
+- **Fix.** `ParseWhereExpression` (src/parser/parse-where-expression.ts), the one condition parser of WHERE, JOIN ON, HAVING and the ON CONFLICT WHEREs, gives 3420 `Aggregate functions are not allowed in <clause>` when the condition calls an aggregate and the clause is not HAVING. It reuses `AstContainsAggregateCall` (parse-select-grouped-aggregate.ts, now exported), so the aggregate test is the catalog's (`max(n, 1)` is SQLite's scalar max and stays valid) and a subquery is not searched. The arity rule `twoOrThree` (3647 `<name> takes 2 or 3 arguments`) is on `substr` and `substring` in both catalogs; `substring(s from 1 for 2)` counts 3.
+- **Not caught yet.** An aggregate inside the arguments of a non-aggregate call (`where coalesce(sum(n), 0) > 1`): `AstContainsAggregateCall` does not search call arguments, and changing that would change the grouped-select rule too. A window function in WHERE.
+- **Codes.** 3420, 3647 (3418/3419 and 3641…3646 are taken by held branches; reserved-codes.txt).
+- **Cost.** tsconfig.test.json without the new test: 23,776,185 → 23,895,167 instantiations (+0.5%, the aggregate walk of every WHERE / ON condition); with it 23,978,882.
+
+## 2026-12-03 Unknown table of a known schema (#311, track A; bug)
+
+- **Finding.** `select … from shop.ordrs` with the schema `shop` gave 2207 `Unknown schema or table shop in FROM`: the message named the schema, which exists (xata's rc-a review). PostgreSQL says `relation "shop.ordrs" does not exist`, SQLite `no such table: main.ordrs`.
+- **Fix.** `MissingQualifiedTableError` (new src/parser/name-suggest.ts) for FROM / JOIN (parse-select-from.ts), INSERT / UPDATE / DELETE targets (parse-table-ref.ts) and three-part column names (resolve-column-ref.ts): an unknown schema stays 2207; a known one gives 2200 `Unknown table shop.ordrs in FROM`, or the new 2222 `…; did you mean shop.orders?` when a table or view of that schema is one edit away (words of 4+ letters). The edit test is STMT-19's `IsOneEdit`, moved from statement-keywords.ts to name-suggest.ts; with several near names one is shown.
+- **Options.** A) a hint only within the written schema; B) also search other schemas (`shop.orders` written as `public.orders`). Took A: the typo the review found is in the table name, and a cross-schema search costs a walk over every schema on each miss. Prior art: PostgreSQL's own `HINT: Perhaps you meant to reference the column …` for a misspelt column ([errorMissingColumn, parse_relation.c](https://github.com/postgres/postgres/blob/master/src/backend/parser/parse_relation.c)); dbtyper's STMT-19 hint uses the same one-edit rule.
+- **Not changed.** An unqualified unknown table (2200 without a hint).
+- **Cost.** tsconfig.test.json without the new test: 23,978,882 → 23,978,213 instantiations; with it 23,978,962.

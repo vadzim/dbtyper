@@ -14,7 +14,7 @@ const _result = await _db.query(`select array_length(nums, 1) as num_len from it
 expectType<typeof _result>(
 	toBe<
 		Array<{
-			num_len: number
+			num_len: number | null // FN-Q2, #308: NULL for an empty array
 		}>
 	>(),
 )

@@ -1,0 +1,46 @@
+# Changelog
+
+All notable changes to `dbtyper`, from the last npm release (0.0.4) on. The package version is not bumped yet.
+
+## Unreleased
+
+Source: `reports/rc-a-2026-11-19.md`, Updates 3 to 11, plus the README and docs work after it. Error codes are in [docs/ERROR_CODES.md](./docs/ERROR_CODES.md); the registry has 350+ active codes.
+
+### Breaking
+
+- PostgreSQL: the `public` schema exists from the start; `create schema public;` is error 3200 (`if not exists` is a no-op).
+- An unknown leading word of a statement (`selec`, `udpate`) is error 1930, or 1931 with a "did you mean" hint, instead of being skipped. Use `queryUntyped` / `streamUntyped` for SQL the parser does not know.
+- DDL and `truncate` passed to `query` have type `unknown`.
+- The PostgreSQL driver no longer rewrites `?` to `$n`: use `$n` or `:name`. `?` is no parameter on PostgreSQL.
+- `query`, `stream` and `.apply` reject a plain `string` SQL (error 2120); `query` / `stream` got an extra type parameter.
+- `SqlDriver<SqliteDriver>` no longer accepts the real SQLite drivers: use `SqliteSqlDriver<_, SingleStatement = true>`.
+- `nodeSqliteDriver` no longer runs only the first statement; more than one statement in a `query` or `stream` on `node:sqlite` is a compile error. Parameters the SQL does not use are rejected at compile time.
+- Stricter checks that turn accepted SQL into errors: `INSERT ... SELECT` checks NOT NULL columns (3300) and needs `AS` aliases (3402); `ON CONFLICT ON CONSTRAINT` matches names exactly; `ALTER COLUMN` on a missing column; foreign keys checked on `DROP COLUMN` / `DROP TABLE` (3213, 3214); `DROP TYPE` of a type in use; `DROP TABLE` of a view (3502); many typos after `CREATE` / `DROP` / `ALTER` (1105, 1933-1936).
+- Typing changes: `int8`, `numeric` and `count(*)` are `string` (as the pg driver returns them); every result column that can be NULL carries `| null`; `x IN (subquery)` and `= ANY(array)` are non-null; SQLite NUMERIC affinity reads `number | string`.
+- Limits: expression nesting 8 (5020, 5021) and `$200` / `?250` (2407) are errors instead of raw TS2589.
+
+### Added
+
+- **SQLite**: type affinity, rowid and keys, `json_each` / `json_tree`, `INDEXED BY`, `ON CONFLICT` checks, function catalog, errors for PostgreSQL-only syntax (1900, 1901); `better-sqlite3` and `node:sqlite` drivers under `dbtyper/sqlite`.
+- **PostgreSQL**: arrays, enums, domains, `COLLATE`, `AT TIME ZONE`, named function arguments, `ALTER TYPE ... RENAME`, row comparisons, `ARRAY(subquery)`, data-modifying CTEs, the built-in function catalog, `CREATE VIEW` column lists, `DROP ... CASCADE | RESTRICT`.
+- Both: named windows (`WINDOW`, `OVER w`), narrowing by `IS NOT NULL` and `column = column`, `WITH` before `INSERT` / `UPDATE` / `DELETE`, `VALUES` as a CTE body, `INSERT ... SELECT` with `RETURNING` and `ON CONFLICT`, `IS :p` with a null parameter, dynamic-query idioms ([docs/DYNAMIC-QUERIES.md](./docs/DYNAMIC-QUERIES.md)), 150 parameters per statement, tables of 300+ columns, long migration chains (a real 189-migration schema type-checks as one chain).
+- 13 query fixes from 929 real queries of six public projects, and Prisma quoted enums.
+- Docs: README install section and comparison with other tools, CI recipe, [Supported SQL](./docs/SUPPORTED-SQL.md), [ARCHITECTURE.md](./ARCHITECTURE.md).
+
+### Changed
+
+- Cost per query fell from about 19.4k to about 8.7k type instantiations; completion inside a query string costs 360 instantiations (was 13M); the editor budget (hover after an edit at most 2 s on TypeScript 7, 5 s on TypeScript 6) is a CI job.
+- Toolchain: built and tested with TypeScript 7.0.2, with a CI job on 6.0.2; supported for users: TypeScript 5.4 or newer, Node 22.13 or newer.
+- README: `.apply()` only types the migration, it does not run the SQL (the SQLite snippet now runs).
+
+### Fixed
+
+- `declaration: true`: `export const db = ...` no longer fails with TS2883; the package exports the types an inferred db type names (#312).
+- PostgreSQL `array_length` is `number | null` (NULL for an empty array); `array_upper`, `array_lower`, `array_ndims`, `array_dims` are typed and nullable (#308).
+- SQLite upsert: `on conflict (k) do update set v = v + 1` (an unqualified column is the existing row) is no longer error 3404; PostgreSQL keeps 3404 (#309).
+- An aggregate in `WHERE` or `JOIN ON` is error 3420 (was accepted); `substr` / `substring` with other than 2 or 3 arguments is error 3647 (#310).
+- `shop.ordrs` with an existing schema `shop` is error 2200 `Unknown table shop.ordrs` (was 2207 `Unknown schema or table shop`), or 2222 with a `did you mean shop.orders?` hint (#311).
+
+### Known limits
+
+- One very long `SELECT` can still hit TS2589 (#105); parameters in a `VALUES` CTE cannot be inferred (2405); FTS5 is not supported.

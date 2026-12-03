@@ -8,8 +8,10 @@
 const rows = await db.query(`
     SELECT id, display_name as name, email FROM auth.users
 `)
-// rows: Array<{ id: string; name: string; email: string }>
+// rows: Array<{ id: string; name: string | null; email: string }>
 ```
+
+`name` is `string | null` because `auth.users.display_name` is declared without `NOT NULL` in the migration; `id` and `email` are `NOT NULL`, so they are plain `string`.
 
 The SQL string stays the source of truth for which columns appear in the result. Rename a column in a migration and stale query/result usage becomes a TypeScript type error before you run the app.
 
@@ -34,7 +36,7 @@ We ran both on one Postgres schema (15 tables, 2 enums, 2 views), 43 queries and
 - **Schema source: dbtyper reads your plain SQL migrations**, so the schema type is the migration chain you already run. TypeSQL's `DB` schema comes from a hand-written type, Kysely, Drizzle or Prisma, a live database (`typesql introspect`), or migrations written as TypeScript calls.
 - **TypeScript versions: not used as a difference here.** TypeSQL declares a `typescript >=7.1.0-0` peer dependency, but its benchmark type-checked identically on TypeScript 5.9.3 and 7.0.2.
 - **Query coverage: TypeSQL typed more.** It typed 30/30 main queries and 13/13 soundness traps; dbtyper typed 28/30 and 12/13. dbtyper does not yet support correlated subqueries in the select list or `LEFT JOIN LATERAL` (it reports an error), and types `json_build_object` and `json_agg` as `JsonValue` where TypeSQL gives the object or array shape. TypeSQL's types were exact on 79 of 80 columns, dbtyper's on 70 of 76; the rest were wider, never unsound.
-- **Speed: TypeSQL was faster.** On TypeScript 7.1 the whole benchmark checked in 0.24 s (TypeSQL) against 0.29 s (dbtyper), the median of 3 runs on a laptop with ±20–30% run-to-run noise (bench commit `c47cb96`, dbtyper rc-a `59c3988`), and a warm editor hover took 85 ms against 140 ms (scripted client, not VS Code).
+- **Speed: TypeSQL was faster.** On TypeScript 7.1 the whole benchmark checked in 0.21 s (TypeSQL) against 0.30 s (dbtyper), the median of 5 runs of `tsc --extendedDiagnostics` ("Check time"; TypeScript 7.1.0-beta, TypeSQL 9.2.1, dbtyper track A at `dc27482c`; the runs of one tool spanned about 0.20–0.22 s and 0.30–0.32 s, and the same laptop varies by ±20–30% between sessions: an earlier session measured 0.23 s and 0.33 s on `8c2c442`), and 0.64 million type instantiations against 0.90 million, and a warm editor hover took 85 ms against 140 ms (scripted client, not VS Code; measured earlier on `59c3988`, not re-run).
 - **Other: TypeSQL** also covers MySQL and MariaDB, has a VS Code extension with completions, and ships adapters for pg, postgres.js, SQLite and Effect. dbtyper covers PostgreSQL and SQLite, and has been run on a real 189-migration schema (Signal Desktop's).
 
 The benchmark was written by the dbtyper side; its limits are one schema, PostgreSQL only, one machine and 43 queries.
@@ -48,6 +50,24 @@ There is no generate step to keep fresh and no database to start. Type-checking 
 ```sh
 tsc --noEmit
 ```
+
+## Install
+
+```sh
+npm i dbtyper
+npm i postgres                            # PostgreSQL driver (postgres.js, ^3.4.0)
+npm i better-sqlite3 @types/better-sqlite3  # or the SQLite driver (>=11); node:sqlite needs no package
+```
+
+Both drivers are optional peer dependencies: install the one you use. `better-sqlite3` is a native module; npm 11 holds back install scripts, so if it fails to load run `npm install-scripts approve better-sqlite3`.
+
+- **Node.js** 22.13 or newer (`engines`); the package is ESM-only.
+- **TypeScript** 5.4 or newer: the SQLite snippet below type-checks on 5.4, 5.9, 6.0 and 7.0 (tried on a fresh project against the packed build). CI type-checks the tests with TypeScript 7 and with 6.0.2, the oldest version `package.json` pins (job `oldest-typescript`). TypeScript 7 is the faster one ([Editor speed](#editor-speed)).
+- Use `"strict": true` and `"module": "nodenext"` in `tsconfig.json`.
+
+### What `.apply()` does
+
+`.apply(sql)` only adds the migration to the **type** of the schema. It never touches a database: no `CREATE TABLE` is run. Running the migrations is your job (a migration runner, or `exec` of the same SQL, as in the SQLite snippet below); the examples keep one list of migration modules that feeds both the type chain and the runner ([typed-postgres](./examples/typed-postgres/README.md), `examples/typed-sqlite-better/src/migrate.ts`). If you apply a migration to the type but do not run it, the queries compile and fail at run time (`no such table: users`).
 
 ## Setup
 
@@ -66,7 +86,7 @@ export async function exampleDb(driver: SqlDriver<PostgresDriver>) {
 }
 ```
 
-Connect with the Postgres adapter and query with plain SQL:
+`.apply()` only types these migrations; run the same SQL against the database with your migration runner (see [What `.apply()` does](#what-apply-does)). Connect with the Postgres adapter and query with plain SQL:
 
 ```typescript
 import postgres from "postgres"
@@ -95,9 +115,22 @@ import Database from "better-sqlite3"
 import { sqlMigrations } from "dbtyper"
 import { betterSqlite3Driver } from "dbtyper/sqlite"
 
-const db = sqlMigrations({ driver: betterSqlite3Driver(new Database("app.db")) })
-	.apply(`create table users (id integer primary key, email text not null)`)
+// One list of migrations feeds both the type and the database.
+const createUsers = `create table users (id integer primary key, email text not null)`
+
+const sqlite = new Database(":memory:")
+
+// 1. Types only: .apply() adds the statement to the schema type; it does not run it.
+const db = sqlMigrations({ driver: betterSqlite3Driver(sqlite) })
+	.apply(createUsers)
 	.database()
+
+// 2. Run the same SQL yourself. Without this line `db.query` throws "no such table: users".
+sqlite.exec(createUsers)
+
+await db.query(`insert into users (id, email) values (1, 'a@example.com')`)
+const rows = await db.query(`select id, email from users`)
+// rows: Array<{ id: number; email: string }>
 ```
 
 `nodeSqliteDriver` does the same for `node:sqlite`; there, more than one statement in a `query` or `stream` is a compile error, because `node:sqlite` runs only the first. The default schema of a SQLite chain is `main`. Syntax of the other engine is a compile error with its own code (1900, 1901). See [Supported SQL](./docs/SUPPORTED-SQL.md) and [Architecture](./ARCHITECTURE.md).

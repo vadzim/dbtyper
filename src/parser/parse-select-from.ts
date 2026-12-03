@@ -16,6 +16,7 @@ import type { CteAsFromEntry, ParseParenDerivedSelect } from "./parse-select-sub
 import type { JoinScopeOnly } from "./parse-select.ts"
 import type { ParseJoinChain } from "./parse-select-join.ts"
 import type { FromFunctionName, ParseFromFunction, TableFunctionName } from "./parse-select-from-function.ts"
+import type { MissingQualifiedTableError } from "./name-suggest.ts"
 
 /**
  * One FROM item. `Items` "table-function": only a table-valued function call may come (the item after a `,`, SQLT-72);
@@ -136,17 +137,9 @@ type ParseFromTableAfterLeadingIdent<
 							? ParseAliasAfterTable<R3, Db, A, B, Tbl, Scope>
 							: SystemTableOf<Db, B> extends infer Sys extends JsqlDataShape
 								? [JsqlDbGetSchema<Db, A>] extends [null]
-									? [
-											R3,
-											FormatError<Errors["UNKNOWN_SCHEMA_OR_TABLE"], [A, "FROM"]>,
-											ParserRefErrorThirdSentinel,
-										]
+									? [R3, MissingQualifiedTableError<Db, A, B, "FROM">, ParserRefErrorThirdSentinel]
 									: ParseAliasAfterTable<R3, Db, A, B, Sys, Scope>
-								: [
-										R3,
-										FormatError<Errors["UNKNOWN_SCHEMA_OR_TABLE"], [A, "FROM"]>,
-										ParserRefErrorThirdSentinel,
-									]
+								: [R3, MissingQualifiedTableError<Db, A, B, "FROM">, ParserRefErrorThirdSentinel]
 						: [
 								R3,
 								FormatError<Errors["EXPECTED_TABLE_NAME"], ["after `.` in FROM"]>,
@@ -156,7 +149,13 @@ type ParseFromTableAfterLeadingIdent<
 				: never
 			: never
 		: A extends keyof Scope
-			? ParseAliasAfterCTE<R1, Db, A, CteAsFromEntry<Scope[A]>, Scope>
+			? Scope[A] extends { noReturning: true }
+				? [
+						R1,
+						FormatError<Errors["UNKNOWN_TABLE"], [A, "FROM (WITH query does not have a RETURNING clause)"]>,
+						ParserRefErrorThirdSentinel,
+					]
+				: ParseAliasAfterCTE<R1, Db, A, CteAsFromEntry<Scope[A]>, Scope>
 			: JsqlDbGetData<Db, UnqualifiedSchema<Db, A>, A> extends infer Tbl extends JsqlDataShape
 				? ParseAliasAfterTable<R1, Db, UnqualifiedSchema<Db, A>, A, Tbl, Scope>
 				: SystemTableOf<Db, A> extends infer Sys extends JsqlDataShape
