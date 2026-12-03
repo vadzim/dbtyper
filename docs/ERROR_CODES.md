@@ -2,7 +2,7 @@
 
 <!-- Generated from src/dbtyper-error.ts by scripts/gen-error-codes.ts (npm run gen-error-codes). Do not edit by hand. -->
 
-dbtyper has **356 active error codes** and 72 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
+dbtyper has **357 active error codes** and 72 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
 
 A code is never reused. A removed error stays in the registry as `OBSOLETE_<code>_<name>` (see the end of this page), because codes are used in online help.
 
@@ -21,7 +21,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 1800-1899 | Parser/CREATE/ALTER/DROP TYPE |           12 |
 | 1900-1999 | Other-dialect syntax          |           21 |
 | 2100-2199 | Validation/Statement          |           11 |
-| 2200-2299 | Resolution/Table-Schema       |            5 |
+| 2200-2299 | Resolution/Table-Schema       |            6 |
 | 2300-2399 | Resolution/Column             |            4 |
 | 2400-2499 | Resolution/Other              |            6 |
 | 2500-2599 | Type/Compatibility            |           14 |
@@ -245,13 +245,14 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 
 ## 2200-2299: Resolution/Table-Schema
 
-| Code | Name                      | Message                         |
-| ---- | ------------------------- | ------------------------------- |
-| 2200 | `UNKNOWN_TABLE`           | Unknown table … in …            |
-| 2207 | `UNKNOWN_SCHEMA_OR_TABLE` | Unknown schema or table … in …  |
-| 2214 | `UNKNOWN_SCHEMA`          | Unknown schema … for …          |
-| 2220 | `UNKNOWN_CONSTRAINT`      | Unknown constraint … on table … |
-| 2221 | `UNKNOWN_INDEX`           | Unknown index … on table …      |
+| Code | Name                                   | Message                               |
+| ---- | -------------------------------------- | ------------------------------------- |
+| 2200 | `UNKNOWN_TABLE`                        | Unknown table … in …                  |
+| 2207 | `UNKNOWN_SCHEMA_OR_TABLE`              | Unknown schema or table … in …        |
+| 2214 | `UNKNOWN_SCHEMA`                       | Unknown schema … for …                |
+| 2220 | `UNKNOWN_CONSTRAINT`                   | Unknown constraint … on table …       |
+| 2221 | `UNKNOWN_INDEX`                        | Unknown index … on table …            |
+| 2222 | `UNKNOWN_TABLE_IN_SCHEMA_DID_YOU_MEAN` | Unknown table … in …; did you mean …? |
 
 ## 2300-2399: Resolution/Column
 
