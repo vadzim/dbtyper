@@ -22,20 +22,20 @@ expectType<GetQueryError<typeof lite, typeof inWhere>>(
 pg.query(inWhere)
 // @ts-expect-error: 3420
 lite.query(inWhere)
-const nested = `select id from t where n > 0 and (sum(n) + 1) > 2` as const
-expectType<GetQueryError<typeof pg, typeof nested>>(
+const _nested = `select id from t where n > 0 and (sum(n) + 1) > 2` as const
+expectType<GetQueryError<typeof pg, typeof _nested>>(
 	toBe<DbtyperError<3420, "Aggregate functions are not allowed in WHERE">>(),
 )
-const inOn = `select t.id from t join u on u.t_id = t.id and max(u.id) > 1` as const
-expectType<GetQueryError<typeof pg, typeof inOn>>(
+const _inOn = `select t.id from t join u on u.t_id = t.id and max(u.id) > 1` as const
+expectType<GetQueryError<typeof pg, typeof _inOn>>(
 	toBe<DbtyperError<3420, "Aggregate functions are not allowed in JOIN ON">>(),
 )
-const inUpdate = `update t set n = 1 where count(*) > 0` as const
-expectType<GetQueryError<typeof lite, typeof inUpdate>>(
+const _inUpdate = `update t set n = 1 where count(*) > 0` as const
+expectType<GetQueryError<typeof lite, typeof _inUpdate>>(
 	toBe<DbtyperError<3420, "Aggregate functions are not allowed in WHERE">>(),
 )
-const inDelete = `delete from t where max(n) > 0` as const
-expectType<GetQueryError<typeof pg, typeof inDelete>>(
+const _inDelete = `delete from t where max(n) > 0` as const
+expectType<GetQueryError<typeof pg, typeof _inDelete>>(
 	toBe<DbtyperError<3420, "Aggregate functions are not allowed in WHERE">>(),
 )
 
@@ -48,13 +48,13 @@ const _scalarMax = await lite.query(`select id from t where max(n, 1) > 1`)
 expectType<typeof _scalarMax>(toBe<{ id: number }[]>())
 
 // substr(): 2 or 3 arguments
-const noArgs = `select substr() as s from t` as const
-expectType<GetQueryError<typeof pg, typeof noArgs>>(toBe<DbtyperError<3647, "substr takes 2 or 3 arguments">>())
-expectType<GetQueryError<typeof lite, typeof noArgs>>(toBe<DbtyperError<3647, "substr takes 2 or 3 arguments">>())
-const oneArg = `select substr(name) as s from t` as const
-expectType<GetQueryError<typeof lite, typeof oneArg>>(toBe<DbtyperError<3647, "substr takes 2 or 3 arguments">>())
-const fourArgs = `select substr(name, 1, 2, 3) as s from t` as const
-expectType<GetQueryError<typeof pg, typeof fourArgs>>(toBe<DbtyperError<3647, "substr takes 2 or 3 arguments">>())
+const _noArgs = `select substr() as s from t` as const
+expectType<GetQueryError<typeof pg, typeof _noArgs>>(toBe<DbtyperError<3647, "substr takes 2 or 3 arguments">>())
+expectType<GetQueryError<typeof lite, typeof _noArgs>>(toBe<DbtyperError<3647, "substr takes 2 or 3 arguments">>())
+const _oneArg = `select substr(name) as s from t` as const
+expectType<GetQueryError<typeof lite, typeof _oneArg>>(toBe<DbtyperError<3647, "substr takes 2 or 3 arguments">>())
+const _fourArgs = `select substr(name, 1, 2, 3) as s from t` as const
+expectType<GetQueryError<typeof pg, typeof _fourArgs>>(toBe<DbtyperError<3647, "substr takes 2 or 3 arguments">>())
 const _substr = await pg.query(`select substr(name, 2) as a, substr(name, 1, 2) as b from t`)
 expectType<typeof _substr>(toBe<{ a: string; b: string }[]>())
 const _substrLite = await lite.query(`select substr(name, 2) as a, substr(name, 1, 2) as b from t`)
