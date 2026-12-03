@@ -33,7 +33,10 @@ Source: `reports/rc-a-2026-11-19.md`, Updates 3 to 11, plus the README and docs 
 - Toolchain: built and tested with TypeScript 7.0.2, with a CI job on 6.0.2; supported for users: TypeScript 5.4 or newer, Node 22.13 or newer.
 - README: `.apply()` only types the migration, it does not run the SQL (the SQLite snippet now runs).
 
+### Fixed
+
+- `declaration: true`: `export const db = ...` no longer fails with TS2883; the package exports the types an inferred db type names (#312).
+
 ### Known limits
 
 - One very long `SELECT` can still hit TS2589 (#105); parameters in a `VALUES` CTE cannot be inferred (2405); FTS5 is not supported.
-- `declaration: true` can make `export const db = ...` fail with TS2883 (the inferred type names internal types).
