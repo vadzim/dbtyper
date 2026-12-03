@@ -61,7 +61,7 @@ export async function exampleDb(driver: SqlDriver<PostgresDriver>) {
 }
 ```
 
-Each migration contributes to the accumulated type-level schema. By the end of the chain, the library knows the shape of every table.
+Each migration contributes to the accumulated type-level schema. By the end of the chain, the library knows the shape of every table. `.apply()` only types the migration; it does not run the SQL, so you run the same migrations against the database yourself (a migration runner, or `exec` of the same strings on SQLite).
 
 ### 2. Connect and query
 
