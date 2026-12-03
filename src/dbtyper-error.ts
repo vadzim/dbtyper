@@ -1383,6 +1383,11 @@ const errors = {
 		code: 3417,
 		msg: ["All VALUES rows must have the same number of values"],
 	},
+	// #310: an aggregate call in WHERE or JOIN ON (both engines reject it; HAVING and subqueries may hold one)
+	AGGREGATE_NOT_ALLOWED_IN_CLAUSE: {
+		code: 3420,
+		msg: ["Aggregate functions are not allowed in ", ""],
+	},
 
 	COMPOUND_ORDER_BY_NOT_AN_OUTPUT_COLUMN: {
 		code: 3414,
@@ -1528,6 +1533,11 @@ const errors = {
 	UNKNOWN_NAMED_ARGUMENT: {
 		code: 3640,
 		msg: ["`", "` is no parameter name dbtyper knows for ", "(); pass the argument by position"],
+	},
+	// #310: substr / substring with an argument count the engine rejects (3641…3646 are taken by a held branch)
+	FUNCTION_TAKES_2_OR_3_ARGUMENTS: {
+		code: 3647,
+		msg: ["", " takes 2 or 3 arguments"],
 	},
 
 	// DDL-Specific Errors
