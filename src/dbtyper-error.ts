@@ -867,6 +867,11 @@ const errors = {
 		code: 2221,
 		msg: ["Unknown index ", " on table ", ""],
 	},
+	// #311: `schema.table` of a known schema, with a table name one edit away
+	UNKNOWN_TABLE_IN_SCHEMA_DID_YOU_MEAN: {
+		code: 2222,
+		msg: ["Unknown table ", " in ", "; did you mean ", "?"],
+	},
 	OBSOLETE_2201_UNKNOWN_TABLE_UPDATE: {
 		code: 2201,
 		msg: ["Use UNKNOWN_TABLE with context parameter"],

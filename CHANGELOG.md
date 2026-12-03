@@ -39,6 +39,7 @@ Source: `reports/rc-a-2026-11-19.md`, Updates 3 to 11, plus the README and docs 
 - PostgreSQL `array_length` is `number | null` (NULL for an empty array); `array_upper`, `array_lower`, `array_ndims`, `array_dims` are typed and nullable (#308).
 - SQLite upsert: `on conflict (k) do update set v = v + 1` (an unqualified column is the existing row) is no longer error 3404; PostgreSQL keeps 3404 (#309).
 - An aggregate in `WHERE` or `JOIN ON` is error 3420 (was accepted); `substr` / `substring` with other than 2 or 3 arguments is error 3647 (#310).
+- `shop.ordrs` with an existing schema `shop` is error 2200 `Unknown table shop.ordrs` (was 2207 `Unknown schema or table shop`), or 2222 with a `did you mean shop.orders?` hint (#311).
 
 ### Known limits
 

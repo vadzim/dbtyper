@@ -1196,3 +1196,11 @@ No source change was needed: the PostgreSQL row-comparison code (#252) already t
 - **Not caught yet.** An aggregate inside the arguments of a non-aggregate call (`where coalesce(sum(n), 0) > 1`): `AstContainsAggregateCall` does not search call arguments, and changing that would change the grouped-select rule too. A window function in WHERE.
 - **Codes.** 3420, 3647 (3418/3419 and 3641…3646 are taken by held branches; reserved-codes.txt).
 - **Cost.** tsconfig.test.json without the new test: 23,776,185 → 23,895,167 instantiations (+0.5%, the aggregate walk of every WHERE / ON condition); with it 23,978,882.
+
+## 2026-12-03 Unknown table of a known schema (#311, track A; bug)
+
+- **Finding.** `select … from shop.ordrs` with the schema `shop` gave 2207 `Unknown schema or table shop in FROM`: the message named the schema, which exists (xata's rc-a review). PostgreSQL says `relation "shop.ordrs" does not exist`, SQLite `no such table: main.ordrs`.
+- **Fix.** `MissingQualifiedTableError` (new src/parser/name-suggest.ts) for FROM / JOIN (parse-select-from.ts), INSERT / UPDATE / DELETE targets (parse-table-ref.ts) and three-part column names (resolve-column-ref.ts): an unknown schema stays 2207; a known one gives 2200 `Unknown table shop.ordrs in FROM`, or the new 2222 `…; did you mean shop.orders?` when a table or view of that schema is one edit away (words of 4+ letters). The edit test is STMT-19's `IsOneEdit`, moved from statement-keywords.ts to name-suggest.ts; with several near names one is shown.
+- **Options.** A) a hint only within the written schema; B) also search other schemas (`shop.orders` written as `public.orders`). Took A: the typo the review found is in the table name, and a cross-schema search costs a walk over every schema on each miss. Prior art: PostgreSQL's own `HINT: Perhaps you meant to reference the column …` for a misspelt column ([errorMissingColumn, parse_relation.c](https://github.com/postgres/postgres/blob/master/src/backend/parser/parse_relation.c)); dbtyper's STMT-19 hint uses the same one-edit rule.
+- **Not changed.** An unqualified unknown table (2200 without a hint).
+- **Cost.** tsconfig.test.json without the new test: 23,978,882 → 23,978,213 instantiations; with it 23,978,962.

@@ -16,6 +16,7 @@ import type { CteAsFromEntry, ParseParenDerivedSelect } from "./parse-select-sub
 import type { JoinScopeOnly } from "./parse-select.ts"
 import type { ParseJoinChain } from "./parse-select-join.ts"
 import type { FromFunctionName, ParseFromFunction, TableFunctionName } from "./parse-select-from-function.ts"
+import type { MissingQualifiedTableError } from "./name-suggest.ts"
 
 /**
  * One FROM item. `Items` "table-function": only a table-valued function call may come (the item after a `,`, SQLT-72);
@@ -136,17 +137,9 @@ type ParseFromTableAfterLeadingIdent<
 							? ParseAliasAfterTable<R3, Db, A, B, Tbl, Scope>
 							: SystemTableOf<Db, B> extends infer Sys extends JsqlDataShape
 								? [JsqlDbGetSchema<Db, A>] extends [null]
-									? [
-											R3,
-											FormatError<Errors["UNKNOWN_SCHEMA_OR_TABLE"], [A, "FROM"]>,
-											ParserRefErrorThirdSentinel,
-										]
+									? [R3, MissingQualifiedTableError<Db, A, B, "FROM">, ParserRefErrorThirdSentinel]
 									: ParseAliasAfterTable<R3, Db, A, B, Sys, Scope>
-								: [
-										R3,
-										FormatError<Errors["UNKNOWN_SCHEMA_OR_TABLE"], [A, "FROM"]>,
-										ParserRefErrorThirdSentinel,
-									]
+								: [R3, MissingQualifiedTableError<Db, A, B, "FROM">, ParserRefErrorThirdSentinel]
 						: [
 								R3,
 								FormatError<Errors["EXPECTED_TABLE_NAME"], ["after `.` in FROM"]>,

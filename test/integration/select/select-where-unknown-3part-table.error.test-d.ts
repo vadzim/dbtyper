@@ -16,4 +16,5 @@ await db.query(query)
 
 type ReturnedError = GetQueryError<typeof db, typeof query>
 
-expectType<ReturnedError>(toBe<DbtyperError<2207, "Unknown schema or table public.nope in ">>())
+// #311: the schema public exists, so the table is unknown
+expectType<ReturnedError>(toBe<DbtyperError<2200, "Unknown table public.nope in ">>())
