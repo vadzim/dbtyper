@@ -37,6 +37,7 @@ Source: `reports/rc-a-2026-11-19.md`, Updates 3 to 11, plus the README and docs 
 
 - `declaration: true`: `export const db = ...` no longer fails with TS2883; the package exports the types an inferred db type names (#312).
 - PostgreSQL `array_length` is `number | null` (NULL for an empty array); `array_upper`, `array_lower`, `array_ndims`, `array_dims` are typed and nullable (#308).
+- SQLite upsert: `on conflict (k) do update set v = v + 1` (an unqualified column is the existing row) is no longer error 3404; PostgreSQL keeps 3404 (#309).
 
 ### Known limits
 
