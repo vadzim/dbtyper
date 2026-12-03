@@ -152,6 +152,11 @@ export type PostgresFunctions = {
 	jsonb_extract_path_text: ["text", "null", "scalar", null, null]
 	// PGT-32 other (array_length, array_append, array_prepend, unnest: FN-19…FN-21, kept in the expression parser)
 	cardinality: ["integer", "args", "scalar", null, null]
+	// #308: NULL for an empty array (cardinality gives 0)
+	array_upper: ["integer", "null", "scalar", null, null]
+	array_lower: ["integer", "null", "scalar", null, null]
+	array_ndims: ["integer", "null", "scalar", null, null]
+	array_dims: ["text", "null", "scalar", null, null]
 	array_position: ["integer", "null", "scalar", null, null]
 	array_cat: ["arg", "args", "scalar", null, null]
 	array_remove: ["arg", "args", "scalar", null, null]
@@ -203,7 +208,8 @@ export type PostgresFunctions = {
 	to_number: ["numeric", "args", "scalar", null, [SqlText, SqlText]]
 	to_date: ["date", "args", "scalar", null, [SqlText, SqlText]]
 	// FN-19…FN-21: own errors in the result and the arity
-	array_length: ["array-length", "args", "scalar", "arrayLength", null]
+	// #308, FN-Q2 (for now A): NULL for an empty array or a dimension the array lacks
+	array_length: ["array-length", "null", "scalar", "arrayLength", null]
 	array_append: ["array-append", "args", "scalar", "arrayAppend", null]
 	array_prepend: ["array-prepend", "args", "scalar", "arrayPrepend", null]
 	unnest: ["unnest", "args", "scalar", "unnest", null]
