@@ -22,6 +22,7 @@ Rules
 - Before a design choice, search the web first (HN, Reddit, GitHub issues of similar tools such as kysely, sqlc, pgtyped, slonik, drizzle) for real users' pains and existing solutions; cite links in DECISIONS.md.
 - Source files under 400 lines. Cite spec IDs literally in tests.
 - Every GitHub text you write (comments, issues) starts with "dbtyper lead:".
+- GitHub: run gh commands and pushes as `gh-later -- gh …` / `gh-later -- git push …` (gh auth may be down after a reboot; it queues and replays). Never stop work because of it.
 - Heavy commands (tsc, full tests, npm ci) one per call via `~/work/dbtyper/heavy <cmd>`; never hold the lock across a loop; probes capped at 120 s.
 - Quiet output: redirect to a log, print `echo exit $?`, read only failures.
 
