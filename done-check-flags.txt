@@ -1,0 +1,11 @@
+# CAUTION (2026-12-03): a DONE can be false until specflow's fix lands; never close an issue on it without reading the evidence.
+# Done-Checker for dbtyper (spec-driven §6.7), from #307 (dc27482). Run after a level-1 issue lands; ~$0.3–0.7 and ~1–2 min per issue.
+# --spec needs a checked-out tree: git -C ~/work/dbtyper-spec archive origin/main | tar -x -C <tmpdir>
+# --rev must contain scripts/done-check-start.sh (dc27482 or later).
+# 2026-12-03: runs in specflow 2e8acf9's bwrap (loopback netns). Verified on CORE-20: DONE with real tsc evidence. No PostgreSQL inside the sandbox (docker port unreachable, no postgres binary): the start script skips it with --run;
+#   psql-only clauses go in --notes (briefs/done-check-notes.txt: RUN-15, RUN-23, PARAM-15, PGT-1; extend it per new PG-only Check). --allow takes ONE program (basename = wrapper), not a command line; the node wrapper runs only done-check/probes/<file>.
+# --link target must exist: use a worktree with node_modules (~/work/dbtyper/code has none). --rev = a sha with the 2026-12-03 start script (feat/dc-sandbox merge or later).
+~/.claude/skills/spec-driven/tools/done-check run --spec <spec dir> --ids <IDS> --code ~/work/dbtyper/code --rev <sha> \
+  --link node_modules=<worktree with node_modules>/node_modules \
+  --start "scripts/done-check-start.sh --run {run}" --ready "{run}/ready" --ready-timeout 300 \
+  --notes ~/work/dbtyper/briefs/done-check-notes.txt --allow code/node_modules/.bin/tsc --allow sqlite3

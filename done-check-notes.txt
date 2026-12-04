@@ -1,0 +1,4 @@
+- RUN-15: the seeded rows of auth.users through postgres(url) - harness: no PostgreSQL inside the loopback-only sandbox
+- RUN-23: the PostgreSQL (real, TEST-6) result types and runtime values - harness: no PostgreSQL inside the loopback-only sandbox
+- PARAM-15: the docker example nest-postgres app-cli regex query - harness: no PostgreSQL inside the loopback-only sandbox
+- PGT-1: the real PostgreSQL 14 row values with postgres 3.4.x - harness: no PostgreSQL inside the loopback-only sandbox

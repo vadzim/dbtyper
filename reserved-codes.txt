@@ -1,0 +1,43 @@
+# Error codes taken on held branches (not yet in main-track). Check this AND every origin/feat/* registry before taking a code; append yours.
+1125 feat/correlated-subqueries
+1126 feat/corpus-gaps
+1900 feat/b-core-null
+1901 feat/b-core-null
+1938 feat/corpus-gaps
+2309 feat/typed-json
+2408 feat/typed-json
+2515 feat/corpus-gaps
+3418 feat/corpus-gaps
+3506 feat/b-core-null
+3621 feat/user-functions
+3622 feat/user-functions
+3623 feat/user-functions
+3624 feat/user-functions
+3625 feat/user-functions
+3626 feat/user-functions
+3627 feat/user-functions
+3628 feat/user-functions
+3629 feat/user-functions
+3630 feat/typed-json
+3631 feat/typed-json
+6000 feat/untyped-migration
+6001 feat/untyped-migration
+6002 feat/untyped-migration
+2516 feat/typed-json JSON_BLOB_VALUE
+3216 sqlite-pg/main-track (merged 7d7ec26) ALTER_TYPE_OF_A_TYPE_THAT_IS_NO_ENUM
+1227 sqlite-pg/main-track (merged a5ba061) RESERVED_WORD_AS_NAME
+3641 built on feat/query-corpus-gaps (#298)
+3642 built on feat/query-corpus-gaps (#298)
+3643 built on feat/query-corpus-gaps (#297)
+3644 built on feat/query-corpus-gaps (#298)
+3419 built on feat/query-corpus-gaps (#299)
+3104 built on feat/query-corpus-gaps (#299)
+1127 built on feat/query-corpus-gaps (#297)
+2609 built on feat/query-corpus-gaps (#298)
+3217 built on feat/query-corpus-gaps (#296)
+3218 built on feat/query-corpus-gaps (#296)
+3645 built on feat/query-corpus-gaps (#297)
+3646 built on feat/query-corpus-gaps (#302) FUNCTION_ARGUMENT_TYPE
+3420 sqlite-pg/main-track (merged d4e09187, #310) AGGREGATE_NOT_ALLOWED_IN_CLAUSE
+3647 sqlite-pg/main-track (merged d4e09187, #310) FUNCTION_TAKES_2_OR_3_ARGUMENTS
+2222 sqlite-pg/main-track (merged c03af7d8, #311) UNKNOWN_TABLE_IN_SCHEMA_DID_YOU_MEAN

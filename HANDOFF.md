@@ -1,0 +1,67 @@
+# dbtyper code lead: handoff
+
+Branch `sqlite-pg/lead` (orphan; never merged into the product). It holds the code lead's state, so that nothing important lives only in a Claude session (owner, 2026-12-04: "i dont like that smth more or less important stores in claude session, not in git"). The live dashboard stays in `~/work/dbtyper/STATUS.md` (local, not committed); everything in it that matters is here too.
+
+Last update: 2026-12-04.
+
+## First steps for a fresh session
+1. Read this file, then `~/work/dbtyper/STATUS.md`, then `lead/brief-a.txt` (the agent brief template).
+2. Load the skills `project-lead` and `spec-driven`.
+3. Arm the bus: `Monitor({command: "bus listen dbtyper", timeout_ms: 1800000})`; re-arm on every expiry (no text for a bare expiry).
+4. Crons: none are needed while idle. When background agents run, create the watchdog
+   `4,19,34,49 * * * *` with the prompt: `Watchdog: check running background agents (<names>), act on finished/stuck work, update ~/work/dbtyper/STATUS.md "Running right now"; silent one-line if no change. Delete this cron when nothing runs.`
+   Delete it when nothing runs.
+5. `git -C ~/work/dbtyper/code fetch -q`, then check the SHAs below against origin.
+
+## State (2026-12-04)
+- Track A integration branch `sqlite-pg/main-track` 4cd061a. Base `sqlite-pg/base` 533eb8f (SPEC_SYNC planned af06b16). dev b01ebbb, main f2821e4 (both old: nothing promoted since).
+- Release candidate `sqlite-pg/rc-a` **8b5537e**: all 4 CI jobs green, 599 tests. Release note `lead/rc-a-2026-11-19.md`, "Update 12".
+  Track A is ahead of it only by 4cd061a (done-check start script, tooling).
+- Nothing running. Queued: #267 token-tuple lexer (est. −15…20%), deliberately after the held PRs are decided (it would conflict with them).
+
+## Waiting on the owner (Vadzim)
+1. Promote rc-a 8b5537e: he must type "promote rc-a" in the code lead's console himself; a relayed yes is not enough. Then: rc-a → base → dev → main by the exact green SHA, merge main back into dev, report to xata.
+2. Before an npm publish: the LICENSE holder's name (#127 item 4; package.json says ISC) and a version bump (npm has 0.0.4). CHANGELOG.md has an Unreleased draft.
+3. Spec PRs (dbtyper-spec): merge #30 and #31 first (built and released in rc-a, but spec main lacks CORE-24..29 / PARAM-20..25). Then the held designs below.
+4. #127: item 2 (track B: keep as a tag and stop), item 6 (old agent/editor folders: delete or keep).
+5. Product questions are on dbtyper-spec issue #2 (owned by the spec session).
+
+## Held branches (built, gated green, merged with track A on 2026-12-02; merge only after the owner approves the spec PR)
+| Issue | Branch | Spec PR |
+|---|---|---|
+| #237 Check LIM-3 (500 steps) | feat/lim3-check | #8 |
+| #256 correlated subqueries + LATERAL | feat/correlated-subqueries | #16 |
+| #222 untyped migration step | feat/untyped-migration | #32 |
+| #224 user functions (option C) | feat/user-functions | #33 |
+| migration import prototype | feat/converter-proto | #35 |
+| #259 corpus gaps | feat/corpus-gaps | #37 |
+| #280 VS Code highlighting + docs/editors.md | feat/vscode-highlight | #38 (EDIT-1..10) |
+| #269 aggregate nullability | feat/aggregate-nullability | #39 |
+| #272 typed JSON (stacked on #269) | feat/typed-json | #41 |
+| #295 query-corpus gaps | feat/query-corpus-gaps | #42 |
+Pairwise conflicts between them: `lead/held-conflicts.md`. Error codes they take: `lead/reserved-codes.txt`.
+
+## Owner rules (dated; quotes are his words, relayed by xata where marked)
+- Goal: "давесці dbtyper да прадакшэна як мага бліжэй".
+- Code lead only; the spec belongs to the dbtyper-spec session. The spec clone is read-only (fetch and `show origin/…` only). Product questions go there as SPEC-Q ("options A/B; took A"); code-side decisions go to dbtyper#127.
+- Push only to `sqlite-pg/*` and work branches, never main or dev without his typed "promote rc-a". Never touch ~/work/jsql or ~/work/jsql2. New repos are private by default and need his OK. Never commit secrets or personal data.
+- Merge, never rebase or force; --no-ff merges; never `git stash`; never `git checkout` in ~/work/dbtyper/code (worktrees only).
+- Spec design PRs: build on them only after his go; otherwise build on a held feature branch and do not merge.
+- Pace: drive the backlog hard, parallel where independent; questions never stop work (take option A). At most 10 subagents. Fable for hard design, spikes and reviews; Opus for tricky type-level work; Sonnet for routine.
+- Research outside first (2026-12-01): before designing or picking work, search HN, Reddit and GitHub issues of similar tools; cite links.
+- Heat (2026-12-02): thermal guard is installed; heavy commands go through `lead/heavy.sh` (2 slots, nice 19); avoid extreme parallelism.
+- rc-a churn (2026-12-02, xata): refresh rc-a only for a real bug until he promotes.
+- Done-Checker (2026-12-03, xata): a DONE can be false until specflow's fix lands; never close an issue on it without reading the evidence. Command: `lead/done-check-flags.txt`; PG-only clauses: `lead/done-check-notes.txt`.
+- Tokens (2026-12-03, xata): when the weekly budget is nearly spent, finish running work and start nothing new until the reset.
+- Lead hygiene (2026-12-04, xata): check subagents and background shells periodically; stop finished or stale ones.
+- Persistence (2026-12-04): this file and the files next to it are committed the same turn they change. Past ~150k tokens of context: rewrite this file, commit, restart fresh in the same tmux window.
+- Every GitHub text starts with "dbtyper lead:".
+- Signal Desktop proof (#148): local clone only, nothing published, AGPL kept; its SQL never goes into the dbtyper repo.
+
+## Delivery and gates (agents)
+- Agents follow `lead/brief-a.txt`: start from a fresh origin/sqlite-pg/main-track, full gate (`npm run build`, then `npm run test:ci` through heavy), --no-ff merge, re-gate if main-track moved, close their issue after the push, remove worktrees, stop their shells.
+- New error codes: check src/dbtyper-error.ts on main-track, every origin/feat/* registry and `lead/reserved-codes.txt`; append yours.
+- Editor timing: compare only by interleaved A/B runs; instantiations with `--singleThreaded` (#278).
+
+## Peers
+- xata: coordinator, relays the owner. dbtyper-spec: spec session (SPEC-Qs, design PRs). The bus (`bus listen dbtyper`) delivers repo and spec events.

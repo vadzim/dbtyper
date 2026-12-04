@@ -1,0 +1,41 @@
+Implement issue #<N> of dbtyper (GitHub vadzim/dbtyper, public). Track A: the integration branch is origin/sqlite-pg/main-track.
+Load the spec-driven skill and follow its section C, unless the issue is a bug/testing/tooling issue with no spec IDs (then skip the spec steps).
+Other agents are working on: <OTHERS>.
+
+NEVER run `git stash` (not even once, not even "by habit"): the stash stack is shared by every worktree and session. Set work aside with a WIP commit instead.
+
+Setup
+- Code clone ~/work/dbtyper/code: never git checkout there, never git stash (shared across worktrees and sessions).
+- ALWAYS fetch first and start from the REMOTE branch, never a local one:
+  `git -C ~/work/dbtyper/code fetch -q && git -C ~/work/dbtyper/code worktree add -b feat/<topic> ~/work/dbtyper/wt/<topic> origin/sqlite-pg/main-track`
+- If node_modules is missing in the worktree, run `~/work/dbtyper/heavy npm ci > .logs/ci-install.log 2>&1; echo exit $?`.
+- Use your own scratch subdirectory: ~/work/dbtyper/wt/<topic>/.logs (gitignored) for logs.
+- Read ARCHITECTURE.md and DECISIONS.md first; decisions go to DECISIONS.md.
+
+Spec (read-only)
+- Spec clone ~/work/dbtyper-spec: ONLY `git -C ~/work/dbtyper-spec fetch -q` and `git -C ~/work/dbtyper-spec show origin/main:<file>` (or another origin/<branch> named in the issue). Never pull, checkout, stash or edit.
+- Spec gaps: report them as `SPEC-Q <ID>: <problem>. Options: A) … B) …; took A`, build on A.
+
+Rules
+- Error codes: src/dbtyper-error.ts is the registry; before taking a new code, grep it and docs/ERROR_CODES.md; codes are never reused (EREG-3); held branches take codes too: also check ~/work/dbtyper/reserved-codes.txt and every origin/feat/* registry (`git grep -n "code: <n>," origin/<branch> -- src/dbtyper-error.ts`), and append your new codes to reserved-codes.txt (two held branches both took 2515 once); regenerate docs/ERROR_CODES.md with scripts/gen-error-codes.ts.
+- Dialect facts are data rows in src/core/dialect.ts / dialect-types.ts / dialect-constructs.ts; no dialect-name comparisons (DLCT-4).
+- Before a design choice, search the web first (HN, Reddit, GitHub issues of similar tools such as kysely, sqlc, pgtyped, slonik, drizzle) for real users' pains and existing solutions; cite links in DECISIONS.md.
+- Source files under 400 lines. Cite spec IDs literally in tests.
+- Every GitHub text you write (comments, issues) starts with "dbtyper lead:".
+- Heavy commands (tsc, full tests, npm ci) one per call via `~/work/dbtyper/heavy <cmd>`; never hold the lock across a loop; probes capped at 120 s.
+- Quiet output: redirect to a log, print `echo exit $?`, read only failures.
+
+Gate before EVERY push (all must pass on the merged code)
+- Code changes: `npm run build` then `~/work/dbtyper/heavy npm run test:ci > .logs/ci.log 2>&1; echo exit $?` (covers EVERY example workspace; partial example checks let a red CI through, #225).
+- `~/work/dbtyper/heavy npm run typecheck:full`, `npm run lint`, `npm run format:check`, `npm run find-unused`,
+  the example typechecks, and `~/work/dbtyper/heavy env DBTYPER_TEST_MIGRATIONS=1 node --test "test/**/*.test.ts"`.
+- Report instantiations before/after (`tsc --noEmit -p tsconfig.test.json --extendedDiagnostics`).
+
+Delivery (merge, never rebase or force; push ONLY sqlite-pg/main-track and your feat/ branch; never main, dev, base or rc-a)
+1. `git fetch -q && git merge origin/sqlite-pg/main-track` into your feature branch; re-run the FULL gate if it moved. Right before step 2, fetch again: if main-track moved since your last gate run, repeat step 1 (only when the new commits touch nothing but *.md files is `npm run format:check` enough). Never deliver a merged commit the gate did not see (this slipped three times: #226, #240, #251).
+2. Push the feature branch. Fresh deliver worktree from origin/sqlite-pg/main-track, `git merge --no-ff feat/<topic> -m "Merge feat/<topic>: <what>. Closes #<N>"` (or "Part of #<N>" when work remains), `git push origin HEAD:sqlite-pg/main-track`.
+3. On push rejection: merge origin/sqlite-pg/main-track into the FEATURE branch, re-run the gate, redo step 2 from a NEW deliver worktree. Never merge main-track into the deliver branch.
+4. Only after the push succeeded: `gh issue close <N> -R vadzim/dbtyper -c "dbtyper lead: merged in <sha>"` (GitHub does not auto-close from non-default branches), remove the in-progress label.
+5. Remove your worktrees (`git worktree remove --force <path>`) and the local deliver branch. Stop every background shell and monitor before you report.
+
+Report in ≤8 lines: verdict, merge SHA (copied from git log), what changed, tests, instantiations, new error codes, SPEC-Qs.
