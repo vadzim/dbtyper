@@ -54,7 +54,7 @@ Pairwise conflicts between them: `lead/held-conflicts.md`. Error codes they take
 - Done-Checker (2026-12-03, xata): a DONE can be false until specflow's fix lands; never close an issue on it without reading the evidence. Command: `lead/done-check-flags.txt`; PG-only clauses: `lead/done-check-notes.txt`.
 - Tokens (2026-12-03, xata): when the weekly budget is nearly spent, finish running work and start nothing new until the reset.
 - Lead hygiene (2026-12-04, xata): check subagents and background shells periodically; stop finished or stale ones.
-- gh auth can be down after a reboot until the owner logs into GNOME (2026-12-04): run gh commands and pushes as `gh-later -- gh …` / `gh-later -- git push …`; failures are queued and replayed after login (a [gh-queue] line wakes the lead). Keep working locally meanwhile.
+- gh auth may fail after a reboot until the owner logs into GNOME (2026-12-04): keep working locally, push over SSH (works), and retry gh the next time it is needed. (gh-later was removed: "over-engineering".)
 - Persistence (2026-12-04): this file and the files next to it are committed the same turn they change. Past ~150k tokens of context: rewrite this file, commit, restart fresh in the same tmux window.
 - Every GitHub text starts with "dbtyper lead:".
 - Signal Desktop proof (#148): local clone only, nothing published, AGPL kept; its SQL never goes into the dbtyper repo.
