@@ -7,7 +7,7 @@ Last update: 2026-12-04.
 ## First steps for a fresh session
 1. Read this file, then `~/work/dbtyper/STATUS.md`, then `lead/brief-a.txt` (the agent brief template).
 2. Load the skills `project-lead` and `spec-driven`.
-3. Arm the bus: `Monitor({command: "bus listen dbtyper", timeout_ms: 1800000})`; re-arm on every expiry (no text for a bare expiry).
+3. Arm the bus: `Monitor({command: "bus listen dbtyper", timeout_ms: 1800000})`; re-arm on every expiry (no text for a bare expiry). If the bus itself closes the window ("Do NOT reconnect now"), wait for its wake message and reconnect then.
 4. Crons: none are needed while idle. When background agents run, create the watchdog
    `4,19,34,49 * * * *` with the prompt: `Watchdog: check running background agents (<names>), act on finished/stuck work, update ~/work/dbtyper/STATUS.md "Running right now"; silent one-line if no change. Delete this cron when nothing runs.`
    Delete it when nothing runs.
