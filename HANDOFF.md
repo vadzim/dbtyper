@@ -2,12 +2,12 @@
 
 Branch `sqlite-pg/lead` (orphan; never merged into the product). It holds the code lead's state, so that nothing important lives only in a Claude session (owner, 2026-12-04: "i dont like that smth more or less important stores in claude session, not in git"). The live dashboard stays in `~/work/dbtyper/STATUS.md` (local, not committed); everything in it that matters is here too.
 
-Last update: 2026-12-04.
+Last update: 2026-12-07.
 
 ## First steps for a fresh session
 1. Read this file, then `~/work/dbtyper/STATUS.md`, then `lead/brief-a.txt` (the agent brief template).
 2. Load the skills `project-lead` and `spec-driven`.
-3. Arm the bus: `Monitor({command: "bus listen dbtyper", timeout_ms: 1800000})`; re-arm on every expiry (no text for a bare expiry). If the bus itself closes the window ("Do NOT reconnect now"), wait for its wake message and reconnect then.
+3. Bus: delivery is by push (set once with `bus push claude dbtyper`, persisted; xata, owner request 2026-12-07). Events arrive as peer messages; do NOT run `bus listen` / Monitor. Check with `bus push --list`.
 4. Crons: none are needed while idle. When background agents run, create the watchdog
    `4,19,34,49 * * * *` with the prompt: `Watchdog: check running background agents (<names>), act on finished/stuck work, update ~/work/dbtyper/STATUS.md "Running right now"; silent one-line if no change. Delete this cron when nothing runs.`
    Delete it when nothing runs.
@@ -65,4 +65,4 @@ Pairwise conflicts between them: `lead/held-conflicts.md`. Error codes they take
 - Editor timing: compare only by interleaved A/B runs; instantiations with `--singleThreaded` (#278).
 
 ## Peers
-- xata: coordinator, relays the owner. dbtyper-spec: spec session (SPEC-Qs, design PRs). The bus (`bus listen dbtyper`) delivers repo and spec events.
+- xata: coordinator, relays the owner. dbtyper-spec: spec session (SPEC-Qs, design PRs). The bus pushes repo and spec events into this session (`bus push claude dbtyper`).
