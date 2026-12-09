@@ -1218,6 +1218,10 @@ No source change was needed: the PostgreSQL row-comparison code (#252) already t
 - **Messages** (codes unchanged, EREG-3): 1106 names the likely cause (an unsupported form in the list), 2509 says null is not accepted and what to write, run-time "Missing SQL parameter" says to pass the key and use null for SQL NULL.
 - **`migration()` JS-caller check is kept**: RUN-4 requires it (see the SPEC-Q in the report).
 
+## RUN-4: migration modules may be TypeScript (#324)
+
+Spec 52fbc17: `.ts` or `.js` callers alike. The `.js`-only throw under `DBTYPER_TEST_MIGRATIONS` is removed from shipped code (the core no longer imports `node:path` / `node:url`); `migration()` returns its argument. A `.js` and a `.ts` module are both tested in test/runtime/run-4-migration-function.test.ts.
+
 ## 2026-12-09 `current_setting(name, true)` is nullable (#318, track A; bug, PGT-45)
 
 - **What.** With `missing_ok` PostgreSQL returns NULL for a setting that does not exist ([System administration functions](https://www.postgresql.org/docs/current/functions-admin.html#FUNCTIONS-ADMIN-SET)); the one-argument form raises an error, so it stays non-null. The two-argument form is its own catalog row, `"current_setting/2"` with nullability `null` (the `name/N` key of the row grammar, function-catalog.ts), so no new nullability name is needed. A literal `false` as the second argument is typed nullable too (sound, rare). The second parameter is typed `boolean` (CORE-6).
