@@ -37,6 +37,10 @@ expectType<typeof _runs>(
 	>(),
 )
 
+// SQLT-35: `%` works on integers, so a fractional divisor (cast to 0 when below 1) makes it nullable
+const _modFrac = await db.query(`select score % 0.5 as a, id % 1.5 as b, id % 2 as c, id % -3 as d from t`)
+expectType<typeof _modFrac>(toBe<{ a: number | null; b: number | null; c: number; d: number }[]>())
+
 // Check SQLT-46: on `t` of SQLT-44
 const _num = await db.query(
 	`select abs(age) as a, abs(score) as b, round(score) as c, sign(age) as d, random() as e, max(age, 3) as f, min(score, 1) as g, max(name, nick) as h, sqrt(score) as i, pi() as j from t`,
