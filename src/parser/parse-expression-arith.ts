@@ -22,6 +22,7 @@ import type {
 	PostfixWordToken,
 } from "./parse-expression-primary.ts"
 import type { TryOperandScalarUntyped } from "./parse-expression-paren.ts"
+import type { DivisionNode, IsZeroNullDivisor, ZeroNullBinary } from "./zero-divisor.ts"
 
 /** PGT-30: type names that start a typed literal (`interval '1 day'`, `date '2020-01-01'`). */
 export type TypedLiteralName = "interval" | "date" | "timestamp" | "timestamptz" | "time"
@@ -116,13 +117,16 @@ type ParseMulLoopAfterFirstScalarUntyped<
 					? E1 extends DbtyperErrorShape
 						? SkipFailedExpressionWithEnv<R2, E1, Env1>
 						: E1 extends ScalarExprAst
-							? ParseMulLoopAfterFirstScalarUntyped<R2, AstBinary<"mod", Acc, E1>, Env1>
+							? ParseMulLoopAfterFirstScalarUntyped<R2, DivisionNode<"mod", Acc, E1, Env1["db"]>, Env1>
 							: never
 					: never
 				: never
 			: [Tokens, Acc, Env]
 
-/** A run of `*` and `/` (both are `mul` nodes), collected as a chain (parse-expression-chain.ts). */
+/**
+ * A run of `*` and `/` (both are `mul` nodes), collected as a chain (parse-expression-chain.ts). A `/` whose divisor
+ * may give NULL in the dialect (#319, zero-divisor.ts) ends the run: it is its own marked node over the run so far.
+ */
 type ParseMulRunScalarUntyped<
 	Tokens extends ParserMonad,
 	Items extends readonly unknown[],
@@ -138,17 +142,34 @@ type ParseMulRunScalarUntyped<
 				]
 				? E1 extends DbtyperErrorShape
 					? SkipFailedExpressionWithEnv<R2, E1, Env1>
-					: PushChainOperand<"mul", Items, Done, E1> extends [
-								infer I2 extends readonly unknown[],
-								infer D2 extends readonly unknown[],
-						  ]
-						? ParseMulRunScalarUntyped<R2, I2, D2, Env1>
-						: never
+					: PeekToken<Tokens> extends TokenKey<"/">
+						? IsZeroNullDivisor<E1, Env1["db"]> extends true
+							? ParseMulLoopAfterFirstScalarUntyped<
+									R2,
+									ZeroNullBinary<"mul", FinishChain<"mul", Items, Done>, E1>,
+									Env1
+								>
+							: PushRunOperand<R2, Items, Done, E1, Env1>
+						: PushRunOperand<R2, Items, Done, E1, Env1>
 				: never
 			: never
 		: FinishChain<"mul", Items, Done> extends infer N extends ScalarExprAst
 			? ParseMulLoopAfterFirstScalarUntyped<Tokens, N, Env>
 			: never
+
+type PushRunOperand<
+	R2 extends ParserMonad,
+	Items extends readonly unknown[],
+	Done extends readonly unknown[],
+	E1,
+	Env1 extends ExprParseEnv,
+> =
+	PushChainOperand<"mul", Items, Done, E1> extends [
+		infer I2 extends readonly unknown[],
+		infer D2 extends readonly unknown[],
+	]
+		? ParseMulRunScalarUntyped<R2, I2, D2, Env1>
+		: never
 
 type ParseExpLoop<Tokens extends ParserMonad, Acc extends ScalarExprAst, Env extends ExprParseEnv> =
 	PeekToken<Tokens> extends TokenKey<"^">
