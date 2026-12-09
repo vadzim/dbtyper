@@ -1,5 +1,5 @@
 // Checks what `npm pack` would ship (run `npm run build` first): no source maps (they point at src/, which is not
-// shipped), no screenshots, and every file the `exports` map names is in the tarball.
+// shipped), no screenshots, only the docs README links, `default` (not `import`) conditions, and every file the `exports` map names is in the tarball.
 // Run: npm run check:packaging
 import { execFileSync } from "node:child_process"
 import { readFileSync } from "node:fs"
@@ -19,9 +19,19 @@ for (const path of shipped) {
 }
 
 const manifest = JSON.parse(readFileSync("package.json", "utf-8")) as {
-	exports: Record<string, Record<string, string>>
+	exports: Record<string, string | Record<string, string>>
 }
+const docsShipped = [...shipped].filter(path => path.startsWith("docs/")).sort()
+const docsExpected = ["docs/DYNAMIC-QUERIES.md", "docs/ERROR_CODES.md", "docs/MIGRATIONS.md", "docs/SUPPORTED-SQL.md"]
+if (docsShipped.join() !== docsExpected.join())
+	problems.push(
+		`docs shipped: ${docsShipped.join(", ")}; expected only the docs README links: ${docsExpected.join(", ")}`,
+	)
+if (manifest.exports["./package.json"] !== "./package.json") problems.push(`exports["./package.json"] is missing`)
 for (const [subpath, conditions] of Object.entries(manifest.exports)) {
+	if (typeof conditions === "string") continue
+	if ("import" in conditions)
+		problems.push(`exports["${subpath}"] uses "import": use "default" (require() must work)`)
 	for (const [condition, target] of Object.entries(conditions)) {
 		if (!shipped.has(target.replace(/^\.\//, "")))
 			problems.push(`exports["${subpath}"].${condition} = ${target} is not in the tarball`)

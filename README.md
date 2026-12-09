@@ -139,6 +139,7 @@ const rows = await db.query(`select id, email from users`)
 
 - Parameters the SQL does not use are dropped by the drivers before the statement is sent (extra parameters compile, as the engines would reject them at run time).
 - `stream` of a statement that returns no rows rejects, on every driver; use `query` for it.
+- better-sqlite3 runs one statement at a time per connection: calling `db.query(…)` while a `stream` is still being read (inside `for await (… of await db.stream(…))`) throws "This database connection is busy executing a query". Read the stream to its end first, or use `node:sqlite`, which allows it.
 
 ## Why
 

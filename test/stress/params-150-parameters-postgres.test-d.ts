@@ -333,7 +333,14 @@ expectType<
 			p149: string
 		}
 	>
->(toBe<DbtyperError<2509, "Incompatible value type for parameter :p149">>())
+>(
+	toBe<
+		DbtyperError<
+			2509,
+			"Incompatible value type for parameter :p149 (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
+		>
+	>(),
+)
 // @ts-expect-error
 await _db.query(whereSql, {
 	p0: 0,
@@ -660,7 +667,14 @@ expectType<
 			string,
 		]
 	>
->(toBe<DbtyperError<2509, "Incompatible value type for parameter $150">>())
+>(
+	toBe<
+		DbtyperError<
+			2509,
+			"Incompatible value type for parameter $150 (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
+		>
+	>(),
+)
 // @ts-expect-error
 await _db.query(whereOrSql, [
 	0,
@@ -987,7 +1001,14 @@ expectType<
 			string,
 		]
 	>
->(toBe<DbtyperError<2509, "Incompatible value type for parameter $150">>())
+>(
+	toBe<
+		DbtyperError<
+			2509,
+			"Incompatible value type for parameter $150 (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
+		>
+	>(),
+)
 // @ts-expect-error
 await _db.query(insSql, [
 	0,
@@ -1454,7 +1475,14 @@ expectType<
 			string,
 		]
 	>
->(toBe<DbtyperError<2509, "Incompatible value type for parameter $150">>())
+>(
+	toBe<
+		DbtyperError<
+			2509,
+			"Incompatible value type for parameter $150 (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
+		>
+	>(),
+)
 // @ts-expect-error
 await _db.query(multiSql, [
 	0,
@@ -1780,7 +1808,14 @@ expectType<
 			string,
 		]
 	>
->(toBe<DbtyperError<2509, "Incompatible value type for parameter $150">>())
+>(
+	toBe<
+		DbtyperError<
+			2509,
+			"Incompatible value type for parameter $150 (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
+		>
+	>(),
+)
 // @ts-expect-error
 await _db.query(upsertSql, [
 	0,
@@ -2248,7 +2283,14 @@ expectType<
 			p149: string
 		}
 	>
->(toBe<DbtyperError<2509, "Incompatible value type for parameter :p149">>())
+>(
+	toBe<
+		DbtyperError<
+			2509,
+			"Incompatible value type for parameter :p149 (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
+		>
+	>(),
+)
 // @ts-expect-error
 await _db.query(updSql, {
 	p0: 0,
@@ -2575,7 +2617,14 @@ expectType<
 			string,
 		]
 	>
->(toBe<DbtyperError<2509, "Incompatible value type for parameter $150">>())
+>(
+	toBe<
+		DbtyperError<
+			2509,
+			"Incompatible value type for parameter $150 (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
+		>
+	>(),
+)
 // @ts-expect-error
 await _db.query(inlSql, [
 	0,
