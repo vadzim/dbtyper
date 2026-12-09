@@ -14,7 +14,12 @@ expectType<typeof _patch>(toBe<Array<{ j: string | null }>>())
 // @ts-expect-error a JSON text is a string
 await db.query(`select json_patch(email, :patch) as j from users`, { patch: 1 })
 expectType<GetQueryError<typeof db, `select json_patch(email, :patch) as j from users`, { patch: number }>>(
-	toBe<DbtyperError<2509, "Incompatible value type for parameter :patch">>(),
+	toBe<
+		DbtyperError<
+			2509,
+			"Incompatible value type for parameter :patch (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
+		>
+	>(),
 )
 const _extract = await db.query(`select json_extract(:doc, :path) as v`, { doc: "[1]", path: "$[0]" })
 expectType<typeof _extract>(toBe<Array<{ v: number | string | Uint8Array | null }>>())
@@ -49,12 +54,26 @@ await db.query(`update users set email = json_set(email, '$.a', :v, :p, :w) wher
 await db.query(`update users set email = json_set(email, '$.a', :v) where id = 1`, { v: new Uint8Array(1) })
 expectType<
 	GetQueryError<typeof db, `update users set email = json_set(email, '$.a', :v) where id = 1`, { v: Uint8Array }>
->(toBe<DbtyperError<2509, "Incompatible value type for parameter :v">>())
+>(
+	toBe<
+		DbtyperError<
+			2509,
+			"Incompatible value type for parameter :v (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
+		>
+	>(),
+)
 // @ts-expect-error a boolean is no JSON value
 await db.query(`update users set email = json_insert(email, '$.a', :v) where id = 1`, { v: true })
 expectType<
 	GetQueryError<typeof db, `update users set email = json_insert(email, '$.a', :v) where id = 1`, { v: boolean }>
->(toBe<DbtyperError<2509, "Incompatible value type for parameter :v">>())
+>(
+	toBe<
+		DbtyperError<
+			2509,
+			"Incompatible value type for parameter :v (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
+		>
+	>(),
+)
 // @ts-expect-error
 await db.query(`update users set email = json_replace(email, '$.a', :v) where id = 1`, { v: new Uint8Array(1) })
 
