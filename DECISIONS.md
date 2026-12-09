@@ -2,6 +2,10 @@
 
 Technical choices made while implementing the spec. Newest first. Each entry names its issue and spec IDs.
 
+## 2026-12-09 `:name` right after `[` is bound (#322; PARAM-15)
+
+- The PostgreSQL `:name` binder treated a colon after `[` as a slice bound, so `array[:a, :b]` kept `:a` and failed at run time while the type level accepted it. The "slice" class is now a word, `]` or `)` before the colon; `arr[lo:hi]` is still protected, and `arr[:hi]` (a slice with a name after `[`) does not parse at the type level (1106), so nothing is lost. Test: test/runtime/pg-param-binders-errors.test.ts. No web search: a one-character regex fix, no design choice.
+
 ## 2026-12-02 Tests and docs of the track A review (#281 batch 7, track A; EDIT-12)
 
 - **Spec IDs in tests (E1).** The test files that cited no spec ID or only a SPEC-Q name now cite the IDs the spec has: EXPR-1 (`E'…'` strings), PGT-48 (`ALTER TYPE … RENAME TO`, also the wide-table stress test), SQLT-80 (`sqlite_master`), EXPR-33 (row comparison). This issue's own tests named IDs that do not exist in the spec (DML-21, FN-26, TYPE-18 from older code comments); they now cite DML-7, PGT-45 and PGT-48.
@@ -1212,11 +1216,11 @@ No source change was needed: the PostgreSQL row-comparison code (#252) already t
 - **Kept `*.do.*.js` in examples/typed-postgres and examples/nest-postgres:** postgrator globs `migrations/*.do.*.js` and RUN-22 pins that pattern. **Kept test/runtime/migration-modules/002.do.users.js:** it is the fixture of the .js migration module test (RUN-4).
 - **Prettier.** `prettier --write .` changed nothing outside the two new .ts scripts, so there is no format commit; .git-blame-ignore-revs holds no SHA yet.
 
-## #324 review cleanups (packaging, messages)
+## #324 review cleanups (packaging, messages, stream fallback)
 
 - **Packaging.** `exports` use `default` after `types` (so `require()` of the ES modules works on Node >= 22.13) and export `./package.json`; `files` ships only the docs README links (ERROR_CODES, SUPPORTED-SQL, DYNAMIC-QUERIES, MIGRATIONS), asserted by `check:packaging`; `typescript >=5.4` is an optional peer. LICENSE is not added (the owner picks the name). The empty type-only `.js` files stay.
+- **`stream` without the driver's own `stream`** cannot tell "no rows" from `[]`; a data or schema statement without RETURNING (first word insert, update, create, …) that gives `[]` rejects with the 3501 text (`isStatementWithoutRows`). A statement that returned rows is never rejected.
 - **Messages** (codes unchanged, EREG-3): 1106 names the likely cause (an unsupported form in the list), 2509 says null is not accepted and what to write, run-time "Missing SQL parameter" says to pass the key and use null for SQL NULL.
-- **`migration()` JS-caller check is kept**: RUN-4 requires it (see the SPEC-Q in the report).
 
 ## RUN-4: migration modules may be TypeScript (#324)
 
