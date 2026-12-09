@@ -300,15 +300,19 @@ const REPEATED: Record<"postgres" | "sqlite", { driver: string; base: string; ki
 			addDomainColumn: (i: number) => `alter table t add column c${i} posint;`,
 			addDropColumn: (i: number) => `alter table t add column c${i} int; alter table t drop column c${i};`,
 			renameColumn: (i: number) => `alter table t rename column ${i ? `n${i - 1}` : "n"} to n${i};`,
-			alterColumnType: (i: number) => `alter table t add column c${i} int; alter table t alter column c${i} type bigint;`,
-			setNotNull: (i: number) => `alter table t add column c${i} int; alter table t alter column c${i} set not null;`,
+			alterColumnType: (i: number) =>
+				`alter table t add column c${i} int; alter table t alter column c${i} type bigint;`,
+			setNotNull: (i: number) =>
+				`alter table t add column c${i} int; alter table t alter column c${i} set not null;`,
 			setDropNotNull: (i: number) =>
 				`alter table t alter column n ${i % 2 ? "drop" : "set"} not null; alter table u add column c${i} int;`,
-			setDefault: (i: number) => `alter table t add column c${i} int; alter table t alter column c${i} set default 1;`,
+			setDefault: (i: number) =>
+				`alter table t add column c${i} int; alter table t alter column c${i} set default 1;`,
 			addConstraint: (i: number) => `alter table t add constraint k${i} unique (n, s);`,
 			addDropConstraint: (i: number) =>
 				`alter table t add constraint k${i} check (n > 0); alter table t drop constraint k${i}; alter table u add column c${i} int;`,
-			addPrimaryKey: (i: number) => `create table pk${i} (a int, b text); alter table pk${i} add primary key (a);`,
+			addPrimaryKey: (i: number) =>
+				`create table pk${i} (a int, b text); alter table pk${i} add primary key (a);`,
 			renameTable: (i: number) => `alter table ${i ? `u${i - 1}` : "u"} rename to u${i};`,
 			createTable: (i: number) =>
 				`create table n${i} (id serial primary key, m mood not null, label text default 'x', t_id int references t(id));`,
@@ -345,7 +349,8 @@ const REPEATED: Record<"postgres" | "sqlite", { driver: string; base: string; ki
 				`create table t_new (id integer primary key, n integer, s text, mixedCase text, gen${i} integer); insert into t_new (id, n, s, mixedCase) select id, n, s, mixedCase from t; drop table t; alter table t_new rename to t;`,
 			createTable: (i: number) =>
 				`create table n${i} (id integer primary key, ownerId integer not null, labelText text default 'x', t_id integer references t(id));`,
-			createWithoutRowid: (i: number) => `create table n${i} (keyName text primary key, valueText text) without rowid;`,
+			createWithoutRowid: (i: number) =>
+				`create table n${i} (keyName text primary key, valueText text) without rowid;`,
 			createTempTable: (i: number) => `create temp table tmp${i} (id integer, someValue text);`,
 			createView: (i: number) => `create view v${i} as select id, n, mixedCase from t where n is not null;`,
 		},

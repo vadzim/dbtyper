@@ -11,18 +11,22 @@ const root = path.join(path.dirname(new URL(import.meta.url).pathname), "..")
 function gen(N: number, dialect: string): string {
 	const range = (f: (i: number) => string) => Array.from({ length: N }, (_, i: number) => f(i))
 	const cols = range((i: number) => `, c${i} integer not null`).join("")
-	const named = (bad?: boolean) => "{ " + range((i: number) => `p${i}: ${bad && i === N - 1 ? '"x"' : i}`).join(", ") + " }"
+	const named = (bad?: boolean) =>
+		"{ " + range((i: number) => `p${i}: ${bad && i === N - 1 ? '"x"' : i}`).join(", ") + " }"
 	const pos = (bad?: boolean) => "[" + range((i: number) => (bad && i === N - 1 ? '"x"' : `${i}`)).join(", ") + "]"
 	// the types of the values the calls pass (the last one wrong): what GetQueryError takes as its third argument
-	const namedT = (bad?: boolean) => "{ " + range((i: number) => `p${i}: ${bad && i === N - 1 ? "string" : "number"}`).join("; ") + " }"
-	const posT = (bad?: boolean) => "[" + range((i: number) => (bad && i === N - 1 ? "string" : "number")).join(", ") + "]"
+	const namedT = (bad?: boolean) =>
+		"{ " + range((i: number) => `p${i}: ${bad && i === N - 1 ? "string" : "number"}`).join("; ") + " }"
+	const posT = (bad?: boolean) =>
+		"[" + range((i: number) => (bad && i === N - 1 ? "string" : "number")).join(", ") + "]"
 	const rowT = (bad?: boolean) =>
 		"[" +
-		range((i: number) => (bad && i === N - 1 ? "string" : i % 5 === 2 ? "string" : i % 5 === 3 ? "null" : "number")).join(
-			", ",
-		) +
+		range((i: number) =>
+			bad && i === N - 1 ? "string" : i % 5 === 2 ? "string" : i % 5 === 3 ? "null" : "number",
+		).join(", ") +
 		"]"
-	const upsertT = "[" + Array.from({ length: N }, (_, i: number) => (i === N - 1 ? "string" : "number")).join(", ") + "]"
+	const upsertT =
+		"[" + Array.from({ length: N }, (_, i: number) => (i === N - 1 ? "string" : "number")).join(", ") + "]"
 	// the last parameter is reported by its name, :p<N-1>, or by its position
 	const lastNamed = `:p${N - 1}`
 	const lastPos = dialect === "pg" ? `$${N}` : `?${N}` // the dialect's own spelling (positionalParamSign)
@@ -36,7 +40,8 @@ function gen(N: number, dialect: string): string {
 	// N / 5 rows of (integer, integer, text, nullable integer, integer)
 	const rows = Array.from({ length: N / 5 }, (_, j) => "(" + [0, 1, 2, 3, 4].map(k => p(j * 5 + k)).join(", ") + ")")
 	const multi = `insert into m (id, a, s, n, b) values ${rows.join(", ")};`
-	const rowValue = (i: number, bad?: boolean) => (bad && i === N - 1 ? '"x"' : i % 5 === 2 ? '"s"' : i % 5 === 3 ? "null" : `${i}`)
+	const rowValue = (i: number, bad?: boolean) =>
+		bad && i === N - 1 ? '"x"' : i % 5 === 2 ? '"s"' : i % 5 === 3 ? "null" : `${i}`
 	const rowValues = (bad?: boolean) => "[" + range((i: number) => rowValue(i, bad)).join(", ") + "]"
 	// H columns: id and H - 1 more in VALUES, H assignments in DO UPDATE SET: 2 * H parameters
 	const H = N / 2

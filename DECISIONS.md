@@ -1204,3 +1204,10 @@ No source change was needed: the PostgreSQL row-comparison code (#252) already t
 - **Options.** A) a hint only within the written schema; B) also search other schemas (`shop.orders` written as `public.orders`). Took A: the typo the review found is in the table name, and a cross-schema search costs a walk over every schema on each miss. Prior art: PostgreSQL's own `HINT: Perhaps you meant to reference the column …` for a misspelt column ([errorMissingColumn, parse_relation.c](https://github.com/postgres/postgres/blob/master/src/backend/parser/parse_relation.c)); dbtyper's STMT-19 hint uses the same one-edit rule.
 - **Not changed.** An unqualified unknown table (2200 without a hint).
 - **Cost.** tsconfig.test.json without the new test: 23,978,882 → 23,978,213 instantiations; with it 23,978,962.
+
+## 2026-12-09 TypeScript everywhere, .js/.ts only (#314, tooling)
+
+- **Converted.** scripts/gen-chain-stress.ts and scripts/gen-param-stress.ts (strict types, run with node's type stripping; covered by the root tsconfig.json `**/*.ts`, so `typecheck` checks them); the sqlite examples' `migrations/*.do.*.ts` (their runner imports the modules itself, no glob) and test/full/migrations.data.1/_.do._.ts (imported by index.ts).
+- **Kept eslint.config.js.** ESLint 10.15 loads a `.ts` config only with jiti, or with `--flag unstable_native_nodejs_ts_config` (an unstable flag that every editor integration and every `eslint` call would need). No new dependency and no unstable flag for one config file.
+- **Kept `*.do.*.js` in examples/typed-postgres and examples/nest-postgres:** postgrator globs `migrations/*.do.*.js` and RUN-22 pins that pattern. **Kept test/runtime/migration-modules/002.do.users.js:** it is the fixture of the .js migration module test (RUN-4).
+- **Prettier.** `prettier --write .` changed nothing outside the two new .ts scripts, so there is no format commit; .git-blame-ignore-revs holds no SHA yet.
