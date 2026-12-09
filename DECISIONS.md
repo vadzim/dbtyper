@@ -1217,4 +1217,7 @@ No source change was needed: the PostgreSQL row-comparison code (#252) already t
 - **Packaging.** `exports` use `default` after `types` (so `require()` of the ES modules works on Node >= 22.13) and export `./package.json`; `files` ships only the docs README links (ERROR_CODES, SUPPORTED-SQL, DYNAMIC-QUERIES, MIGRATIONS), asserted by `check:packaging`; `typescript >=5.4` is an optional peer. LICENSE is not added (the owner picks the name). The empty type-only `.js` files stay.
 - **`stream` without the driver's own `stream`** cannot tell "no rows" from `[]`; a data or schema statement without RETURNING (first word insert, update, create, …) that gives `[]` rejects with the 3501 text (`isStatementWithoutRows`). A statement that returned rows is never rejected.
 - **Messages** (codes unchanged, EREG-3): 1106 names the likely cause (an unsupported form in the list), 2509 says null is not accepted and what to write, run-time "Missing SQL parameter" says to pass the key and use null for SQL NULL.
-- **`migration()` JS-caller check is kept**: RUN-4 requires it (see the SPEC-Q in the report).
+
+## RUN-4: migration modules may be TypeScript (#324)
+
+Spec 52fbc17: `.ts` or `.js` callers alike. The `.js`-only throw under `DBTYPER_TEST_MIGRATIONS` is removed from shipped code (the core no longer imports `node:path` / `node:url`); `migration()` returns its argument. A `.js` and a `.ts` module are both tested in test/runtime/run-4-migration-function.test.ts.
