@@ -3,3 +3,4 @@ Ten held branches wait for spec approval: origin/feat/{lim3-check,correlated-sub
 Before delivering to sqlite-pg/main-track, check each with
   git merge-tree --write-tree --name-only <your merged feature HEAD> origin/feat/<held>
 (ignore docs/ERROR_CODES.md). If your change adds a conflict with any held branch that did not exist against main-track, DO NOT merge into main-track: push only your feat/ branch (gated green), and report "HELD: conflicts with <branches> in <files>". Otherwise deliver normally.
+Amendment (lead, 2026-12-10 00:20): small conflicts are acceptable. Deliver anyway when every new conflict is small (≤ ~10 lines a side) with an obvious resolution (docs, package.json scripts, a few code lines); then append to ~/work/dbtyper/lead/held-conflicts.md one line per conflict: "<your merge sha> vs feat/<held>: <file> — how to resolve". Hold only for large or non-obvious conflicts.
