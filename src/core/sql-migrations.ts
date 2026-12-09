@@ -1,6 +1,3 @@
-import { dirname, sep } from "node:path"
-import { fileURLToPath } from "node:url"
-
 import type { JsqlDatabaseShape, JsqlSchemaShape, JsqlDataShape } from "./jsql-shapes.ts"
 import type { EmptyExpressionParams } from "../parser/parse-expression.ts"
 import type { ApplyStatements } from "../parser/parse-sql-statement.ts"
@@ -13,7 +10,7 @@ import type {
 	RequireDriverDialect,
 	SqlDriver,
 } from "./sql-driver.ts"
-import { STREAM_REQUIRES_ROWS_MESSAGE } from "./stream-requires-rows.ts"
+import { isStatementWithoutRows, STREAM_REQUIRES_ROWS_MESSAGE } from "./stream-requires-rows.ts"
 import type { CheckSqlValid, RequireLiteralSql } from "./sql-query-types.ts"
 import type {
 	DataBase,
@@ -70,47 +67,8 @@ export type MigrationExport = {
 	path: string
 }
 
-const DBTYPER_DIR = dirname(dirname(fileURLToPath(import.meta.url)))
-
-/**
- * RUN-4: the file of the first stack frame outside dbtyper (its `src/` or `dist/` folder). Reads frames with and
- * without parentheses (`at f (file:///a.mjs:1:2)`, `at /a.js:1:2`, `at async f (...)`), file URLs and plain paths,
- * any extension; skips `node:` internals. Returns undefined when no such frame exists.
- */
-export function migrationCallerFile(stack: string, ownDir: string = DBTYPER_DIR): string | undefined {
-	for (const line of stack.split("\n")) {
-		const match = /^\s*at (?:.*? \()?(.*?):\d+:\d+\)?\s*$/.exec(line)
-		if (match === null) {
-			continue
-		}
-		let file = match[1]!
-		if (file.startsWith("node:")) {
-			continue
-		}
-		if (file.startsWith("file://")) {
-			try {
-				file = fileURLToPath(file)
-			} catch {
-				continue
-			}
-		}
-		if (file.startsWith(ownDir + sep)) {
-			continue
-		}
-		return file
-	}
-	return undefined
-}
-
+/** RUN-4: returns the SQL unchanged, its literal type kept; a TypeScript or a JavaScript migration module may call it. */
 export function migration<S extends string>(source: S): S {
-	if (process.env.DBTYPER_TEST_MIGRATIONS) {
-		const caller = migrationCallerFile(new Error().stack ?? "")
-		if (caller !== undefined && !/\.[mc]?js$/.test(caller)) {
-			throw new Error(
-				"migration() should be called from a JavaScript file while running tests to test that dbtyper works with js",
-			)
-		}
-	}
 	return source
 }
 
@@ -258,7 +216,7 @@ class DataBaseImpl {
 
 		const rows = await db.query(statement, params)
 
-		if (!Array.isArray(rows)) {
+		if (!Array.isArray(rows) || (rows.length === 0 && isStatementWithoutRows(statement))) {
 			throw new Error(STREAM_REQUIRES_ROWS_MESSAGE)
 		}
 

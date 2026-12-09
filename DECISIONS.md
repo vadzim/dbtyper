@@ -7,6 +7,10 @@ Technical choices made while implementing the spec. Newest first. Each entry nam
 - **SPEC-Q STMT-Q5** is open, "for now A" (lead, 2026-11-18). Options: A) type of the last statement; B) a compile error for more than one statement in `query`/`stream`. Took A and made the driver honest: `query` without parameters returns the rows of the last result set (postgres.js `unsafe` resolves an array of result sets, connection.js `query.resolve(results || result)`); a result set is told from rows by being an array itself.
 - **With parameters / stream.** PostgreSQL allows parameters only in a single-statement command (the extended protocol: "cannot insert multiple commands into a prepared statement", [node-pg-native #88](https://github.com/brianc/node-pg-native/issues/88), [node-postgres #1396](https://github.com/brianc/node-postgres/issues/1396)). The driver now rejects several statements with parameters, and in `stream`, before sending, with a message that names the cause (`src/postgres/has-several-statements.ts`, read through the shared scanner: a trailing `;` or comments after it are not a second statement). The compile error the issue asks for is NOT done: error 1932 says the driver "runs only the first statement", which is false for PostgreSQL without parameters, and the type level does not see the parameters in `GetQueryError`. B would be one flag in the driver config; it waits for the owner's answer on STMT-Q5.
 
+## 2026-12-09 `:name` right after `[` is bound (#322; PARAM-15)
+
+- The PostgreSQL `:name` binder treated a colon after `[` as a slice bound, so `array[:a, :b]` kept `:a` and failed at run time while the type level accepted it. The "slice" class is now a word, `]` or `)` before the colon; `arr[lo:hi]` is still protected, and `arr[:hi]` (a slice with a name after `[`) does not parse at the type level (1106), so nothing is lost. Test: test/runtime/pg-param-binders-errors.test.ts. No web search: a one-character regex fix, no design choice.
+
 ## 2026-12-02 Tests and docs of the track A review (#281 batch 7, track A; EDIT-12)
 
 - **Spec IDs in tests (E1).** The test files that cited no spec ID or only a SPEC-Q name now cite the IDs the spec has: EXPR-1 (`E'…'` strings), PGT-48 (`ALTER TYPE … RENAME TO`, also the wide-table stress test), SQLT-80 (`sqlite_master`), EXPR-33 (row comparison). This issue's own tests named IDs that do not exist in the spec (DML-21, FN-26, TYPE-18 from older code comments); they now cite DML-7, PGT-45 and PGT-48.
@@ -1216,3 +1220,17 @@ No source change was needed: the PostgreSQL row-comparison code (#252) already t
 - **Kept eslint.config.js.** ESLint 10.15 loads a `.ts` config only with jiti, or with `--flag unstable_native_nodejs_ts_config` (an unstable flag that every editor integration and every `eslint` call would need). No new dependency and no unstable flag for one config file.
 - **Kept `*.do.*.js` in examples/typed-postgres and examples/nest-postgres:** postgrator globs `migrations/*.do.*.js` and RUN-22 pins that pattern. **Kept test/runtime/migration-modules/002.do.users.js:** it is the fixture of the .js migration module test (RUN-4).
 - **Prettier.** `prettier --write .` changed nothing outside the two new .ts scripts, so there is no format commit; .git-blame-ignore-revs holds no SHA yet.
+
+## #324 review cleanups (packaging, messages, stream fallback)
+
+- **Packaging.** `exports` use `default` after `types` (so `require()` of the ES modules works on Node >= 22.13) and export `./package.json`; `files` ships only the docs README links (ERROR_CODES, SUPPORTED-SQL, DYNAMIC-QUERIES, MIGRATIONS), asserted by `check:packaging`; `typescript >=5.4` is an optional peer. LICENSE is not added (the owner picks the name). The empty type-only `.js` files stay.
+- **`stream` without the driver's own `stream`** cannot tell "no rows" from `[]`; a data or schema statement without RETURNING (first word insert, update, create, …) that gives `[]` rejects with the 3501 text (`isStatementWithoutRows`). A statement that returned rows is never rejected.
+- **Messages** (codes unchanged, EREG-3): 1106 names the likely cause (an unsupported form in the list), 2509 says null is not accepted and what to write, run-time "Missing SQL parameter" says to pass the key and use null for SQL NULL.
+
+## RUN-4: migration modules may be TypeScript (#324)
+
+Spec 52fbc17: `.ts` or `.js` callers alike. The `.js`-only throw under `DBTYPER_TEST_MIGRATIONS` is removed from shipped code (the core no longer imports `node:path` / `node:url`); `migration()` returns its argument. A `.js` and a `.ts` module are both tested in test/runtime/run-4-migration-function.test.ts.
+
+## 2026-12-09 `current_setting(name, true)` is nullable (#318, track A; bug, PGT-45)
+
+- **What.** With `missing_ok` PostgreSQL returns NULL for a setting that does not exist ([System administration functions](https://www.postgresql.org/docs/current/functions-admin.html#FUNCTIONS-ADMIN-SET)); the one-argument form raises an error, so it stays non-null. The two-argument form is its own catalog row, `"current_setting/2"` with nullability `null` (the `name/N` key of the row grammar, function-catalog.ts), so no new nullability name is needed. A literal `false` as the second argument is typed nullable too (sound, rare). The second parameter is typed `boolean` (CORE-6).
