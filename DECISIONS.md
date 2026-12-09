@@ -1222,6 +1222,10 @@ No source change was needed: the PostgreSQL row-comparison code (#252) already t
 
 Spec 52fbc17: `.ts` or `.js` callers alike. The `.js`-only throw under `DBTYPER_TEST_MIGRATIONS` is removed from shipped code (the core no longer imports `node:path` / `node:url`); `migration()` returns its argument. A `.js` and a `.ts` module are both tested in test/runtime/run-4-migration-function.test.ts.
 
+## 2026-12-09 `current_setting(name, true)` is nullable (#318, track A; bug, PGT-45)
+
+- **What.** With `missing_ok` PostgreSQL returns NULL for a setting that does not exist ([System administration functions](https://www.postgresql.org/docs/current/functions-admin.html#FUNCTIONS-ADMIN-SET)); the one-argument form raises an error, so it stays non-null. The two-argument form is its own catalog row, `"current_setting/2"` with nullability `null` (the `name/N` key of the row grammar, function-catalog.ts), so no new nullability name is needed. A literal `false` as the second argument is typed nullable too (sound, rare). The second parameter is typed `boolean` (CORE-6).
+
 ## 2026-12-09 `round(x, n)`, `trunc(x, n)`, `mod`, `generate_series` by PostgreSQL's signatures (#321, track A; bug, PGT-29, PGT-32)
 
 - **What.** PostgreSQL has `round` and `trunc` with a second argument only for `numeric` ([Mathematical functions](https://www.postgresql.org/docs/current/functions-math.html)), so `round(integer_col, 2)` is `numeric` (a string from postgres.js), not the argument's type. They are their own rows, `"round/2"` and `"trunc/2"` (the `name/N` key of the row grammar), result `numeric`, parameters `numeric` and `integer`. `mod` and `generate_series` take the common type of their arguments (`common`): `mod(integer, bigint)` and `generate_series(1, bigint_col)` are `bigint`, `mod(integer, numeric)` is `numeric` ([Set returning functions](https://www.postgresql.org/docs/current/functions-srf.html)). The one-argument `round` / `trunc` keep the argument's type (an integer argument is `double precision` in PostgreSQL; both are `number`).

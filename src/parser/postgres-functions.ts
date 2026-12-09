@@ -1,4 +1,4 @@
-import type { SqlBigint, SqlInteger, SqlText, SqlType } from "../core/sql-type-shape.ts"
+import type { SqlBigint, SqlBoolean, SqlInteger, SqlText, SqlType } from "../core/sql-type-shape.ts"
 
 /**
  * PGT-27…PGT-33: the result of every PostgreSQL function, as data (a row per function, like `SqliteFunctions`).
@@ -175,6 +175,7 @@ export type PostgresFunctions = {
 	current_schema: ["text", "non-null", "scalar", "bare", null] // #281: also written without parentheses
 	current_database: ["text", "non-null", "scalar", "noArgs", null]
 	current_setting: ["text", "args", "scalar", null, [SqlText]]
+	"current_setting/2": ["text", "null", "scalar", null, [SqlText, SqlBoolean]] // #318: missing_ok gives NULL
 	set_config: ["text", "args", "scalar", null, null]
 	pg_advisory_lock: ["void", "non-null", "scalar", null, [SqlBigint, SqlBigint]]
 	pg_advisory_xact_lock: ["void", "non-null", "scalar", null, [SqlBigint, SqlBigint]]
