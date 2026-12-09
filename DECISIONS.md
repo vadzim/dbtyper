@@ -1212,6 +1212,12 @@ No source change was needed: the PostgreSQL row-comparison code (#252) already t
 - **Kept `*.do.*.js` in examples/typed-postgres and examples/nest-postgres:** postgrator globs `migrations/*.do.*.js` and RUN-22 pins that pattern. **Kept test/runtime/migration-modules/002.do.users.js:** it is the fixture of the .js migration module test (RUN-4).
 - **Prettier.** `prettier --write .` changed nothing outside the two new .ts scripts, so there is no format commit; .git-blame-ignore-revs holds no SHA yet.
 
+## #324 review cleanups (packaging, messages)
+
+- **Packaging.** `exports` use `default` after `types` (so `require()` of the ES modules works on Node >= 22.13) and export `./package.json`; `files` ships only the docs README links (ERROR_CODES, SUPPORTED-SQL, DYNAMIC-QUERIES, MIGRATIONS), asserted by `check:packaging`; `typescript >=5.4` is an optional peer. LICENSE is not added (the owner picks the name). The empty type-only `.js` files stay.
+- **Messages** (codes unchanged, EREG-3): 1106 names the likely cause (an unsupported form in the list), 2509 says null is not accepted and what to write, run-time "Missing SQL parameter" says to pass the key and use null for SQL NULL.
+- **`migration()` JS-caller check is kept**: RUN-4 requires it (see the SPEC-Q in the report).
+
 ## 2026-12-09 `round(x, n)`, `trunc(x, n)`, `mod`, `generate_series` by PostgreSQL's signatures (#321, track A; bug, PGT-29, PGT-32)
 
 - **What.** PostgreSQL has `round` and `trunc` with a second argument only for `numeric` ([Mathematical functions](https://www.postgresql.org/docs/current/functions-math.html)), so `round(integer_col, 2)` is `numeric` (a string from postgres.js), not the argument's type. They are their own rows, `"round/2"` and `"trunc/2"` (the `name/N` key of the row grammar), result `numeric`, parameters `numeric` and `integer`. `mod` and `generate_series` take the common type of their arguments (`common`): `mod(integer, bigint)` and `generate_series(1, bigint_col)` are `bigint`, `mod(integer, numeric)` is `numeric` ([Set returning functions](https://www.postgresql.org/docs/current/functions-srf.html)). The one-argument `round` / `trunc` keep the argument's type (an integer argument is `double precision` in PostgreSQL; both are `number`).
