@@ -14,6 +14,7 @@ import type {
 } from "./parse-expression.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { ResolveCastAst } from "./resolve-cast.ts"
+import type { FrameNullable } from "./window-frame-nullability.ts"
 import type { ResolveCaseSearched, ResolveCaseSimple } from "./resolve-expression-case.ts"
 import type {
 	ResolveAnyAllSomeOp,
@@ -33,12 +34,7 @@ import type { LookupParam, LookupPositionalParam, ResolveIdentChainValue } from 
 import type { CollectParamProbes } from "../core/param-probe.ts"
 import type { ApplyOperandNullability, LeafOperandResult, ParamProbeAt } from "./resolve-expression-params.ts"
 import type { NullTestedParam, ResolveNullTest } from "./resolve-expression-dynamic.ts"
-import type {
-	MayBeEmptyFrame,
-	ResolveFunctionCall,
-	ResolveWindowFunction,
-	WindowSpecResolveError,
-} from "./resolve-function.ts"
+import type { ResolveFunctionCall, ResolveWindowFunction, WindowSpecResolveError } from "./resolve-function.ts"
 import type {
 	MergeBoolBinary,
 	MergeBoolNot,
@@ -134,7 +130,13 @@ type ExpressionResolvers<
 		args: infer FArgs extends readonly (ScalarExprAst | { kind: "star" })[]
 		over: infer Over
 	}
-		? ResolveWindowFunction<FnName, FArgs, Db, Scope, Params, MayBeEmptyFrame<Over>> extends infer R
+		? FrameNullable<
+				ResolveWindowFunction<FnName, FArgs, Db, Scope, Params>,
+				FnName,
+				FArgs["length"],
+				Over,
+				Db
+			> extends infer R
 			? R extends DbtyperErrorShape
 				? R
 				: WindowSpecResolveError<Over, Db, Scope, Params> extends infer E extends DbtyperErrorShape

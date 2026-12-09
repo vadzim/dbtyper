@@ -299,7 +299,7 @@ export type WindowSpecAst = {
 	partition_by: readonly ScalarExprAst[]
 	order_by: readonly { expr: ScalarExprAst; direction: "asc" | "desc" | null }[]
 	frame: readonly ScalarExprAst[] | null
-	empty_frame: boolean
+	empty_frame?: boolean
 }
 
 /** Lowercase joined SQL type name for cast resolution (e.g. `["double","precision"]` → `"double precision"`). */

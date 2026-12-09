@@ -61,13 +61,12 @@ type ResolveCatalogFunctionCall<
 	Params extends ExpressionParamsShape,
 	Windowed extends boolean,
 	InFrom extends boolean,
-	EmptyFrame extends boolean,
 	L extends string = Lowercase<Name>,
 	C extends FunctionCatalogFacts = DialectFact<Db, "functionCatalog">,
 > =
 	IsCatalogFunction<C, L> extends true
 		? IsTableRow<CatalogRow<C, L, Args["length"]>> extends InFrom
-			? ResolveCatalogRowCall<Name, Args, Db, Scope, Params, Windowed, EmptyFrame, L, C>
+			? ResolveCatalogRowCall<Name, Args, Db, Scope, Params, Windowed, L, C>
 			: UnknownFunction<Db, C, Name, L>
 		: UnknownFunction<Db, C, Name, L>
 
@@ -79,7 +78,6 @@ type ResolveCatalogRowCall<
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
 	Windowed extends boolean,
-	EmptyFrame extends boolean,
 	L extends string,
 	C extends FunctionCatalogFacts,
 > =
@@ -104,7 +102,7 @@ type ResolveCatalogRowCall<
 												? FormatError<Errors["WINDOW_FUNCTION_REQUIRES_OVER_CLAUSE"], [Name]>
 												: CatalogRowResult<C, Row, ArgsRes>
 											: IsWindowCapableRow<Row> extends true
-												? CatalogRowResult<C, Row, ArgsRes, EmptyFrame>
+												? CatalogRowResult<C, Row, ArgsRes>
 												: UnknownFunction<Db, C, Name, L>
 							: never
 						: never
@@ -137,30 +135,16 @@ export type ResolveFunctionCall<
 	Params extends ExpressionParamsShape = EmptyExpressionParams,
 	InFrom extends boolean = false,
 	L extends string = Lowercase<Name>,
-> = ResolveCatalogFunctionCall<Name, Args, Db, Scope, Params, false, InFrom, false, L>
+> = ResolveCatalogFunctionCall<Name, Args, Db, Scope, Params, false, InFrom, L>
 
-/** A call with OVER; `EmptyFrame`: its frame may hold no row ({@link MayBeEmptyFrame}). */
 export type ResolveWindowFunction<
 	Name extends string,
 	Args extends readonly (ScalarExprAst | { kind: "star" })[],
 	Db extends JsqlDatabaseShape,
 	Scope extends ScopeMap,
-	Params extends ExpressionParamsShape,
-	EmptyFrame extends boolean,
+	Params extends ExpressionParamsShape = EmptyExpressionParams,
 	L extends string = Lowercase<Name>,
-> = ResolveCatalogFunctionCall<Name, Args, Db, Scope, Params, true, false, EmptyFrame, L>
-
-/**
- * #320 (PGT-33, SQLT-51): whether the frame of an OVER clause may hold no row: its own frame says so (`empty_frame`),
- * or it names a window and has no frame of its own, so the frame is that window's, which the resolver does not see
- * (sound: such a call is typed as if the frame may be empty). No frame at all is the default frame, which holds the
- * current row.
- */
-export type MayBeEmptyFrame<Over> = Over extends { empty_frame: true }
-	? true
-	: Over extends { ref: string; frame: null }
-		? true
-		: false
+> = ResolveCatalogFunctionCall<Name, Args, Db, Scope, Params, true, false, L>
 
 /**
  * FN-30 (#216): the columns of an inline `OVER (PARTITION BY … ORDER BY … frame)` resolve against the FROM scope, as

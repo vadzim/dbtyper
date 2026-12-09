@@ -122,7 +122,7 @@ type CloseWindowSpec<
 	PeekToken<Tokens> extends TokenKey<")">
 		? [
 				SkipToken<Tokens>,
-				{ ref: Ref; bare: false; partition_by: PartitionList; order_by: OrderList; frame: null; empty_frame: false },
+				{ ref: Ref; bare: false; partition_by: PartitionList; order_by: OrderList; frame: null },
 				Env,
 			]
 		: (

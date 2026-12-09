@@ -40,16 +40,13 @@ const holds = `select
   first_value(qty) over () as f
 from t` as const
 const _pgHolds = await pg.query(holds)
-expectType<typeof _pgHolds>(
-	toBe<{ a: number; b: number; c: number; d: number; e: string | null; f: number }[]>(),
-)
+expectType<typeof _pgHolds>(toBe<{ a: number; b: number; c: number; d: number; e: string | null; f: number }[]>())
 const _liteHolds = await lite.query(holds)
-expectType<typeof _liteHolds>(
-	toBe<{ a: number; b: number; c: number; d: number; e: string | null; f: number }[]>(),
-)
+expectType<typeof _liteHolds>(toBe<{ a: number; b: number; c: number; d: number; e: string | null; f: number }[]>())
 
 // PGT-33, SQLT-51 (FN-31): a named window's frame is not followed, so such a call is nullable (sound)
-const named = `select first_value(qty) over w as a, last_value(qty) over (w) as b from t window w as (order by id)` as const
+const named =
+	`select first_value(qty) over w as a, last_value(qty) over (w) as b from t window w as (order by id)` as const
 const _pgNamed = await pg.query(named)
 expectType<typeof _pgNamed>(toBe<{ a: number | null; b: number | null }[]>())
 

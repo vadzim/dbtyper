@@ -6,7 +6,7 @@
  * ORDER BY, a frame. The select list is parsed before the WINDOW clause is reached, so its OVER clauses are checked
  * when the clause has been read ({@link WindowUsesError} over the list's ASTs); ORDER BY terms are checked as they are
  * read. A named window changes no type (FN-31), except that the resolver treats its frame as one that may be empty
- * (`first_value` / `last_value` nullable, #320: `MayBeEmptyFrame`, resolve-function.ts).
+ * (`first_value` / `last_value` nullable, #320: window-frame-nullability.ts).
  */
 import type { DialectFact } from "../core/dialect.ts"
 import type { JsqlDatabaseShape, JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
