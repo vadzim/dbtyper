@@ -17,7 +17,7 @@ Spec (read-only)
 - Spec gaps: report them as `SPEC-Q <ID>: <problem>. Options: A) … B) …; took A`, build on A.
 
 Rules
-- Error codes: src/dbtyper-error.ts is the registry; before taking a new code, grep it and docs/ERROR_CODES.md; codes are never reused (EREG-3); held branches take codes too: also check ~/work/dbtyper/reserved-codes.txt and every origin/feat/* registry (`git grep -n "code: <n>," origin/<branch> -- src/dbtyper-error.ts`), and append your new codes to reserved-codes.txt (two held branches both took 2515 once); regenerate docs/ERROR_CODES.md with scripts/gen-error-codes.ts.
+- Error codes: src/dbtyper-error.ts is the registry; also check `git -C ~/work/dbtyper-spec show origin/main:RESERVED.md`; before taking a new code, grep it and docs/ERROR_CODES.md; codes are never reused (EREG-3); held branches take codes too: also check ~/work/dbtyper/reserved-codes.txt and every origin/feat/* registry (`git grep -n "code: <n>," origin/<branch> -- src/dbtyper-error.ts`), and append your new codes to reserved-codes.txt (two held branches both took 2515 once); regenerate docs/ERROR_CODES.md with scripts/gen-error-codes.ts.
 - Dialect facts are data rows in src/core/dialect.ts / dialect-types.ts / dialect-constructs.ts; no dialect-name comparisons (DLCT-4).
 - Before a design choice, search the web first (HN, Reddit, GitHub issues of similar tools such as kysely, sqlc, pgtyped, slonik, drizzle) for real users' pains and existing solutions; cite links in DECISIONS.md.
 - Source files under 400 lines. Cite spec IDs literally in tests.

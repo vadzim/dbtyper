@@ -27,19 +27,19 @@ Last update: 2026-12-07.
 5. Product questions are on dbtyper-spec issue #2 (owned by the spec session).
 
 ## Held branches (built, gated green, merged with track A on 2026-12-02; merge only after the owner approves the spec PR)
-| Issue | Branch | Spec PR |
-|---|---|---|
-| #237 Check LIM-3 (500 steps) | feat/lim3-check | #8 |
-| #256 correlated subqueries + LATERAL | feat/correlated-subqueries | #16 |
-| #222 untyped migration step | feat/untyped-migration | #32 |
-| #224 user functions (option C) | feat/user-functions | #33 |
-| migration import prototype | feat/converter-proto | #35 |
-| #259 corpus gaps | feat/corpus-gaps | #37 |
-| #280 VS Code highlighting + docs/editors.md | feat/vscode-highlight | #38 (EDIT-1..10) |
-| #269 aggregate nullability | feat/aggregate-nullability | #39 |
-| #272 typed JSON (stacked on #269) | feat/typed-json | #41 |
-| #295 query-corpus gaps | feat/query-corpus-gaps | #42 |
-Pairwise conflicts between them: `lead/held-conflicts.md`. Error codes they take: `lead/reserved-codes.txt`.
+| Issue | Branch | Spec PR | Design branch @ SHA (2026-12-10) |
+|---|---|---|---|
+| #237 Check LIM-3 (500 steps) | feat/lim3-check | #8 | design/limits bca2770 |
+| #256 correlated subqueries + LATERAL | feat/correlated-subqueries | #16 | design/correlated-subqueries e80547b |
+| #222 untyped migration step | feat/untyped-migration | #32 | design/untyped-migration 776ba34 |
+| #224 user functions (option C) | feat/user-functions | #33 | design/user-functions 712ff69 |
+| migration import prototype | feat/converter-proto | #35 | design/migration-converter 594c4ef |
+| #259 corpus gaps | feat/corpus-gaps | #37 | design/corpus-gaps de3b500 |
+| #280 VS Code highlighting + docs/editors.md | feat/vscode-highlight | #38 (EDIT-1..10) | design/editor 9a522f8 |
+| #269 aggregate nullability | feat/aggregate-nullability | #39 | design/aggregate-nullability 7d88470 |
+| #272 typed JSON (stacked on #269) | feat/typed-json | #41 | design/typed-json 46bf659 |
+| #295 query-corpus gaps | feat/query-corpus-gaps | #42 | design/query-corpus-gaps 2ebd906 |
+Pairwise conflicts between them: `lead/held-conflicts.md`. Error codes they take: `lead/reserved-codes.txt`, mirrored in spec RESERVED.md (METHOD v0.9 §6.8): new codes are requested from the spec session, which adds them there first.
 
 ## Owner rules (dated; quotes are his words, relayed by xata where marked)
 - Goal: "давесці dbtyper да прадакшэна як мага бліжэй".
