@@ -12,4 +12,4 @@ A migration module exports a `generateSql()` function that returns its SQL throu
 
 ### Testing
 
-When the environment variable `DBTYPER_TEST_MIGRATIONS` is set, `migration()` throws if it is called from a file that is not JavaScript. This repository's tests set it to check that dbtyper works with plain JavaScript migration modules; leave it unset in your application.
+Migration modules may be TypeScript or JavaScript files; `migration()` returns its argument unchanged at run time.

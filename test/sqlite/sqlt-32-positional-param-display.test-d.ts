@@ -35,15 +35,30 @@ expectType<GetQueryError<typeof _sqlite, typeof _numbered, [number, string, numb
 // CORE-6: a value of another type than the SQL gives the parameter
 const _wrong = `select name from t where id = ?;` as const
 expectType<GetQueryError<typeof _sqlite, typeof _wrong, [string]>>(
-	toBe<DbtyperError<2509, "Incompatible value type for parameter ?1">>(),
+	toBe<
+		DbtyperError<
+			2509,
+			"Incompatible value type for parameter ?1 (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
+		>
+	>(),
 )
 const _wrongPg = `select name from t where id = $1;` as const
 expectType<GetQueryError<typeof _pg, typeof _wrongPg, [string]>>(
-	toBe<DbtyperError<2509, "Incompatible value type for parameter $1">>(),
+	toBe<
+		DbtyperError<
+			2509,
+			"Incompatible value type for parameter $1 (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
+		>
+	>(),
 )
 
 // named parameters keep `:name` in both
 const _named = `select name from t where id = :id;` as const
 expectType<GetQueryError<typeof _sqlite, typeof _named, { id: string }>>(
-	toBe<DbtyperError<2509, "Incompatible value type for parameter :id">>(),
+	toBe<
+		DbtyperError<
+			2509,
+			"Incompatible value type for parameter :id (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
+		>
+	>(),
 )
