@@ -55,3 +55,22 @@ const _agg = await pg.query(
 	`select max(qty) over (order by id rows between 1 preceding and 1 preceding) as m, count(*) over (order by id rows between 1 following and 2 following) as n from t`,
 )
 expectType<typeof _agg>(toBe<{ m: number | null; n: string }[]>())
+
+// PGT-33, SQLT-51: more bounds: an end before the current row is empty; one start bound up to the current row holds it
+const more = `select
+  first_value(qty) over (order by id rows between current row and 1 preceding) as a,
+  first_value(qty) over (order by id rows between 1 preceding and 1 preceding) as b,
+  last_value(qty) over (order by id rows unbounded preceding) as c,
+  last_value(qty) over (order by id rows between 1 preceding and current row exclude no others) as d,
+  first_value(qty) over (order by id rows between current row and 1 following exclude ties) as e
+from t` as const
+const _pgMore = await pg.query(more)
+expectType<typeof _pgMore>(toBe<{ a: number | null; b: number | null; c: number; d: number; e: number }[]>())
+const _liteMore = await lite.query(more)
+expectType<typeof _liteMore>(toBe<{ a: number | null; b: number | null; c: number; d: number; e: number }[]>())
+
+// SQLT-51 (FN-31): the named-window rule on SQLite, and `OVER (w ORDER BY …)` without a frame of its own
+const _liteNamed = await lite.query(named)
+expectType<typeof _liteNamed>(toBe<{ a: number | null; b: number | null }[]>())
+const _pgExt = await pg.query(`select first_value(qty) over (w order by id) as a from t window w as (partition by qty)`)
+expectType<typeof _pgExt>(toBe<{ a: number | null }[]>())
