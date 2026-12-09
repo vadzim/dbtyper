@@ -1218,6 +1218,10 @@ No source change was needed: the PostgreSQL row-comparison code (#252) already t
 - **Messages** (codes unchanged, EREG-3): 1106 names the likely cause (an unsupported form in the list), 2509 says null is not accepted and what to write, run-time "Missing SQL parameter" says to pass the key and use null for SQL NULL.
 - **`migration()` JS-caller check is kept**: RUN-4 requires it (see the SPEC-Q in the report).
 
+## RUN-4: migration modules may be TypeScript (#324)
+
+Spec 52fbc17: `.ts` or `.js` callers alike. The `.js`-only throw under `DBTYPER_TEST_MIGRATIONS` is removed from shipped code (the core no longer imports `node:path` / `node:url`); `migration()` returns its argument. A `.js` and a `.ts` module are both tested in test/runtime/run-4-migration-function.test.ts.
+
 ## 2026-12-09 SQLite NULL results: `/` and `%` by zero, math out of domain, a missing JSON path (#319, track A; bug, SQLT-35, SQLT-46, SQLT-49, SQLT-Q22 for now A)
 
 - **What.** SQLite returns NULL where PostgreSQL raises an error ([SQLite expressions](https://www.sqlite.org/lang_expr.html), [math functions](https://www.sqlite.org/lang_mathfunc.html); [JSON functions](https://www.sqlite.org/json1.html)). Per the spec answer of SQLT-Q22 (spec f415700): `/` and `%` are nullable unless the divisor is a non-zero number literal (`7 / 2`, `x % 2`, `x / -2`, `x / 1e3` stay as they were); `sqrt`, `pow`, `power`, `ln`, `log`, `log10`, `log2`, `mod` are nullable (rows `null`); `json_type` and `json_array_length` with a path are nullable (their own rows `json_type/2`, `json_array_length/2`).
