@@ -1229,4 +1229,5 @@ Spec 52fbc17: `.ts` or `.js` callers alike. The `.js`-only throw under `DBTYPER_
 ## 2026-12-10 `array_agg` elements follow the argument's nullability (#325, track A; PGT-27, PGT-Q14 for now B)
 
 - **What.** `array_agg(b.x)` over a LEFT JOIN returns `{NULL}` for a row of `a` without a match ([Aggregate functions](https://www.postgresql.org/docs/current/functions-aggregate.html): array_agg collects its inputs, nulls included). The result code `array-of-arg` (function-catalog-result.ts) no longer strips the element's nullability: a nullable argument (also through an outer join) gives `readonly (X | null)[]`, a NOT NULL one `readonly X[]`. `unnest` of such an array is nullable in turn.
+- **Partly done.** Both PGT-27 Checks also expect the array itself to be non-null under GROUP BY; that is CORE-30, built on the held feat/aggregate-nullability (#269). The tests check the elements only, so they hold before and after that branch merges.
 - **Held branches.** The change is one line of `ResultShape`, which feat/user-functions rewrites: a small conflict, noted in lead/held-conflicts.md.
