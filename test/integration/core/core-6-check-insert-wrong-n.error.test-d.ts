@@ -18,4 +18,11 @@ await db.query(query, { n: 1, e: null })
 
 type ReturnedError = GetQueryError<typeof db, typeof query, { n: number; e: null }>
 
-expectType<ReturnedError>(toBe<DbtyperError<2509, "Incompatible value type for parameter :n">>())
+expectType<ReturnedError>(
+	toBe<
+		DbtyperError<
+			2509,
+			"Incompatible value type for parameter :n (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
+		>
+	>(),
+)
