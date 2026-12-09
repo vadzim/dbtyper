@@ -144,11 +144,11 @@ type ParseMulRunScalarUntyped<
 					? SkipFailedExpressionWithEnv<R2, E1, Env1>
 					: PeekToken<Tokens> extends TokenKey<"/">
 						? IsZeroNullDivisor<E1, Env1["db"]> extends true
-							? ParseMulLoopAfterFirstScalarUntyped<
-									R2,
-									ZeroNullBinary<"mul", FinishChain<"mul", Items, Done>, E1>,
-									Env1
-								>
+							? FinishChain<"mul", Items, Done> extends infer N extends ScalarExprAst
+								? E1 extends ScalarExprAst
+									? ParseMulLoopAfterFirstScalarUntyped<R2, ZeroNullBinary<"mul", N, E1>, Env1>
+									: never
+								: never
 							: PushRunOperand<R2, Items, Done, E1, Env1>
 						: PushRunOperand<R2, Items, Done, E1, Env1>
 				: never

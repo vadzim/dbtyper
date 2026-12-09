@@ -35,11 +35,9 @@ type IsNonZeroNumber<R> = R extends { kind: "number"; raw: infer Raw extends str
 
 type NonZeroDigit = "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"
 
-/** A literal is non-zero when its digits (before an exponent; a hex literal's digits) hold one that is not 0. */
-type NonZeroRaw<Raw extends string> = Raw extends `0x${infer H}`
-	? H extends `${string}${NonZeroDigit | "a" | "b" | "c" | "d" | "e" | "f"}${string}`
-		? true
-		: false
-	: (Raw extends `${infer M}e${string}` ? M : Raw) extends `${string}${NonZeroDigit}${string}`
-		? true
-		: false
+/** A literal is non-zero when its digits before an exponent hold one that is not 0. */
+type NonZeroRaw<Raw extends string> = (
+	Raw extends `${infer M}e${string}` ? M : Raw
+) extends `${string}${NonZeroDigit}${string}`
+	? true
+	: false

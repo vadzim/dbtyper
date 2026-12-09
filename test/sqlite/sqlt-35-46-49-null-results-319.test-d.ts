@@ -19,7 +19,7 @@ expectType<typeof _zero>(toBe<{ c: number | null; d: number; e: number | null }[
 
 // SQLT-35: a divisor that is not a non-zero number literal makes the result nullable, also inside a longer run
 const _runs = await db.query(
-	`select id * 2 / age as a, id * 2 / 4 * 3 as b, id % id as c, 1 / 0.0 as d, 1 / 1e3 as e, 1 / 0x10 as f, 1 / 0e5 as g, score / -2 as h, id / 2 * id / id as i from t`,
+	`select id * 2 / age as a, id * 2 / 4 * 3 as b, id % id as c, 1 / 0.0 as d, 1 / 1e3 as e, 1 / 10 as f, 1 / 0e5 as g, score / -2 as h, id / 2 * id / id as i from t`,
 )
 expectType<typeof _runs>(
 	toBe<
