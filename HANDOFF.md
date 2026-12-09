@@ -14,10 +14,10 @@ Last update: 2026-12-07.
 5. `git -C ~/work/dbtyper/code fetch -q`, then check the SHAs below against origin.
 
 ## State (2026-12-04)
-- Track A integration branch `sqlite-pg/main-track` 4cd061a. Base `sqlite-pg/base` b7bbdf61 (SPEC_SYNC planned 0f07e4e). dev b01ebbb, main f2821e4 (both old: nothing promoted since).
+- Track A integration branch `sqlite-pg/main-track` 7a779ed. Base `sqlite-pg/base` b7bbdf61 (SPEC_SYNC planned 0f07e4e). dev b01ebbb, main f2821e4 (both old: nothing promoted since).
 - Release candidate `sqlite-pg/rc-a` **8b5537e**: all 4 CI jobs green, 599 tests. Release note `lead/rc-a-2026-11-19.md`, "Update 12".
   Track A is ahead of it only by 4cd061a (done-check start script, tooling).
-- Running (2026-12-09): #314 owner rules (.js/.ts only, TypeScript everywhere, owner prettier settings + .git-blame-ignore-revs), one Sonnet agent; reply to xata in ONE line when done. Queued: #267 token-tuple lexer (est. −15…20%), deliberately after the held PRs are decided (it would conflict with them).
+- Nothing running. #314 owner rules done 2026-12-09 (merge 7a779ed). Queued: #267 token-tuple lexer (est. −15…20%), deliberately after the held PRs are decided (it would conflict with them).
 
 ## Waiting on the owner (Vadzim)
 1. Promote rc-a 8b5537e: he must type "promote rc-a" in the code lead's console himself; a relayed yes is not enough. Then: rc-a → base → dev → main by the exact green SHA, merge main back into dev, report to xata.
