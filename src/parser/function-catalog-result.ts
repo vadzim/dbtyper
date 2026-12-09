@@ -129,12 +129,13 @@ export type CatalogRowResult<
 	C extends FunctionCatalogFacts,
 	Row,
 	Args extends readonly SqlTypeShape[],
+	EmptyFrame extends boolean = false,
 > = Row extends readonly [infer R extends string, infer N extends string, ...unknown[]]
 	? ResultShape<C, R, Args> extends infer S
 		? S extends DbtyperErrorShape
 			? S
 			: S extends SqlTypeShape
-				? IsResultNullable<N, Args> extends true
+				? IsResultNullable<N, Args, EmptyFrame> extends true
 					? Nullable<S>
 					: S
 				: never
@@ -169,7 +170,7 @@ type AllNullable<Args extends readonly SqlTypeShape[]> = Args extends readonly [
 	: true
 
 /** CORE-2 for one row: is the result nullable, given the argument types. */
-type IsResultNullable<N extends string, Args extends readonly SqlTypeShape[]> = N extends "non-null"
+type IsResultNullable<N extends string, Args extends readonly SqlTypeShape[], EmptyFrame extends boolean> = N extends "non-null"
 	? false
 	: N extends "null"
 		? true
@@ -183,7 +184,11 @@ type IsResultNullable<N extends string, Args extends readonly SqlTypeShape[]> = 
 					? Args extends readonly [infer F extends SqlTypeShape, ...unknown[]]
 						? F["nullable"]
 						: false
-					: N extends "lag"
+					: N extends "frame"
+						? EmptyFrame extends true
+							? true
+							: AnyNullable<Args>
+						: N extends "lag"
 						? Args extends readonly [SqlTypeShape, SqlTypeShape, infer D extends SqlTypeShape]
 							? D["nullable"] extends true
 								? true

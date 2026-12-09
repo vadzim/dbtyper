@@ -237,6 +237,7 @@ type ParseOverAfterFilter<
 									partition_by: readonly []
 									order_by: readonly []
 									frame: null
+									empty_frame: false
 								}
 							},
 							Env,

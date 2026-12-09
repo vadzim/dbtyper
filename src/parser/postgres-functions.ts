@@ -13,7 +13,8 @@ import type { SqlBigint, SqlInteger, SqlText, SqlType } from "../core/sql-type-s
  *   the type `AT TIME ZONE` gives for the second argument (#250).
  * `nulls` (CORE-2): the names of {@link IsResultNullable}: `args` nullable when any argument is; `non-null`; `null`
  *   always nullable (aggregates over an empty set); `all` nullable only when every argument is (`greatest`,
- *   `coalesce`); `lag` for `lag`/`lead`.
+ *   `coalesce`); `lag` for `lag`/`lead`; `frame` as `args`, and always nullable when the OVER clause's frame may hold
+ *   no row (`first_value`, `last_value`, #320).
  */
 /**
  * #251: the parameter names of the built-ins that are called in named notation (`make_interval(secs => 5)`), from
@@ -222,8 +223,8 @@ export type PostgresFunctions = {
 	cume_dist: ["double precision", "non-null", "window", null, null]
 	lag: ["arg", "lag", "window", "lagLead", null]
 	lead: ["arg", "lag", "window", "lagLead", null]
-	first_value: ["arg", "args", "window", null, null]
-	last_value: ["arg", "args", "window", null, null]
+	first_value: ["arg", "frame", "window", null, null]
+	last_value: ["arg", "frame", "window", null, null]
 	nth_value: ["arg", "null", "window", null, null]
 }
 

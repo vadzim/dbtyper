@@ -107,7 +107,8 @@ type ParseWindowOrderPart<
 		: never
 
 /**
- * The end of a window spec: `)`, or a frame (`ROWS|RANGE|GROUPS …`, it does not change a result type) then `)`. One
+ * The end of a window spec: `)`, or a frame (`ROWS|RANGE|GROUPS …`; one that may be empty makes `first_value` /
+ * `last_value` nullable, #320) then `)`. One
  * rule for every dialect (SQLT-51, PGT-3, #118). `Err` when neither comes.
  */
 type CloseWindowSpec<
@@ -121,7 +122,7 @@ type CloseWindowSpec<
 	PeekToken<Tokens> extends TokenKey<")">
 		? [
 				SkipToken<Tokens>,
-				{ ref: Ref; bare: false; partition_by: PartitionList; order_by: OrderList; frame: null },
+				{ ref: Ref; bare: false; partition_by: PartitionList; order_by: OrderList; frame: null; empty_frame: false },
 				Env,
 			]
 		: (
@@ -135,9 +136,10 @@ type CloseWindowSpec<
 					infer Rf extends ParserMonad,
 					infer Offsets,
 					infer EnvF extends ExprParseEnv,
+					infer Empty extends boolean,
 				]
 				? Offsets extends readonly ScalarExprAst[]
-					? FrameExcludeSkipped<Rf> extends [infer Re extends ParserMonad, unknown]
+					? FrameExcludeSkipped<Rf> extends [infer Re extends ParserMonad, infer Excl extends boolean]
 						? PeekToken<Re> extends TokenKey<")">
 							? [
 									SkipToken<Re>,
@@ -147,6 +149,7 @@ type CloseWindowSpec<
 										partition_by: PartitionList
 										order_by: OrderList
 										frame: Offsets
+										empty_frame: Empty extends true ? true : Excl
 									},
 									EnvF,
 								]
@@ -162,9 +165,16 @@ type CloseWindowSpec<
 				: never
 			: SkipFailedExpressionWithEnv<Tokens, Err, Env>
 
-/** `EXCLUDE …` after a frame is stepped over unchecked (functions.md "Not yet"). */
+/**
+ * `EXCLUDE …` after a frame is stepped over unchecked (functions.md "Not yet"). Returns `[rest, excludes]`: `excludes`
+ * (#320) unless it is `EXCLUDE NO OTHERS` or `EXCLUDE TIES`, which keep the current row.
+ */
 type FrameExcludeSkipped<Tokens extends ParserMonad> =
-	PeekToken<Tokens> extends TokenKey<"exclude"> ? SkipToCloseParen<Tokens> : [Tokens, null]
+	PeekToken<Tokens> extends TokenKey<"exclude">
+		? SkipToCloseParen<Tokens> extends [infer R extends ParserMonad, unknown]
+			? [R, AsIdent<PeekToken<SkipToken<Tokens>>> extends TokenIdent<"no" | "ties"> ? false : true]
+			: never
+		: [Tokens, false]
 
 type SkipToCloseParen<Tokens extends ParserMonad> =
 	PeekToken<Tokens> extends TokenKey<")"> | TokenEot
@@ -173,35 +183,57 @@ type SkipToCloseParen<Tokens extends ParserMonad> =
 			? SkipToCloseParen<Next>
 			: never
 
-/** After the frame unit: `BETWEEN <bound> AND <bound>` or one `<bound>`; returns the offset expressions (FN-35). */
+/**
+ * After the frame unit: `BETWEEN <bound> AND <bound>` or one `<bound>` (the start; the end is the current row).
+ * Returns `[rest, offsets (FN-35), env, empty]`: `empty` (#320) when the frame may not reach the current row, as the
+ * start is `FOLLOWING` or the end `PRECEDING`.
+ */
 type ParseWindowFrameExtent<Tokens extends ParserMonad, Env extends ExprParseEnv> =
 	PeekToken<Tokens> extends TokenKey<"between">
 		? ParseFrameBound<SkipToken<Tokens>, Env, readonly []> extends [
 				infer R1 extends ParserMonad,
 				infer Acc,
 				infer Env1 extends ExprParseEnv,
+				infer D1 extends FrameBoundKind,
 			]
 			? Acc extends readonly ScalarExprAst[]
 				? PeekToken<R1> extends TokenKey<"and">
-					? ParseFrameBound<SkipToken<R1>, Env1, Acc>
-					: [R1, null, Env1]
-				: [R1, Acc, Env1]
+					? ParseFrameBound<SkipToken<R1>, Env1, Acc> extends [
+							infer R2 extends ParserMonad,
+							infer Acc2,
+							infer Env2 extends ExprParseEnv,
+							infer D2 extends FrameBoundKind,
+						]
+						? [R2, Acc2, Env2, D1 extends "following" ? true : D2 extends "preceding" ? true : false]
+						: never
+					: [R1, null, Env1, false]
+				: [R1, Acc, Env1, false]
 			: never
-		: ParseFrameBound<Tokens, Env, readonly []>
+		: ParseFrameBound<Tokens, Env, readonly []> extends [
+					infer R1 extends ParserMonad,
+					infer Acc,
+					infer Env1 extends ExprParseEnv,
+					infer D1 extends FrameBoundKind,
+			  ]
+			? [R1, Acc, Env1, D1 extends "following" ? true : false]
+			: never
 
-/** `UNBOUNDED PRECEDING|FOLLOWING`, `CURRENT ROW` or `<expr> PRECEDING|FOLLOWING`; `null` in the slot when malformed. */
+/**
+ * `UNBOUNDED PRECEDING|FOLLOWING`, `CURRENT ROW` or `<expr> PRECEDING|FOLLOWING`; `null` in the slot when malformed.
+ * Returns `[rest, offsets, env, kind]`, `kind` the direction of the bound (`current` for CURRENT ROW and on error).
+ */
 type ParseFrameBound<Tokens extends ParserMonad, Env extends ExprParseEnv, Acc extends readonly ScalarExprAst[]> =
 	PeekToken<Tokens> extends TokenIdent<"unbounded">
 		? SkipToken<Tokens> extends infer R1 extends ParserMonad
-			? PeekToken<R1> extends TokenIdent<FrameDirection>
-				? [SkipToken<R1>, Acc, Env]
-				: [R1, null, Env]
+			? PeekToken<R1> extends TokenIdent<infer D extends FrameDirection>
+				? [SkipToken<R1>, Acc, Env, D]
+				: [R1, null, Env, "current"]
 			: never
 		: PeekToken<Tokens> extends TokenIdent<"current">
 			? SkipToken<Tokens> extends infer R1 extends ParserMonad
 				? PeekToken<R1> extends TokenKey<"row">
-					? [SkipToken<R1>, Acc, Env]
-					: [R1, null, Env]
+					? [SkipToken<R1>, Acc, Env, "current"]
+					: [R1, null, Env, "current"]
 				: never
 			: ParseOtherOpScalarUntyped<Tokens, Env> extends [
 						infer R1 extends ParserMonad,
@@ -209,13 +241,15 @@ type ParseFrameBound<Tokens extends ParserMonad, Env extends ExprParseEnv, Acc e
 						infer Env1 extends ExprParseEnv,
 				  ]
 				? E extends ScalarExprAst
-					? PeekToken<R1> extends TokenIdent<FrameDirection>
-						? [SkipToken<R1>, readonly [...Acc, E], Env1]
-						: [R1, null, Env1]
-					: [R1, E, Env1]
+					? PeekToken<R1> extends TokenIdent<infer D extends FrameDirection>
+						? [SkipToken<R1>, readonly [...Acc, E], Env1, D]
+						: [R1, null, Env1, "current"]
+					: [R1, E, Env1, "current"]
 				: never
 
 type FrameDirection = "preceding" | "following"
+
+type FrameBoundKind = FrameDirection | "current"
 
 type ParseWindowPartitionByList<
 	Tokens extends ParserMonad,
