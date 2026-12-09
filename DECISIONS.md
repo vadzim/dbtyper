@@ -1211,3 +1211,8 @@ No source change was needed: the PostgreSQL row-comparison code (#252) already t
 - **Kept eslint.config.js.** ESLint 10.15 loads a `.ts` config only with jiti, or with `--flag unstable_native_nodejs_ts_config` (an unstable flag that every editor integration and every `eslint` call would need). No new dependency and no unstable flag for one config file.
 - **Kept `*.do.*.js` in examples/typed-postgres and examples/nest-postgres:** postgrator globs `migrations/*.do.*.js` and RUN-22 pins that pattern. **Kept test/runtime/migration-modules/002.do.users.js:** it is the fixture of the .js migration module test (RUN-4).
 - **Prettier.** `prettier --write .` changed nothing outside the two new .ts scripts, so there is no format commit; .git-blame-ignore-revs holds no SHA yet.
+
+## 2026-12-10 `array_agg` elements follow the argument's nullability (#325, track A; PGT-27, PGT-Q14 for now B)
+
+- **What.** `array_agg(b.x)` over a LEFT JOIN returns `{NULL}` for a row of `a` without a match ([Aggregate functions](https://www.postgresql.org/docs/current/functions-aggregate.html): array_agg collects its inputs, nulls included). The result code `array-of-arg` (function-catalog-result.ts) no longer strips the element's nullability: a nullable argument (also through an outer join) gives `readonly (X | null)[]`, a NOT NULL one `readonly X[]`. `unnest` of such an array is nullable in turn.
+- **Held branches.** The change is one line of `ResultShape`, which feat/user-functions rewrites, and one header line of postgres-functions.ts, which feat/typed-json and feat/aggregate-nullability edit: small conflicts, noted in lead/held-conflicts.md.
