@@ -1,11 +1,26 @@
 import type { FormatError, Errors } from "../dbtyper-error.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { NarrowColumns } from "./narrow-not-null.ts"
-import type { FromItemsOnly, ScopeEntry, ScopeMap, HiddenColumnsOf } from "./parser-scope.ts"
+import type {
+	FromItemsOnly,
+	ScopeEntry,
+	ScopeMap,
+	HiddenColumnsOf,
+	UnqualifiedColumn,
+	UsingColumnsOf,
+} from "./parser-scope.ts"
 
 /** The scope rules of a join's kind and of `JOIN … USING` / `NATURAL JOIN` (CORE-9, SEL-18, CORE-25). */
 
 export type JoinKind = "inner" | "left" | "right" | "full"
+
+type NullableShape<T> = T extends { type: infer Ty extends string; arg: infer A }
+	? { type: Ty; arg: A; nullable: true }
+	: never
+
+type AsShape<T> = T extends SqlTypeShape ? T : never
+
+type NullableColumns<Cols> = { [C in keyof Cols]: NullableShape<Cols[C]> }
 
 type NullableScopeEntry<E extends ScopeEntry> = {
 	schema: E["schema"]
@@ -13,7 +28,8 @@ type NullableScopeEntry<E extends ScopeEntry> = {
 	columns: {
 		[C in keyof E["columns"]]: { type: E["columns"][C]["type"]; arg: E["columns"][C]["arg"]; nullable: true }
 	}
-	hidden?: HiddenColumnsOf<E>
+	hidden: HiddenColumnsOf<E>
+	using: NullableColumns<UsingColumnsOf<E>>
 }
 
 /**
@@ -84,9 +100,17 @@ type FirstUsingColumnError<
 			: Cols
 	: never
 
+/** The columns of `Cols` whose left copy is in the FROM item `K` (one FROM item per column). */
+type LeftColumnsIn<Old extends ScopeMap, Cols extends string, K> = Cols extends string
+	? [LeftKeysWithColumn<Old, Cols>] extends [K]
+		? Cols
+		: never
+	: never
+
 /**
- * The scope after `JOIN … USING (Cols)`: the left column carries the merged nullability, the right one is hidden; an
- * inner join also narrows the hidden right copy (`t2.c`, CORE-25).
+ * The scope after `JOIN … USING (Cols)` (CORE-9, SEL-18): the left FROM item keeps its own column, which an outer join
+ * marks like any other (`a.id`, `a.*`), and holds the merged column in `using` (the unqualified `id`); the right copy is
+ * hidden. An inner join narrows both copies (CORE-25: rows with NULL keys do not match).
  */
 export type ApplyJoinUsing<Kind extends JoinKind, Old extends ScopeMap, Merged extends ScopeMap, Cols extends string> =
 	NewJoinKey<Old, Merged> extends infer NK extends string
@@ -107,22 +131,28 @@ export type ApplyJoinUsing<Kind extends JoinKind, Old extends ScopeMap, Merged e
 								: {
 										schema: Marked[K]["schema"]
 										table: Marked[K]["table"]
-										columns: {
-											[C in keyof Marked[K]["columns"]]: C extends Cols
-												? [LeftKeysWithColumn<Old, C>] extends [K]
-													? {
-															type: Marked[K]["columns"][C]["type"]
-															arg: Marked[K]["columns"][C]["arg"]
-															nullable: UsingColumnNullable<
-																Kind,
-																Old[K & keyof Old]["columns"][C],
-																Merged[NK]["columns"][C & keyof Merged[NK]["columns"]]
-															>
-														}
-													: Marked[K]["columns"][C]
-												: Marked[K]["columns"][C]
+										columns: Kind extends "inner"
+											? NarrowColumns<Marked[K]["columns"], LeftColumnsIn<Old, Cols, K>>
+											: Marked[K]["columns"]
+										hidden: HiddenColumnsOf<Marked[K]>
+										using: {
+											[
+												C in keyof UsingColumnsOf<Marked[K]> | LeftColumnsIn<Old, Cols, K>
+											]: C extends LeftColumnsIn<Old, Cols, K>
+												? {
+														type: Marked[K]["columns"][C &
+															keyof Marked[K]["columns"]]["type"]
+														arg: Marked[K]["columns"][C & keyof Marked[K]["columns"]]["arg"]
+														nullable: UsingColumnNullable<
+															Kind,
+															UnqualifiedColumn<Old[K & keyof Old], C> & SqlTypeShape,
+															Merged[NK]["columns"][C & keyof Merged[NK]["columns"]]
+														>
+													}
+												: AsShape<
+														UsingColumnsOf<Marked[K]>[C & keyof UsingColumnsOf<Marked[K]>]
+													>
 										}
-										hidden?: HiddenColumnsOf<Marked[K]>
 									}
 						}
 					: never
