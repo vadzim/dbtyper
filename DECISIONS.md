@@ -1218,6 +1218,10 @@ No source change was needed: the PostgreSQL row-comparison code (#252) already t
 - **Messages** (codes unchanged, EREG-3): 1106 names the likely cause (an unsupported form in the list), 2509 says null is not accepted and what to write, run-time "Missing SQL parameter" says to pass the key and use null for SQL NULL.
 - **`migration()` JS-caller check is kept**: RUN-4 requires it (see the SPEC-Q in the report).
 
+## RUN-4: migration modules may be TypeScript (#324)
+
+Spec 52fbc17: `.ts` or `.js` callers alike. The `.js`-only throw under `DBTYPER_TEST_MIGRATIONS` is removed from shipped code (the core no longer imports `node:path` / `node:url`); `migration()` returns its argument. A `.js` and a `.ts` module are both tested in test/runtime/run-4-migration-function.test.ts.
+
 ## 2026-12-09 `round(x, n)`, `trunc(x, n)`, `mod`, `generate_series` by PostgreSQL's signatures (#321, track A; bug, PGT-29, PGT-32)
 
 - **What.** PostgreSQL has `round` and `trunc` with a second argument only for `numeric` ([Mathematical functions](https://www.postgresql.org/docs/current/functions-math.html)), so `round(integer_col, 2)` is `numeric` (a string from postgres.js), not the argument's type. They are their own rows, `"round/2"` and `"trunc/2"` (the `name/N` key of the row grammar), result `numeric`, parameters `numeric` and `integer`. `mod` and `generate_series` take the common type of their arguments (`common`): `mod(integer, bigint)` and `generate_series(1, bigint_col)` are `bigint`, `mod(integer, numeric)` is `numeric` ([Set returning functions](https://www.postgresql.org/docs/current/functions-srf.html)). The one-argument `round` / `trunc` keep the argument's type (an integer argument is `double precision` in PostgreSQL; both are `number`).
