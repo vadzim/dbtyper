@@ -201,4 +201,24 @@ describe("PGT-35 Checks of capabilities/postgres.md against a real PostgreSQL", 
 		const rows = await users.query(`select extract(year from created) as y from users`)
 		check(rows, { y: ["string"] })
 	})
+
+	it("PGT-3, EXPR-20, FN-8 (#316): CASE, COALESCE and ARRAY[] take the widest numeric branch", async () => {
+		const ddl = `create table w (qty integer not null, big bigint not null, price numeric not null, r real not null)`
+		await sql.unsafe(ddl)
+		await sql.unsafe(`insert into w values (1, 2, 3.5, 4.5), (5, 6, 7, 8)`)
+		const db = sqlMigrations({ driver }).apply(ddl).database()
+		const rows = await db.query(
+			`select case when qty > 1 then qty else price end as c1, case when qty > 1 then qty else big end as c2,
+				case when qty > 1 then 1 else 2.5 end as c3, coalesce(qty, big) as c4, array[qty, big] as a1,
+				case when qty > 1 then price else r end as c5 from w`,
+		)
+		check(rows, {
+			c1: ["string"],
+			c2: ["string"],
+			c3: ["string"],
+			c4: ["string"],
+			a1: ["array<string>"],
+			c5: ["number"],
+		})
+	})
 })
