@@ -22,6 +22,23 @@ describe("stream without driver.stream (RUN-12)", () => {
 			/stream\(\) requires a row-returning statement \(SELECT or RETURNING clause\)/,
 		)
 	})
+	it("RUN-12: an empty result of a statement without rows rejects, of a SELECT that found none does not", async () => {
+		const driver = createDriver<MockDriverConfig>({ query: async () => [] })
+		const db = sqlMigrations({ driver }).apply(`create table users (id text);`).database()
+		for (const sql of [
+			`insert into users values ('a')`,
+			`  -- c\n update users set id = 'b'`,
+			`create table t (a int)`,
+		]) {
+			await assert.rejects(db.streamUntyped(sql), /stream\(\) requires a row-returning statement/)
+		}
+		const it = (await db.streamUntyped(`select id from users`))[Symbol.asyncIterator]()
+		assert.equal((await it.next()).done, true)
+		const returning = (await db.streamUntyped(`insert into users values ('a') returning id`))[
+			Symbol.asyncIterator
+		]()
+		assert.equal((await returning.next()).done, true)
+	})
 })
 
 describe("untyped escape hatch (RUN-13, PARAM-17)", () => {
