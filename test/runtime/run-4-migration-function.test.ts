@@ -1,9 +1,10 @@
-// RUN-4: migration(sql) returns its argument unchanged; a plain .js migration module works with DBTYPER_TEST_MIGRATIONS set.
+// RUN-4: migration(sql) returns its argument unchanged; a .ts or a plain .js migration module works.
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 
-import { createDriver, migration, sqlMigrations } from "../../src/core/sql-database.ts"
+import { createDriver, sqlMigrations } from "../../src/core/sql-database.ts"
 import type { MockDriverConfig } from "../test-utils/test-databases.ts"
+import { expectType, toBe } from "../test-utils/type-test-utils.ts"
 
 const mockDriver = createDriver<MockDriverConfig>({ query: async () => [] })
 
@@ -21,10 +22,18 @@ describe("RUN-4 migration()", () => {
 			.database()
 		assert.deepEqual(db.migrations[1], { source: mod.generateSql(), path: "002" })
 	})
-	it("RUN-4: with DBTYPER_TEST_MIGRATIONS set, a call from a non-.js module throws", () => {
-		if (!process.env.DBTYPER_TEST_MIGRATIONS) {
-			return
-		}
-		assert.throws(() => migration(`select 1`), /should be called from a JavaScript file/)
+	it("RUN-4: called from a .ts module it returns the same string", async () => {
+		const mod = await import("./migration-modules/002.do.users.ts")
+		assert.equal(mod.generateSql(), `create table auth.users (id text not null, age integer);`)
+	})
+	it("RUN-4: the SQL from a .ts module types auth.users", async () => {
+		const mod = await import("./migration-modules/002.do.users.ts")
+		const db = sqlMigrations({ driver: mockDriver })
+			.apply(`create schema auth;`)
+			.apply(mod.generateSql(), "002")
+			.database()
+		const rows = await db.query(`select id, age from auth.users;`)
+		expectType<typeof rows>(toBe<{ id: string; age: number | null }[]>())
+		assert.deepEqual(db.migrations[1], { source: mod.generateSql(), path: "002" })
 	})
 })
