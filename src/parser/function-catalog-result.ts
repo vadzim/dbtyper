@@ -183,13 +183,17 @@ type IsResultNullable<N extends string, Args extends readonly SqlTypeShape[]> = 
 					? Args extends readonly [infer F extends SqlTypeShape, ...unknown[]]
 						? F["nullable"]
 						: false
-					: N extends "lag"
-						? Args extends readonly [SqlTypeShape, SqlTypeShape, infer D extends SqlTypeShape]
-							? D["nullable"] extends true
-								? true
-								: AnyNullable<Args>
-							: true
-						: AnyNullable<Args>
+					: N extends "with-arg2"
+						? Args extends readonly [unknown, unknown, ...unknown[]]
+							? true
+							: AnyNullable<Args>
+						: N extends "lag"
+							? Args extends readonly [SqlTypeShape, SqlTypeShape, infer D extends SqlTypeShape]
+								? D["nullable"] extends true
+									? true
+									: AnyNullable<Args>
+								: true
+							: AnyNullable<Args>
 
 /** FN-19…FN-21: the array functions check their argument types (the argument count is the row's arity). */
 type PgArrayFunctionResult<R extends string, Args extends readonly SqlTypeShape[]> = R extends "array-length"

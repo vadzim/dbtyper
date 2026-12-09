@@ -1211,3 +1211,7 @@ No source change was needed: the PostgreSQL row-comparison code (#252) already t
 - **Kept eslint.config.js.** ESLint 10.15 loads a `.ts` config only with jiti, or with `--flag unstable_native_nodejs_ts_config` (an unstable flag that every editor integration and every `eslint` call would need). No new dependency and no unstable flag for one config file.
 - **Kept `*.do.*.js` in examples/typed-postgres and examples/nest-postgres:** postgrator globs `migrations/*.do.*.js` and RUN-22 pins that pattern. **Kept test/runtime/migration-modules/002.do.users.js:** it is the fixture of the .js migration module test (RUN-4).
 - **Prettier.** `prettier --write .` changed nothing outside the two new .ts scripts, so there is no format commit; .git-blame-ignore-revs holds no SHA yet.
+
+## 2026-12-09 `current_setting(name, true)` is nullable (#318, track A; bug, PGT-45)
+
+- **What.** With `missing_ok` PostgreSQL returns NULL for a setting that does not exist ([System administration functions](https://www.postgresql.org/docs/current/functions-admin.html#FUNCTIONS-ADMIN-SET)); the one-argument form raises an error, so it stays non-null. A new nullability name `with-arg2` (src/parser/function-catalog-result.ts): always nullable when a second argument is given, else as `args`. A literal `false` as the second argument is typed nullable too (sound, rare). The second parameter is typed `boolean` (CORE-6).

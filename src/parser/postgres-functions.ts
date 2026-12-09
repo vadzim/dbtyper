@@ -1,4 +1,4 @@
-import type { SqlBigint, SqlInteger, SqlText, SqlType } from "../core/sql-type-shape.ts"
+import type { SqlBigint, SqlBoolean, SqlInteger, SqlText, SqlType } from "../core/sql-type-shape.ts"
 
 /**
  * PGT-27…PGT-33: the result of every PostgreSQL function, as data (a row per function, like `SqliteFunctions`).
@@ -13,7 +13,8 @@ import type { SqlBigint, SqlInteger, SqlText, SqlType } from "../core/sql-type-s
  *   the type `AT TIME ZONE` gives for the second argument (#250).
  * `nulls` (CORE-2): the names of {@link IsResultNullable}: `args` nullable when any argument is; `non-null`; `null`
  *   always nullable (aggregates over an empty set); `all` nullable only when every argument is (`greatest`,
- *   `coalesce`); `lag` for `lag`/`lead`.
+ *   `coalesce`); `lag` for `lag`/`lead`; `with-arg2` always nullable when a second argument is given, else as `args`
+ *   (`current_setting(name, missing_ok)`, #318).
  */
 /**
  * #251: the parameter names of the built-ins that are called in named notation (`make_interval(secs => 5)`), from
@@ -171,7 +172,7 @@ export type PostgresFunctions = {
 	version: ["text", "non-null", "scalar", "noArgs", null]
 	current_schema: ["text", "non-null", "scalar", "bare", null] // #281: also written without parentheses
 	current_database: ["text", "non-null", "scalar", "noArgs", null]
-	current_setting: ["text", "args", "scalar", null, [SqlText]]
+	current_setting: ["text", "with-arg2", "scalar", null, [SqlText, SqlBoolean]] // #318: NULL for a missing setting with missing_ok
 	set_config: ["text", "args", "scalar", null, null]
 	pg_advisory_lock: ["void", "non-null", "scalar", null, [SqlBigint, SqlBigint]]
 	pg_advisory_xact_lock: ["void", "non-null", "scalar", null, [SqlBigint, SqlBigint]]
