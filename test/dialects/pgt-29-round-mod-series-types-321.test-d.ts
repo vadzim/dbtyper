@@ -33,3 +33,7 @@ const _gs = await db.query(
 	`select generate_series(1, 10) as a, generate_series(qty, big) as b, generate_series(1, 10, 2) as c, generate_series(1.5, 3) as d from a`,
 )
 expectType<typeof _gs>(toBe<{ a: number; b: string; c: number; d: string }[]>())
+
+// PGT-32: generate_series in FROM with a bigint bound is bigint
+const _from = await db.query(`select g from generate_series(1, 3000000000) as g`)
+expectType<typeof _from>(toBe<{ g: string }[]>())
