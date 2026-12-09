@@ -293,7 +293,9 @@ const errors = {
 	},
 	EXPECTED_FROM_AFTER_SELECT_LIST: {
 		code: 1106,
-		msg: ["Expected FROM after SELECT list"],
+		msg: [
+			"Expected FROM after SELECT list, or the list holds a form dbtyper does not support (for example substring(x from 'a'), an array slice a[1:2])",
+		],
 	},
 	EXPECTED_BY_AFTER_GROUP: {
 		code: 1107,
@@ -1054,7 +1056,10 @@ const errors = {
 
 	INCOMPATIBLE_PARAMETER_VALUE_TYPE: {
 		code: 2509,
-		msg: ["Incompatible value type for parameter ", ""],
+		msg: [
+			"Incompatible value type for parameter ",
+			" (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)",
+		],
 	},
 	// PARAM-23: an array value for a parameter the SQL gives one value; the hint is the dialect's list idiom
 	PARAMETER_TAKES_ONE_VALUE_NOT_ARRAY: {
