@@ -23,12 +23,22 @@ expectType<typeof _plain>(toBe<Array<{ name: string }>>())
 // @ts-expect-error
 db.query(`select name from users where id = @id`, { id: "x" })
 expectType<GetQueryError<typeof db, `select name from users where id = @id`, { id: string }>>(
-	toBe<DbtyperError<2509, "Incompatible value type for parameter :id">>(),
+	toBe<
+		DbtyperError<
+			2509,
+			"Incompatible value type for parameter :id (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
+		>
+	>(),
 )
 // @ts-expect-error
 db.query(`select name from users where id = ?1 or score > ?2`, [1, "x"])
 expectType<GetQueryError<typeof db, `select name from users where id = ?1 or score > ?2`, [number, string]>>(
-	toBe<DbtyperError<2509, "Incompatible value type for parameter ?2">>(),
+	toBe<
+		DbtyperError<
+			2509,
+			"Incompatible value type for parameter ?2 (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
+		>
+	>(),
 )
 // @ts-expect-error
 db.query(`select name from users where id = :id`, { other: 1 })
@@ -71,25 +81,50 @@ expectType<typeof _bigVal>(toBe<Array<{ id: bigint }>>())
 // @ts-expect-error: Date is not bound by either driver
 db.query(`update users set email = :e where id = :id`, { e: new Date(), id: 1 })
 expectType<GetQueryError<typeof db, `update users set email = :e where id = :id`, { e: Date; id: number }>>(
-	toBe<DbtyperError<2509, "Incompatible value type for parameter :e">>(),
+	toBe<
+		DbtyperError<
+			2509,
+			"Incompatible value type for parameter :e (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
+		>
+	>(),
 )
 // @ts-expect-error: boolean is not bound by either driver
 db.query(`select name from users where id = :id`, { id: true })
 expectType<GetQueryError<typeof db, `select name from users where id = :id`, { id: boolean }>>(
-	toBe<DbtyperError<2509, "Incompatible value type for parameter :id">>(),
+	toBe<
+		DbtyperError<
+			2509,
+			"Incompatible value type for parameter :id (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
+		>
+	>(),
 )
 // @ts-expect-error: null only where nullable
 db.query(`select id from users where name = :n`, { n: null })
 expectType<GetQueryError<typeof db, `select id from users where name = :n`, { n: null }>>(
-	toBe<DbtyperError<2509, "Incompatible value type for parameter :n">>(),
+	toBe<
+		DbtyperError<
+			2509,
+			"Incompatible value type for parameter :n (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
+		>
+	>(),
 )
 // @ts-expect-error: bigint only where an integer is expected
 db.query(`select id from users where name = :n`, { n: 1n })
 expectType<GetQueryError<typeof db, `select id from users where name = :n`, { n: bigint }>>(
-	toBe<DbtyperError<2509, "Incompatible value type for parameter :n">>(),
+	toBe<
+		DbtyperError<
+			2509,
+			"Incompatible value type for parameter :n (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
+		>
+	>(),
 )
 // @ts-expect-error: objects are not bound
 db.query(`select id from users where name = :n`, { n: {} })
 expectType<GetQueryError<typeof db, `select id from users where name = :n`, { n: {} }>>(
-	toBe<DbtyperError<2509, "Incompatible value type for parameter :n">>(),
+	toBe<
+		DbtyperError<
+			2509,
+			"Incompatible value type for parameter :n (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
+		>
+	>(),
 )
