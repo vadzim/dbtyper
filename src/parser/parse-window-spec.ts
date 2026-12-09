@@ -171,8 +171,14 @@ type CloseWindowSpec<
  */
 type FrameExcludeSkipped<Tokens extends ParserMonad> =
 	PeekToken<Tokens> extends TokenKey<"exclude">
-		? SkipToCloseParen<Tokens> extends [infer R extends ParserMonad, unknown]
-			? [R, AsIdent<PeekToken<SkipToken<Tokens>>> extends TokenIdent<"no" | "ties"> ? false : true]
+		? SkipToken<Tokens> extends infer R1 extends ParserMonad
+			? AsIdent<PeekToken<R1>> extends TokenIdent<"no" | "ties">
+				? SkipToCloseParen<R1> extends [infer R extends ParserMonad, unknown]
+					? [R, false]
+					: never
+				: SkipToCloseParen<R1> extends [infer R extends ParserMonad, unknown]
+					? [R, true]
+					: never
 			: never
 		: [Tokens, false]
 
