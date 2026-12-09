@@ -1222,6 +1222,10 @@ No source change was needed: the PostgreSQL row-comparison code (#252) already t
 
 Spec 52fbc17: `.ts` or `.js` callers alike. The `.js`-only throw under `DBTYPER_TEST_MIGRATIONS` is removed from shipped code (the core no longer imports `node:path` / `node:url`); `migration()` returns its argument. A `.js` and a `.ts` module are both tested in test/runtime/run-4-migration-function.test.ts.
 
+## 2026-12-09 `current_setting(name, true)` is nullable (#318, track A; bug, PGT-45)
+
+- **What.** With `missing_ok` PostgreSQL returns NULL for a setting that does not exist ([System administration functions](https://www.postgresql.org/docs/current/functions-admin.html#FUNCTIONS-ADMIN-SET)); the one-argument form raises an error, so it stays non-null. The two-argument form is its own catalog row, `"current_setting/2"` with nullability `null` (the `name/N` key of the row grammar, function-catalog.ts), so no new nullability name is needed. A literal `false` as the second argument is typed nullable too (sound, rare). The second parameter is typed `boolean` (CORE-6).
+
 ## 2026-12-09 SQLite NULL results: `/` and `%` by zero, math out of domain, a missing JSON path (#319, track A; bug, SQLT-35, SQLT-46, SQLT-49, SQLT-Q22 for now A)
 
 - **What.** SQLite returns NULL where PostgreSQL raises an error ([SQLite expressions](https://www.sqlite.org/lang_expr.html), [math functions](https://www.sqlite.org/lang_mathfunc.html); [JSON functions](https://www.sqlite.org/json1.html)). Per the spec answer of SQLT-Q22 (spec f415700): `/` and `%` are nullable unless the divisor is a non-zero number literal (`7 / 2`, `x % 2`, `x / -2`, `x / 1e3` stay as they were); `sqrt`, `pow`, `power`, `ln`, `log`, `log10`, `log2`, `mod` are nullable (rows `null`); `json_type` and `json_array_length` with a path are nullable (their own rows `json_type/2`, `json_array_length/2`).
