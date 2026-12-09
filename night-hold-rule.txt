@@ -1,0 +1,5 @@
+Held-branch rule (night 2026-12-09, owner: "anything needing his decision → a branch + a line in STATUS.md, not a stop"):
+Ten held branches wait for spec approval: origin/feat/{lim3-check,correlated-subqueries,untyped-migration,user-functions,converter-proto,corpus-gaps,vscode-highlight,aggregate-nullability,typed-json,query-corpus-gaps}.
+Before delivering to sqlite-pg/main-track, check each with
+  git merge-tree --write-tree --name-only <your merged feature HEAD> origin/feat/<held>
+(ignore docs/ERROR_CODES.md). If your change adds a conflict with any held branch that did not exist against main-track, DO NOT merge into main-track: push only your feat/ branch (gated green), and report "HELD: conflicts with <branches> in <files>". Otherwise deliver normally.
