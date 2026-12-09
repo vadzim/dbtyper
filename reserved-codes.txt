@@ -41,3 +41,6 @@
 3420 sqlite-pg/main-track (merged d4e09187, #310) AGGREGATE_NOT_ALLOWED_IN_CLAUSE
 3647 sqlite-pg/main-track (merged d4e09187, #310) FUNCTION_TAKES_2_OR_3_ARGUMENTS
 2222 sqlite-pg/main-track (merged c03af7d8, #311) UNKNOWN_TABLE_IN_SCHEMA_DID_YOU_MEAN
+2223 design/runtime-schema (spec PR #44, held design; not built) RUNTIME_SCHEMA
+6100 design/runtime-schema (spec PR #44, held design; not built) RUNTIME_SCHEMA
+6101 design/runtime-schema (spec PR #44, held design; not built) RUNTIME_SCHEMA
