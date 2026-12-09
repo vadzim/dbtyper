@@ -14,7 +14,7 @@ Last update: 2026-12-07.
 5. `git -C ~/work/dbtyper/code fetch -q`, then check the SHAs below against origin.
 
 ## State (2026-12-04)
-- Track A integration branch `sqlite-pg/main-track` 7a779ed. Base `sqlite-pg/base` 6aedf299 (SPEC_SYNC planned 9e4908e). dev b01ebbb, main f2821e4 (both old: nothing promoted since).
+- Track A integration branch `sqlite-pg/main-track` 7a779ed. Base `sqlite-pg/base` 45030349 (SPEC_SYNC planned a553ea0). dev b01ebbb, main f2821e4 (both old: nothing promoted since).
 - Release candidate `sqlite-pg/rc-a` **8b5537e**: all 4 CI jobs green, 599 tests. Release note `lead/rc-a-2026-11-19.md`, "Update 12".
   Track A is ahead of it only by 4cd061a (done-check start script, tooling).
 - Night run 2026-12-09 (owner via xata: use the free half of the weekly limit before the reset 2026-12-10 10:00; anything needing his decision → a branch + a STATUS line; morning: one line per landed thing to xata): #267 (Opus), #227 (Opus), #141 (nothing left but postgres 4, waits spec PR #15), audit (closed 10), Fable review #324 → bugs #315–#323 + #325 (PGT-27) in fix agents; rule lead/night-hold-rule.txt. Watchdog cron on. #314 owner rules done 2026-12-09 (merge 7a779ed). Queued: #267 token-tuple lexer (est. −15…20%), deliberately after the held PRs are decided (it would conflict with them).
