@@ -1,4 +1,5 @@
 import type { JsqlDatabaseShape, JsqlSchemaShape, JsqlDataShape } from "./jsql-shapes.ts"
+import type { ParsedSql } from "./sql-query-types.ts"
 import type { EmptyExpressionParams } from "../parser/parse-expression.ts"
 import type { ApplyStatements } from "../parser/parse-sql-statement.ts"
 import type { ParserSyntaxOf } from "./dialect.ts"
@@ -11,7 +12,7 @@ import type {
 	SqlDriver,
 } from "./sql-driver.ts"
 import { STREAM_REQUIRES_ROWS_MESSAGE } from "./stream-requires-rows.ts"
-import type { CheckSqlValid, ParsedSql, RequireLiteralSql } from "./sql-query-types.ts"
+import type { CheckSqlValid, RequireLiteralSql } from "./sql-query-types.ts"
 import type {
 	DataBase,
 	DefaultSchemaOf,
