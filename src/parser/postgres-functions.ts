@@ -6,8 +6,8 @@ import type { SqlBigint, SqlInteger, SqlText, SqlType } from "../core/sql-type-s
  * "aggregate" is also valid before `OVER`, FILTER; "window" needs an OVER clause).
  *
  * `result`: a type name of the PostgreSQL type map, or
- *   `arg` the type of the first argument, `arg2` the type of the second, `common` the common type of all arguments
- *   (numeric ones widened by `numericOrder`, PostgreSQL's UNION/CASE rule; #316), `sum`/`avg` per argument type
+ *   `arg` the type of the first argument, `arg2` the type of the second, `common` the common numeric/other type of all
+ *   arguments, `first-value` the type of the first argument that is not a NULL literal, `sum`/`avg` per argument type
  *   (PGT-27), `array-of-arg` an array of the first argument's type, `text[]` an array of text, `numeric-or-double`
  *   `numeric` when an argument is `numeric`, else `double precision` (`power`, `sqrt`, `sign`; #153), `at-time-zone`
  *   the type `AT TIME ZONE` gives for the second argument (#250).
@@ -112,7 +112,7 @@ export type PostgresFunctions = {
 	greatest: ["common", "all", "scalar", null, "peer"]
 	least: ["common", "all", "scalar", null, "peer"]
 	// FN-8
-	coalesce: ["common", "all", "scalar", "coalesce", "peer"]
+	coalesce: ["first-value", "all", "scalar", "coalesce", "peer"]
 	nullif: ["arg", "null", "scalar", null, "peer"]
 	// PGT-30 date and time (FN-10)
 	now: ["timestamp with time zone", "non-null", "scalar", "now", null]

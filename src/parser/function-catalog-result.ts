@@ -19,20 +19,6 @@ export type FirstInOrder<Order extends readonly string[], U extends string> = Or
 	: never
 
 /**
- * #316: of two value shapes the one PostgreSQL's UNION / CASE resolution (docs 10.5) converts both to, when both are
- * numeric: the one that comes first in `Order` (the dialect's `numericOrder`, widest first); `A` for equal types or
- * when either type is outside `Order` (the caller's own rule applies there). Used by CASE and `ARRAY[…]`; arithmetic
- * and the `common` catalog code use the same order.
- */
-export type WiderNumeric<Order extends readonly string[], A extends SqlTypeShape, B extends SqlTypeShape> = A["type"] extends B["type"]
-	? A
-	: [A["type"] | B["type"]] extends [Order[number]]
-		? FirstInOrder<Order, A["type"] | B["type"]> extends A["type"]
-			? A
-			: B
-		: A
-
-/**
  * The common type of two argument types: equal types stay, two numeric types give the wider one (the dialect's
  * `numericOrder`), other unlike types the first one or the dialect's "any type" (`unlikeTypes`).
  */
@@ -68,19 +54,6 @@ type FirstValue<Args extends readonly SqlTypeShape[]> = Args extends readonly [
 		: H
 	: { type: "null"; arg: null; nullable: true }
 
-/**
- * `common`: the common type of the arguments; the first non-NULL argument's own shape (an enum's labels, an array's
- * element) when the common type is its type (#316: PostgreSQL `coalesce` follows the CASE rule, docs 10.5).
- */
-type CommonShape<C extends FunctionCatalogFacts, Args extends readonly SqlTypeShape[]> =
-	CommonType<C, Args> extends infer T extends string
-		? FirstValue<Args> extends infer F extends SqlTypeShape
-			? F["type"] extends T
-				? NonNull<F>
-				: Shape<T>
-			: Shape<T>
-		: never
-
 /** `sum` per argument type, from the dialect's `sum` table (SQLite: integer over integers, else real; PGT-27). */
 type SumType<C extends FunctionCatalogFacts, T extends string> = T extends keyof C["sum"]
 	? C["sum"][T]
@@ -107,10 +80,14 @@ type ResultShape<
 			? NonNull<A>
 			: Shape<C["anyType"]>
 		: R extends "common"
-			? CommonShape<C, Args>
+			? Shape<CommonType<C, Args>>
 			: R extends "common-tail"
 				? Shape<CommonType<C, Tail<Args>>>
-				: R extends "numeric-or-double"
+				: R extends "first-value"
+					? FirstValue<Args> extends infer F extends SqlTypeShape
+						? NonNull<F>
+						: never
+					: R extends "numeric-or-double"
 						? Shape<"numeric" extends Args[number]["type"] ? "numeric" : "double precision">
 						: R extends "sum"
 							? Shape<SumType<C, FirstArg<C, Args>["type"]> & string>

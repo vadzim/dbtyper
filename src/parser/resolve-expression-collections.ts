@@ -3,6 +3,7 @@ import type { ParamProbeFound, ParamUnresolved } from "../core/param-probe.ts"
 import type { ComparisonClassesOf, DialectFact } from "../core/dialect.ts"
 import type { NonNull, Nullable, SqlArray, SqlBoolean, SqlTypeShape, SqlUnknown } from "../core/sql-type-shape.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
+import type { WiderNumeric } from "./common-numeric-type.ts"
 import type { EnumComparisonCheck, WithEnumCheck } from "./parse-enum-checks.ts"
 import type {
 	EmptyExpressionParams,
@@ -10,7 +11,6 @@ import type {
 	ScalarExprAst,
 	SingleProjectionColumn,
 } from "./parse-expression.ts"
-import type { WiderNumeric } from "./function-catalog-result.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { MergeComparison, SameComparisonClass } from "./resolve-expression-compare.ts"
 import type { ResolveExpressionAST } from "./resolve-expression.ts"

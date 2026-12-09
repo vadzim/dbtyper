@@ -8,7 +8,7 @@ import type { EmptyExpressionParams, ExpressionParamsShape, ScalarExprAst } from
 import type { ScopeMap } from "./parser-scope.ts"
 import type { MergeComparison, SameComparisonClass } from "./resolve-expression-compare.ts"
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
-import type { WiderNumeric } from "./function-catalog-result.ts"
+import type { WiderNumeric } from "./common-numeric-type.ts"
 import type { ConditionProbeOr, IsConditionType } from "./resolve-operators.ts"
 import type { CaseOperandParam, CaseWhenLiterals } from "./resolve-expression-dynamic.ts"
 
