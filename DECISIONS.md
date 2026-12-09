@@ -1212,6 +1212,12 @@ No source change was needed: the PostgreSQL row-comparison code (#252) already t
 - **Kept `*.do.*.js` in examples/typed-postgres and examples/nest-postgres:** postgrator globs `migrations/*.do.*.js` and RUN-22 pins that pattern. **Kept test/runtime/migration-modules/002.do.users.js:** it is the fixture of the .js migration module test (RUN-4).
 - **Prettier.** `prettier --write .` changed nothing outside the two new .ts scripts, so there is no format commit; .git-blame-ignore-revs holds no SHA yet.
 
+## #324 review cleanups (packaging, messages)
+
+- **Packaging.** `exports` use `default` after `types` (so `require()` of the ES modules works on Node >= 22.13) and export `./package.json`; `files` ships only the docs README links (ERROR_CODES, SUPPORTED-SQL, DYNAMIC-QUERIES, MIGRATIONS), asserted by `check:packaging`; `typescript >=5.4` is an optional peer. LICENSE is not added (the owner picks the name). The empty type-only `.js` files stay.
+- **Messages** (codes unchanged, EREG-3): 1106 names the likely cause (an unsupported form in the list), 2509 says null is not accepted and what to write, run-time "Missing SQL parameter" says to pass the key and use null for SQL NULL.
+- **`migration()` JS-caller check is kept**: RUN-4 requires it (see the SPEC-Q in the report).
+
 ## 2026-12-09 SQLite NULL results: `/` and `%` by zero, math out of domain, a missing JSON path (#319, track A; bug, SQLT-35, SQLT-46, SQLT-49, SQLT-Q22 for now A)
 
 - **What.** SQLite returns NULL where PostgreSQL raises an error ([SQLite expressions](https://www.sqlite.org/lang_expr.html), [math functions](https://www.sqlite.org/lang_mathfunc.html); [JSON functions](https://www.sqlite.org/json1.html)). Per the spec answer of SQLT-Q22 (spec f415700): `/` and `%` are nullable unless the divisor is a non-zero number literal (`7 / 2`, `x % 2`, `x / -2`, `x / 1e3` stay as they were); `sqrt`, `pow`, `power`, `ln`, `log`, `log10`, `log2`, `mod` are nullable (rows `null`); `json_type` and `json_array_length` with a path are nullable (their own rows `json_type/2`, `json_array_length/2`).
