@@ -29,23 +29,26 @@
 	"exports": {
 		".": {
 			"types": "./dist/src/index.d.ts",
-			"import": "./dist/src/index.js"
+			"default": "./dist/src/index.js"
 		},
 		"./postgres": {
 			"types": "./dist/src/postgres/index.d.ts",
-			"import": "./dist/src/postgres/index.js"
+			"default": "./dist/src/postgres/index.js"
 		},
 		"./sqlite": {
 			"types": "./dist/src/sqlite/index.d.ts",
-			"import": "./dist/src/sqlite/index.js"
-		}
+			"default": "./dist/src/sqlite/index.js"
+		},
+		"./package.json": "./package.json"
 	},
 	"files": [
 		"dist",
 		"!dist/**/*.map",
 		"README.md",
-		"docs",
-		"!docs/pictures"
+		"docs/ERROR_CODES.md",
+		"docs/SUPPORTED-SQL.md",
+		"docs/DYNAMIC-QUERIES.md",
+		"docs/MIGRATIONS.md"
 	],
 	"scripts": {
 		"setup": "npm install && npm run build",
@@ -98,9 +101,13 @@
 	},
 	"peerDependencies": {
 		"better-sqlite3": ">=11.0.0",
-		"postgres": "^3.4.0"
+		"postgres": "^3.4.0",
+		"typescript": ">=5.4"
 	},
 	"peerDependenciesMeta": {
+		"typescript": {
+			"optional": true
+		},
 		"postgres": {
 			"optional": true
 		},

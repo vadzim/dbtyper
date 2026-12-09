@@ -41,7 +41,7 @@ export function bindColonNamedParamsForPg(
 			const name = sql.slice(i + 1, j)
 			if (!nameToIndex.has(name)) {
 				if (!Object.hasOwn(params, name)) {
-					throw new Error(`Missing SQL parameter :${name}`)
+					throw new Error(`Missing SQL parameter :${name} (pass the key; use null for SQL NULL)`)
 				}
 				nameToIndex.set(name, values.length + 1)
 				values.push(params[name])

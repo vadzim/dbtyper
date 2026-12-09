@@ -72,33 +72,33 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 
 ## 1100-1199: Parser/SELECT Statement
 
-| Code | Name                                              | Message                                                     |
-| ---- | ------------------------------------------------- | ----------------------------------------------------------- |
-| 1100 | `EXPECTED_SELECT_AFTER_WITH`                      | Expected SELECT, INSERT, UPDATE or DELETE after WITH clause |
-| 1101 | `EXPECTED_SELECT_IN_SUBQUERY`                     | Expected SELECT in subquery                                 |
-| 1102 | `EXPECTED_SELECT_IN_DERIVED_TABLE`                | Expected SELECT in derived table                            |
-| 1103 | `EXPECTED_SELECT_IN_EXISTS_SUBQUERY`              | Expected SELECT in EXISTS subquery                          |
-| 1104 | `EXPECTED_SELECT_OR_WITH_AFTER_AS_IN_CREATE_VIEW` | Expected SELECT or WITH after AS in CREATE VIEW             |
-| 1105 | `EXPECTED_SEMICOLON`                              | Expected semicolon after …                                  |
-| 1106 | `EXPECTED_FROM_AFTER_SELECT_LIST`                 | Expected FROM after SELECT list                             |
-| 1107 | `EXPECTED_BY_AFTER_GROUP`                         | Expected BY after GROUP                                     |
-| 1108 | `EXPECTED_BY_AFTER_ORDER`                         | Expected BY after ORDER                                     |
-| 1109 | `EXPECTED_BY_AFTER_ORDER_IN_OVER_CLAUSE`          | Expected BY after ORDER in OVER clause                      |
-| 1110 | `EXPECTED_BY_AFTER_PARTITION`                     | Expected BY after PARTITION                                 |
-| 1111 | `EXPECTED_CTE_NAME_IN_WITH`                       | Expected CTE name in WITH                                   |
-| 1112 | `EXPECTED_ALIAS_AFTER_CTE`                        | Expected alias after CTE                                    |
-| 1113 | `EXPECTED_ALIAS_AFTER_DERIVED_TABLE`              | Expected alias after derived table                          |
-| 1114 | `EXPECTED_ALIAS_NAME_AFTER_AS`                    | Expected alias name after AS                                |
-| 1115 | `EXPECTED_ALIAS_OR_JOIN_CLAUSE_AFTER_TABLE`       | Expected alias or join clause after table                   |
-| 1116 | `EXPECTED_OPEN_PAREN_AFTER_AS_IN_WITH`            | Expected open paren after AS in WITH                        |
-| 1117 | `EXPECTED_END_AFTER_CASE`                         | Expected END after CASE                                     |
-| 1118 | `EXPECTED_WHEN_AFTER_CASE_EXPRESSION`             | Expected WHEN after CASE expression                         |
-| 1119 | `EXPECTED_WHEN_ELSE_OR_END_IN_CASE`               | Expected WHEN ELSE or END in CASE                           |
-| 1120 | `EXPECTED_TABLE_NAME`                             | Expected table name …                                       |
-| 1121 | `EXPECTED_TABLE_NAME_OR_OPEN_PAREN_IN_FROM`       | Expected table name or \`(\` in FROM                        |
-| 1122 | `EXPECTED_INDEX_NAME_AFTER_INDEXED_BY`            | Expected index name after INDEXED BY                        |
-| 1123 | `EXPECTED_OPEN_PAREN_IN_VALUES`                   | Expected \`(\` before a VALUES row                          |
-| 1124 | `EXPECTED_COMMA_OR_CLOSE_PAREN_IN_VALUES_ROW`     | Expected \`,\` or \`)\` in a VALUES row                     |
+| Code | Name                                              | Message                                                                                                                                         |
+| ---- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1100 | `EXPECTED_SELECT_AFTER_WITH`                      | Expected SELECT, INSERT, UPDATE or DELETE after WITH clause                                                                                     |
+| 1101 | `EXPECTED_SELECT_IN_SUBQUERY`                     | Expected SELECT in subquery                                                                                                                     |
+| 1102 | `EXPECTED_SELECT_IN_DERIVED_TABLE`                | Expected SELECT in derived table                                                                                                                |
+| 1103 | `EXPECTED_SELECT_IN_EXISTS_SUBQUERY`              | Expected SELECT in EXISTS subquery                                                                                                              |
+| 1104 | `EXPECTED_SELECT_OR_WITH_AFTER_AS_IN_CREATE_VIEW` | Expected SELECT or WITH after AS in CREATE VIEW                                                                                                 |
+| 1105 | `EXPECTED_SEMICOLON`                              | Expected semicolon after …                                                                                                                      |
+| 1106 | `EXPECTED_FROM_AFTER_SELECT_LIST`                 | Expected FROM after SELECT list, or the list holds a form dbtyper does not support (for example substring(x from 'a'), an array slice a\[1:2\]) |
+| 1107 | `EXPECTED_BY_AFTER_GROUP`                         | Expected BY after GROUP                                                                                                                         |
+| 1108 | `EXPECTED_BY_AFTER_ORDER`                         | Expected BY after ORDER                                                                                                                         |
+| 1109 | `EXPECTED_BY_AFTER_ORDER_IN_OVER_CLAUSE`          | Expected BY after ORDER in OVER clause                                                                                                          |
+| 1110 | `EXPECTED_BY_AFTER_PARTITION`                     | Expected BY after PARTITION                                                                                                                     |
+| 1111 | `EXPECTED_CTE_NAME_IN_WITH`                       | Expected CTE name in WITH                                                                                                                       |
+| 1112 | `EXPECTED_ALIAS_AFTER_CTE`                        | Expected alias after CTE                                                                                                                        |
+| 1113 | `EXPECTED_ALIAS_AFTER_DERIVED_TABLE`              | Expected alias after derived table                                                                                                              |
+| 1114 | `EXPECTED_ALIAS_NAME_AFTER_AS`                    | Expected alias name after AS                                                                                                                    |
+| 1115 | `EXPECTED_ALIAS_OR_JOIN_CLAUSE_AFTER_TABLE`       | Expected alias or join clause after table                                                                                                       |
+| 1116 | `EXPECTED_OPEN_PAREN_AFTER_AS_IN_WITH`            | Expected open paren after AS in WITH                                                                                                            |
+| 1117 | `EXPECTED_END_AFTER_CASE`                         | Expected END after CASE                                                                                                                         |
+| 1118 | `EXPECTED_WHEN_AFTER_CASE_EXPRESSION`             | Expected WHEN after CASE expression                                                                                                             |
+| 1119 | `EXPECTED_WHEN_ELSE_OR_END_IN_CASE`               | Expected WHEN ELSE or END in CASE                                                                                                               |
+| 1120 | `EXPECTED_TABLE_NAME`                             | Expected table name …                                                                                                                           |
+| 1121 | `EXPECTED_TABLE_NAME_OR_OPEN_PAREN_IN_FROM`       | Expected table name or \`(\` in FROM                                                                                                            |
+| 1122 | `EXPECTED_INDEX_NAME_AFTER_INDEXED_BY`            | Expected index name after INDEXED BY                                                                                                            |
+| 1123 | `EXPECTED_OPEN_PAREN_IN_VALUES`                   | Expected \`(\` before a VALUES row                                                                                                              |
+| 1124 | `EXPECTED_COMMA_OR_CLOSE_PAREN_IN_VALUES_ROW`     | Expected \`,\` or \`)\` in a VALUES row                                                                                                         |
 
 ## 1200-1299: Parser/INSERT Statement
 
@@ -276,22 +276,22 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 
 ## 2500-2599: Type/Compatibility
 
-| Code | Name                                     | Message                                                                                                    |
-| ---- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| 2500 | `INCOMPATIBLE_TYPES_IN_COMPARISON`       | Incompatible types in comparison                                                                           |
-| 2501 | `INCOMPATIBLE_TYPES_IN_ARITHMETIC`       | Incompatible types in arithmetic                                                                           |
-| 2502 | `INCOMPATIBLE_TYPES_IN_CASE`             | Incompatible types in CASE                                                                                 |
-| 2503 | `INCOMPATIBLE_TYPES_IN_BETWEEN`          | Incompatible types in BETWEEN                                                                              |
-| 2504 | `INCOMPATIBLE_TYPES_IN_IN_LIST`          | Incompatible types in IN list                                                                              |
-| 2505 | `INCOMPATIBLE_TYPES_IN_IN_SUBQUERY`      | Incompatible types in IN subquery                                                                          |
-| 2507 | `INCOMPATIBLE_VALUE_TYPE_FOR_COLUMN`     | Incompatible value type for column …                                                                       |
-| 2508 | `INSERT_SELECT_TYPE_MISMATCH_FOR_COLUMN` | INSERT...SELECT type mismatch for column …                                                                 |
-| 2509 | `INCOMPATIBLE_PARAMETER_VALUE_TYPE`      | Incompatible value type for parameter …                                                                    |
-| 2510 | `COLUMN_TYPE_MISMATCH`                   | column \`…\` is …                                                                                          |
-| 2511 | `VALUE_NOT_IN_ENUM`                      | '…' is not a value of enum …                                                                               |
-| 2512 | `PARAMETER_TAKES_ONE_VALUE_NOT_ARRAY`    | Parameter … takes one value, not an array; for a list use …                                                |
-| 2513 | `INCOMPATIBLE_TYPES_IN_CASE_WHEN_VALUE`  | Incompatible types in CASE WHEN value                                                                      |
-| 2514 | `PARAMETER_IN_ORDER_BY`                  | A parameter in ORDER BY sorts by a constant value; to choose a column use CASE … WHEN 'name' THEN name END |
+| Code | Name                                     | Message                                                                                                                        |
+| ---- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| 2500 | `INCOMPATIBLE_TYPES_IN_COMPARISON`       | Incompatible types in comparison                                                                                               |
+| 2501 | `INCOMPATIBLE_TYPES_IN_ARITHMETIC`       | Incompatible types in arithmetic                                                                                               |
+| 2502 | `INCOMPATIBLE_TYPES_IN_CASE`             | Incompatible types in CASE                                                                                                     |
+| 2503 | `INCOMPATIBLE_TYPES_IN_BETWEEN`          | Incompatible types in BETWEEN                                                                                                  |
+| 2504 | `INCOMPATIBLE_TYPES_IN_IN_LIST`          | Incompatible types in IN list                                                                                                  |
+| 2505 | `INCOMPATIBLE_TYPES_IN_IN_SUBQUERY`      | Incompatible types in IN subquery                                                                                              |
+| 2507 | `INCOMPATIBLE_VALUE_TYPE_FOR_COLUMN`     | Incompatible value type for column …                                                                                           |
+| 2508 | `INSERT_SELECT_TYPE_MISMATCH_FOR_COLUMN` | INSERT...SELECT type mismatch for column …                                                                                     |
+| 2509 | `INCOMPATIBLE_PARAMETER_VALUE_TYPE`      | Incompatible value type for parameter … (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL) |
+| 2510 | `COLUMN_TYPE_MISMATCH`                   | column \`…\` is …                                                                                                              |
+| 2511 | `VALUE_NOT_IN_ENUM`                      | '…' is not a value of enum …                                                                                                   |
+| 2512 | `PARAMETER_TAKES_ONE_VALUE_NOT_ARRAY`    | Parameter … takes one value, not an array; for a list use …                                                                    |
+| 2513 | `INCOMPATIBLE_TYPES_IN_CASE_WHEN_VALUE`  | Incompatible types in CASE WHEN value                                                                                          |
+| 2514 | `PARAMETER_IN_ORDER_BY`                  | A parameter in ORDER BY sorts by a constant value; to choose a column use CASE … WHEN 'name' THEN name END                     |
 
 ## 2600-2699: Type/Boolean
 
