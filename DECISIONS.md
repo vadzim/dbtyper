@@ -2,6 +2,13 @@
 
 Technical choices made while implementing the spec. Newest first. Each entry names its issue and spec IDs.
 
+## 2026-12-10 Token-piece lexer measured and not taken (#267, track A; experiment, not delivered)
+
+- **Tried.** TypeSQL's lexing ([lex.ts](https://github.com/ismailkarsli/TypeSQL/blob/main/packages/core/src/postgres/engine/lexer/lex.ts)): the parser monad cuts the text at the next space, lexes the piece through one cached alias into a tuple (`src/lexer/sql-lexer-pieces.ts`) and walks the tuple by index (`Inc`); pieces whose tokens may read past a space (`--`, a backtick, `[`, a lexer error, `at`, a string or `left`/`right`/`x`/`e` at the piece end) are read from the whole text as before.
+- **Measured** (lexer-only probe: the 200 migrations of `bench:editor`, about 4,200 tokens walked with `SkipToken`, TS 7.0.2 `--singleThreaded`, user CPU, medians of 5 interleaved runs, minus an empty program): today's monad 0.38 s (PostgreSQL) / 0.42 s (SQLite); piece monad 0.61 / 0.63 s, +60%. An ideal piece walker without the monad (no token record, no phrase lookahead, no fallbacks) was 0.40 s against 0.96 s for the bare `ReadTokenFromString` loop, but today's monad walk is itself only 0.38–0.60 s: `ReadTokenFromString` is already cached per position and text, so a piece cache saves little, while the per-token record of the piece walk (tuple, index, three more fields) costs more than `ReadToken`. The phrase lookahead (`NextWord`) also has to lex the next word from the whole text again, which the old reader shared with the next read. The full fixture also hit TS2589 and the SQLite source spans broke with the trailing-space trick; neither was fixed, since the direction does not pay.
+- **Bound.** The whole lexer walk is 0.4–0.6 s of the 3.3 s the PostgreSQL schema chain of the fixture takes (12–18%); by instantiation count it is 30% (582k of 1.97M, per-alias profile), but those counts include cache hits. So no lexer change can give the ≥15% check-time target; the time is in the parsers and the schema state.
+- **Instruments** are in the lead's `reports/perf-267-harness/` (probe generators, the differential token-stream check against a baseline worktree, the interleaved A/B runner).
+
 ## 2026-12-02 Tests and docs of the track A review (#281 batch 7, track A; EDIT-12)
 
 - **Spec IDs in tests (E1).** The test files that cited no spec ID or only a SPEC-Q name now cite the IDs the spec has: EXPR-1 (`E'…'` strings), PGT-48 (`ALTER TYPE … RENAME TO`, also the wide-table stress test), SQLT-80 (`sqlite_master`), EXPR-33 (row comparison). This issue's own tests named IDs that do not exist in the spec (DML-21, FN-26, TYPE-18 from older code comments); they now cite DML-7, PGT-45 and PGT-48.
