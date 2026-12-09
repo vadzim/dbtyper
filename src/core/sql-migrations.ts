@@ -10,7 +10,7 @@ import type {
 	RequireDriverDialect,
 	SqlDriver,
 } from "./sql-driver.ts"
-import { STREAM_REQUIRES_ROWS_MESSAGE } from "./stream-requires-rows.ts"
+import { isStatementWithoutRows, STREAM_REQUIRES_ROWS_MESSAGE } from "./stream-requires-rows.ts"
 import type { CheckSqlValid, RequireLiteralSql } from "./sql-query-types.ts"
 import type {
 	DataBase,
@@ -216,7 +216,7 @@ class DataBaseImpl {
 
 		const rows = await db.query(statement, params)
 
-		if (!Array.isArray(rows)) {
+		if (!Array.isArray(rows) || (rows.length === 0 && isStatementWithoutRows(statement))) {
 			throw new Error(STREAM_REQUIRES_ROWS_MESSAGE)
 		}
 
