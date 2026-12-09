@@ -2,6 +2,11 @@
 
 Technical choices made while implementing the spec. Newest first. Each entry names its issue and spec IDs.
 
+## 2026-12-09 postgresSqlDriver and several statements (#323; STMT-Q5, RUN-20)
+
+- **SPEC-Q STMT-Q5** is open, "for now A" (lead, 2026-11-18). Options: A) type of the last statement; B) a compile error for more than one statement in `query`/`stream`. Took A and made the driver honest: `query` without parameters returns the rows of the last result set (postgres.js `unsafe` resolves an array of result sets, connection.js `query.resolve(results || result)`); a result set is told from rows by being an array itself.
+- **With parameters / stream.** PostgreSQL allows parameters only in a single-statement command (the extended protocol: "cannot insert multiple commands into a prepared statement", [node-pg-native #88](https://github.com/brianc/node-pg-native/issues/88), [node-postgres #1396](https://github.com/brianc/node-postgres/issues/1396)). The driver now rejects several statements with parameters, and in `stream`, before sending, with a message that names the cause (`src/postgres/has-several-statements.ts`, read through the shared scanner: a trailing `;` or comments after it are not a second statement). The compile error the issue asks for is NOT done: error 1932 says the driver "runs only the first statement", which is false for PostgreSQL without parameters, and the type level does not see the parameters in `GetQueryError`. B would be one flag in the driver config; it waits for the owner's answer on STMT-Q5.
+
 ## 2026-12-02 Tests and docs of the track A review (#281 batch 7, track A; EDIT-12)
 
 - **Spec IDs in tests (E1).** The test files that cited no spec ID or only a SPEC-Q name now cite the IDs the spec has: EXPR-1 (`E'…'` strings), PGT-48 (`ALTER TYPE … RENAME TO`, also the wide-table stress test), SQLT-80 (`sqlite_master`), EXPR-33 (row comparison). This issue's own tests named IDs that do not exist in the spec (DML-21, FN-26, TYPE-18 from older code comments); they now cite DML-7, PGT-45 and PGT-48.
