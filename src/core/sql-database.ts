@@ -7,6 +7,7 @@ import type { MigrationExport } from "./sql-migrations.ts"
 import type { DriverConfig, DriverConfigDraft, ParamsDriverConfig, SqlDriver } from "./sql-driver.ts"
 import type {
 	CheckSqlValid,
+	ParsedSql,
 	RequireLiteralSql,
 	CheckSqlValidForStream,
 	QueryParams,
@@ -80,11 +81,11 @@ export type DataBase<Db extends JsqlDatabaseShape, Config extends DriverConfig> 
 	 */
 	query<Stmt extends string>(
 		statement: Stmt extends NoInfer<
-			CheckSqlValid<ParamsDriverConfig<Config, null>, Db, Stmt, EmptyExpressionParams>
+			CheckSqlValid<ParamsDriverConfig<Config, null>, Db, ParsedSql<Stmt>, EmptyExpressionParams>
 		>
 			? RequireLiteralSql<Stmt> // RUN-51
-			: NoInfer<CheckSqlValid<ParamsDriverConfig<Config, null>, Db, Stmt, EmptyExpressionParams>>,
-	): Promise<QueryReturnType<ParamsDriverConfig<Config, null>, Db, Stmt, EmptyExpressionParams>>
+			: NoInfer<CheckSqlValid<ParamsDriverConfig<Config, null>, Db, ParsedSql<Stmt>, EmptyExpressionParams>>,
+	): Promise<QueryReturnType<ParamsDriverConfig<Config, null>, Db, ParsedSql<Stmt>, EmptyExpressionParams>>
 
 	query<
 		Stmt extends string,
@@ -95,8 +96,8 @@ export type DataBase<Db extends JsqlDatabaseShape, Config extends DriverConfig> 
 			CheckSqlValid<
 				ParamsDriverConfig<Config, ParamsValues>,
 				Db,
-				Stmt,
-				QueryParams<Config, Db, Stmt, ParamsValues>
+				ParsedSql<Stmt>,
+				QueryParams<Config, Db, ParsedSql<Stmt>, ParamsValues>
 			>
 		>
 			? RequireLiteralSql<Stmt> // RUN-51
@@ -104,13 +105,13 @@ export type DataBase<Db extends JsqlDatabaseShape, Config extends DriverConfig> 
 					CheckSqlValid<
 						ParamsDriverConfig<Config, ParamsValues>,
 						Db,
-						Stmt,
-						QueryParams<Config, Db, Stmt, ParamsValues>
+						ParsedSql<Stmt>,
+						QueryParams<Config, Db, ParsedSql<Stmt>, ParamsValues>
 					>
 				>,
 		params: ParamsValues,
 	): Promise<
-		QueryReturnType<ParamsDriverConfig<Config, ParamsValues>, Db, Stmt, QueryParams<Config, Db, Stmt, ParamsValues>>
+		QueryReturnType<ParamsDriverConfig<Config, ParamsValues>, Db, ParsedSql<Stmt>, QueryParams<Config, Db, ParsedSql<Stmt>, ParamsValues>>
 	>
 
 	queryUntyped(statement: string, params?: Record<string, unknown>): Promise<Array<any>>
@@ -120,11 +121,11 @@ export type DataBase<Db extends JsqlDatabaseShape, Config extends DriverConfig> 
 	 */
 	stream<Stmt extends string>(
 		statement: Stmt extends NoInfer<
-			CheckSqlValidForStream<ParamsDriverConfig<Config, null>, Db, Stmt, EmptyExpressionParams>
+			CheckSqlValidForStream<ParamsDriverConfig<Config, null>, Db, ParsedSql<Stmt>, EmptyExpressionParams>
 		>
 			? RequireLiteralSql<Stmt> // RUN-51
-			: NoInfer<CheckSqlValidForStream<ParamsDriverConfig<Config, null>, Db, Stmt, EmptyExpressionParams>>,
-	): Promise<AsyncIterable<SqlSelectRowObject<ParamsDriverConfig<Config, null>, Db, Stmt, EmptyExpressionParams>>>
+			: NoInfer<CheckSqlValidForStream<ParamsDriverConfig<Config, null>, Db, ParsedSql<Stmt>, EmptyExpressionParams>>,
+	): Promise<AsyncIterable<SqlSelectRowObject<ParamsDriverConfig<Config, null>, Db, ParsedSql<Stmt>, EmptyExpressionParams>>>
 
 	stream<
 		Stmt extends string,
@@ -135,8 +136,8 @@ export type DataBase<Db extends JsqlDatabaseShape, Config extends DriverConfig> 
 			CheckSqlValidForStream<
 				ParamsDriverConfig<Config, ParamsValues>,
 				Db,
-				Stmt,
-				QueryParams<Config, Db, Stmt, ParamsValues>
+				ParsedSql<Stmt>,
+				QueryParams<Config, Db, ParsedSql<Stmt>, ParamsValues>
 			>
 		>
 			? RequireLiteralSql<Stmt> // RUN-51
@@ -144,8 +145,8 @@ export type DataBase<Db extends JsqlDatabaseShape, Config extends DriverConfig> 
 					CheckSqlValidForStream<
 						ParamsDriverConfig<Config, ParamsValues>,
 						Db,
-						Stmt,
-						QueryParams<Config, Db, Stmt, ParamsValues>
+						ParsedSql<Stmt>,
+						QueryParams<Config, Db, ParsedSql<Stmt>, ParamsValues>
 					>
 				>,
 		params: ParamsValues,
@@ -154,8 +155,8 @@ export type DataBase<Db extends JsqlDatabaseShape, Config extends DriverConfig> 
 			SqlSelectRowObject<
 				ParamsDriverConfig<Config, ParamsValues>,
 				Db,
-				Stmt,
-				QueryParams<Config, Db, Stmt, ParamsValues>
+				ParsedSql<Stmt>,
+				QueryParams<Config, Db, ParsedSql<Stmt>, ParamsValues>
 			>
 		>
 	>
