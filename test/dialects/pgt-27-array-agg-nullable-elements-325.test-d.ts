@@ -20,3 +20,10 @@ expectType<NonNullable<(typeof _inner)[number]["xs"]>>(toBe<readonly string[]>()
 // PGT-27: a nullable column gives nullable elements; without GROUP BY the array itself is nullable (no rows)
 const _nullable = await db.query(`select array_agg(a_id) as ids from b`)
 expectType<typeof _nullable>(toBe<{ ids: readonly (number | null)[] | null }[]>())
+
+// PGT-27: DISTINCT and ORDER BY inside the call keep the rule; unnest of the array gives the element's nullability
+const _distinct = await db.query(
+	`select array_agg(distinct b.x) as d, array_agg(b.x order by b.x) as o from a left join b on b.a_id = a.id`,
+)
+expectType<NonNullable<(typeof _distinct)[number]["d"]>>(toBe<readonly (string | null)[]>())
+expectType<NonNullable<(typeof _distinct)[number]["o"]>>(toBe<readonly (string | null)[]>())
