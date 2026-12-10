@@ -2,6 +2,13 @@
 
 Technical choices made while implementing the spec. Newest first. Each entry names its issue and spec IDs.
 
+## 2026-12-10 Lexer: a short path for an ordinary token, identifiers two characters per step (perf spike, track A; not spec-derived; no behaviour change)
+
+- **What.** `ReadToken` (src/lexer/parser-monad.ts) tests the lexer's result once (`SpecialRead`: a lexer error, end of text, `?`, the first word of a dialect phrase, a dialect tag) and builds the stream directly for every other token; the special ones take the old steps (`ReadSpecialToken`). `IdentChars` (src/lexer/sql-lexer-read.ts) reads two characters per step while both are ASCII identifier characters.
+- **Result** (`--singleThreaded` instantiations, TS 7.0.2, the #219 fixture: 200 migrations, 40 tables). Schema chain: PostgreSQL 1,697,777 → 1,637,877 (−3.5%), SQLite 1,834,016 → 1,776,459 (−3.1%); of it the short path −2.9% / −2.6%, the identifiers −0.6% / −0.5%. Per query about −1% (join 27,764 → 27,430; the 30-line report 124,716 → 123,499). `tsconfig.test.json`: 25,825,446 → 25,510,964 (−1.2%). Too small to show in a hover time on a loaded machine.
+- **A trap found.** The lexer call must stay in the check position of a conditional type (`ReadTokenFromString<…> extends infer Read ? …`). Passed as an alias argument (`ReadTokenResult<ReadTokenFromString<…>, …>`) the chain cost +5.3% instantiations and +25% types: the lexer is then also instantiated where its text is still generic (SQLite-only readers showed up in a PostgreSQL profile).
+- **Report.** `reports/perf-2026-12-10.md` (lead's reports directory): current numbers, the per-alias profile, ranked ideas.
+
 ## 2026-12-10 round(double precision, n) is an error; error 1932 text (#328, #329; PGT-29)
 
 - **#328.** PostgreSQL defines `round(x, n)` / `trunc(x, n)` only for `numeric` ("function round(double precision, integer) does not exist"). A new result code `numeric-cast-float` of the catalog rows `round/2`, `trunc/2` gives numeric, and error 3650 for a `real` / `double precision` first argument, telling to cast (`round(x::numeric, 2)`). Integers still convert implicitly. Web search skipped: no design choice beyond the spec line.
