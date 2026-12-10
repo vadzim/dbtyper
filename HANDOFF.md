@@ -30,7 +30,7 @@ Last update: 2026-12-07.
 | Issue | Branch | Spec PR | Design branch @ SHA (2026-12-10) |
 |---|---|---|---|
 | #237 Check LIM-3 (500 steps) | feat/lim3-check | #8 | design/limits bca2770 |
-| #256 correlated subqueries + LATERAL (+ PGT-53/54 LATERAL functions, jsonb_each; 6266f1d0) | feat/correlated-subqueries | #16 | design/correlated-subqueries e80547b |
+| #256 correlated subqueries + LATERAL (+ PGT-53/54 LATERAL functions, jsonb_each; 6266f1d0; with #334 part b on feat/correlated-subqueries-334 fed6d5b1 — deliver that one) | feat/correlated-subqueries | #16 | design/correlated-subqueries e80547b |
 | #222 untyped migration step | feat/untyped-migration | #32 | design/untyped-migration 776ba34 |
 | #224 user functions (option C) | feat/user-functions | #33 | design/user-functions 712ff69 |
 | migration import prototype | feat/converter-proto | #35 | design/migration-converter 594c4ef |
