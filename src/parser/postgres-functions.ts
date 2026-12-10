@@ -280,6 +280,19 @@ export type PostgresFromFunctions = {
 }
 
 /**
+ * #334 (PGT-45): the types the first argument of a set-returning JSON function may have (`function
+ * jsonb_array_elements(text) does not exist`); other functions are not listed. Read by function-catalog-argtypes.ts.
+ */
+export type PostgresArgTypes = {
+	jsonb_array_elements: "json" | "jsonb"
+	json_array_elements: "json" | "jsonb"
+	jsonb_array_elements_text: "json" | "jsonb"
+	json_array_elements_text: "json" | "jsonb"
+	jsonb_object_keys: "json" | "jsonb"
+	json_object_keys: "json" | "jsonb"
+}
+
+/**
  * PGT-24 (#332, #335): the type of an untyped parameter as the key operand of a JSON operator, as PostgreSQL resolves
  * it (`left`: the operand types it applies to): `text` for `->`, `->>`, `?`; `text[]` for `#>`, `#>>`, `?|`, `?&`.
  */

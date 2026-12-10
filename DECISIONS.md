@@ -1345,6 +1345,10 @@ Spec 52fbc17: `.ts` or `.js` callers alike. The `.js`-only throw under `DBTYPER_
 - **Cost.** tsconfig.test.json: 25,770,994 (main-track e0c6cd44) → 25,829,018 with the new test (+0.23%).
 - **Test.** test/runtime/sqlt-83-sync-api.test.ts (every clause of Check SQLT-83, both drivers, plus bigint mode and `createDriver`).
 
+## #334 set-returning JSON functions check their argument (PGT-45, 3651)
+
+The catalog dialect fact `functionCatalog.argTypes` lists, per function, the types its first argument may have (`PostgresArgTypes`: json / jsonb for `json(b)_array_elements(_text)` and `json(b)_object_keys`); one check (`ArgTypeCheck`, function-catalog-argtypes.ts) reads it, so no function names are compared. An untyped string literal, NULL and an unknown-typed parameter are accepted (PostgreSQL resolves an `unknown` literal to the needed type). The spec accepts json for `jsonb_*` and the reverse, although PostgreSQL itself is stricter. The `*_each` forms come with the FROM-function work of feat/correlated-subqueries.
+
 ## 2026-12-10 SQLite CREATE INDEX cost: findings only, no change (#326, track A; not spec-derived)
 
 - **Bench** (instantiations only, TS 6.0.3; a chain of N CREATE TABLE of 5 columns, then 40 CREATE INDEX, one `.apply` each; per index = (with 40 − with 0) / 40): 10 tables: SQLite 2,766, PostgreSQL 1,361; 40 tables: SQLite 3,144, PostgreSQL 1,376 (the 3.2k of #227). PostgreSQL skips the statement and keeps `Db`; SQLite (`trackedIndexes`, SQLT-74) parses the name and `ON table`, then rebuilds the table, `sets`, the schema, `schemas` and `Db`.
