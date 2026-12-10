@@ -2,6 +2,29 @@
 
 Technical choices made while implementing the spec. Newest first. Each entry names its issue and spec IDs.
 
+## 2026-12-10 Token stream slimming (#338, track A; not spec-derived; no behaviour change)
+
+Measured only with `--singleThreaded` instantiations (TS 7.0.2) on the #219 fixture (200 migrations, 40 tables; per query = (20 queries − schema) / 20), each step kept only when it lowered the chain and the queries. Numbers: PostgreSQL / SQLite chain, then PostgreSQL simple select / 4-table join / report query / unknown column.
+
+| Step (src/lexer)                                                                                                         | Chain                 | Simple | Join   | Report  | Bad column |
+| ------------------------------------------------------------------------------------------------------------------------ | --------------------- | ------ | ------ | ------- | ---------- |
+| Start (#338 step 1 merged, 69ef2838)                                                                                     | 1,638,366 / 1,776,853 | 9,935  | 27,433 | 123,575 | 16,038     |
+| Whitespace two characters per step (`SkipSomeSpaces`); after one space anything but `-` `/` ends the run                 | 1,632,305 / 1,770,791 | 9,938  | 27,436 | 123,246 | 16,041     |
+| One context slot (`syntax`, `index`, `probes`, `recorded`) in the stream instead of three                                | 1,609,318 / 1,749,579 | 9,844  | 26,962 | 121,602 | 15,730     |
+| `ReadToken`'s short path and the `keepWritten` test written inline (no `ReadTokenResult` / `WithSource` alias per token) | 1,589,245 / 1,730,684 | 9,731  | 26,483 | 119,964 | 15,394     |
+| The word step inline in `ReadIdentWord` (no `IdentWordOf` alias)                                                         | 1,581,875 / 1,722,647 | 9,696  | 26,340 | 119,632 | 15,302     |
+| Tuples instead of the `Return` alias in sql-lexer.ts / sql-lexer-read.ts                                                 | 1,575,512 / 1,715,376 | 9,672  | 26,195 | 119,146 | 15,202     |
+| The `keepWritten` test once per special token                                                                            | 1,574,123 / 1,713,945 | 9,671  | 26,182 | 119,134 | 15,196     |
+
+From before the prototype (50f445c8: 1,698,267 / 1,834,409; 9,987; 27,755; 124,754; 16,403) the chain is −7.3% / −6.6%, the queries −3…7%: inside the −5…8% the spike report expected. `tsconfig.test.json` (default checkers): 25,879,740 → 24,636,508 after the fifth step.
+
+Tried and dropped (measured, not worth it):
+
+- **Word pieces cut at `,` / `)`** (so `IdentChars<"email">` is shared by `email,` and `email)`): chain +0.3% with the cut on `,` only, +2% with `,` and `)`. Names are short and read two characters per step, so the cache saves less than the extra template tests cost on every word.
+- **Tuples instead of `Return` in sql-lexer-chars.ts** (numbers, operators): SQLite simple select +2.3%; `Return` stays there.
+- **SQLite's source text beside the token instead of on it** (a fourth `from` slot only in SQLite streams, `SourceSpan` of two streams): SQLite chain −0.4%, SQLite queries −0.6…2% (tokens stay the plain cached ones), but PostgreSQL queries +0.2%: the probe steps of `SkipToken` must then test which kind of stream they copy, and that conditional is resolved again under every `PeekToken` of a stream passed as an alias argument. A 4-slot stream for every dialect (`""` outside SQLite) cost PostgreSQL more (+0.5% per query). Worth another look only together with moving `SkipToken<M, pairs>` out of alias argument positions (parse-where-expression.ts; the alias-argument trap of the entry below).
+- **Whitespace by indentation run, unrolled four tokens per step** (gql.tada): not tried; whitespace is now 1.2% of the chain.
+
 ## 2026-12-10 Lexer: a short path for an ordinary token, identifiers two characters per step (perf spike, track A; not spec-derived; no behaviour change)
 
 - **What.** `ReadToken` (src/lexer/parser-monad.ts) tests the lexer's result once (`SpecialRead`: a lexer error, end of text, `?`, the first word of a dialect phrase, a dialect tag) and builds the stream directly for every other token; the special ones take the old steps (`ReadSpecialToken`). `IdentChars` (src/lexer/sql-lexer-read.ts) reads two characters per step while both are ASCII identifier characters.
