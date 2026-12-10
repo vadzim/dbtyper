@@ -2,6 +2,11 @@
 
 Technical choices made while implementing the spec. Newest first. Each entry names its issue and spec IDs.
 
+## 2026-12-09 postgresSqlDriver and several statements (#323; STMT-Q5, RUN-20)
+
+- **SPEC-Q STMT-Q5** is open, "for now A" (lead, 2026-11-18). Options: A) type of the last statement; B) a compile error for more than one statement in `query`/`stream`. Took A and made the driver honest: `query` without parameters returns the rows of the last result set (postgres.js `unsafe` resolves an array of result sets, connection.js `query.resolve(results || result)`); a result set is told from rows by being an array itself.
+- **With parameters / stream.** PostgreSQL allows parameters only in a single-statement command (the extended protocol: "cannot insert multiple commands into a prepared statement", [node-pg-native #88](https://github.com/brianc/node-pg-native/issues/88), [node-postgres #1396](https://github.com/brianc/node-postgres/issues/1396)). The driver now rejects several statements with parameters, and in `stream`, before sending, with a message that names the cause (`src/postgres/has-several-statements.ts`, read through the shared scanner: a trailing `;` or comments after it are not a second statement). The compile error the issue asks for is NOT done: error 1932 says the driver "runs only the first statement", which is false for PostgreSQL without parameters, and the type level does not see the parameters in `GetQueryError`. B would be one flag in the driver config; it waits for the owner's answer on STMT-Q5.
+
 ## 2026-12-09 `:name` right after `[` is bound (#322; PARAM-15)
 
 - The PostgreSQL `:name` binder treated a colon after `[` as a slice bound, so `array[:a, :b]` kept `:a` and failed at run time while the type level accepted it. The "slice" class is now a word, `]` or `)` before the colon; `arr[lo:hi]` is still protected, and `arr[:hi]` (a slice with a name after `[`) does not parse at the type level (1106), so nothing is lost. Test: test/runtime/pg-param-binders-errors.test.ts. No web search: a one-character regex fix, no design choice.
