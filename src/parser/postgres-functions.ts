@@ -8,7 +8,7 @@ import type { SqlBigint, SqlBoolean, SqlInteger, SqlText, SqlType } from "../cor
  * `result`: a type name of the PostgreSQL type map, or
  *   `arg` the type of the first argument, `arg2` the type of the second, `common` the common numeric/other type of all
  *   arguments, `first-value` the type of the first argument that is not a NULL literal, `sum`/`avg` per argument type
- *   (PGT-27), `array-of-arg` an array of the first argument's type, `text[]` an array of text, `numeric-or-double`
+ *   (PGT-27), `array-of-arg` an array of the first argument's type (elements nullable when it is, PGT-27), `text[]` an array of text, `numeric-or-double`
  *   `numeric` when an argument is `numeric`, else `double precision` (`power`, `sqrt`, `sign`; #153), `at-time-zone`
  *   the type `AT TIME ZONE` gives for the second argument (#250).
  * `nulls` (CORE-2): the names of {@link IsResultNullable}: `args` nullable when any argument is; `non-null`; `null`
@@ -103,7 +103,10 @@ export type PostgresFunctions = {
 	floor: ["arg", "args", "scalar", null, null]
 	round: ["arg", "args", "scalar", null, null]
 	trunc: ["arg", "args", "scalar", null, null]
-	mod: ["arg", "args", "scalar", null, null]
+	// #321: only round(numeric, integer) and trunc(numeric, integer) take a second argument: the result is numeric
+	"round/2": ["numeric", "args", "scalar", null, [SqlType<"numeric">, SqlInteger]]
+	"trunc/2": ["numeric", "args", "scalar", null, [SqlType<"numeric">, SqlInteger]]
+	mod: ["common", "args", "scalar", null, null] // #321: mod(integer, bigint) is bigint
 	power: ["numeric-or-double", "args", "scalar", null, null]
 	sqrt: ["numeric-or-double", "args", "scalar", null, null]
 	sign: ["numeric-or-double", "args", "scalar", null, null]
@@ -162,7 +165,7 @@ export type PostgresFunctions = {
 	array_remove: ["arg", "args", "scalar", null, null]
 	string_to_array: ["text[]", "args", "scalar", null, null]
 	array_to_string: ["text", "args", "scalar", null, null]
-	generate_series: ["arg", "args", "scalar", null, null]
+	generate_series: ["common", "args", "scalar", null, null] // #321: generate_series(1, bigint) is bigint
 	// #249 (FN-1, SPEC-Q FN-26: PostgreSQL's documented signatures) sequences, session, advisory locks
 	nextval: ["bigint", "args", "scalar", null, [SqlText]]
 	currval: ["bigint", "args", "scalar", null, [SqlText]]
