@@ -1294,3 +1294,12 @@ Spec 52fbc17: `.ts` or `.js` callers alike. The `.js`-only throw under `DBTYPER_
 - **Fail-safe.** A scope rebuild that drops `using` falls back to the item's own column, which is never narrower than the merged one.
 - **Cost.** tsconfig.test.json without the new test: 25,325,369 → 25,402,814 instantiations (+0.31%: the `using` field of joined and enclosing-level scope entries); with it 25,520,064.
 - **Not researched.** Engine behaviour, checked on SQLite and in PostgreSQL's docs (USING: the output column is `COALESCE(a.id, b.id)` for FULL, the qualified columns stay the tables' own); no design choice beyond where the merged column lives.
+
+## 2026-12-10 A parameter key of a JSON operator is text / text[] (#332, track A; PGT-24, PGT-Q15)
+
+- **Finding.** `data ->> $1`, `data ? $1` gave 2405 (langgraphjs trial, #331): PostgreSQL resolves the unknown operand of `->`, `->>`, `?` to `text` and of `#>`, `#>>`, `?|`, `?&` to `text[]` (the only candidates for an unknown right operand of these operators on json / jsonb).
+- **Fix.** `JsonKeyParamProbe` (src/parser/function-catalog-operators.ts): when the left operand is json / jsonb and the right one an untyped parameter, the probe is found with the operator's key type (a table by operator, no dialect names; SQLite has no json type, so its `->` / `->>` keep their rows). Read in `ResolveCustomOp` next to the `||` probe.
+- **Integer keys.** "An integer is also accepted for `->` / `->>` on an array" is read as the operand type: `data -> 0` and `data -> cast($1 as int)` were and stay accepted. An untyped parameter is text, as in PostgreSQL (a JS number bound there would be the key `"0"`, NULL on an array), so it is typed `string`, not `string | number`.
+- **Prior art.** pgtyped and sqlc ask PostgreSQL (`PREPARE` / describe), so they get text / text[] for the same reason; nothing to choose beyond following the engine.
+- **Cost.** tsconfig.test.json without the new test: 25,518,760 → 25,520,657 instantiations (+0.01%); with it 25,574,287.
+- **Code.** src/parser/function-catalog-operators.ts, src/parser/resolve-operators.ts. Test: test/dialects/pgt-24-json-key-params-332.test-d.ts.
