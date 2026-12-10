@@ -119,18 +119,23 @@ type SpecialToken = DbtyperErrorShape | TokenEot | TokenKey<"?" | DialectPhraseH
 /** What the lexer returns for a {@link SpecialToken} or with a dialect tag (a third element). */
 type SpecialRead = readonly [SpecialToken, ...unknown[]] | readonly [unknown, unknown, unknown]
 
-type ReadToken<_Rest extends string, Ctx extends AnyParserContext> =
-	ReadTokenFromString<_Rest, Ctx["syntax"]> extends infer Read ? ReadTokenResult<Read, _Rest, Ctx> : never
-
 /**
- * The stream at the token the lexer read (`Read`). Every token of every statement goes through here, so the common
- * case (a word, a number, a string, punctuation: nothing to record, nothing to count) is one test and one `Buffer`;
- * {@link ReadSpecialToken} gives the same stream for such a token, with more steps.
+ * The stream at the next token of `_Rest`. Every token of every statement goes through here, so the common case (a
+ * word, a number, a string, punctuation: nothing to record, nothing to count) is one test and one `Buffer`, written
+ * inline (#338: an alias for this step cost one instantiation per token); {@link ReadSpecialToken} gives the same
+ * stream for a {@link SpecialRead}, with more steps. In a SQLite chain the token remembers the text it was read from
+ * (lexer fact `keepWritten`, see {@link SourceSpan}). The lexer stays in the check position: passed as an alias
+ * argument it is also instantiated where the text is still generic (+5.3% on the #219 chain, DECISIONS 2026-12-10).
  */
-type ReadTokenResult<Read, From extends string, Ctx extends AnyParserContext> = Read extends SpecialRead
-	? ReadSpecialToken<Read, From, Ctx>
-	: Read extends [infer Token extends TokenStreamHead, infer Rest extends string]
-		? Buffer<WithSource<Token, From, Ctx["syntax"]>, Rest, Ctx>
+type ReadToken<_Rest extends string, Ctx extends AnyParserContext> =
+	ReadTokenFromString<_Rest, Ctx["syntax"]> extends infer Read
+		? Read extends SpecialRead
+			? ReadSpecialToken<Read, _Rest, Ctx>
+			: Read extends [infer Token extends TokenStreamHead, infer Rest extends string]
+				? LexerFact<Ctx["syntax"], "keepWritten"> extends true
+					? Buffer<Token & { from: _Rest }, Rest, Ctx>
+					: Buffer<Token, Rest, Ctx>
+				: never
 		: never
 
 type ReadSpecialToken<Read, _Rest extends string, Ctx extends AnyParserContext> = Read extends [
