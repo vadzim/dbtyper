@@ -1,6 +1,6 @@
 import type { JsqlDatabaseShape, JsqlDataShape } from "../core/jsql-shapes.ts"
 import type { DbtyperError, FormatError, Errors } from "../dbtyper-error.ts"
-import type { ScopeMap } from "./parser-scope.ts"
+import type { ScopeMap, UnqualifiedColumn } from "./parser-scope.ts"
 import type { JsqlDbGetData, JsqlDbGetColumnType } from "../core/jsql-utils.ts"
 import type { HasAmbiguousUnqualifiedColumn, NearestScopeKeysWithColumn } from "./scope-unqualified-helpers.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
@@ -57,7 +57,8 @@ type ValidateColumnPartsShared<
 						: U extends keyof Scope
 							? C0 extends keyof Scope[U]["columns"]
 								? {
-										sql: Scope[U]["columns"][C0]
+										// CORE-9, #317: a merged USING column is read from `using`
+										sql: UnqualifiedColumn<Scope[U], C0>
 									}
 								: never
 							: never

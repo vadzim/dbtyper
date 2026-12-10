@@ -17,7 +17,26 @@ export type ScopeEntry = {
 	order?: unknown
 	/** PGT-26: a data-modifying CTE without RETURNING: it has no columns and cannot be read (2200). */
 	noReturning?: true
+	/**
+	 * CORE-9, #317: the merged columns of `JOIN … USING` / `NATURAL JOIN` whose left copy is this item: what an
+	 * unqualified reference reads, while `alias.c` and `alias.*` read `columns` (SEL-18: the item's own nullability).
+	 */
+	using?: Record<string, SqlTypeShape>
 }
+
+/** CORE-9, #317: the merged USING columns of a scope entry (`{}` when none). */
+export type UsingColumnsOf<E> = E extends { using: infer U extends Record<string, SqlTypeShape> } ? U : {}
+
+/** The column `C` of the entry `E` as an unqualified reference reads it: the merged USING column, else its own. */
+export type UnqualifiedColumn<E, C> = E extends { using: infer U }
+	? C extends keyof U
+		? U[C]
+		: E extends { columns: infer Cols }
+			? Cols[C & keyof Cols]
+			: never
+	: E extends { columns: infer Cols }
+		? Cols[C & keyof Cols]
+		: never
 
 /** Union of the hidden column names of a scope entry (`never` when none). */
 export type HiddenColumnsOf<E> = E extends { hidden: infer H extends string } ? H : never
@@ -77,7 +96,8 @@ export type MarkOuterScope<Outer extends ScopeMap> = {
 		table: Outer[K]["table"]
 		columns: Outer[K]["columns"]
 		outerDepth: readonly [...ScopeEntryOuterDepth<Outer[K]>, 1]
-		hidden?: HiddenColumnsOf<Outer[K]>
+		hidden: HiddenColumnsOf<Outer[K]>
+		using: UsingColumnsOf<Outer[K]>
 	}
 }
 

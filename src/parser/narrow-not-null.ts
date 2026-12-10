@@ -1,7 +1,7 @@
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { DbtyperErrorShape } from "../dbtyper-error.ts"
 import type { ExpressionParamsShape, ScalarExprAst, ScalarIdentParts } from "./parse-expression-ast.ts"
-import type { ScopeMap } from "./parser-scope.ts"
+import type { ScopeMap, UsingColumnsOf } from "./parser-scope.ts"
 import type { NearestScopeKeysWithColumn } from "./scope-unqualified-helpers.ts"
 import type { RawSelectItem } from "./parse-select.ts"
 import type { ResolveSelectListFrom } from "./parse-select-resolve.ts"
@@ -42,7 +42,9 @@ type TargetPair<Scope extends ScopeMap, P> = P extends readonly [infer C extends
 	? NearestScopeKeysWithColumn<Scope, C> extends infer K
 		? K extends keyof Scope & string
 			? IsLevelItem<Scope[K]> extends true
-				? { k: K; c: C }
+				? C extends keyof UsingColumnsOf<Scope[K]>
+					? { k: K; c: UsingTarget<C> } // CORE-9, #317: the merged column, not the item's own
+					: { k: K; c: C }
 				: never
 			: never
 		: never
@@ -73,7 +75,16 @@ type NonNullColumn<Col> = { [P in keyof Col]: P extends "nullable" ? false : Col
 
 export type NarrowColumns<Cols, C> = { [K in keyof Cols]: K extends C ? NonNullColumn<Cols[K]> : Cols[K] }
 
-type NarrowEntry<E, C> = { [P in keyof E]: P extends "columns" ? NarrowColumns<E[P], C> : E[P] }
+/** A narrowing target that names the merged USING column `C` of an item (its `using`, #317). */
+type UsingTarget<C extends string> = `using ${C}`
+
+type NarrowEntry<E, C> = {
+	[P in keyof E]: P extends "columns"
+		? NarrowColumns<E[P], C>
+		: P extends "using"
+			? NarrowColumns<E[P], C extends UsingTarget<infer U> ? U : never>
+			: E[P]
+}
 
 /** `Scope` with the columns of `Pairs` non-null; every other entry and field is kept as it is. */
 export type NarrowScope<Scope extends ScopeMap, Pairs extends NarrowPair> = [Pairs] extends [never]
