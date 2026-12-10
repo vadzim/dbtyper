@@ -81,7 +81,9 @@ export type ScopeMap = Record<string, ScopeEntry>
  * Merge two scopes with proper shadowing: Inner scope shadows/hides Outer scope.
  * If both scopes have the same alias, Inner wins (standard lexical scoping).
  */
-export type MergeScope<Inner extends ScopeMap, Outer extends ScopeMap> = Inner & Omit<Outer, keyof Inner>
+export type MergeScope<Inner extends ScopeMap, Outer extends ScopeMap> = {
+	[K in keyof Inner | Exclude<keyof Outer, keyof Inner>]: K extends keyof Inner ? Inner[K] : Outer[K & keyof Outer]
+}
 
 /** Scope entry of an enclosing query level; `outerDepth` is a tuple whose length is the nesting distance. */
 type ScopeEntryOuterDepth<E> = E extends { outerDepth: infer D extends readonly 1[] } ? D : readonly []
@@ -108,7 +110,7 @@ export type CteDefsOnly<Scope extends ScopeMap> = {
 
 /** Drop scope entries that are CTE definitions (not FROM items): they are visible by name only. */
 export type FromItemsOnly<Scope extends ScopeMap> = {
-	[K in keyof Scope as Scope[K]["schema"] extends "__cte__" ? never : K]: Scope[K]
+	[K in { [P in keyof Scope]: Scope[P]["schema"] extends "__cte__" ? never : P }[keyof Scope]]: Scope[K]
 }
 
 /**
