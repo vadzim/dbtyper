@@ -27,7 +27,7 @@ import type { ParseParenQuery } from "./parse-select-set-op.ts"
 import type { FirstDuplicateName } from "./set-operation-types.ts"
 import type { FoldedNames, OutputOrder, OutputRelation } from "./parser-scope.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
-import type { UntrackedRead } from "../core/jsql-view-lineage.ts"
+import type { JsqlDbWidenViews, UntrackedRead } from "../core/jsql-view-lineage.ts"
 import type { FromEntries } from "../core/type-utils.ts"
 
 type ViewNameRow = {
@@ -131,7 +131,8 @@ type ParseCreateViewStore<
 						: never
 				> extends infer NewDb
 				? NewDb extends JsqlDatabaseShape
-					? [SkipToken<Tokens>, NewDb, null]
+					? // SCHEMA-17, #315: views that read an earlier view of this name now read this one
+						[SkipToken<Tokens>, JsqlDbWidenViews<NewDb, `${Schema}.${Name}.${string}`, false>, null]
 					: never
 				: never
 			: SkipFailedStatement<Tokens, Db, FormatError<Errors["EXPECTED_SEMICOLON"], ["CREATE VIEW"]>>

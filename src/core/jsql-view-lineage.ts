@@ -11,22 +11,26 @@ import type { JsqlSchemaWithSets } from "./jsql-sets.ts"
  */
 export type UntrackedRead = "?"
 
-/** The relation `Data` of `Sets` with every column whose lineage meets `Refs` (or is untracked) widened. */
-type ViewWidened<Data, Refs extends string> = Data extends {
+/** A view's lineage; a view without one (a schema state built by hand) reads everything untracked. */
+type LineageOf<Data, C> = Data extends { lineage: infer L } ? L : { [K in keyof C]: UntrackedRead }
+
+/** The relation `Data` with every column whose lineage meets `Match` widened (views only). */
+type ViewWidened<Data, Match extends string> = Data extends {
 	kind: "view"
-	lineage: infer L
 	columns: infer C extends Record<string, SqlTypeShape>
 }
-	? [{ [K in keyof L]: [Extract<L[K], Refs | UntrackedRead>] extends [never] ? never : K }[keyof L]] extends [
-			infer Hit extends keyof C,
-		]
-		? [Hit] extends [never]
-			? Data
-			: ReplaceProp<
-					Data,
-					"columns",
-					FromEntries<{ [K in keyof C]-?: [K, K extends Hit ? DeepNullable<C[K]> : C[K]] }[keyof C]>
-				>
+	? LineageOf<Data, C> extends infer L
+		? [{ [K in keyof L]: [Extract<L[K], Match>] extends [never] ? never : K }[keyof L]] extends [
+				infer Hit extends keyof C,
+			]
+			? [Hit] extends [never]
+				? Data
+				: ReplaceProp<
+						Data,
+						"columns",
+						FromEntries<{ [K in keyof C]-?: [K, K extends Hit ? DeepNullable<C[K]> : C[K]] }[keyof C]>
+					>
+			: Data
 		: Data
 	: Data
 
@@ -35,35 +39,41 @@ type DeepNullable<T> = T extends { type: infer Ty extends string; arg: infer A }
 	? SqlTypeOf<Ty, A extends SqlTypeShape ? DeepNullable<A> : A, true>
 	: T
 
-/** Some view of the chain reads one of `Refs`, or has an untracked read. */
-type AnyViewReads<Db extends JsqlDatabaseShape, Refs extends string> = {
+/** The reads of the chain's views that meet `Match`. */
+type AnyViewReads<Db extends JsqlDatabaseShape, Match extends string> = {
 	[S in keyof Db["schemas"]]: Db["schemas"][S] extends { sets: infer Sets }
 		? {
-				[T in keyof Sets]: Sets[T] extends { kind: "view"; lineage: infer L }
-					? Extract<L[keyof L], Refs | UntrackedRead>
+				[T in keyof Sets]: Sets[T] extends { kind: "view"; columns: infer C }
+					? LineageOf<Sets[T], C> extends infer L
+						? Extract<L[keyof L], Match>
+						: never
 					: never
 			}[keyof Sets]
 		: never
 }[keyof Db["schemas"]]
 
 /**
- * SCHEMA-17, #315: after `ALTER COLUMN … DROP NOT NULL` of `Ref` (`schema.table.column`), the view columns that read
- * it (or whose reads are untracked) are nullable. One walk over the schemas; a DROP NOT NULL is rare.
+ * SCHEMA-17, #315: the view columns that read `Refs` are nullable: after `ALTER COLUMN … DROP NOT NULL` of
+ * `schema.table.column` (with `Untracked`, untracked reads too), or when a view `schema.view` that other views read is
+ * replaced (`schema.view.${string}`: the views now read whatever the new one reads). One walk over the schemas.
  */
-export type JsqlDbWidenViews<Db extends JsqlDatabaseShape, Ref extends string> = [AnyViewReads<Db, Ref>] extends [never]
-	? Db
-	: AsDb<
-			ReplaceProp<
-				Db,
-				"schemas",
-				{
-					[S in keyof Db["schemas"]]: Db["schemas"][S] extends { sets: infer Sets }
-						? JsqlSchemaWithSets<Db["schemas"][S], { [T in keyof Sets]: ViewWidened<Sets[T], Ref> }>
-						: Db["schemas"][S]
-				}
-			>,
-			Db
-		>
+export type JsqlDbWidenViews<Db extends JsqlDatabaseShape, Refs extends string, Untracked extends boolean = true> =
+	Refs | (Untracked extends true ? UntrackedRead : never) extends infer Match extends string
+	? [AnyViewReads<Db, Match>] extends [never]
+		? Db
+		: AsDb<
+				ReplaceProp<
+					Db,
+					"schemas",
+					{
+						[S in keyof Db["schemas"]]: Db["schemas"][S] extends { sets: infer Sets }
+							? JsqlSchemaWithSets<Db["schemas"][S], { [T in keyof Sets]: ViewWidened<Sets[T], Match> }>
+							: Db["schemas"][S]
+					}
+				>,
+				Db
+			>
+	: never
 
 type AsDb<T, Db extends JsqlDatabaseShape> = T extends JsqlDatabaseShape ? T : Db
 
@@ -77,7 +87,7 @@ export type JsqlDbRenameViewLineage<
 	To extends string,
 	Table extends boolean = false,
 > = (Table extends true ? `${From}.${string}` : From) extends infer Match extends string
-	? [Exclude<AnyViewReads<Db, Match>, UntrackedRead>] extends [never]
+	? [AnyViewReads<Db, Match>] extends [never]
 		? Db
 		: AsDb<
 				ReplaceProp<

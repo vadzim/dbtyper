@@ -1,4 +1,4 @@
-// SCHEMA-17, SCHEMA-21 (#315): a view is re-evaluated against its tables as they are now, so after
+// SCHEMA-17, SCHEMA-21, PGT-19 (#315): a view is re-evaluated against its tables as they are now, so after
 // `ALTER TABLE … ALTER COLUMN … DROP NOT NULL` the view columns that read the column are nullable too
 // (SPEC-Q SCHEMA-17, A: per output column, by the base columns it reads; a read that is not tracked widens on any DROP NOT NULL).
 import { sqlMigrations } from "../../src/core/sql-database.ts"
@@ -49,7 +49,7 @@ const lite = sqlMigrations({ driver: sqliteMockDriver })
 const _lv = await lite.query(`select id, name from v`)
 expectType<typeof _lv>(toBe<Array<{ id: number; name: string | null }>>())
 
-// SCHEMA-17 after SCHEMA-22 renames: the view follows the renamed column and table
+// SCHEMA-17 after SCHEMA-21 / PGT-19 renames: the view follows the renamed column and table
 const renamed = sqlMigrations({ driver: mockDriver })
 	.apply(ddl)
 	.apply(`alter table a rename column name to full_name;`)
@@ -78,6 +78,48 @@ const _uu = await untracked.query(`select title from vu`)
 expectType<typeof _uu>(toBe<Array<{ title: string | null }>>())
 const _uq = await untracked.query(`select id, e from vq`)
 expectType<typeof _uq>(toBe<Array<{ id: number; e: boolean }>>())
+
+// SCHEMA-17: the right arm of a set operation, and a scalar subquery's own read
+const rightArm = sqlMigrations({ driver: mockDriver })
+	.apply(
+		`create table a (id integer primary key, name text not null);
+		 create table b (id integer primary key, title text not null);
+		 create view vu as select id, name from a union all select id, title from b;
+		 create view vq as select id, coalesce((select title from b limit 1), name) as c from a;`,
+	)
+	.apply(`alter table b alter column title drop not null;`)
+	.database()
+const _ru = await rightArm.query(`select name from vu`)
+expectType<typeof _ru>(toBe<Array<{ name: string | null }>>())
+const _rq = await rightArm.query(`select id, c from vq`)
+expectType<typeof _rq>(toBe<Array<{ id: number; c: string | null }>>())
+
+// SCHEMA-17: a view over a view that is replaced (PostgreSQL CREATE OR REPLACE) or dropped and created again (SQLite)
+// reads the new one, so its columns are as wide as the new view may be
+const replaced = sqlMigrations({ driver: mockDriver })
+	.apply(
+		`create table a (id integer primary key, name text not null);
+		 create table b (id integer primary key, title text not null);
+		 create view v1 as select name from a;
+		 create view v2 as select name from v1;
+		 create or replace view v1 as select title as name from b;`,
+	)
+	.apply(`alter table b alter column title drop not null;`)
+	.database()
+const _rv2 = await replaced.query(`select name from v2`)
+expectType<typeof _rv2>(toBe<Array<{ name: string | null }>>())
+const recreated = sqlMigrations({ driver: sqliteMockDriver })
+	.apply(
+		`create table a (id integer primary key, name text not null);
+		 create table b (id integer primary key, title text);
+		 create view v1 as select name from a;
+		 create view v2 as select name from v1;
+		 drop view v1;
+		 create view v1 as select title as name from b;`,
+	)
+	.database()
+const _cv2 = await recreated.query(`select name from v2`)
+expectType<typeof _cv2>(toBe<Array<{ name: string | null }>>())
 
 // SCHEMA-17: SET NOT NULL narrows the table only (the view stays as wide as it was)
 const narrowed = sqlMigrations({ driver: mockDriver })
