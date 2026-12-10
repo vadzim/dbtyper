@@ -93,8 +93,8 @@ type ResultShape<
 							? Shape<SumType<C, FirstArg<C, Args>["type"]> & string>
 							: R extends "avg"
 								? Shape<AvgType<FirstArg<C, Args>["type"]>>
-								: R extends "array-of-arg"
-									? SqlArray<NonNull<FirstArg<C, Args>>>
+								: R extends "array-of-arg" // PGT-27 (PGT-Q14 B): elements as nullable as the argument
+									? SqlArray<FirstArg<C, Args>>
 									: R extends "text[]"
 										? SqlArray<Shape<"text">>
 										: R extends "at-time-zone"
