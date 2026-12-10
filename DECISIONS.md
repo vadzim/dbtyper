@@ -1306,3 +1306,12 @@ Spec 52fbc17: `.ts` or `.js` callers alike. The `.js`-only throw under `DBTYPER_
 - **Data fact.** `DriverConfig.bindsUndefinedAsNull?: true` (src/core/sql-driver.ts), `true` in `SqliteDriverConfig` (both SQLite drivers), absent in the PostgreSQL driver config (postgres.js, the only PostgreSQL driver dbtyper ships). `CheckParamValues` adds `undefined` to the accepted type only when the type accepts `null` and the flag is set (src/core/sql-query-types.ts `AcceptUndefinedAsNull`); otherwise 2509 as before. No dialect-name comparison (DLCT-4). A future `pg` driver sets the flag.
 - **Prior art.** Not searched beyond the drivers' own source (the question is a driver fact, not a design choice).
 - **Test.** test/full/core-6-undefined-as-null.test-d.ts (the spec's Check literally).
+
+## 2026-12-10 A parameter key of a JSON operator is text / text[] (#332, track A; PGT-24, PGT-Q15)
+
+- **Finding.** `data ->> $1`, `data ? $1` gave 2405 (langgraphjs trial, #331): PostgreSQL resolves the unknown operand of `->`, `->>`, `?` to `text` and of `#>`, `#>>`, `?|`, `?&` to `text[]` (the only candidates for an unknown right operand of these operators on json / jsonb).
+- **Fix.** `JsonKeyParamProbe` (src/parser/function-catalog-operators.ts): when the left operand is json / jsonb and the right one an untyped parameter, the probe is found with the operator's key type (a table by operator, no dialect names; SQLite has no json type, so its `->` / `->>` keep their rows). Read in `ResolveCustomOp` next to the `||` probe.
+- **Integer keys.** "An integer is also accepted for `->` / `->>` on an array" is read as the operand type: `data -> 0` and `data -> cast($1 as int)` were and stay accepted. An untyped parameter is text, as in PostgreSQL (a JS number bound there would be the key `"0"`, NULL on an array), so it is typed `string`, not `string | number`.
+- **Prior art.** pgtyped and sqlc ask PostgreSQL (`PREPARE` / describe), so they get text / text[] for the same reason; nothing to choose beyond following the engine.
+- **Cost.** tsconfig.test.json without the new test: 25,518,760 → 25,520,657 instantiations (+0.01%); with it 25,574,287.
+- **Code.** src/parser/function-catalog-operators.ts, src/parser/resolve-operators.ts. Test: test/dialects/pgt-24-json-key-params-332.test-d.ts.
