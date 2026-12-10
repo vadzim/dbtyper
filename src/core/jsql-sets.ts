@@ -23,6 +23,9 @@ type SetsPairs<Schema> = Schema extends { sets: infer S }
 /** The relations of a schema as a union (a reader that visits all of them need not resolve `sets`). */
 export type JsqlSchemaRelations<Schema> = SetsEntries<Schema> extends infer E extends Pair ? E[1] : never
 
+/** The `[name, relation]` pairs of a schema as a union. */
+export type JsqlSchemaRelationPairs<Schema> = SetsEntries<Schema>
+
 /** The fields of a schema kept here; the rest (`types`) stays as it is. */
 type SetsFields = "sets" | "sets_entries"
 
