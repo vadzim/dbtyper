@@ -1,6 +1,15 @@
 // dbtyper — package entry (published build). Internal modules import each other, not this file.
 
-export { createDriver, sqlMigrations, migration, type DataBase, type SqlDriver } from "./core/sql-database.ts"
+export {
+	createDriver,
+	sqlMigrations,
+	migration,
+	type DataBase,
+	type SqlDriver,
+	type CheckedSql,
+	type QueryRow,
+	type GetQueryError,
+} from "./core/sql-database.ts"
 
 // Types an inferred public type can reach (#312): with `declaration: true`, a consumer's `export const db = …` emits a
 // .d.ts that must name them through this entry (TS2883 otherwise). They describe the schema state; their shape is not
@@ -13,3 +22,6 @@ export type { FromEntries, MergeRecords } from "./core/type-utils.ts"
 export type { JsqlConstraints } from "./core/jsql-constraints.ts"
 export type { JsqlDomainType } from "./core/jsql-utils.ts"
 export type { JsqlColumnFactsOf } from "./core/jsql-add-column.ts"
+
+// RUN-61, ERR-Q5: the error type `GetQueryError` yields, to read a code and message.
+export type { DbtyperError } from "./dbtyper-error.ts"
