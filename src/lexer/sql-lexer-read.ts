@@ -38,8 +38,8 @@ export type ReadIdentWord<S extends string, Syntax extends string> = S extends `
 		? Lowercase<Text> extends "left" | "right" | NameMarkWords
 			? SlowKeyword<Lowercase<Text>, Syntax> extends true
 				? ReadPlainWord<Text, Tail, Syntax, Lowercase<Text>>
-				: Return<TokenKey<Lowercase<Text>>, Tail>
-			: Return<TokenKey<Lowercase<Text>>, Tail> // what ReadPlainWord gives any other keyword
+				: [TokenKey<Lowercase<Text>>, Tail]
+			: [TokenKey<Lowercase<Text>>, Tail] // what ReadPlainWord gives any other keyword
 		: IdentChars<Text> extends [infer Word extends string, infer Left extends string, infer N]
 			? ReadWord<
 					Word,
@@ -125,7 +125,7 @@ export type ReadSqliteParamOrOperator<
 								token: infer Token extends string
 								rest: infer Rest3 extends string
 							}
-							? Return<TokenParam<`${Next}${Token}`>, Rest3>
+							? [TokenParam<`${Next}${Token}`>, Rest3]
 							: never
 						: ReadOperatorIn<S, Syntax>
 					: ReadOperatorIn<S, Syntax>
@@ -139,21 +139,21 @@ export type ReadSqliteParamOrOperator<
 
 export type ReadIndexedParam<Head extends string, Rest extends string> =
 	GetIndexingNumber<Head, Rest> extends Return<infer Index extends TokenInteger<string>, infer Rest2 extends string>
-		? Return<TokenIndexedParam<Index["value"]>, Rest2>
-		: Return<
+		? [TokenIndexedParam<Index["value"]>, Rest2]
+		: [
 				FormatError<
 					Errors["INVALID_INDEXED_PARAM"],
 					[`$${Head}${ReadTokenChars<Rest, TokenChar | "." | "+" | "-">["token"]}`]
 				>,
-				Rest
-			>
+				Rest,
+			]
 
 type GetIndexingNumber<Head extends string, Rest extends string> =
 	GetNumber<Rest, Head> extends Return<infer Number extends TokenInteger<string>, infer Rest2 extends string>
 		? IsIndexingNumber<Number["value"]> extends true
-			? Return<Number, Rest2>
-			: Return<FormatError<Errors["UNEXPECTED_TOKEN"], [SomeSymbols<Rest>]>, Rest>
-		: Return<FormatError<Errors["UNEXPECTED_TOKEN"], [SomeSymbols<Rest>]>, Rest>
+			? [Number, Rest2]
+			: [FormatError<Errors["UNEXPECTED_TOKEN"], [SomeSymbols<Rest>]>, Rest]
+		: [FormatError<Errors["UNEXPECTED_TOKEN"], [SomeSymbols<Rest>]>, Rest]
 
 type IsIndexingNumber<S extends string> = S extends `${string}_${string}`
 	? false
@@ -164,18 +164,18 @@ type IsIndexingNumber<S extends string> = S extends `${string}_${string}`
 export type ReadDollarString<S extends string> = S extends `${infer Head}${infer Rest}`
 	? Head extends "$"
 		? Rest extends `${infer String}$$${infer Rest2}`
-			? Return<TokenString<String>, Rest2>
-			: Return<FormatError<Errors["UNCLOSED_TAGGED_STRING"], []>, S>
+			? [TokenString<String>, Rest2]
+			: [FormatError<Errors["UNCLOSED_TAGGED_STRING"], []>, S]
 		: Head extends StartTokenChar
 			? Rest extends `${infer Tag}$${infer Rest2}`
 				? ReadTokenChars<Tag> extends { rest: "" }
 					? Rest2 extends `${infer String}$${Head}${Tag}$${infer Rest3}`
-						? Return<TokenString<String>, Rest3>
-						: Return<FormatError<Errors["UNCLOSED_TAGGED_STRING"], []>, S>
-					: Return<FormatError<Errors["WRONG_STRING_TAG"], []>, S>
-				: Return<FormatError<Errors["WRONG_STRING_TAG"], []>, S>
-			: Return<FormatError<Errors["WRONG_STRING_TAG"], []>, S>
-	: Return<FormatError<Errors["WRONG_STRING_TAG"], []>, S>
+						? [TokenString<String>, Rest3]
+						: [FormatError<Errors["UNCLOSED_TAGGED_STRING"], []>, S]
+					: [FormatError<Errors["WRONG_STRING_TAG"], []>, S]
+				: [FormatError<Errors["WRONG_STRING_TAG"], []>, S]
+			: [FormatError<Errors["WRONG_STRING_TAG"], []>, S]
+	: [FormatError<Errors["WRONG_STRING_TAG"], []>, S]
 
 /**
  * A word as written (`Word`): identifier or keyword, lower-cased. In a SQLite chain (SQLT-27, SQLT-28) an identifier
@@ -186,7 +186,7 @@ type ReadWord<Word extends string, Tail extends string, Syntax extends string, L
 	"x" | "X"
 	? LexerFact<Syntax, "blobLiterals"> extends true
 		? Tail extends `'${infer Body}'${infer Rest2}`
-			? Return<TokenString<Body> & { blob: true }, Rest2>
+			? [TokenString<Body> & { blob: true }, Rest2]
 			: ReadPlainWord<Word, Tail, Syntax, L>
 		: ReadPlainWord<Word, Tail, Syntax, L>
 	: Word extends "e" | "E"
@@ -209,12 +209,12 @@ type ReadAtWord<Word extends string, Tail extends string, Syntax extends string,
 	NextLowerWord<Tail, Syntax> extends [infer W1, infer R1 extends string]
 		? W1 extends "local"
 			? Token extends true
-				? Return<TokenKey<"at local">, R1>
+				? [TokenKey<"at local">, R1]
 				: ReadPlainWord<Word, Tail, Syntax, "at">
 			: W1 extends "time"
 				? NextLowerWord<R1, Syntax> extends ["zone", infer R2 extends string]
 					? Token extends true
-						? Return<TokenKey<"at time zone">, R2>
+						? [TokenKey<"at time zone">, R2]
 						: Tagged<ReadPlainWord<Word, Tail, Syntax, "at">, "pg-at-time-zone">
 					: ReadPlainWord<Word, Tail, Syntax, "at">
 				: ReadPlainWord<Word, Tail, Syntax, "at">
@@ -236,12 +236,12 @@ type ReadEscapeString<S extends string, Acc extends string = ""> = S extends `${
 		? ReadEscapeStep<S, Acc>
 		: R extends `'${infer R2}`
 			? ReadEscapeString<R2, `${Acc}${P}'`>
-			: Return<TokenString<`${Acc}${P}`>, R>
+			: [TokenString<`${Acc}${P}`>, R]
 	: ReadEscapeStep<S, Acc>
 
 type ReadEscapeStep<S extends string, Acc extends string> = S extends `${infer P}\\${infer C}${infer R}`
 	? ReadEscapeString<R, `${Acc}${P}${C extends keyof EscapedChars ? EscapedChars[C] : C}`>
-	: Return<FormatError<Errors["UNCLOSED_STRING_LITERAL"], []>, S>
+	: [FormatError<Errors["UNCLOSED_STRING_LITERAL"], []>, S]
 
 type EscapedChars = { n: "\n"; t: "\t"; r: "\r"; b: "\b"; f: "\f" }
 
@@ -253,10 +253,10 @@ type ReadPlainWord<Word extends string, Tail extends string, Syntax extends stri
 			? L extends "left" | "right"
 				? // `left(s, n)` and `right(s, n)` are functions (PGT-28); the join keywords are never followed by `(`
 					Tail extends `(${string}`
-					? Return<TokenIdent<L>, Tail>
-					: Return<WordToken<L, Syntax>, Tail>
-				: Return<WordToken<L, Syntax>, Tail>
-			: Return<WordToken<L, Syntax>, Tail>
+					? [TokenIdent<L>, Tail]
+					: [WordToken<L, Syntax>, Tail]
+				: [WordToken<L, Syntax>, Tail]
+			: [WordToken<L, Syntax>, Tail]
 
 /**
  * The token of the folded word `L`: keyword or identifier, with the dialect's name mark (#253, {@link NameMark}) for the
@@ -281,7 +281,7 @@ type ReadSqliteWord<Word extends string, Tail extends string, L extends string, 
 	WordToken<L, Syntax> extends infer T
 		? T extends TokenIdent<string>
 			? WithWritten<T, L, Word, Tail>
-			: Return<T, Tail>
+			: [T, Tail]
 		: never
 
 /** A quoted identifier (`"x"`, and in SQLite `` `x` `` and `[x]`): its case is kept, except in SQLite, where names match case-insensitively (SQLT-27). */
@@ -290,7 +290,7 @@ export type QuotedIdent<Name extends string, Rest extends string, Syntax extends
 		? FoldAsciiCase<Name> extends infer L extends string
 			? WithWritten<TokenIdent<L>, L, Name, Rest>
 			: never
-		: Return<TokenIdent<Name>, Rest>
+		: [TokenIdent<Name>, Rest]
 
 /** The identifier token remembers how it was written, only when that differs from its folded value `L` (cheaper tokens). */
 type WithWritten<
@@ -298,7 +298,7 @@ type WithWritten<
 	L extends string,
 	Written extends string,
 	Rest extends string,
-> = L extends Written ? Return<T, Rest> : Return<T & { written: Written }, Rest>
+> = L extends Written ? [T, Rest] : [T & { written: Written }, Rest]
 
 export type ReadSingleQuotedString<S extends string, Syntax extends string = ""> = S extends `${infer P1}'${infer R1}`
 	? R1 extends `'${infer R2}`
@@ -306,20 +306,20 @@ export type ReadSingleQuotedString<S extends string, Syntax extends string = "">
 				TokenString<infer P2 extends string>,
 				infer R3 extends string
 			>
-			? Return<TokenString<`${P1}'${P2}`>, R3>
-			: Return<FormatError<Errors["UNCLOSED_STRING_LITERAL"], []>, S>
+			? [TokenString<`${P1}'${P2}`>, R3]
+			: [FormatError<Errors["UNCLOSED_STRING_LITERAL"], []>, S]
 		: SkipSpaces<R1, LexerFact<Syntax, "nestedComments">> extends infer R4 extends string
 			? R4 extends `'${infer R5}`
 				? LexerFact<Syntax, "joinStrings"> extends false
-					? Return<TokenString<P1>, R4>
+					? [TokenString<P1>, R4]
 					: ReadSingleQuotedString<R5, Syntax> extends Return<
 								TokenString<infer P6 extends string>,
 								infer R6 extends string
 						  >
-						? Return<TokenString<`${P1}${P6}`>, R6>
-						: Return<FormatError<Errors["UNCLOSED_STRING_LITERAL"], []>, S>
-				: Return<TokenString<P1>, R4>
+						? [TokenString<`${P1}${P6}`>, R6]
+						: [FormatError<Errors["UNCLOSED_STRING_LITERAL"], []>, S]
+				: [TokenString<P1>, R4]
 			: never
-	: Return<FormatError<Errors["UNCLOSED_STRING_LITERAL"], []>, S>
+	: [FormatError<Errors["UNCLOSED_STRING_LITERAL"], []>, S]
 
 type CheckIdentOrKey<S extends string> = S extends ServiceWords ? TokenKey<S> : TokenIdent<S>
