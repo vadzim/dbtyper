@@ -32,7 +32,6 @@ export type Dec<N extends number> = DecData[N]
 /** The object of a union of `[key, value]` pairs: it holds its pairs only, no object it was made from (#192). */
 export type FromEntries<E extends readonly [PropertyKey, unknown]> = { [X in E as X[0]]: X[1] }
 
-export type PlainCopy<O> = { [K in keyof O]: O[K] }
 export type ObjectOf<E extends readonly [PropertyKey, unknown]> = KeyedBy<E, FromEntries<E>>
 type KeyedBy<E extends readonly [PropertyKey, unknown], O extends Record<PropertyKey, unknown>> = { [K in E[0]]: O[K] }
 

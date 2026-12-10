@@ -1,4 +1,4 @@
-import type { FromEntries, PlainCopy } from "./type-utils.ts"
+import type { ObjectOf } from "./type-utils.ts"
 
 type Pair = readonly [PropertyKey, unknown]
 
@@ -31,11 +31,9 @@ export type JsqlSchemaSetRelation<Schema, Name extends string, Data> =
 
 				| (E0 extends Gone ? never : E0)
 				| (Data extends null ? never : [Name, Data]) extends infer E extends Pair
-			? SchemaWith<Schema, ["sets", SetsOf<E, FromEntries<E>>] | ["sets_entries", E]>
+			? SchemaWith<Schema, ["sets", ObjectOf<E>] | ["sets_entries", E]>
 			: never
 		: never
-
-type SetsOf<E extends Pair, O extends Record<PropertyKey, unknown>> = { [K in E[0]]: O[K] }
 
 /** The schema with the relations object `Sets` (a rewrite of all of them); `sets_entries` goes (read again from `sets`). */
 export type JsqlSchemaWithSets<Schema, Sets> = SchemaWith<Schema, ["sets", Sets]>
@@ -44,5 +42,5 @@ export type JsqlSchemaWithSets<Schema, Sets> = SchemaWith<Schema, ["sets", Sets]
 type SchemaWith<Schema, Fields extends Pair> = {
 	[P in keyof Schema]-?: [P, Schema[P]]
 }[keyof Schema] extends infer Own extends Pair
-	? FromEntries<(Own extends readonly [SetsFields, unknown] ? never : Own) | Fields>
+	? ObjectOf<(Own extends readonly [SetsFields, unknown] ? never : Own) | Fields>
 	: never
