@@ -29,3 +29,5 @@ e89cd791 vs feat/query-corpus-gaps: src/parser/parse-alter-table-rename.ts — k
 50f445c8 vs feat/typed-json: src/core/sql-migrations.ts database() — `const database = new DataBaseImpl(migrations, this.#defaultSchema, this.#driver, this.jsonTypes)`, then `addSyncMethods(database, this.#driver)`, `return database`
 d871fa7f0f3b90eb1e3bd3351fabd866a7124ce2 vs feat/aggregate-nullability, feat/typed-json, feat/query-corpus-gaps, feat/user-functions: src/parser/resolve-function.ts — keep their re-indented Windowed chain, re-add my step `ArgTypeCheck<C, L, ArgsRes, Args> extends infer Typed extends DbtyperErrorShape ? Typed :` before it
 d871fa7f0f3b90eb1e3bd3351fabd866a7124ce2 vs feat/correlated-subqueries: src/core/dialect.ts — doc comment only: keep both (fromFunctions text and the argTypes sentence); also docs/ERROR_CODES.md regenerate
+69ef2838 vs feat/correlated-subqueries: DECISIONS.md — both add an entry at the top; keep both
+fe0988ff vs feat/query-corpus-gaps: src/lexer/parser-monad.ts — SkipToken's new 'mentions' branch: Buffer now takes 3 args (token, rest, M[typeof contextKey]) instead of 5; drop the syntax/counters/dialectError args
