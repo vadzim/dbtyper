@@ -1,7 +1,7 @@
 import type { JsqlDatabaseShape } from "./jsql-shapes.ts"
 import type { SqlTypeOf, SqlTypeShape } from "./sql-type-shape.ts"
 import type { FromEntries, ReplaceProp } from "./type-utils.ts"
-import type { JsqlSchemaWithSets } from "./jsql-sets.ts"
+import type { JsqlSchemaRelations, JsqlSchemaWithSets } from "./jsql-sets.ts"
 
 /**
  * SCHEMA-17, #315: a view is evaluated against its tables as they are now. Each view keeps `lineage`: per column, the
@@ -41,14 +41,12 @@ type DeepNullable<T> = T extends { type: infer Ty extends string; arg: infer A }
 
 /** The reads of the chain's views that meet `Match`. */
 type AnyViewReads<Db extends JsqlDatabaseShape, Match extends string> = {
-	[S in keyof Db["schemas"]]: Db["schemas"][S] extends { sets: infer Sets }
-		? {
-				[T in keyof Sets]: Sets[T] extends { kind: "view"; columns: infer C }
-					? LineageOf<Sets[T], C> extends infer L
-						? Extract<L[keyof L], Match>
-						: never
-					: never
-			}[keyof Sets]
+	[S in keyof Db["schemas"]]: JsqlSchemaRelations<Db["schemas"][S]> extends infer Data
+		? Data extends { kind: "view"; columns: infer C }
+			? LineageOf<Data, C> extends infer L
+				? Extract<L[keyof L], Match>
+				: never
+			: never
 		: never
 }[keyof Db["schemas"]]
 

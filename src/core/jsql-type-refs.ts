@@ -1,7 +1,7 @@
 import type { JsqlDatabaseShape } from "./jsql-shapes.ts"
 import type { DialectFact } from "./dialect.ts"
 import type { FromEntries, OmitProp, ReplaceProp } from "./type-utils.ts"
-import type { JsqlSchemaWithSets } from "./jsql-sets.ts"
+import type { JsqlSchemaRelationPairs, JsqlSchemaWithSets } from "./jsql-sets.ts"
 import type { JsqlConstraints, JsqlConstraintNames, ConstraintColumns, JsqlConstraintRefs } from "./jsql-constraints.ts"
 import type { JsqlDbGetData } from "./jsql-utils.ts"
 
@@ -118,16 +118,12 @@ export type JsqlDbReferencingConstraints<
 	Except extends string = never,
 > = Exclude<
 	{
-		[S in keyof Db["schemas"]]: Db["schemas"][S] extends { sets: infer Sets }
-			? {
-					[T in keyof Sets]: JsqlConstraintRefs<Sets[T]> extends infer R
-						? {
-								[N in keyof R]: [Extract<R[N], Refs>] extends [never]
-									? never
-									: `${T & string}.${N & string}`
-							}[keyof R]
-						: never
-				}[keyof Sets]
+		[S in keyof Db["schemas"]]: JsqlSchemaRelationPairs<Db["schemas"][S]> extends infer E
+			? E extends readonly [infer T, { constraints: { refs: infer R } }]
+				? {
+						[N in keyof R]: [Extract<R[N], Refs>] extends [never] ? never : `${T & string}.${N & string}`
+					}[keyof R]
+				: never
 			: never
 	}[keyof Db["schemas"]],
 	Except
