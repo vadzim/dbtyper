@@ -25,11 +25,11 @@ type SetsFields = "sets" | "sets_entries"
 
 /** The schema with the relation `Name` set to `Data` (`null`: dropped). */
 export type JsqlSchemaSetRelation<Schema, Name extends string, Data> =
-	SetsEntries<Schema> extends infer E0 extends Pair
+	[SetsEntries<Schema>, readonly [Name, unknown]] extends [infer E0 extends Pair, infer Gone]
 		? // a fresh union (not an alias instantiation, whose arguments would keep the previous state, #192)
 
 
-				| (E0 extends readonly [Name, unknown] ? never : E0)
+				| (E0 extends Gone ? never : E0)
 				| (Data extends null ? never : [Name, Data]) extends infer E extends Pair
 			? SchemaWith<Schema, ["sets", SetsOf<E, FromEntries<E>>] | ["sets_entries", E]>
 			: never
