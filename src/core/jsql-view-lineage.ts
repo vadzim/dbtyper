@@ -31,7 +31,7 @@ type ViewWidened<Data, Refs extends string> = Data extends {
 	: Data
 
 /** The type with NULL allowed at every level an array element nests (`array[name]` gets NULL elements too). */
-export type DeepNullable<T> = T extends { type: infer Ty extends string; arg: infer A }
+type DeepNullable<T> = T extends { type: infer Ty extends string; arg: infer A }
 	? SqlTypeOf<Ty, A extends SqlTypeShape ? DeepNullable<A> : A, true>
 	: T
 

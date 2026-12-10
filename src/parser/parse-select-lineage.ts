@@ -94,7 +94,7 @@ type EntryColumnReads<Db, E, C extends string> = [E] extends [never]
 		: UntrackedRead
 
 /** What an expression reads: its column references, and the select lists of the subqueries in it. */
-export type AstReads<A, Db, Scope extends ScopeMap> = A extends { kind: "col"; parts: infer P extends ScalarIdentParts }
+type AstReads<A, Db, Scope extends ScopeMap> = A extends { kind: "col"; parts: infer P extends ScalarIdentParts }
 	? LastPart<P> extends infer C extends string
 		? ColumnReads<Db, ColumnRefEntry<Scope, P, C>, C, Scope>
 		: never
