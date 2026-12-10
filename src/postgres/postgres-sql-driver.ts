@@ -4,6 +4,7 @@ import { createDriver, type SqlDriver, type SqlDriverParams } from "../core/sql-
 import { STREAM_REQUIRES_ROWS_MESSAGE } from "../core/stream-requires-rows.ts"
 import { POSTGRES_SCAN_RULES, skipNonCode } from "../core/sql-text-scanner.ts"
 import { bindColonNamedParamsForPg } from "./bind-colon-named-params-for-pg.ts"
+import { hasSeveralStatements } from "./has-several-statements.ts"
 import type { PostgresParamTypeMap, PostgresTypeMap } from "./postgres-type-map.ts"
 
 export type PostgresDriverConfig<Bigint extends boolean = false> = {
@@ -61,6 +62,19 @@ function pgQueryArgs(text: string, params?: SqlDriverParams): { text: string; va
 	return bindColonNamedParamsForPg(text, params as Record<string, unknown>)
 }
 
+/** STMT-Q5 (#323): PostgreSQL refuses several statements in one prepared (parameterized) statement; say so before sending. */
+const SEVERAL_STATEMENTS_WITH_PARAMS_MESSAGE =
+	"PostgreSQL cannot run several statements with parameters in one call; send one statement per query call"
+
+const STREAM_SEVERAL_STATEMENTS_MESSAGE =
+	"PostgreSQL cannot stream several statements; send one statement per stream call"
+
+/** STMT-Q5 (#323): `unsafe` without parameters resolves an array of result sets for several statements; the rows of the last one are the result. */
+function lastResultRows(rows: readonly unknown[]): readonly unknown[] {
+	const last = rows[rows.length - 1]
+	return rows.length > 0 && Array.isArray(last) ? last : rows
+}
+
 function createConnectedPostgresDriver(
 	sql: ReturnType<typeof postgres>,
 	pageSize: number,
@@ -69,12 +83,16 @@ function createConnectedPostgresDriver(
 		defaultSchema: "public",
 		async query(text: string, params?: SqlDriverParams) {
 			const { text: sqlText, values } = pgQueryArgs(text, params)
-			const rows = values.length > 0 ? await sql.unsafe(sqlText, [...values] as never) : await sql.unsafe(sqlText)
-			return [...rows] as unknown[]
+			if (values.length > 0) {
+				if (hasSeveralStatements(sqlText)) throw new Error(SEVERAL_STATEMENTS_WITH_PARAMS_MESSAGE)
+				return [...(await sql.unsafe(sqlText, [...values] as never))] as unknown[]
+			}
+			return [...lastResultRows(await sql.unsafe(sqlText))] as unknown[]
 		},
 
 		async stream(text: string, params?: SqlDriverParams): Promise<AsyncIterable<unknown>> {
 			const { text: sqlText, values } = pgQueryArgs(text, params)
+			if (hasSeveralStatements(sqlText)) throw new Error(STREAM_SEVERAL_STATEMENTS_MESSAGE)
 			const pending = () => (values.length > 0 ? sql.unsafe(sqlText, [...values] as never) : sql.unsafe(sqlText))
 			// RUN-12: a statement without result columns cannot be streamed (the cursor would just end without rows).
 			if ((await pending().describe()).columns.length === 0) {
