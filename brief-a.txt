@@ -40,3 +40,7 @@ Delivery (merge, never rebase or force; push ONLY sqlite-pg/main-track and your 
 5. Remove your worktrees (`git worktree remove --force <path>`) and the local deliver branch. Stop every background shell and monitor before you report.
 
 Report in ≤8 lines: verdict, merge SHA (copied from git log), what changed, tests, instantiations, new error codes, SPEC-Qs.
+
+Commit trailers: end EVERY commit message (feature commits and merge commits) with these two lines:
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_018SgK67vy53LEeAUaf7nNcJ
