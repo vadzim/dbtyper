@@ -1347,7 +1347,7 @@ Spec 52fbc17: `.ts` or `.js` callers alike. The `.js`-only throw under `DBTYPER_
 
 ## #334 set-returning JSON functions check their argument (PGT-45, 3651)
 
-The catalog dialect fact `functionCatalog.argTypes` lists, per function, the types its first argument may have (`PostgresArgTypes`: json / jsonb for `json(b)_array_elements(_text)` and `json(b)_object_keys`); one check (`ArgTypeCheck`, function-catalog-argtypes.ts) reads it, so no function names are compared. An untyped string literal, NULL and an unknown-typed parameter are accepted (PostgreSQL resolves an `unknown` literal to the needed type). The spec accepts json for `jsonb_*` and the reverse, although PostgreSQL itself is stricter. The `*_each` forms come with the FROM-function work of feat/correlated-subqueries.
+The catalog dialect fact `functionCatalog.argTypes` lists, per function, the type its first argument must have (`PostgresArgTypes`: jsonb for `jsonb_*`, json for `json_*`; PGT-Q23 B, PostgreSQL has no implicit cast between them); one check (`ArgTypeCheck`, function-catalog-argtypes.ts) reads it, so no function names are compared. An untyped string literal, NULL and an unknown-typed parameter are accepted (PostgreSQL resolves an `unknown` literal to the needed type). The `*_each` forms come with the FROM-function work of feat/correlated-subqueries.
 
 ## 2026-12-10 SQLite CREATE INDEX cost: findings only, no change (#326, track A; not spec-derived)
 
