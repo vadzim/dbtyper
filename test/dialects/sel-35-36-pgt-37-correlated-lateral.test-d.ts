@@ -214,15 +214,13 @@ await sl.query(q37c)
 expectType<GetQueryError<typeof sl, typeof q37c>>(
 	toBe<DbtyperError<1900, "LATERAL is PostgreSQL-only; this database is SQLite. Use a correlated subquery">>(),
 )
-// PGT-37 not yet: comma-LATERAL and LATERAL function calls are compile errors
+// PGT-37 not yet: comma-LATERAL subqueries are compile errors (LATERAL function calls are PGT-53)
 const q37d = `select u.id from users u, lateral (select o.total from orders o where o.user_id = u.id) t` as const
 // @ts-expect-error
 await pg.query(q37d)
 expectType<Code<GetQueryError<typeof pg, typeof q37d>>>(toBe<1115>())
-const q37e = `select u.id from users u cross join lateral generate_series(1, u.id) g` as const
-// @ts-expect-error
-await pg.query(q37e)
-expectType<Code<GetQueryError<typeof pg, typeof q37e>>>(toBe<1121>())
+const _q37e = await pg.query(`select u.id, g from users u cross join lateral generate_series(1, u.id) g`)
+expectType<typeof _q37e>(toBe<{ id: number; g: number }[]>())
 // PGT-37: a LATERAL subquery also sees the enclosing queries' FROM items (SEL-24 levels)
 const _pgt37f = await pg.query(
 	`select (select t.x from users u2 cross join lateral (select u.id + u2.id as x) t limit 1) as r from users u`,

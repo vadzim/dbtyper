@@ -117,16 +117,13 @@ await db.query(`select j.a from c, json_each(c.tags) j(a)`)
 type _AliasList = GetQueryError<typeof db, `select j.a from c, json_each(c.tags) j(a)`>
 expectType<_AliasList extends DbtyperError<number, string> ? true : false>(toBe<true>())
 
-// PostgreSQL: json_tree is no FROM function, and json_each in FROM is "Not yet" (the usual FROM errors)
+// PostgreSQL: json_tree is no FROM function (the usual FROM error); json_each is typed there by PGT-54
 const pg = sqlMigrations({ driver: mockDriver })
 	.apply(`create table c (id integer primary key, tags text not null);`)
 	.database()
 // @ts-expect-error
 await pg.query(`select * from json_tree('[]')`)
 expectType<GetQueryError<typeof pg, `select * from json_tree('[]')`>>(toBe<PgTreeError>())
-// @ts-expect-error
-await pg.query(`select c.id from c, json_each(c.tags)`)
-expectType<GetQueryError<typeof pg, `select c.id from c, json_each(c.tags)`>>(
-	toBe<DbtyperError<1115, "Expected alias or join clause after table">>(),
-)
+const _pgEach = await pg.query(`select c.id, e.key from c, json_each('{}'::json) e`)
+expectType<typeof _pgEach>(toBe<{ id: number; key: string }[]>())
 type PgTreeError = DbtyperError<2200, "Unknown table json_tree in FROM">
