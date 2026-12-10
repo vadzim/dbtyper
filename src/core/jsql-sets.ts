@@ -1,4 +1,4 @@
-import type { ObjectOf } from "./type-utils.ts"
+import type { FromEntries, ObjectOf } from "./type-utils.ts"
 
 type Pair = readonly [PropertyKey, unknown]
 
@@ -53,5 +53,5 @@ export type JsqlSchemaWithSets<Schema, Sets> = SchemaWith<Schema, ["sets", Sets]
 type SchemaWith<Schema, Fields extends Pair> = {
 	[P in keyof Schema]-?: [P, Schema[P]]
 }[keyof Schema] extends infer Own extends Pair
-	? ObjectOf<(Own extends readonly [SetsFields, unknown] ? never : Own) | Fields>
+	? FromEntries<(Own extends readonly [SetsFields, unknown] ? never : Own) | Fields>
 	: never
