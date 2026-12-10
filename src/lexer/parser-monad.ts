@@ -168,24 +168,31 @@ type TokenBuffer<
 	From extends string,
 	Ctx extends AnyParserContext,
 	Rec extends DbtyperErrorShape | null,
-> = Token extends QuestionKey
-	? "question-params" extends Ctx["syntax"]
-		? Buffer<
-				WithSource<TokenIndexedParam<`${Inc<Ctx["index"]>}`>, From, Ctx["syntax"]>,
-				Rest,
-				ParserContext<Ctx["syntax"], Inc<Ctx["index"]>, Ctx["probes"], Rec>
-			>
-		: Buffer<WithSource<Token, From, Ctx["syntax"]>, Rest, WithRecorded<Ctx, Rec>>
-	: Buffer<WithSource<WithDialectError<Token, Rec>, From, Ctx["syntax"]>, Rest, WithRecorded<Ctx, Rec>>
+> =
+	LexerFact<Ctx["syntax"], "keepWritten"> extends true
+		? Token extends QuestionKey
+			? "question-params" extends Ctx["syntax"]
+				? Buffer<
+						TokenIndexedParam<`${Inc<Ctx["index"]>}`> & { from: From },
+						Rest,
+						ParserContext<Ctx["syntax"], Inc<Ctx["index"]>, Ctx["probes"], Rec>
+					>
+				: Buffer<Token & { from: From }, Rest, WithRecorded<Ctx, Rec>>
+			: Buffer<WithDialectError<Token, Rec> & { from: From }, Rest, WithRecorded<Ctx, Rec>>
+		: Token extends QuestionKey
+			? "question-params" extends Ctx["syntax"]
+				? Buffer<
+						TokenIndexedParam<`${Inc<Ctx["index"]>}`>,
+						Rest,
+						ParserContext<Ctx["syntax"], Inc<Ctx["index"]>, Ctx["probes"], Rec>
+					>
+				: Buffer<Token, Rest, WithRecorded<Ctx, Rec>>
+			: Buffer<WithDialectError<Token, Rec>, Rest, WithRecorded<Ctx, Rec>>
 
 /** `Ctx` with the recorded error `Rec` (the same context when nothing new is recorded). */
 type WithRecorded<Ctx extends AnyParserContext, Rec extends DbtyperErrorShape | null> = [Rec] extends [Ctx["recorded"]]
 	? Ctx
 	: ParserContext<Ctx["syntax"], Ctx["index"], Ctx["probes"], Rec>
-
-/** SQLite chains only: the token remembers the text it was read from (see {@link SourceSpan}). */
-type WithSource<Token, From extends string, Syntax extends string> =
-	LexerFact<Syntax, "keepWritten"> extends true ? Token & { from: From } : Token
 
 /**
  * The end-of-text token carries the first other-dialect error met in the text (DSEL-5, DSEL-6), so that
