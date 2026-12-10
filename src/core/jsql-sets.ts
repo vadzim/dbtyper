@@ -31,9 +31,11 @@ export type JsqlSchemaSetRelation<Schema, Name extends string, Data> =
 
 				| (E0 extends readonly [Name, unknown] ? never : E0)
 				| (Data extends null ? never : [Name, Data]) extends infer E extends Pair
-			? SchemaWith<Schema, ["sets", PlainCopy<FromEntries<E>>] | ["sets_entries", E]>
+			? SchemaWith<Schema, ["sets", SetsOf<E, FromEntries<E>>] | ["sets_entries", E]>
 			: never
 		: never
+
+type SetsOf<E extends Pair, O extends Record<PropertyKey, unknown>> = { [K in E[0]]: O[K] }
 
 /** The schema with the relations object `Sets` (a rewrite of all of them); `sets_entries` goes (read again from `sets`). */
 export type JsqlSchemaWithSets<Schema, Sets> = SchemaWith<Schema, ["sets", Sets]>
