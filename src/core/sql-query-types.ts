@@ -278,3 +278,59 @@ export type GetStreamError<
 					: never
 			: never
 		: never
+
+/** RUN-61: the default `{}` of the public check types means no parameters, the `null` of `query(sql)`. */
+type PublicParamValues<Params> = [keyof Params] extends [never] ? null : Params
+
+type PublicParams<Config extends DriverConfig, Db extends JsqlDatabaseShape, Sql extends string, Values> = QueryParams<
+	Config,
+	Db,
+	ParsedSql<Sql>,
+	Values
+>
+
+/**
+ * RUN-61 (RUN-Q20): `Sql` when it is valid for database type `D` with these params, else the dbtyper error text, the
+ * same as `query` takes (RUN-9, RUN-51). For a parameter `sql: CheckedSql<D, S, P>` of a function over another API.
+ * `NoInfer` keeps `S` inferred from the argument alone (#279).
+ */
+export type CheckedSql<D, Sql extends string, Params = {}> =
+	D extends DataBase<infer Db, infer Config>
+		? PublicParamValues<Params> extends infer Values
+			? Sql extends NoInfer<
+					CheckSqlValid<
+						ParamsDriverConfig<Config, Values>,
+						Db,
+						ParsedSql<Sql>,
+						PublicParams<Config, Db, Sql, Values>
+					>
+				>
+				? RequireLiteralSql<Sql>
+				: NoInfer<
+						CheckSqlValid<
+							ParamsDriverConfig<Config, Values>,
+							Db,
+							ParsedSql<Sql>,
+							PublicParams<Config, Db, Sql, Values>
+						>
+					>
+			: never
+		: never
+
+/**
+ * RUN-61, RUN-5: one result row of `Sql` for database type `D` (what `.get()` returns); `never` for a statement
+ * without rows and for invalid SQL (see {@link GetQueryError}).
+ */
+export type QueryRow<D, Sql extends string, Params = {}> =
+	D extends DataBase<infer Db, infer Config>
+		? PublicParamValues<Params> extends infer Values
+			? QueryReturnType<
+					ParamsDriverConfig<Config, Values>,
+					Db,
+					ParsedSql<Sql>,
+					PublicParams<Config, Db, Sql, Values>
+				> extends Array<infer Row>
+				? Row
+				: never
+			: never
+		: never
