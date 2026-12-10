@@ -14,6 +14,7 @@ import type {
 } from "./parse-expression.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { ResolveCastAst } from "./resolve-cast.ts"
+import type { ZeroDivisorResult } from "./zero-divisor.ts"
 import type { FrameNullable } from "./window-frame-nullability.ts"
 import type { ResolveCaseSearched, ResolveCaseSimple } from "./resolve-expression-case.ts"
 import type {
@@ -115,7 +116,7 @@ type ExpressionResolvers<
 		? ResolveScalarExprAstPair<L, R, Db, Scope, Params>
 		: never
 	mod: Ast extends { kind: "mod"; left: infer L extends ScalarExprAst; right: infer R extends ScalarExprAst }
-		? ResolveScalarExprAstPair<L, R, Db, Scope, Params>
+		? ZeroDivisorResult<Ast, ResolveScalarExprAstPair<L, R, Db, Scope, Params>>
 		: never
 	function_call: Ast extends {
 		kind: "function_call"
@@ -183,7 +184,7 @@ type ExpressionResolvers<
 		left: infer L extends ScalarExprAst
 		right: infer R extends ScalarExprAst
 	}
-		? ResolveScalarExprAstPair<L, R, Db, Scope, Params, "mul">
+		? ZeroDivisorResult<Ast, ResolveScalarExprAstPair<L, R, Db, Scope, Params, "mul">>
 		: never
 	add: Ast extends {
 		kind: "add"
