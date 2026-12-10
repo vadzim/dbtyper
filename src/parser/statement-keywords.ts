@@ -144,3 +144,23 @@ export type UnknownFormError<Verb extends StatementVerb, Word extends string, Sk
 					[Uppercase<Verb>, Word, Uppercase<Verb>, Uppercase<Close>]
 				>
 		: never
+
+/** Words that start a skipped statement of both dialects (STMT-18; second words of CREATE/ALTER/DROP: `skippedForms`). */
+export type CommonSkippedStatementKeywords = readonly [
+	"grant",
+	"revoke",
+	"truncate",
+	"set",
+	"reset",
+	"show",
+	"vacuum",
+	"analyze",
+	"explain",
+	"begin",
+	"commit",
+	"rollback",
+	"savepoint",
+	"release",
+	"reindex",
+	"values",
+]

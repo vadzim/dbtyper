@@ -1315,3 +1315,13 @@ Spec 52fbc17: `.ts` or `.js` callers alike. The `.js`-only throw under `DBTYPER_
 - **Prior art.** pgtyped and sqlc ask PostgreSQL (`PREPARE` / describe), so they get text / text[] for the same reason; nothing to choose beyond following the engine.
 - **Cost.** tsconfig.test.json without the new test: 25,518,760 → 25,520,657 instantiations (+0.01%); with it 25,574,287.
 - **Code.** src/parser/function-catalog-operators.ts, src/parser/resolve-operators.ts. Test: test/dialects/pgt-24-json-key-params-332.test-d.ts.
+
+## 2026-12-10 A parameter path of SQLite's `->` / `->>` is typed (#335, track A; SQLT-36, SQLT-49, SQLT-10)
+
+- **Finding.** `CAST(metadata AS TEXT) ->> ? = ?` gave 2405 on SQLite (langgraphjs checkpoint-sqlite trial): #332 typed JSON key parameters on PostgreSQL only, and its probe was gated on a json / jsonb left operand.
+- **Fix.** The probe reads a new dialect fact `jsonKeyParams` (`{ left, keys }`: the left operand types it applies to, the key type per operator; PostgresJsonKeyParams, SqliteJsonKeyParams), so `JsonKeyParamProbe` has no dialect names (DLCT-4). SQLite has no JSON type, so any left operand counts; the key is the existing `json_key` type (`number | bigint | string`: a text path or label, or an integer array index, as SQLite accepts). The compared value (`->> ? = ?`) is typed by the `->>` row (any storage class, SQLT-10).
+- **Integer vs text.** PostgreSQL resolves an untyped key to text (a bound number would be the wrong key), so there it stays `string`; in SQLite an integer binds as an index, so both are accepted.
+- **Housekeeping.** `CommonSkippedStatementKeywords` moved from dialect.ts to statement-keywords.ts (dialect.ts stays under 400 lines).
+- **Not researched.** No design choice beyond following the engine (SQLite JSON docs: `->` / `->>` take a text label/path or an integer index) and the #332 prior art.
+- **Cost.** tsconfig.test.json without the new test: 25,688,304 → 25,690,941 instantiations (+0.01%); with it 25,732,382.
+- **Code.** src/parser/function-catalog-operators.ts, sqlite-functions.ts, postgres-functions.ts, src/core/dialect.ts. Test: test/dialects/sqlt-36-json-key-params-335.test-d.ts.
