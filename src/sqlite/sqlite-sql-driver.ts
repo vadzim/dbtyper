@@ -140,6 +140,7 @@ function adapt<Stmt extends StatementLike, Big extends boolean, Single extends b
 	// `query` runs a statement to the end before it returns, so one prepared statement per text can be reused; `stream`
 	// keeps its statement open while the caller iterates, so it prepares its own.
 	const prepared = new Map<string, Stmt>()
+	// SQLT-83: the work itself is synchronous (`querySync` / `streamSync`); `query` / `stream` wrap it (SQLT-5).
 	const querySync = (text: string, params?: SqlDriverParams): unknown[] => {
 		const stmt = cached(prepared, text, () => prepare(text))
 		const values = args(text, params)
@@ -158,7 +159,6 @@ function adapt<Stmt extends StatementLike, Big extends boolean, Single extends b
 		return stmt.iterate(...values)
 	}
 	// SQLT-5: both drivers are synchronous underneath; query returns a promise, stream an async iterable.
-	// SQLT-83: the same work without promises is `querySync` / `streamSync`.
 	return createDriver<SqliteDriverConfig<Big, Single>>({
 		defaultSchema: "main",
 		async query(text, params) {

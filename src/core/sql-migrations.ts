@@ -13,6 +13,7 @@ import type {
 } from "./sql-driver.ts"
 import { isStatementWithoutRows, STREAM_REQUIRES_ROWS_MESSAGE } from "./stream-requires-rows.ts"
 import type { CheckSqlValid, RequireLiteralSql } from "./sql-query-types.ts"
+import { addSyncMethods } from "./sql-database-sync.ts"
 import type {
 	DataBase,
 	DefaultSchemaOf,
@@ -211,25 +212,7 @@ class DataBaseImpl {
 		this.migrations = migrations
 		this.defaultSchema = defaultSchema
 		this.dbInterface = dbInterface
-		// SQLT-83: only a synchronous driver gives the database `querySync` / `streamSync`; the type says the same
-		// (`synchronous: true` in the driver config), so a PostgreSQL database has neither at run time either.
-		const querySync = dbInterface.querySync?.bind(dbInterface)
-		if (querySync !== undefined) {
-			const streamSync = dbInterface.streamSync?.bind(dbInterface)
-			Object.assign(this, {
-				querySync: (statement: string, params?: Record<string, unknown>) => querySync(statement, params),
-				streamSync: (statement: string, params?: Record<string, unknown>): Iterable<unknown> => {
-					if (streamSync !== undefined) {
-						return streamSync(statement, params)
-					}
-					const rows = querySync(statement, params)
-					if (rows.length === 0 && isStatementWithoutRows(statement)) {
-						throw new Error(STREAM_REQUIRES_ROWS_MESSAGE)
-					}
-					return rows
-				},
-			})
-		}
+		addSyncMethods(this, dbInterface) // SQLT-83
 	}
 
 	query(statement: string, params?: Record<string, unknown>): Promise<Array<unknown>> {
