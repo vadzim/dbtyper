@@ -29,7 +29,8 @@ const _many = await db.query(
 	`select json_remove(email, :p1, :p2) as r, json_type(email, :p3) as t, json_array_length(:d, :p4) as n, json_valid(:x) as ok from users`,
 	{ p1: "a", p2: "b", p3: "c", d: "[]", p4: "$", x: "{}" },
 )
-expectType<typeof _many>(toBe<Array<{ r: string | null; t: string | null; n: number; ok: number }>>())
+// SQLT-49 (#319): json_array_length with a path is nullable
+expectType<typeof _many>(toBe<Array<{ r: string | null; t: string | null; n: number | null; ok: number }>>())
 // @ts-expect-error every one is a string
 await db.query(`select json_remove(email, :p1, :p2) as r from users`, { p1: "a", p2: 2 })
 // @ts-expect-error

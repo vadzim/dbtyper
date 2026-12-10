@@ -269,6 +269,7 @@ export type Dialects = {
 		viewIfNotExists: false
 		trackedIndexes: false
 		excludedUnqualified: "ambiguous"
+		zeroDivisor: "error" // #319: what `x / 0` and `x % 0` give ("null" = NULL, typed nullable, zero-divisor.ts)
 		skippedStatements: readonly [...CommonSkippedStatementKeywords, ...PostgresOnlyStatementKeywords, "end"]
 		skippedForms: PostgresSkippedForms
 		otherDialectForms: {
@@ -352,6 +353,7 @@ export type Dialects = {
 		viewIfNotExists: true
 		trackedIndexes: true
 		excludedUnqualified: "target"
+		zeroDivisor: "null" // SQLT-35
 		skippedStatements: readonly [...CommonSkippedStatementKeywords, "pragma", "end"]
 		skippedForms: SqliteSkippedForms
 		otherDialectForms: {
