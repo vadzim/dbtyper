@@ -78,6 +78,22 @@ await db.stream(`select id from ${schemaStr}.checkpoints`)
 // RUN-51: plain `string` in stream is 2120 too (was 3501 "requires a row-returning statement")
 expectType<Code<GetStreamError<typeof db, string>>>(toBe<2120>())
 expectType<Code<GetQueryError<typeof db, string>>>(toBe<2120>())
+// RUN-51: with parameters, a `${bigint}` hole, a branded hole, a union of a literal and a hole
+expectType<Code<GetQueryError<typeof db, `select id from ${string}.checkpoints where id = :id`, { id: 1 }>>>(
+	toBe<2120>(),
+)
+expectType<Code<GetStreamError<typeof db, `select id from ${string}.checkpoints where id = :id`, { id: 1 }>>>(
+	toBe<2120>(),
+)
+expectType<Code<GetQueryError<typeof db, `select id from app.checkpoints limit ${bigint}`>>>(toBe<2120>())
+expectType<Code<GetQueryError<typeof db, `select id from ${string & { __brand: 1 }}.checkpoints`>>>(toBe<2120>())
+// a union is checked member by member: the holed member is 2120, so the call is an error
+expectType<Code<GetQueryError<typeof db, "select id from app.checkpoints" | `select id from ${string}.t`>>>(
+	toBe<2120 | null>(),
+)
+declare const either: "select id from app.checkpoints" | `select id from ${string}.t`
+// @ts-expect-error RUN-51
+await db.query(either)
 
 // RUN-51, P-11, Q1/Q2: a `string` hole in the migration is 2120 too, and adds nothing to the schema, so a query with a
 // hole (the same variable or another one) can never be typed against it
