@@ -14,10 +14,10 @@ Last update: 2026-12-07.
 5. `git -C ~/work/dbtyper/code fetch -q`, then check the SHAs below against origin.
 
 ## State (2026-12-04)
-- Track A integration branch `sqlite-pg/main-track` 6c61bd37 (night run 2026-12-09/10: 14 merges, see STATUS). Base `sqlite-pg/base` 45030349 (SPEC_SYNC planned a553ea0). dev b01ebbb, main f2821e4 (both old: nothing promoted since).
+- Track A integration branch `sqlite-pg/main-track` 45618ae5 (night run 2026-12-09/10 + #328 #329 #332 #333; CI green). Base `sqlite-pg/base` 45030349 (SPEC_SYNC planned a553ea0). dev b01ebbb, main f2821e4 (both old: nothing promoted since).
 - Release candidate `sqlite-pg/rc-a` **8b5537e**: all 4 CI jobs green, 599 tests. Release note `lead/rc-a-2026-11-19.md`, "Update 12".
   Track A is ahead of it only by 4cd061a (done-check start script, tooling).
-- Night run 2026-12-09/10 done: #314–#327 fixes merged; next after the usage reset: #330 COALESCE (held-branch conflict), #328, #329, #326. Owner decisions added: spec PR #44 runtime schema (items 181–185), STMT-Q5 compile error, LICENSE.
+- Night run 2026-12-09/10 done: #314–#327 fixes merged; next: PGT-53/54 on held feat/correlated-subqueries (spec bd00ebf, allowed), #330 COALESCE (held-branch conflict), #326. Owner decisions added: spec PR #44 runtime schema (items 181–185), STMT-Q5 compile error, LICENSE.
 
 ## Waiting on the owner (Vadzim)
 1. Promote rc-a 8b5537e: he must type "promote rc-a" in the code lead's console himself; a relayed yes is not enough. Then: rc-a → base → dev → main by the exact green SHA, merge main back into dev, report to xata.
