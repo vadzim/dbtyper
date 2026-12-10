@@ -1,4 +1,4 @@
-import type { SqlBigint, SqlBoolean, SqlInteger, SqlText, SqlType } from "../core/sql-type-shape.ts"
+import type { SqlArray, SqlBigint, SqlBoolean, SqlInteger, SqlText, SqlType } from "../core/sql-type-shape.ts"
 
 /**
  * PGT-27…PGT-33: the result of every PostgreSQL function, as data (a row per function, like `SqliteFunctions`).
@@ -277,4 +277,21 @@ export type PostgresFromFunctions = {
 	jsonb_object_keys: null
 	json_object_keys: null
 	jsonb_path_query: null
+}
+
+/**
+ * PGT-24 (#332, #335): the type of an untyped parameter as the key operand of a JSON operator, as PostgreSQL resolves
+ * it (`left`: the operand types it applies to): `text` for `->`, `->>`, `?`; `text[]` for `#>`, `#>>`, `?|`, `?&`.
+ */
+export type PostgresJsonKeyParams = {
+	left: "json" | "jsonb"
+	keys: {
+		"->": SqlText
+		"->>": SqlText
+		"?": SqlText
+		"#>": SqlArray<SqlText>
+		"#>>": SqlArray<SqlText>
+		"?|": SqlArray<SqlText>
+		"?&": SqlArray<SqlText>
+	}
 }

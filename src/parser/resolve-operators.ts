@@ -51,7 +51,7 @@ export type ResolveCustomOp<
 					? Rv
 					: Lv extends SqlTypeShape
 						? Rv extends SqlTypeShape
-							? [Op extends "||" ? ConcatParamProbe<Lv, Rv> : JsonKeyParamProbe<Op, Lv, Rv>] extends [
+							? [Op extends "||" ? ConcatParamProbe<Lv, Rv> : JsonKeyParamProbe<Db, Op, Lv, Rv>] extends [
 									infer Probe,
 								]
 								? [Probe] extends [never]
