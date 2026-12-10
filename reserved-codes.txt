@@ -48,3 +48,5 @@
 3649 spec PR #49 information_schema (held design, not built)
 3660 spec PR #48 pgvector/full-text (held design, not built)
 3661 spec PR #48 pgvector/full-text (held design, not built)
+3650 feat/round-double-328 (#328) ROUND_TRUNC_NEEDS_NUMERIC
+3650 sqlite-pg/main-track (merged 99b43664, #328) ROUND_TRUNC_NEEDS_NUMERIC
