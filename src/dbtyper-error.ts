@@ -261,7 +261,9 @@ const errors = {
 
 	MULTIPLE_STATEMENTS_IN_QUERY: {
 		code: 1932,
-		msg: ["This driver runs only the first statement of a text; send one statement per query or stream call"],
+		msg: [
+			"This driver takes one statement per query or stream call (a text with several statements fails or runs only its first); send each statement separately",
+		],
 	},
 
 	// Parser Syntax Errors - Expected Keywords/Tokens
@@ -1548,6 +1550,12 @@ const errors = {
 	FUNCTION_TAKES_2_OR_3_ARGUMENTS: {
 		code: 3647,
 		msg: ["", " takes 2 or 3 arguments"],
+	},
+
+	// #328 (PGT-29): 3648, 3649 and 3660, 3661 are reserved by held designs
+	ROUND_TRUNC_NEEDS_NUMERIC: {
+		code: 3650,
+		msg: ["round(x, n) and trunc(x, n) exist only for numeric; cast the first argument, e.g. round(x::numeric, 2)"],
 	},
 
 	// DDL-Specific Errors

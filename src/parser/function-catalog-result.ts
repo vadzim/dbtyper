@@ -93,17 +93,21 @@ type ResultShape<
 							? Shape<SumType<C, FirstArg<C, Args>["type"]> & string>
 							: R extends "avg"
 								? Shape<AvgType<FirstArg<C, Args>["type"]>>
-								: R extends "array-of-arg" // PGT-27 (PGT-Q14 B): elements as nullable as the argument
-									? SqlArray<FirstArg<C, Args>>
-									: R extends "text[]"
-										? SqlArray<Shape<"text">>
-										: R extends "at-time-zone"
-											? Shape<AtTimeZoneType<Arg2Type<Args>>>
-											: R extends "array-length" | "array-append" | "array-prepend" | "unnest"
-												? PgArrayFunctionResult<R, Args>
-												: R extends `op-${string}`
-													? OperatorResult<R, Args>
-													: Shape<R>
+								: R extends "numeric-cast-float" // #328 (PGT-29): numeric, but a float first argument is an error
+									? FirstArg<C, Args>["type"] extends "real" | "double precision"
+										? FormatError<Errors["ROUND_TRUNC_NEEDS_NUMERIC"], []>
+										: Shape<"numeric">
+									: R extends "array-of-arg" // PGT-27 (PGT-Q14 B): elements as nullable as the argument
+										? SqlArray<FirstArg<C, Args>>
+										: R extends "text[]"
+											? SqlArray<Shape<"text">>
+											: R extends "at-time-zone"
+												? Shape<AtTimeZoneType<Arg2Type<Args>>>
+												: R extends "array-length" | "array-append" | "array-prepend" | "unnest"
+													? PgArrayFunctionResult<R, Args>
+													: R extends `op-${string}`
+														? OperatorResult<R, Args>
+														: Shape<R>
 
 type Arg2Type<Args extends readonly SqlTypeShape[]> = Args extends readonly [
 	unknown,

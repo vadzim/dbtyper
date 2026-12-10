@@ -103,9 +103,9 @@ export type PostgresFunctions = {
 	floor: ["arg", "args", "scalar", null, null]
 	round: ["arg", "args", "scalar", null, null]
 	trunc: ["arg", "args", "scalar", null, null]
-	// #321: only round(numeric, integer) and trunc(numeric, integer) take a second argument: the result is numeric
-	"round/2": ["numeric", "args", "scalar", null, [SqlType<"numeric">, SqlInteger]]
-	"trunc/2": ["numeric", "args", "scalar", null, [SqlType<"numeric">, SqlInteger]]
+	// #321: only round(numeric, integer) and trunc(numeric, integer) take a second argument: the result is numeric, and a float first argument is error 3650 (#328)
+	"round/2": ["numeric-cast-float", "args", "scalar", null, [SqlType<"numeric">, SqlInteger]]
+	"trunc/2": ["numeric-cast-float", "args", "scalar", null, [SqlType<"numeric">, SqlInteger]]
 	mod: ["common", "args", "scalar", null, null] // #321: mod(integer, bigint) is bigint
 	power: ["numeric-or-double", "args", "scalar", null, null]
 	sqrt: ["numeric-or-double", "args", "scalar", null, null]
