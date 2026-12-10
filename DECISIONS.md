@@ -2,6 +2,15 @@
 
 Technical choices made while implementing the spec. Newest first. Each entry names its issue and spec IDs.
 
+## 2026-12-09 postgresSqlDriver and several statements (#323; STMT-Q5, RUN-20)
+
+- **SPEC-Q STMT-Q5** is open, "for now A" (lead, 2026-11-18). Options: A) type of the last statement; B) a compile error for more than one statement in `query`/`stream`. Took A and made the driver honest: `query` without parameters returns the rows of the last result set (postgres.js `unsafe` resolves an array of result sets, connection.js `query.resolve(results || result)`); a result set is told from rows by being an array itself.
+- **With parameters / stream.** PostgreSQL allows parameters only in a single-statement command (the extended protocol: "cannot insert multiple commands into a prepared statement", [node-pg-native #88](https://github.com/brianc/node-pg-native/issues/88), [node-postgres #1396](https://github.com/brianc/node-postgres/issues/1396)). The driver now rejects several statements with parameters, and in `stream`, before sending, with a message that names the cause (`src/postgres/has-several-statements.ts`, read through the shared scanner: a trailing `;` or comments after it are not a second statement). The compile error the issue asks for is NOT done: error 1932 says the driver "runs only the first statement", which is false for PostgreSQL without parameters, and the type level does not see the parameters in `GetQueryError`. B would be one flag in the driver config; it waits for the owner's answer on STMT-Q5.
+
+## 2026-12-09 `:name` right after `[` is bound (#322; PARAM-15)
+
+- The PostgreSQL `:name` binder treated a colon after `[` as a slice bound, so `array[:a, :b]` kept `:a` and failed at run time while the type level accepted it. The "slice" class is now a word, `]` or `)` before the colon; `arr[lo:hi]` is still protected, and `arr[:hi]` (a slice with a name after `[`) does not parse at the type level (1106), so nothing is lost. Test: test/runtime/pg-param-binders-errors.test.ts. No web search: a one-character regex fix, no design choice.
+
 ## 2026-12-02 Tests and docs of the track A review (#281 batch 7, track A; EDIT-12)
 
 - **Spec IDs in tests (E1).** The test files that cited no spec ID or only a SPEC-Q name now cite the IDs the spec has: EXPR-1 (`E'…'` strings), PGT-48 (`ALTER TYPE … RENAME TO`, also the wide-table stress test), SQLT-80 (`sqlite_master`), EXPR-33 (row comparison). This issue's own tests named IDs that do not exist in the spec (DML-21, FN-26, TYPE-18 from older code comments); they now cite DML-7, PGT-45 and PGT-48.
@@ -1212,11 +1221,11 @@ No source change was needed: the PostgreSQL row-comparison code (#252) already t
 - **Kept `*.do.*.js` in examples/typed-postgres and examples/nest-postgres:** postgrator globs `migrations/*.do.*.js` and RUN-22 pins that pattern. **Kept test/runtime/migration-modules/002.do.users.js:** it is the fixture of the .js migration module test (RUN-4).
 - **Prettier.** `prettier --write .` changed nothing outside the two new .ts scripts, so there is no format commit; .git-blame-ignore-revs holds no SHA yet.
 
-## #324 review cleanups (packaging, messages)
+## #324 review cleanups (packaging, messages, stream fallback)
 
 - **Packaging.** `exports` use `default` after `types` (so `require()` of the ES modules works on Node >= 22.13) and export `./package.json`; `files` ships only the docs README links (ERROR_CODES, SUPPORTED-SQL, DYNAMIC-QUERIES, MIGRATIONS), asserted by `check:packaging`; `typescript >=5.4` is an optional peer. LICENSE is not added (the owner picks the name). The empty type-only `.js` files stay.
+- **`stream` without the driver's own `stream`** cannot tell "no rows" from `[]`; a data or schema statement without RETURNING (first word insert, update, create, …) that gives `[]` rejects with the 3501 text (`isStatementWithoutRows`). A statement that returned rows is never rejected.
 - **Messages** (codes unchanged, EREG-3): 1106 names the likely cause (an unsupported form in the list), 2509 says null is not accepted and what to write, run-time "Missing SQL parameter" says to pass the key and use null for SQL NULL.
-- **`migration()` JS-caller check is kept**: RUN-4 requires it (see the SPEC-Q in the report).
 
 ## RUN-4: migration modules may be TypeScript (#324)
 
@@ -1225,6 +1234,25 @@ Spec 52fbc17: `.ts` or `.js` callers alike. The `.js`-only throw under `DBTYPER_
 ## 2026-12-09 `current_setting(name, true)` is nullable (#318, track A; bug, PGT-45)
 
 - **What.** With `missing_ok` PostgreSQL returns NULL for a setting that does not exist ([System administration functions](https://www.postgresql.org/docs/current/functions-admin.html#FUNCTIONS-ADMIN-SET)); the one-argument form raises an error, so it stays non-null. The two-argument form is its own catalog row, `"current_setting/2"` with nullability `null` (the `name/N` key of the row grammar, function-catalog.ts), so no new nullability name is needed. A literal `false` as the second argument is typed nullable too (sound, rare). The second parameter is typed `boolean` (CORE-6).
+
+## 2026-12-09 `first_value` / `last_value` over a frame that may be empty (#320, track A; bug, PGT-33, SQLT-51)
+
+- **What.** A frame that does not reach the current row (`rows between 1 following and 2 following`) can hold no row, and then both functions return NULL for a NOT NULL column (run-time values in #320; [PostgreSQL window frames](https://www.postgresql.org/docs/current/sql-expressions.html#SYNTAX-WINDOW-FUNCTIONS), [YugabyteDB on first_value / last_value and the frame](https://docs.yugabyte.com/stable/api/ysql/exprs/window_functions/function-syntax-semantics/first-value-nth-value-last-value/)). The window parser now records `empty_frame` on the spec (src/parser/parse-window-spec.ts): a start bound `FOLLOWING`, an end bound `PRECEDING`, or `EXCLUDE CURRENT ROW` / `EXCLUDE GROUP` (`EXCLUDE TIES` and `NO OTHERS` keep the current row). The rows of both functions get the nullability name `frame` (read as `args` by the catalog), and `FrameNullable` (src/parser/window-frame-nullability.ts) makes the result of a call with such a row nullable when its frame may be empty. Both dialects, one rule. The check sits on the window-call resolver in resolve-expression.ts rather than inside the catalog reader, so that it does not touch the lines the held branches (aggregate-nullability, typed-json, user-functions, query-corpus-gaps) rewrite in resolve-function.ts and function-catalog-result.ts.
+- **Why not "nullable whenever there is a frame".** The issue's simplest rule would type the common `last_value(x) over (… rows between unbounded preceding and unbounded following)` as nullable; the bound directions are already parsed, so the precise rule costs nothing.
+- **Named windows.** The resolver does not see the WINDOW clause (it is read after the select list), so `OVER w` and `OVER (w …)` without a frame of their own are typed as if the frame may be empty (sound; `first_value(x) over w` of a NOT NULL `x` is `T | null`). Following the window's frame would mean carrying the WINDOW definitions into the resolver.
+- **Docs.** docs/SUPPORTED-SQL.md no longer says a frame changes no type.
+
+## 2026-12-09 `round(x, n)`, `trunc(x, n)`, `mod`, `generate_series` by PostgreSQL's signatures (#321, track A; bug, PGT-29, PGT-32)
+
+- **What.** PostgreSQL has `round` and `trunc` with a second argument only for `numeric` ([Mathematical functions](https://www.postgresql.org/docs/current/functions-math.html)), so `round(integer_col, 2)` is `numeric` (a string from postgres.js), not the argument's type. They are their own rows, `"round/2"` and `"trunc/2"` (the `name/N` key of the row grammar), result `numeric`, parameters `numeric` and `integer`. `mod` and `generate_series` take the common type of their arguments (`common`): `mod(integer, bigint)` and `generate_series(1, bigint_col)` are `bigint`, `mod(integer, numeric)` is `numeric` ([Set returning functions](https://www.postgresql.org/docs/current/functions-srf.html)). The one-argument `round` / `trunc` keep the argument's type (an integer argument is `double precision` in PostgreSQL; both are `number`).
+- **Not done here.** `round(double precision, n)` does not exist in PostgreSQL and still compiles. A compile error needs a result code that can fail (function-catalog-result.ts), whose lines four held branches rewrite; it is the remainder issue.
+- **SPEC-Q PGT-29.** PGT-29 says "`round`, `trunc`, `mod` → argument type", which is wrong for the two-argument `round` / `trunc` and for `mod` of unlike types. Options: A) PostgreSQL's signatures (two-argument `round` / `trunc` → `numeric`; `mod`, `generate_series` → common type); B) keep "argument type". Took A.
+
+## 2026-12-09 SQLite NULL results: `/` and `%` by zero, math out of domain, a missing JSON path (#319, track A; bug, SQLT-35, SQLT-46, SQLT-49, SQLT-Q22 for now A)
+
+- **What.** SQLite returns NULL where PostgreSQL raises an error ([SQLite expressions](https://www.sqlite.org/lang_expr.html), [math functions](https://www.sqlite.org/lang_mathfunc.html); [JSON functions](https://www.sqlite.org/json1.html)). Per the spec answer of SQLT-Q22 (spec f415700): `/` and `%` are nullable unless the divisor is a non-zero number literal (`7 / 2`, `x % 2`, `x / -2`, `x / 1e3` stay as they were); `%` casts its operands to integers, so there only a non-zero integer literal is safe (`x % 0.5` is nullable); `sqrt`, `pow`, `power`, `ln`, `log`, `log10`, `log2`, `mod` are nullable (rows `null`); `json_type` and `json_array_length` with a path are nullable (their own rows `json_type/2`, `json_array_length/2`).
+- **How.** A new dialect fact `zeroDivisor` (`"error"` PostgreSQL, `"null"` SQLite; DLCT-4). The parser marks a `/` or `%` node whose divisor may give NULL (`zero_null`, src/parser/zero-divisor.ts); such a `/` ends the `*` / `/` run (it is its own node over the run so far, so the mark never sits deep inside a balanced chain), and the resolver makes a marked node's result nullable. `*` and `/` stay one node kind (`mul`), so the walkers that read operands (parameters, grouping, nullability) need nothing new.
+- **Not covered.** `sign('abc')` and `unicode('')` also give NULL in SQLite; SQLT-46 / SQLT-44 keep them non-null (not part of the answer).
 
 ## 2026-12-10 RUN-51 covers template types with a `string`/`number` hole (#327, track A; bug, RUN-51, P-11)
 
