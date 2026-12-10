@@ -154,3 +154,20 @@ expectType<typeof _u>(toBe<any[]>())
 		expectType<GetQueryError<typeof db, `select id from ${typeof app}.users`>>(toBe<null>())
 	}
 }
+
+// RUN-51 (#331, langgraphjs trial): a trailing runtime hole was accepted by the harness's check type; it is 2120
+// through every public check helper and query()
+{
+	const db = sqlMigrations({ driver: driver() })
+		.apply(`create table public.checkpoints (thread_id text not null);`)
+		.database()
+	const tail = String(Date.now())
+	type Q = `SELECT thread_id FROM public.checkpoints ${string}`
+	expectType<Code<GetQueryError<typeof db, Q>>>(toBe<2120>())
+	expectType<Code<GetQueryError<typeof db, Q, []>>>(toBe<2120>())
+	expectType<Code<GetStreamError<typeof db, Q>>>(toBe<2120>())
+	// @ts-expect-error RUN-51 #331
+	await db.query(`SELECT thread_id FROM public.checkpoints ${tail}`)
+	// @ts-expect-error RUN-51 #331
+	await db.stream(`SELECT thread_id FROM public.checkpoints ${tail}`)
+}
