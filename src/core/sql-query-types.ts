@@ -24,6 +24,16 @@ export type SqlSelectRowObject<
 		: never
 	: never
 
+/**
+ * CORE-6 (CORE-Q12, #333): where `null` is accepted, `undefined` is too, for a driver that binds `undefined` as NULL
+ * (`bindsUndefinedAsNull`: better-sqlite3, node:sqlite; postgres.js throws UNDEFINED_VALUE, so it stays 2509).
+ */
+type AcceptUndefinedAsNull<Config extends DriverConfig, Accepted> = Config extends { bindsUndefinedAsNull: true }
+	? null extends Accepted
+		? Accepted | undefined
+		: Accepted
+	: Accepted
+
 /** CORE-6: the first value that is not of the TypeScript type the SQL gives its parameter, as an error. */
 type CheckParamValues<
 	Config extends DriverConfig,
@@ -38,12 +48,15 @@ type CheckParamValues<
 			? S["type"] extends "param-unused"
 				? never // PARAM-14
 				: [Values[K]] extends [
-							SqlTypeShapeToTs<
-								S,
-								Config extends { paramTypes: infer P extends Record<string, unknown> }
-									? P
-									: Config["scalarTypes"],
-								Db
+							AcceptUndefinedAsNull<
+								Config,
+								SqlTypeShapeToTs<
+									S,
+									Config extends { paramTypes: infer P extends Record<string, unknown> }
+										? P
+										: Config["scalarTypes"],
+									Db
+								>
 							>,
 					  ]
 					? never

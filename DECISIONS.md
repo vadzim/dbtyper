@@ -1300,6 +1300,13 @@ Spec 52fbc17: `.ts` or `.js` callers alike. The `.js`-only throw under `DBTYPER_
 - **Cost.** tsconfig.test.json without the new test: 25,325,369 → 25,402,814 instantiations (+0.31%: the `using` field of joined and enclosing-level scope entries); with it 25,520,064.
 - **Not researched.** Engine behaviour, checked on SQLite and in PostgreSQL's docs (USING: the output column is `COALESCE(a.id, b.id)` for FULL, the qualified columns stay the tables' own); no design choice beyond where the merged column lives.
 
+## 2026-12-10 `undefined` for a nullable parameter, per driver (#333, track A; CORE-6, CORE-Q12)
+
+- **Verified by running** (node 26.15, 2026-12-10; a throwaway postgres:17 container, removed): `update u set email = :e where id = :id` with `e: undefined`. better-sqlite3 (named and positional) and node:sqlite (named and positional) bind NULL; pg 8 (`pg.Client.query`) binds NULL (`node_modules/pg/lib/utils.js:52` "null and undefined are both null for postgres"); postgres.js (`sql.unsafe` with params) throws `UNDEFINED_VALUE` "Undefined values are not allowed" (`postgres/src/types.js:83` and `:259`; its `transform.undefined` option changes that, which dbtyper does not set, PGT-3).
+- **Data fact.** `DriverConfig.bindsUndefinedAsNull?: true` (src/core/sql-driver.ts), `true` in `SqliteDriverConfig` (both SQLite drivers), absent in the PostgreSQL driver config (postgres.js, the only PostgreSQL driver dbtyper ships). `CheckParamValues` adds `undefined` to the accepted type only when the type accepts `null` and the flag is set (src/core/sql-query-types.ts `AcceptUndefinedAsNull`); otherwise 2509 as before. No dialect-name comparison (DLCT-4). A future `pg` driver sets the flag.
+- **Prior art.** Not searched beyond the drivers' own source (the question is a driver fact, not a design choice).
+- **Test.** test/full/core-6-undefined-as-null.test-d.ts (the spec's Check literally).
+
 ## 2026-12-10 A parameter key of a JSON operator is text / text[] (#332, track A; PGT-24, PGT-Q15)
 
 - **Finding.** `data ->> $1`, `data ? $1` gave 2405 (langgraphjs trial, #331): PostgreSQL resolves the unknown operand of `->`, `->>`, `?` to `text` and of `#>`, `#>>`, `?|`, `?&` to `text[]` (the only candidates for an unknown right operand of these operators on json / jsonb).
