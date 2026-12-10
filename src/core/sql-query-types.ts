@@ -155,13 +155,16 @@ export type CheckSqlValidForStream<
 	Stmt extends string,
 	Params extends ExpressionParamsShape | DbtyperErrorShape | null,
 > =
-	Params extends DbtyperError<infer PCode, infer PMsg>
-		? FormatErrorText<PCode, PMsg>
-		: Params extends ExpressionParamsShape | null
-			? SqlSelectResultTs<Config, Db, Stmt, Params> extends DbtyperError<infer Code, infer Msg>
-				? FormatErrorText<Code, Msg>
-				: Stmt
-			: never
+	// RUN-51: plain `string` (also SQL with a hole, via ParsedSql) is not parsed: `2120` comes from RequireLiteralSql, not 3501
+	string extends Stmt
+		? Stmt
+		: Params extends DbtyperError<infer PCode, infer PMsg>
+			? FormatErrorText<PCode, PMsg>
+			: Params extends ExpressionParamsShape | null
+				? SqlSelectResultTs<Config, Db, Stmt, Params> extends DbtyperError<infer Code, infer Msg>
+					? FormatErrorText<Code, Msg>
+					: Stmt
+				: never
 
 export type CheckSqlValid<
 	Config extends DriverConfig,
