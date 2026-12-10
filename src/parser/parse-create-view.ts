@@ -27,6 +27,8 @@ import type { ParseParenQuery } from "./parse-select-set-op.ts"
 import type { FirstDuplicateName } from "./set-operation-types.ts"
 import type { FoldedNames, OutputOrder, OutputRelation } from "./parser-scope.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
+import type { UntrackedRead } from "../core/jsql-view-lineage.ts"
+import type { FromEntries } from "../core/type-utils.ts"
 
 type ViewNameRow = {
 	name: FormatError<Errors["EXPECTED_VIEW_NAME_IN_CREATE_VIEW"], []>
@@ -62,10 +64,34 @@ type ParseCreateViewAfterSelect<
 ) extends infer Dup
 	? [Dup] extends [never]
 		? ApplyCteColumnList<Sel, Cols> extends infer Named extends JsqlSelectStatementResult
-			? ParseCreateViewStore<Tokens, Db, Schema, Name, Named>
+			? ParseCreateViewStore<Tokens, Db, Schema, Name, Named, PositionalReads<Sel>>
 			: SkipFailedStatement<Tokens, Db, FormatError<Errors["VIEW_COLUMN_LIST_MISMATCH"], [Name]>>
 		: // PostgreSQL and SQLite both reject a name given twice in the view's column list
 			SkipFailedStatement<Tokens, Db, FormatError<Errors["DUPLICATE_VIEW_COLUMN"], [Name, Dup & string]>>
+	: never
+
+/**
+ * SCHEMA-17, #315: what each output column of the view's select reads, by position (the column list and SQLite's
+ * folding rename the columns, not their places); a select without `lineage` (a set operation) or with a `lineage`
+ * of another length has none.
+ */
+type PositionalReads<Sel> = Sel extends {
+	order: infer O extends readonly string[]
+	lineage: infer L extends readonly unknown[]
+}
+	? L["length"] extends O["length"]
+		? L
+		: []
+	: []
+
+/**
+ * The view's `lineage` keyed by its column names (`Order`); a column without a known read is untracked. Built with
+ * `FromEntries` (exported by the package), so a declaration file can name it (#312).
+ */
+type ViewLineage<Order extends readonly string[], Reads extends readonly unknown[]> = {
+	[I in keyof Order & `${number}`]: [Order[I], I extends keyof Reads ? Reads[I] : UntrackedRead]
+}[keyof Order & `${number}`] extends infer P extends readonly [PropertyKey, unknown]
+	? FromEntries<P>
 	: never
 
 type ParseCreateViewStore<
@@ -74,15 +100,16 @@ type ParseCreateViewStore<
 	Schema extends string,
 	Name extends string,
 	Sel extends JsqlSelectStatementResult,
+	Reads extends readonly unknown[],
 > =
 	PeekToken<Tokens> extends TokenIdent<"with">
 		? // PGT-20: `CREATE MATERIALIZED VIEW … WITH [NO] DATA`
 			SkipToken<Tokens> extends infer R1 extends ParserMonad
 			? PeekToken<R1> extends TokenIdent<"no"> | TokenKey<"no">
 				? SkipToken<R1> extends infer R2 extends ParserMonad
-					? ParseCreateViewStore<SkipToken<R2>, Db, Schema, Name, Sel>
+					? ParseCreateViewStore<SkipToken<R2>, Db, Schema, Name, Sel, Reads>
 					: never
-				: ParseCreateViewStore<SkipToken<R1>, Db, Schema, Name, Sel>
+				: ParseCreateViewStore<SkipToken<R1>, Db, Schema, Name, Sel, Reads>
 			: never
 		: PeekToken<Tokens> extends TokenKey<";"> | TokenEot
 			? JsqlDbReplaceData<
@@ -96,7 +123,10 @@ type ParseCreateViewStore<
 								Rel["columns"],
 								Rel extends { order: infer O extends readonly string[] } ? O : readonly string[],
 								Rel extends { spelled: infer Sp } ? Sp : {},
-								Sel extends { user_types: infer U } ? U : {}
+								Sel extends { user_types: infer U } ? U : {},
+								Rel extends { order: infer O extends readonly string[] }
+									? ViewLineage<O, Reads>
+									: { [K in keyof Rel["columns"]]: UntrackedRead }
 							>
 						: never
 				> extends infer NewDb

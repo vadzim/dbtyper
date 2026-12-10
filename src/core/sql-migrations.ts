@@ -176,7 +176,9 @@ type FlattenedJsqlDatabase<Db extends JsqlDatabaseShape> = {
 														: {}) &
 													// SQLT-74: the index names (INDEXED BY)
 													(Table extends { indexes: infer Ix } ? { indexes: Ix } : {}) &
-													(Table extends { user_types: infer U } ? { user_types: U } : {})
+													(Table extends { user_types: infer U } ? { user_types: U } : {}) &
+													// SCHEMA-17, #315: what each view column reads
+													(Table extends { lineage: infer L } ? { lineage: L } : {})
 											: never
 									}
 								: never
