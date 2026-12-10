@@ -15,6 +15,7 @@ import type {
 import type { ScopeMap } from "./parser-scope.ts"
 import type { ResolveCastAst } from "./resolve-cast.ts"
 import type { ZeroDivisorResult } from "./zero-divisor.ts"
+import type { FrameNullable } from "./window-frame-nullability.ts"
 import type { ResolveCaseSearched, ResolveCaseSimple } from "./resolve-expression-case.ts"
 import type {
 	ResolveAnyAllSomeOp,
@@ -130,7 +131,13 @@ type ExpressionResolvers<
 		args: infer FArgs extends readonly (ScalarExprAst | { kind: "star" })[]
 		over: infer Over
 	}
-		? ResolveWindowFunction<FnName, FArgs, Db, Scope, Params> extends infer R
+		? FrameNullable<
+				ResolveWindowFunction<FnName, FArgs, Db, Scope, Params>,
+				FnName,
+				FArgs["length"],
+				Over,
+				Db
+			> extends infer R
 			? R extends DbtyperErrorShape
 				? R
 				: WindowSpecResolveError<Over, Db, Scope, Params> extends infer E extends DbtyperErrorShape
