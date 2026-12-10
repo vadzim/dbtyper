@@ -1344,3 +1344,7 @@ Spec 52fbc17: `.ts` or `.js` callers alike. The `.js`-only throw under `DBTYPER_
 - **Declaration emit (#312).** A PostgreSQL database's type collapses to `DataBaseAsync<…>` (`X & {}` is `X`), so the entry exports `DataBaseAsync` too.
 - **Cost.** tsconfig.test.json: 25,770,994 (main-track e0c6cd44) → 25,829,018 with the new test (+0.23%).
 - **Test.** test/runtime/sqlt-83-sync-api.test.ts (every clause of Check SQLT-83, both drivers, plus bigint mode and `createDriver`).
+
+## #334 set-returning JSON functions check their argument (PGT-45, 3651)
+
+The catalog dialect fact `functionCatalog.argTypes` lists, per function, the types its first argument may have (`PostgresArgTypes`: json / jsonb for `json(b)_array_elements(_text)` and `json(b)_object_keys`); one check (`ArgTypeCheck`, function-catalog-argtypes.ts) reads it, so no function names are compared. An untyped string literal, NULL and an unknown-typed parameter are accepted (PostgreSQL resolves an `unknown` literal to the needed type). The spec accepts json for `jsonb_*` and the reverse, although PostgreSQL itself is stricter. The `*_each` forms come with the FROM-function work of feat/correlated-subqueries.
