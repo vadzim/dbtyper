@@ -33,6 +33,8 @@ export type Dec<N extends number> = DecData[N]
 export type FromEntries<E extends readonly [PropertyKey, unknown]> = { [X in E as X[0]]: X[1] }
 
 export type PlainCopy<O> = { [K in keyof O]: O[K] }
+export type ObjectOf<E extends readonly [PropertyKey, unknown]> = KeyedBy<E, FromEntries<E>>
+type KeyedBy<E extends readonly [PropertyKey, unknown], O extends Record<PropertyKey, unknown>> = { [K in E[0]]: O[K] }
 
 /**
  * `T` with the property `K` set to `V`. #192: the result is built from the `[key, value]` pairs of `T` (values
@@ -49,13 +51,13 @@ export type PlainCopy<O> = { [K in keyof O]: O[K] }
 export type ReplaceProp<T, K extends string | symbol, V> = {
 	[P in keyof T]-?: [P, T[P]]
 }[keyof T] extends infer E extends readonly [PropertyKey, unknown]
-	? FromEntries<Exclude<E, readonly [K, unknown]> | [K, V]>
+	? ObjectOf<Exclude<E, readonly [K, unknown]> | [K, V]>
 	: never
 
 /** `T` without the properties `K`; like {@link ReplaceProp} it does not point at `T` (use it instead of `Omit` on schema state). */
 export type OmitProp<T, K extends string | symbol> = { [P in keyof T]-?: [P, T[P]] }[keyof T] extends infer E extends
 	readonly [PropertyKey, unknown]
-	? FromEntries<Exclude<E, readonly [K, unknown]>>
+	? ObjectOf<Exclude<E, readonly [K, unknown]>>
 	: never
 
 export type UnionToIntersection<U> = (U extends unknown ? (x: U) => void : never) extends (x: infer I) => void

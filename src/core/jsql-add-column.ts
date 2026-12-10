@@ -1,5 +1,5 @@
 import type { JsqlDatabaseShape, JsqlDataShape } from "./jsql-shapes.ts"
-import type { FromEntries, PlainCopy, ReplaceProp } from "./type-utils.ts"
+import type { FromEntries, ObjectOf, ReplaceProp } from "./type-utils.ts"
 import type { SqlTypeShape } from "./sql-type-shape.ts"
 import type { JsqlDbGetTable, JsqlDbOmitProps, JsqlDbReplaceData } from "./jsql-utils.ts"
 
@@ -23,7 +23,7 @@ export type JsqlDbAddColumn<
 	Facts,
 > =
 	JsqlDbGetTable<Db, Sch, Tab> extends infer Old extends JsqlDataShape<"table">
-		? PlainCopy<TableWithColumn<Old, Col, Type, Facts, PendingSpelling<Db, Col>>> extends infer T extends JsqlDataShape
+		? TableWithColumn<Old, Col, Type, Facts, PendingSpelling<Db, Col>> extends infer T extends JsqlDataShape
 			? JsqlDbReplaceData<
 					Db extends { pendingSpelled: unknown } ? JsqlDbOmitProps<Db, "pendingSpelled"> : Db,
 					Sch,
@@ -46,7 +46,7 @@ type PendingSpelling<Db, Col extends string> = Db extends { pendingSpelled: infe
 type TableWithColumn<Old extends JsqlDataShape<"table">, Col extends string, Type, Facts, Spelling extends string> = {
 	[P in keyof Old]-?: [P, Old[P]]
 }[keyof Old] extends infer Own extends Pair
-	? FromEntries<
+	? ObjectOf<
 			| (Own extends readonly [AddColumnFields, unknown] ? never : Own)
 			| ["columns", WithEntry<Old["columns"], Col, Type>]
 			| [
@@ -74,7 +74,7 @@ type SpelledField<Old, Col extends string, Spelling extends string> = [Spelling]
 
 /** `T` with the new key `K` (not in `T`): its pairs and one more, no filtering (see `ReplaceProp`, #192). */
 type WithEntry<T, K extends string, V> = { [P in keyof T]-?: [P, T[P]] }[keyof T] extends infer E extends Pair
-	? PlainCopy<FromEntries<E | [K, V]>>
+	? ObjectOf<E | [K, V]>
 	: never
 
 /**
