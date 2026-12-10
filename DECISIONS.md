@@ -23,7 +23,7 @@ Measured only with `--singleThreaded` instantiations (TS 7.0.2) on the #219 fixt
 | Tuples instead of the `Return` alias in sql-lexer.ts / sql-lexer-read.ts                                                 | 1,575,512 / 1,715,376 | 9,672  | 26,195 | 119,146 | 15,202     |
 | The `keepWritten` test once per special token                                                                            | 1,574,123 / 1,713,945 | 9,671  | 26,182 | 119,134 | 15,196     |
 
-From before the prototype (50f445c8: 1,698,267 / 1,834,409; 9,987; 27,755; 124,754; 16,403) the chain is −7.3% / −6.6%, the queries −3…7%: inside the −5…8% the spike report expected. `tsconfig.test.json` (default checkers): 25,879,740 → 24,636,508 after the fifth step.
+From before the prototype (50f445c8: 1,698,267 / 1,834,409; 9,987; 27,755; 124,754; 16,403) the chain is −7.3% / −6.6%, the queries −3…7%: inside the −5…8% the spike report expected. `tsconfig.test.json` (default checkers): 25,879,740 → 24,636,508 after the fifth step. Merged with #340 (per-query overhead, a7d31995): chain 1,569,883 / 1,708,742; per query 8,797 / 23,724 / 115,210 / 8,196 (PostgreSQL).
 
 Tried and dropped (measured, not worth it):
 
