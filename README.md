@@ -133,7 +133,7 @@ const rows = await db.query(`select id, email from users`)
 // rows: Array<{ id: number; email: string }>
 ```
 
-`nodeSqliteDriver` does the same for `node:sqlite`; there, more than one statement in a `query` or `stream` is a compile error, because `node:sqlite` runs only the first. The default schema of a SQLite chain is `main`. Syntax of the other engine is a compile error with its own code (1900, 1901). See [Supported SQL](./docs/SUPPORTED-SQL.md) and [Architecture](./ARCHITECTURE.md).
+`nodeSqliteDriver` does the same for `node:sqlite`; there, more than one statement in a `query` or `stream` is a compile error (`node:sqlite` runs only the first). The default schema of a SQLite chain is `main`. Syntax of the other engine is a compile error with its own code (1900, 1901). See [Supported SQL](./docs/SUPPORTED-SQL.md) and [Architecture](./ARCHITECTURE.md).
 
 ### Driver behaviour
 

@@ -2,7 +2,7 @@
 
 <!-- Generated from src/dbtyper-error.ts by scripts/gen-error-codes.ts (npm run gen-error-codes). Do not edit by hand. -->
 
-dbtyper has **357 active error codes** and 72 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
+dbtyper has **358 active error codes** and 72 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
 
 A code is never reused. A removed error stays in the registry as `OBSOLETE_<code>_<name>` (see the end of this page), because codes are used in online help.
 
@@ -35,7 +35,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 3300-3399 | Semantic/Constraint           |            9 |
 | 3400-3499 | Semantic/SELECT               |           18 |
 | 3500-3599 | Semantic/Statement            |           11 |
-| 3600-3699 | Semantic/Function             |           22 |
+| 3600-3699 | Semantic/Function             |           23 |
 | 3700-3799 | DDL/CREATE SCHEMA             |            3 |
 | 3800-3899 | DDL/DROP SCHEMA               |            2 |
 | 3900-3999 | DDL/CREATE VIEW               |            9 |
@@ -203,29 +203,29 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 
 ## 1900-1999: Other-dialect syntax
 
-| Code | Name                                         | Message                                                                                                                      |
-| ---- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| 1900 | `POSTGRES_ONLY_SYNTAX`                       | … is PostgreSQL-only; this database is ……                                                                                    |
-| 1901 | `SQLITE_ONLY_SYNTAX`                         | … is SQLite-only; this database is ……                                                                                        |
-| 1910 | `STRICT_TABLE_TYPE_NOT_ALLOWED`              | STRICT tables allow only INT, INTEGER, REAL, TEXT, BLOB, ANY                                                                 |
-| 1911 | `AUTOINCREMENT_NEEDS_INTEGER_PRIMARY_KEY`    | AUTOINCREMENT is allowed only on a column declared INTEGER PRIMARY KEY                                                       |
-| 1912 | `EXPECTED_TABLE_OPTION_IN_CREATE_TABLE`      | Expected STRICT or WITHOUT ROWID                                                                                             |
-| 1913 | `WITHOUT_ROWID_NEEDS_PRIMARY_KEY`            | WITHOUT ROWID tables need a PRIMARY KEY                                                                                      |
-| 1914 | `SQLITE_ADD_COLUMN_RESTRICTED`               | SQLite cannot ADD COLUMN with …                                                                                              |
-| 1915 | `SQLITE_NO_SCHEMAS`                          | SQLite has no schemas; drop the schema qualifier, or use main or temp                                                        |
-| 1916 | `SQLITE_UNSUPPORTED_STATEMENT`               | … is not supported in migrations                                                                                             |
-| 1917 | `REGEXP_NEEDS_FUNCTION`                      | REGEXP needs a user function regexp(pattern, text); register one or use LIKE or GLOB                                         |
-| 1918 | `EXPECTED_CONFLICT_ACTION_AFTER_OR`          | Expected ABORT, FAIL, IGNORE, REPLACE or ROLLBACK after OR                                                                   |
-| 1919 | `TOO_MANY_STATEMENTS`                        | A script may have at most … statements; split it into several migrations                                                     |
-| 1920 | `UNKNOWN_CONFLICT_ACTION`                    | Expected ROLLBACK, ABORT, FAIL, IGNORE or REPLACE after ON CONFLICT                                                          |
-| 1930 | `UNKNOWN_STATEMENT`                          | Unknown statement keyword …. If this is SQL dbtyper does not know, run it with queryUntyped or streamUntyped                 |
-| 1931 | `UNKNOWN_STATEMENT_DID_YOU_MEAN`             | Unknown statement keyword …; did you mean …? If this is SQL dbtyper does not know, run it with queryUntyped or streamUntyped |
-| 1932 | `MULTIPLE_STATEMENTS_IN_QUERY`               | This driver runs only the first statement of a text; send one statement per query or stream call                             |
-| 1933 | `UNKNOWN_STATEMENT_FORM_DID_YOU_MEAN`        | Unknown statement … …; did you mean … …? If this is SQL dbtyper does not know, run it with queryUntyped or streamUntyped     |
-| 1934 | `EXPECTED_STATEMENT_FORM`                    | Expected what to … (TABLE, VIEW, INDEX, …)                                                                                   |
-| 1935 | `UNTRACKED_SCHEMA_CHANGE`                    | … is not supported: dbtyper cannot follow the schema change it makes. …                                                      |
-| 1936 | `UNKNOWN_STATEMENT_FORM`                     | Unknown statement … …. If this is SQL dbtyper does not know, run it with queryUntyped or streamUntyped                       |
-| 1937 | `JSON_TABLE_FUNCTION_TAKES_1_OR_2_ARGUMENTS` | … takes 1 or 2 arguments: json \[, path\]                                                                                    |
+| Code | Name                                         | Message                                                                                                                                                |
+| ---- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1900 | `POSTGRES_ONLY_SYNTAX`                       | … is PostgreSQL-only; this database is ……                                                                                                              |
+| 1901 | `SQLITE_ONLY_SYNTAX`                         | … is SQLite-only; this database is ……                                                                                                                  |
+| 1910 | `STRICT_TABLE_TYPE_NOT_ALLOWED`              | STRICT tables allow only INT, INTEGER, REAL, TEXT, BLOB, ANY                                                                                           |
+| 1911 | `AUTOINCREMENT_NEEDS_INTEGER_PRIMARY_KEY`    | AUTOINCREMENT is allowed only on a column declared INTEGER PRIMARY KEY                                                                                 |
+| 1912 | `EXPECTED_TABLE_OPTION_IN_CREATE_TABLE`      | Expected STRICT or WITHOUT ROWID                                                                                                                       |
+| 1913 | `WITHOUT_ROWID_NEEDS_PRIMARY_KEY`            | WITHOUT ROWID tables need a PRIMARY KEY                                                                                                                |
+| 1914 | `SQLITE_ADD_COLUMN_RESTRICTED`               | SQLite cannot ADD COLUMN with …                                                                                                                        |
+| 1915 | `SQLITE_NO_SCHEMAS`                          | SQLite has no schemas; drop the schema qualifier, or use main or temp                                                                                  |
+| 1916 | `SQLITE_UNSUPPORTED_STATEMENT`               | … is not supported in migrations                                                                                                                       |
+| 1917 | `REGEXP_NEEDS_FUNCTION`                      | REGEXP needs a user function regexp(pattern, text); register one or use LIKE or GLOB                                                                   |
+| 1918 | `EXPECTED_CONFLICT_ACTION_AFTER_OR`          | Expected ABORT, FAIL, IGNORE, REPLACE or ROLLBACK after OR                                                                                             |
+| 1919 | `TOO_MANY_STATEMENTS`                        | A script may have at most … statements; split it into several migrations                                                                               |
+| 1920 | `UNKNOWN_CONFLICT_ACTION`                    | Expected ROLLBACK, ABORT, FAIL, IGNORE or REPLACE after ON CONFLICT                                                                                    |
+| 1930 | `UNKNOWN_STATEMENT`                          | Unknown statement keyword …. If this is SQL dbtyper does not know, run it with queryUntyped or streamUntyped                                           |
+| 1931 | `UNKNOWN_STATEMENT_DID_YOU_MEAN`             | Unknown statement keyword …; did you mean …? If this is SQL dbtyper does not know, run it with queryUntyped or streamUntyped                           |
+| 1932 | `MULTIPLE_STATEMENTS_IN_QUERY`               | This driver takes one statement per query or stream call (a text with several statements fails or runs only its first); send each statement separately |
+| 1933 | `UNKNOWN_STATEMENT_FORM_DID_YOU_MEAN`        | Unknown statement … …; did you mean … …? If this is SQL dbtyper does not know, run it with queryUntyped or streamUntyped                               |
+| 1934 | `EXPECTED_STATEMENT_FORM`                    | Expected what to … (TABLE, VIEW, INDEX, …)                                                                                                             |
+| 1935 | `UNTRACKED_SCHEMA_CHANGE`                    | … is not supported: dbtyper cannot follow the schema change it makes. …                                                                                |
+| 1936 | `UNKNOWN_STATEMENT_FORM`                     | Unknown statement … …. If this is SQL dbtyper does not know, run it with queryUntyped or streamUntyped                                                 |
+| 1937 | `JSON_TABLE_FUNCTION_TAKES_1_OR_2_ARGUMENTS` | … takes 1 or 2 arguments: json \[, path\]                                                                                                              |
 
 ## 2100-2199: Validation/Statement
 
@@ -426,30 +426,31 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 
 ## 3600-3699: Semantic/Function
 
-| Code | Name                                          | Message                                                                         |
-| ---- | --------------------------------------------- | ------------------------------------------------------------------------------- |
-| 3600 | `THIS_FUNCTION_TAKES_NO_ARGUMENTS`            | This function takes no arguments                                                |
-| 3601 | `FUNCTION_REQUIRES_AT_LEAST_ONE_ARGUMENT`     | Function requires at least one argument                                         |
-| 3602 | `ROW_NUMBER_TAKES_NO_ARGUMENTS`               | ROW\_NUMBER() takes no arguments                                                |
-| 3603 | `RANK_DENSE_RANK_TAKES_NO_ARGUMENTS`          | RANK/DENSE\_RANK takes no arguments                                             |
-| 3604 | `NOW_TAKES_NO_ARGUMENTS`                      | now() takes no arguments                                                        |
-| 3605 | `LAG_LEAD_REQUIRES_AT_LEAST_1_ARGUMENT`       | LAG/LEAD requires at least 1 argument                                           |
-| 3607 | `COALESCE_REQUIRES_AT_LEAST_ONE_ARGUMENT`     | coalesce() requires at least one argument                                       |
-| 3608 | `SUM_REQUIRES_AN_ARGUMENT`                    | sum() requires an argument                                                      |
-| 3609 | `ARRAY_APPEND_REQUIRES_2_ARGUMENTS`           | array\_append requires 2 arguments                                              |
-| 3610 | `ARRAY_APPEND_EXPECTS_ARRAY_ELEMENT`          | array\_append expects (array, element)                                          |
-| 3611 | `ARRAY_PREPEND_REQUIRES_2_ARGUMENTS`          | array\_prepend requires 2 arguments                                             |
-| 3612 | `ARRAY_PREPEND_EXPECTS_ELEMENT_ARRAY`         | array\_prepend expects (element, array)                                         |
-| 3613 | `ARRAY_LENGTH_REQUIRES_2_ARGUMENTS`           | array\_length requires 2 arguments                                              |
-| 3614 | `ARRAY_LENGTH_EXPECTS_ARRAY_INTEGER`          | array\_length expects (array, integer)                                          |
-| 3615 | `UNNEST_REQUIRES_1_ARGUMENT`                  | unnest requires 1 argument                                                      |
-| 3616 | `UNNEST_EXPECTS_AN_ARRAY`                     | unnest expects an array                                                         |
-| 3617 | `QUALIFIED_FUNCTION_NAMES_ARE_NOT_SUPPORTED`  | Qualified function names are not supported                                      |
-| 3618 | `STAR_IS_ONLY_ALLOWED_AS_COUNT_STAR_ARGUMENT` | \`\*\` is only allowed as COUNT(\*) argument                                    |
-| 3619 | `UNKNOWN_FUNCTION`                            | Unknown function: …                                                             |
-| 3620 | `WINDOW_FUNCTION_REQUIRES_OVER_CLAUSE`        | Window function \`…\` needs an OVER clause                                      |
-| 3640 | `UNKNOWN_NAMED_ARGUMENT`                      | \`…\` is no parameter name dbtyper knows for …(); pass the argument by position |
-| 3647 | `FUNCTION_TAKES_2_OR_3_ARGUMENTS`             | … takes 2 or 3 arguments                                                        |
+| Code | Name                                          | Message                                                                                                |
+| ---- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| 3600 | `THIS_FUNCTION_TAKES_NO_ARGUMENTS`            | This function takes no arguments                                                                       |
+| 3601 | `FUNCTION_REQUIRES_AT_LEAST_ONE_ARGUMENT`     | Function requires at least one argument                                                                |
+| 3602 | `ROW_NUMBER_TAKES_NO_ARGUMENTS`               | ROW\_NUMBER() takes no arguments                                                                       |
+| 3603 | `RANK_DENSE_RANK_TAKES_NO_ARGUMENTS`          | RANK/DENSE\_RANK takes no arguments                                                                    |
+| 3604 | `NOW_TAKES_NO_ARGUMENTS`                      | now() takes no arguments                                                                               |
+| 3605 | `LAG_LEAD_REQUIRES_AT_LEAST_1_ARGUMENT`       | LAG/LEAD requires at least 1 argument                                                                  |
+| 3607 | `COALESCE_REQUIRES_AT_LEAST_ONE_ARGUMENT`     | coalesce() requires at least one argument                                                              |
+| 3608 | `SUM_REQUIRES_AN_ARGUMENT`                    | sum() requires an argument                                                                             |
+| 3609 | `ARRAY_APPEND_REQUIRES_2_ARGUMENTS`           | array\_append requires 2 arguments                                                                     |
+| 3610 | `ARRAY_APPEND_EXPECTS_ARRAY_ELEMENT`          | array\_append expects (array, element)                                                                 |
+| 3611 | `ARRAY_PREPEND_REQUIRES_2_ARGUMENTS`          | array\_prepend requires 2 arguments                                                                    |
+| 3612 | `ARRAY_PREPEND_EXPECTS_ELEMENT_ARRAY`         | array\_prepend expects (element, array)                                                                |
+| 3613 | `ARRAY_LENGTH_REQUIRES_2_ARGUMENTS`           | array\_length requires 2 arguments                                                                     |
+| 3614 | `ARRAY_LENGTH_EXPECTS_ARRAY_INTEGER`          | array\_length expects (array, integer)                                                                 |
+| 3615 | `UNNEST_REQUIRES_1_ARGUMENT`                  | unnest requires 1 argument                                                                             |
+| 3616 | `UNNEST_EXPECTS_AN_ARRAY`                     | unnest expects an array                                                                                |
+| 3617 | `QUALIFIED_FUNCTION_NAMES_ARE_NOT_SUPPORTED`  | Qualified function names are not supported                                                             |
+| 3618 | `STAR_IS_ONLY_ALLOWED_AS_COUNT_STAR_ARGUMENT` | \`\*\` is only allowed as COUNT(\*) argument                                                           |
+| 3619 | `UNKNOWN_FUNCTION`                            | Unknown function: …                                                                                    |
+| 3620 | `WINDOW_FUNCTION_REQUIRES_OVER_CLAUSE`        | Window function \`…\` needs an OVER clause                                                             |
+| 3640 | `UNKNOWN_NAMED_ARGUMENT`                      | \`…\` is no parameter name dbtyper knows for …(); pass the argument by position                        |
+| 3647 | `FUNCTION_TAKES_2_OR_3_ARGUMENTS`             | … takes 2 or 3 arguments                                                                               |
+| 3650 | `ROUND_TRUNC_NEEDS_NUMERIC`                   | round(x, n) and trunc(x, n) exist only for numeric; cast the first argument, e.g. round(x::numeric, 2) |
 
 ## 3700-3799: DDL/CREATE SCHEMA
 
