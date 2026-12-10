@@ -124,8 +124,8 @@ export type SqliteFunctions = {
 	cume_dist: ["real", "non-null", "window", null, null]
 	lag: ["arg", "lag", "window", null, null]
 	lead: ["arg", "lag", "window", null, null]
-	first_value: ["arg", "args", "window", null, null]
-	last_value: ["arg", "args", "window", null, null]
+	first_value: ["arg", "frame", "window", null, null]
+	last_value: ["arg", "frame", "window", null, null]
 	nth_value: ["arg", "null", "window", null, null]
 	// SQLT-69…SQLT-72 table-valued functions: FROM items only (the "table" kind), columns in SqliteTableFunctions
 	json_each: ["table", "non-null", "table", "jsonTable", [SqlText, SqlText]]

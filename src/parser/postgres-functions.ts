@@ -226,8 +226,8 @@ export type PostgresFunctions = {
 	cume_dist: ["double precision", "non-null", "window", null, null]
 	lag: ["arg", "lag", "window", "lagLead", null]
 	lead: ["arg", "lag", "window", "lagLead", null]
-	first_value: ["arg", "args", "window", null, null]
-	last_value: ["arg", "args", "window", null, null]
+	first_value: ["arg", "frame", "window", null, null] // #320: window-frame-nullability.ts
+	last_value: ["arg", "frame", "window", null, null]
 	nth_value: ["arg", "null", "window", null, null]
 }
 
