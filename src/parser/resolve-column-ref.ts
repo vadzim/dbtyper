@@ -1,21 +1,22 @@
 import type { JsqlDatabaseShape, JsqlDataShape } from "../core/jsql-shapes.ts"
 import type { DbtyperError, FormatError, Errors } from "../dbtyper-error.ts"
-import type { ScopeMap } from "./parser-scope.ts"
+import type { ScopeMap, UnqualifiedColumn } from "./parser-scope.ts"
 import type { JsqlDbGetData, JsqlDbGetColumnType } from "../core/jsql-utils.ts"
 import type { HasAmbiguousUnqualifiedColumn, NearestScopeKeysWithColumn } from "./scope-unqualified-helpers.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
+import type { MissingQualifiedTableError } from "./name-suggest.ts"
 
 type GetColMeta3Shared<Db extends JsqlDatabaseShape, Sch extends string, Tab extends string, Col extends string> = [
 	JsqlDbGetData<Db, Sch, Tab>,
 ] extends [never]
-	? FormatError<Errors["UNKNOWN_SCHEMA_OR_TABLE"], [`${Sch}.${Tab}`, ""]>
+	? MissingQualifiedTableError<Db, Sch, Tab, "", `${Sch}.${Tab}`>
 	: JsqlDbGetData<Db, Sch, Tab> extends JsqlDataShape
 		? JsqlDbGetColumnType<Db, Sch, Tab, Col> extends infer ColType extends SqlTypeShape
 			? {
 					sql: ColType
 				}
 			: FormatError<Errors["UNKNOWN_COLUMN_SCHEMA_TABLE_COLUMN"], [Sch, Tab, Col]>
-		: FormatError<Errors["UNKNOWN_SCHEMA_OR_TABLE"], [`${Sch}.${Tab}`, ""]>
+		: MissingQualifiedTableError<Db, Sch, Tab, "", `${Sch}.${Tab}`>
 
 /**
  * `schema.table.column` of an unaliased FROM item reads that item's column (its outer-join nullability, SEL-18, and its
@@ -56,7 +57,8 @@ type ValidateColumnPartsShared<
 						: U extends keyof Scope
 							? C0 extends keyof Scope[U]["columns"]
 								? {
-										sql: Scope[U]["columns"][C0]
+										// CORE-9, #317: a merged USING column is read from `using`
+										sql: UnqualifiedColumn<Scope[U], C0>
 									}
 								: never
 							: never

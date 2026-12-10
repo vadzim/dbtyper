@@ -41,7 +41,12 @@ import type {
 	SqliteTableFunctions,
 } from "../parser/sqlite-functions.ts"
 import type { PostgresSkippedForms, SqliteSkippedForms } from "../parser/statement-keywords.ts"
-import type { PostgresNumericOrder, PostgresTypeNameWords, SqliteNumericOrder } from "./dialect-types.ts"
+import type {
+	PostgresNumericOrder,
+	PostgresTypeNameWords,
+	SqliteNameKeywords,
+	SqliteNumericOrder,
+} from "./dialect-types.ts"
 import type { SqliteSystemTables } from "./dialect-system-tables.ts"
 
 /** Words that start a skipped statement of both dialects (STMT-18; second words of CREATE/ALTER/DROP: `skippedForms`). */
@@ -168,7 +173,7 @@ export type DialectName = keyof Dialects
  * `copyFramedWindow`: a parenthesised window spec may start from a named window that has a frame clause (`OVER (w)`,
  * `OVER (w ORDER BY …)`, `w2 AS (w)`; SQLite) or that is error 4608 (PostgreSQL: write `OVER w`; FN-33, #214).
  * Statement facts (PGT-26): `dmlInCte`: `WITH x AS (INSERT | UPDATE | DELETE … RETURNING …)` is a typed CTE (SQLite: an error); `viewIfNotExists`: `CREATE VIEW IF NOT EXISTS` exists (SQLite, SQLT-22; PostgreSQL has it only for `OR REPLACE`);
- * `trackedIndexes`: `CREATE INDEX` / `DROP INDEX` names are kept on their table for `INDEXED BY` (SQLite, SQLT-74; parse-index.ts).
+ * `trackedIndexes`: `CREATE INDEX` / `DROP INDEX` names are kept on their table for `INDEXED BY` (SQLite, SQLT-74; parse-index.ts). `excludedUnqualified`: what an unqualified column in `ON CONFLICT DO UPDATE` reads ("ambiguous" = the target and `excluded` both, 3404, PostgreSQL; "target" = the target row, SQLite, #309).
  * `skippedStatements`: the first words of statements stepped over unchecked (STMT-18, STMT-19, #144); `skippedForms`: the
  * second words of `CREATE` / `ALTER` / `DROP` statements stepped over unchecked (the parsed ones are in statement-keywords.ts;
  * any other second word is an error, #158); `otherDialectForms`: the first words and the CREATE / ALTER / DROP second words
@@ -200,13 +205,6 @@ export type DialectName = keyof Dialects
  * though PostgreSQL does (SQLite: `syntax error`, #253). The token carries the mark ({@link NameMark}); `AsIdent` reads it.
  * (without a dialect flag, in low-level lexer tests, the PostgreSQL row applies).
  */
-/**
- * #253: SQLite's fallback keywords (its parser takes them as names when nothing else fits) that the lexer reads as
- * keywords and PostgreSQL reserves; each checked in real SQLite as a column name in CREATE TABLE and a SELECT list.
- * `cast` is left out: SQLite takes it in CREATE TABLE only.
- */
-type SqliteNameKeywords = "row" | "column" | "window" | "over" | "offset" | "do" | "like" | "end"
-
 export type Dialects = {
 	postgres: {
 		title: "PostgreSQL"
@@ -270,6 +268,8 @@ export type Dialects = {
 		dmlInCte: true
 		viewIfNotExists: false
 		trackedIndexes: false
+		excludedUnqualified: "ambiguous"
+		zeroDivisor: "error" // #319: what `x / 0` and `x % 0` give ("null" = NULL, typed nullable, zero-divisor.ts)
 		skippedStatements: readonly [...CommonSkippedStatementKeywords, ...PostgresOnlyStatementKeywords, "end"]
 		skippedForms: PostgresSkippedForms
 		otherDialectForms: {
@@ -352,6 +352,8 @@ export type Dialects = {
 		dmlInCte: false
 		viewIfNotExists: true
 		trackedIndexes: true
+		excludedUnqualified: "target"
+		zeroDivisor: "null" // SQLT-35
 		skippedStatements: readonly [...CommonSkippedStatementKeywords, "pragma", "end"]
 		skippedForms: SqliteSkippedForms
 		otherDialectForms: {

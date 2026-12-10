@@ -26,6 +26,11 @@ export type DriverConfig = {
 	paramTypes?: Record<string, unknown>
 	/** The driver runs only the first statement of a text: a second one in `query` / `stream` is an error (#156). */
 	singleStatement?: true | undefined
+	/**
+	 * The driver binds an `undefined` value as NULL (verified by running: better-sqlite3, node:sqlite, pg; postgres.js
+	 * throws UNDEFINED_VALUE): where `null` is accepted for a parameter, `undefined` is too (CORE-6, CORE-Q12, #333).
+	 */
+	bindsUndefinedAsNull?: true | undefined
 }
 
 /** What `createDriver` accepts: a config that may lack `dialect`; `sqlMigrations` then rejects the driver (DSEL-8). */

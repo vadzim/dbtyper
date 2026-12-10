@@ -1,4 +1,4 @@
-import type { SqlBigint, SqlInteger, SqlText, SqlType } from "../core/sql-type-shape.ts"
+import type { SqlBigint, SqlBoolean, SqlInteger, SqlText, SqlType } from "../core/sql-type-shape.ts"
 
 /**
  * PGT-27…PGT-33: the result of every PostgreSQL function, as data (a row per function, like `SqliteFunctions`).
@@ -8,7 +8,7 @@ import type { SqlBigint, SqlInteger, SqlText, SqlType } from "../core/sql-type-s
  * `result`: a type name of the PostgreSQL type map, or
  *   `arg` the type of the first argument, `arg2` the type of the second, `common` the common numeric/other type of all
  *   arguments, `first-value` the type of the first argument that is not a NULL literal, `sum`/`avg` per argument type
- *   (PGT-27), `array-of-arg` an array of the first argument's type, `text[]` an array of text, `numeric-or-double`
+ *   (PGT-27), `array-of-arg` an array of the first argument's type (elements nullable when it is, PGT-27), `text[]` an array of text, `numeric-or-double`
  *   `numeric` when an argument is `numeric`, else `double precision` (`power`, `sqrt`, `sign`; #153), `at-time-zone`
  *   the type `AT TIME ZONE` gives for the second argument (#250).
  * `nulls` (CORE-2): the names of {@link IsResultNullable}: `args` nullable when any argument is; `non-null`; `null`
@@ -77,8 +77,8 @@ export type PostgresFunctions = {
 	btrim: ["text", "args", "scalar", null, [SqlText, SqlText]]
 	ltrim: ["text", "args", "scalar", null, [SqlText, SqlText]]
 	rtrim: ["text", "args", "scalar", null, [SqlText, SqlText]]
-	substr: ["text", "args", "scalar", null, [SqlText, SqlInteger, SqlInteger]]
-	substring: ["text", "args", "scalar", null, [SqlText, SqlInteger, SqlInteger]]
+	substr: ["text", "args", "scalar", "twoOrThree", [SqlText, SqlInteger, SqlInteger]]
+	substring: ["text", "args", "scalar", "twoOrThree", [SqlText, SqlInteger, SqlInteger]]
 	replace: ["text", "args", "scalar", null, [SqlText, SqlText, SqlText]]
 	left: ["text", "args", "scalar", null, [SqlText, SqlInteger]]
 	right: ["text", "args", "scalar", null, [SqlText, SqlInteger]]
@@ -103,7 +103,10 @@ export type PostgresFunctions = {
 	floor: ["arg", "args", "scalar", null, null]
 	round: ["arg", "args", "scalar", null, null]
 	trunc: ["arg", "args", "scalar", null, null]
-	mod: ["arg", "args", "scalar", null, null]
+	// #321: only round(numeric, integer) and trunc(numeric, integer) take a second argument: the result is numeric, and a float first argument is error 3650 (#328)
+	"round/2": ["numeric-cast-float", "args", "scalar", null, [SqlType<"numeric">, SqlInteger]]
+	"trunc/2": ["numeric-cast-float", "args", "scalar", null, [SqlType<"numeric">, SqlInteger]]
+	mod: ["common", "args", "scalar", null, null] // #321: mod(integer, bigint) is bigint
 	power: ["numeric-or-double", "args", "scalar", null, null]
 	sqrt: ["numeric-or-double", "args", "scalar", null, null]
 	sign: ["numeric-or-double", "args", "scalar", null, null]
@@ -152,12 +155,17 @@ export type PostgresFunctions = {
 	jsonb_extract_path_text: ["text", "null", "scalar", null, null]
 	// PGT-32 other (array_length, array_append, array_prepend, unnest: FN-19…FN-21, kept in the expression parser)
 	cardinality: ["integer", "args", "scalar", null, null]
+	// #308: NULL for an empty array (cardinality gives 0)
+	array_upper: ["integer", "null", "scalar", null, null]
+	array_lower: ["integer", "null", "scalar", null, null]
+	array_ndims: ["integer", "null", "scalar", null, null]
+	array_dims: ["text", "null", "scalar", null, null]
 	array_position: ["integer", "null", "scalar", null, null]
 	array_cat: ["arg", "args", "scalar", null, null]
 	array_remove: ["arg", "args", "scalar", null, null]
 	string_to_array: ["text[]", "args", "scalar", null, null]
 	array_to_string: ["text", "args", "scalar", null, null]
-	generate_series: ["arg", "args", "scalar", null, null]
+	generate_series: ["common", "args", "scalar", null, null] // #321: generate_series(1, bigint) is bigint
 	// #249 (FN-1, SPEC-Q FN-26: PostgreSQL's documented signatures) sequences, session, advisory locks
 	nextval: ["bigint", "args", "scalar", null, [SqlText]]
 	currval: ["bigint", "args", "scalar", null, [SqlText]]
@@ -167,6 +175,7 @@ export type PostgresFunctions = {
 	current_schema: ["text", "non-null", "scalar", "bare", null] // #281: also written without parentheses
 	current_database: ["text", "non-null", "scalar", "noArgs", null]
 	current_setting: ["text", "args", "scalar", null, [SqlText]]
+	"current_setting/2": ["text", "null", "scalar", null, [SqlText, SqlBoolean]] // #318: missing_ok gives NULL
 	set_config: ["text", "args", "scalar", null, null]
 	pg_advisory_lock: ["void", "non-null", "scalar", null, [SqlBigint, SqlBigint]]
 	pg_advisory_xact_lock: ["void", "non-null", "scalar", null, [SqlBigint, SqlBigint]]
@@ -203,7 +212,8 @@ export type PostgresFunctions = {
 	to_number: ["numeric", "args", "scalar", null, [SqlText, SqlText]]
 	to_date: ["date", "args", "scalar", null, [SqlText, SqlText]]
 	// FN-19…FN-21: own errors in the result and the arity
-	array_length: ["array-length", "args", "scalar", "arrayLength", null]
+	// #308, FN-Q2 (for now A): NULL for an empty array or a dimension the array lacks
+	array_length: ["array-length", "null", "scalar", "arrayLength", null]
 	array_append: ["array-append", "args", "scalar", "arrayAppend", null]
 	array_prepend: ["array-prepend", "args", "scalar", "arrayPrepend", null]
 	unnest: ["unnest", "args", "scalar", "unnest", null]
@@ -216,8 +226,8 @@ export type PostgresFunctions = {
 	cume_dist: ["double precision", "non-null", "window", null, null]
 	lag: ["arg", "lag", "window", "lagLead", null]
 	lead: ["arg", "lag", "window", "lagLead", null]
-	first_value: ["arg", "args", "window", null, null]
-	last_value: ["arg", "args", "window", null, null]
+	first_value: ["arg", "frame", "window", null, null] // #320: window-frame-nullability.ts
+	last_value: ["arg", "frame", "window", null, null]
 	nth_value: ["arg", "null", "window", null, null]
 }
 
