@@ -180,4 +180,4 @@ export type DataBase<Db extends JsqlDatabaseShape, Config extends DriverConfig> 
 export { createDriver } from "./sql-driver.ts"
 export type { DriverConfig, SqlDriver, SqlDriverParams } from "./sql-driver.ts"
 export { migration, sqlMigrations } from "./sql-migrations.ts"
-export type { GetApplyError, GetQueryError, GetStreamError } from "./sql-query-types.ts"
+export type { CheckedSql, GetApplyError, GetQueryError, GetStreamError, QueryRow } from "./sql-query-types.ts"

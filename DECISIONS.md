@@ -1316,6 +1316,14 @@ Spec 52fbc17: `.ts` or `.js` callers alike. The `.js`-only throw under `DBTYPER_
 - **Cost.** tsconfig.test.json without the new test: 25,518,760 → 25,520,657 instantiations (+0.01%); with it 25,574,287.
 - **Code.** src/parser/function-catalog-operators.ts, src/parser/resolve-operators.ts. Test: test/dialects/pgt-24-json-key-params-332.test-d.ts.
 
+## 2026-12-10 Public CheckedSql / QueryRow / GetQueryError / DbtyperError (#336, track A; RUN-61, RUN-20, ERR-Q5, RUN-Q20)
+
+- **Names and shape.** `CheckedSql<D, Sql, Params = {}>` is the `statement` parameter type of `db.query` (same `NoInfer`, `RequireLiteralSql`, so `function get<S extends string>(sql: CheckedSql<D, S>)` infers `S` from the argument and gives the same `error [dbtyper:2300]` text). `QueryRow<D, Sql, Params = {}>` is the element of `QueryReturnType` (one row; `never` for no-row statements and invalid SQL). Exported from src/index.ts with `GetQueryError` and `DbtyperError`; `GetStreamError` / `GetApplyError` stay internal (ERR-Q5 B). Code: src/core/sql-query-types.ts (the internals #337 reuses).
+- **Params default.** In `CheckedSql` / `QueryRow` an empty `Params` (the default `{}`) is read as `null`, i.e. `query(sql)`, so SQL with a `:name` gives 1007 like `db.query(sql)` does.
+- **SPEC-Q RUN-61: `GetQueryError<D, Sql, Params = {}>`.** Existing tests (test/dialects/param-check-lines-5-13-17-18-19.test-d.ts, test/integration/_/unknown-parameter_) pin that `GetQueryError<D, S>` (default `null`) gives 1007 for a `:a` and an explicit `{}` gives 2400. A default of `{}` cannot tell the two apart. Options: A) keep `GetQueryError`'s default `null` (also accepts `{}` explicitly); B) default `{}` and rewrite those tests; took A.
+- **Prior art.** Not searched: the shape is dictated by the spec.
+- **Cost.** tsconfig.test.json: 25,574,287 (main-track, with the #332 test) -> 25,727,697 with the new test file (the new file's own checks; no existing code path changed).
+
 ## 2026-12-10 A parameter path of SQLite's `->` / `->>` is typed (#335, track A; SQLT-36, SQLT-49, SQLT-10)
 
 - **Finding.** `CAST(metadata AS TEXT) ->> ? = ?` gave 2405 on SQLite (langgraphjs checkpoint-sqlite trial): #332 typed JSON key parameters on PostgreSQL only, and its probe was gated on a json / jsonb left operand.
