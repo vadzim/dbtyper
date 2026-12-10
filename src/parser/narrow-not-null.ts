@@ -31,8 +31,8 @@ export type ReadsOf<W> = W extends { reads: infer R } ? R : W
 /** The targets of a `ParseWhereExpression` outcome with `Narrow` (`never` without it). */
 export type TargetsOf<W> = W extends { targets: [infer T] } ? T : never
 
-/** One narrowed column: the scope key of its FROM item and the column key. */
-export type NarrowPair = { k: string; c: string }
+/** One narrowed column: the scope key of its FROM item and the column key (a tuple, not an object literal: #341). */
+export type NarrowPair = [k: string, c: string]
 
 /** A FROM item of this query level: not a CTE definition, not an entry of an enclosing query (CORE-27). */
 type IsLevelItem<E> = E extends { schema: "__cte__" } ? false : E extends { outerDepth: unknown } ? false : true
@@ -43,8 +43,8 @@ type TargetPair<Scope extends ScopeMap, P> = P extends readonly [infer C extends
 		? K extends keyof Scope & string
 			? IsLevelItem<Scope[K]> extends true
 				? C extends keyof UsingColumnsOf<Scope[K]>
-					? { k: K; c: UsingTarget<C> } // CORE-9, #317: the merged column, not the item's own
-					: { k: K; c: C }
+					? [K, UsingTarget<C>] // CORE-9, #317: the merged column, not the item's own
+					: [K, C]
 				: never
 			: never
 		: never
@@ -52,7 +52,7 @@ type TargetPair<Scope extends ScopeMap, P> = P extends readonly [infer C extends
 		? T extends keyof Scope
 			? C extends keyof Scope[T]["columns"]
 				? IsLevelItem<Scope[T]> extends true
-					? { k: T; c: C }
+					? [T, C]
 					: never
 				: never
 			: never
@@ -61,7 +61,7 @@ type TargetPair<Scope extends ScopeMap, P> = P extends readonly [infer C extends
 				? Scope[T] extends { schema: S; table: T; columns: infer Cols }
 					? C extends keyof Cols
 						? IsLevelItem<Scope[T]> extends true
-							? { k: T; c: C }
+							? [T, C]
 							: never
 						: never
 					: never
@@ -90,8 +90,8 @@ type NarrowEntry<E, C> = {
 export type NarrowScope<Scope extends ScopeMap, Pairs extends NarrowPair> = [Pairs] extends [never]
 	? Scope
 	: {
-				[K in keyof Scope]: K extends Pairs["k"]
-					? NarrowEntry<Scope[K], Extract<Pairs, { k: K }>["c"]>
+				[K in keyof Scope]: K extends Pairs[0]
+					? NarrowEntry<Scope[K], Extract<Pairs, [K, string]>[1]>
 					: Scope[K]
 		  } extends infer S extends ScopeMap
 		? S
@@ -114,7 +114,7 @@ export type NarrowScopeExceptSet<
 	: NarrowScope<Scope, Exclude<NarrowPairs<Scope, Targets>, SetPairs<Scope, Schema, Table, SetCols>> & NarrowPair>
 
 type SetPairs<Scope extends ScopeMap, Schema extends string, Table extends string, SetCols extends string> = {
-	[K in keyof Scope & string]: Scope[K] extends { schema: Schema; table: Table } ? { k: K; c: SetCols } : never
+	[K in keyof Scope & string]: Scope[K] extends { schema: Schema; table: Table } ? [K, SetCols] : never
 }[keyof Scope & string]
 
 /**
