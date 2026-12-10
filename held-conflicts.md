@@ -16,3 +16,4 @@ Error codes: no duplicates inside or between branches (reserved-codes.txt).
 5fb7e39e vs feat/vscode-highlight: package.json — one script line: test:ci no longer sets DBTYPER_TEST_MIGRATIONS=1; take main-track's line, keep the branch's other changes
 60529fe4 vs feat/user-functions: src/core/sql-migrations.ts — the stream() condition `!Array.isArray(rows) || (rows.length === 0 && isStatementWithoutRows(statement))` and its import; keep both sides' lines
 7db208dc vs feat/query-corpus-gaps: DECISIONS.md — keep both entries (both add a section at the top)
+- b8eea707 vs feat/user-functions: src/parser/function-catalog-result.ts — ResultShape `array-of-arg` branch: keep user-functions' restructured chain and write its result as `SqlArray<FirstArg<C, Args>>` (no `NonNull`, #325 PGT-27).
