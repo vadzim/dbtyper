@@ -140,28 +140,38 @@ function adapt<Stmt extends StatementLike, Big extends boolean, Single extends b
 	// `query` runs a statement to the end before it returns, so one prepared statement per text can be reused; `stream`
 	// keeps its statement open while the caller iterates, so it prepares its own.
 	const prepared = new Map<string, Stmt>()
+	const querySync = (text: string, params?: SqlDriverParams): unknown[] => {
+		const stmt = cached(prepared, text, () => prepare(text))
+		const values = args(text, params)
+		if (!reads(stmt)) {
+			run(stmt, values)
+			return []
+		}
+		return stmt.all(...values)
+	}
+	const streamSync = (text: string, params?: SqlDriverParams): Iterable<unknown> => {
+		const stmt = prepare(text)
+		const values = args(text, params)
+		if (!reads(stmt)) {
+			throw new Error(STREAM_REQUIRES_ROWS_MESSAGE)
+		}
+		return stmt.iterate(...values)
+	}
 	// SQLT-5: both drivers are synchronous underneath; query returns a promise, stream an async iterable.
+	// SQLT-83: the same work without promises is `querySync` / `streamSync`.
 	return createDriver<SqliteDriverConfig<Big, Single>>({
 		defaultSchema: "main",
 		async query(text, params) {
-			const stmt = cached(prepared, text, () => prepare(text))
-			const values = args(text, params)
-			if (!reads(stmt)) {
-				run(stmt, values)
-				return []
-			}
-			return stmt.all(...values)
+			return querySync(text, params)
 		},
 		async stream(text, params): Promise<AsyncIterable<unknown>> {
-			const stmt = prepare(text)
-			const values = args(text, params)
-			if (!reads(stmt)) {
-				throw new Error(STREAM_REQUIRES_ROWS_MESSAGE)
-			}
+			const rows = streamSync(text, params)
 			return (async function* () {
-				yield* stmt.iterate(...values)
+				yield* rows
 			})()
 		},
+		querySync,
+		streamSync,
 	})
 }
 

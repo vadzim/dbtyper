@@ -133,7 +133,11 @@ const rows = await db.query(`select id, email from users`)
 // rows: Array<{ id: number; email: string }>
 ```
 
-`nodeSqliteDriver` does the same for `node:sqlite`; there, more than one statement in a `query` or `stream` is a compile error (`node:sqlite` runs only the first). The default schema of a SQLite chain is `main`. Syntax of the other engine is a compile error with its own code (1900, 1901). See [Supported SQL](./docs/SUPPORTED-SQL.md) and [Architecture](./ARCHITECTURE.md).
+`nodeSqliteDriver` does the same for `node:sqlite`; there, more than one statement in a `query` or `stream` is a compile error (`node:sqlite` runs only the first). The default schema of a SQLite chain is `main`. Syntax of the other engine is a compile error with its own code (1900, 1901).
+
+Both SQLite drivers are synchronous, so a SQLite database also has `querySync` and `streamSync`: the same checks, types and parameters as `query` and `stream`, without promises (`const rows = db.querySync("select id from users")`, `for (const row of db.streamSync(…))`). A PostgreSQL database has neither; a `createDriver` driver gets them by declaring `synchronous: true` in its config and passing `querySync` (and optionally `streamSync`).
+
+See [Supported SQL](./docs/SUPPORTED-SQL.md) and [Architecture](./ARCHITECTURE.md).
 
 ### Driver behaviour
 

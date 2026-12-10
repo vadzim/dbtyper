@@ -21,7 +21,7 @@ Source: `reports/rc-a-2026-11-19.md`, Updates 3 to 11, plus the README and docs 
 
 ### Added
 
-- **SQLite**: type affinity, rowid and keys, `json_each` / `json_tree`, `INDEXED BY`, `ON CONFLICT` checks, function catalog, errors for PostgreSQL-only syntax (1900, 1901); `better-sqlite3` and `node:sqlite` drivers under `dbtyper/sqlite`.
+- **SQLite**: type affinity, rowid and keys, `json_each` / `json_tree`, `INDEXED BY`, `ON CONFLICT` checks, function catalog, errors for PostgreSQL-only syntax (1900, 1901); `better-sqlite3` and `node:sqlite` drivers under `dbtyper/sqlite`; on them the database also has `querySync` / `streamSync` (typed, without promises; a `createDriver` driver gets them with `synchronous: true` and `querySync`).
 - **PostgreSQL**: arrays, enums, domains, `COLLATE`, `AT TIME ZONE`, named function arguments, `ALTER TYPE ... RENAME`, row comparisons, `ARRAY(subquery)`, data-modifying CTEs, the built-in function catalog, `CREATE VIEW` column lists, `DROP ... CASCADE | RESTRICT`.
 - Both: named windows (`WINDOW`, `OVER w`), narrowing by `IS NOT NULL` and `column = column`, `WITH` before `INSERT` / `UPDATE` / `DELETE`, `VALUES` as a CTE body, `INSERT ... SELECT` with `RETURNING` and `ON CONFLICT`, `IS :p` with a null parameter, dynamic-query idioms ([docs/DYNAMIC-QUERIES.md](./docs/DYNAMIC-QUERIES.md)), 150 parameters per statement, tables of 300+ columns, long migration chains (a real 189-migration schema type-checks as one chain).
 - 13 query fixes from 929 real queries of six public projects, and Prisma quoted enums.

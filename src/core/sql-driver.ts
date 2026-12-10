@@ -31,6 +31,11 @@ export type DriverConfig = {
 	 * throws UNDEFINED_VALUE): where `null` is accepted for a parameter, `undefined` is too (CORE-6, CORE-Q12, #333).
 	 */
 	bindsUndefinedAsNull?: true | undefined
+	/**
+	 * The driver runs a statement synchronously and has `querySync` (and may have `streamSync`): the database then
+	 * gets `querySync` / `streamSync` (SQLT-83, SQLT-Q23). The built-in SQLite drivers set it; PostgreSQL drivers do not.
+	 */
+	synchronous?: true | undefined
 }
 
 /** What `createDriver` accepts: a config that may lack `dialect`; `sqlMigrations` then rejects the driver (DSEL-8). */
@@ -69,7 +74,19 @@ export type SqlDriver<Config extends DriverConfigDraft> = {
 	readonly defaultSchema?: string
 	query(sql: string, params?: SqlDriverParams): Promise<Array<unknown>>
 	stream?(sql: string, params?: SqlDriverParams): Promise<AsyncIterable<unknown>>
+	/** SQLT-83: runs the statement at once and returns its rows (`[]` for a statement without rows). */
+	querySync?(sql: string, params?: SqlDriverParams): Array<unknown>
+	/** SQLT-83: row-by-row iteration without promises; without it `streamSync` iterates the rows of `querySync`. */
+	streamSync?(sql: string, params?: SqlDriverParams): Iterable<unknown>
 }
+
+/** The sync methods a driver whose config says `synchronous: true` must have (SQLT-83). */
+type SyncDriverMethods<Config extends DriverConfigDraft> = Config extends { synchronous: true }
+	? {
+			querySync(sql: string, params?: SqlDriverParams): Array<unknown>
+			streamSync?(sql: string, params?: SqlDriverParams): Iterable<unknown>
+		}
+	: {}
 
 export type GetDriverConfig<S extends SqlDriver<DriverConfigDraft>> =
 	S extends SqlDriver<infer Driver> ? (Driver extends DriverConfig ? Driver : never) : never
@@ -106,12 +123,15 @@ export type RequireDriverDialect<D> =
 
 /**
  * Wraps query/stream functions as a {@link SqlDriver}. `Config` declares the driver's `dialect`
- * (`"postgres"` or `"sqlite"`, DSEL-8), its lexer `syntax` features and its `scalarTypes` map.
+ * (`"postgres"` or `"sqlite"`, DSEL-8), its lexer `syntax` features and its `scalarTypes` map. A config with
+ * `synchronous: true` also needs `querySync` (and may give `streamSync`): the database then has them (SQLT-83).
  */
-export function createDriver<Config extends DriverConfigDraft>(methods: {
-	readonly defaultSchema?: string
-	query(sql: string, params?: SqlDriverParams): Promise<Array<unknown>>
-	stream?(sql: string, params?: SqlDriverParams): Promise<AsyncIterable<unknown>>
-}) {
+export function createDriver<Config extends DriverConfigDraft>(
+	methods: {
+		readonly defaultSchema?: string
+		query(sql: string, params?: SqlDriverParams): Promise<Array<unknown>>
+		stream?(sql: string, params?: SqlDriverParams): Promise<AsyncIterable<unknown>>
+	} & SyncDriverMethods<Config>,
+) {
 	return methods as SqlDriver<Config>
 }
