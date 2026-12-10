@@ -212,3 +212,15 @@ export type SqlitePgOnlyFunctions = {
 	bool_or: "use max(x)"
 	every: "use min(x)"
 }
+
+/**
+ * SQLT-36, SQLT-49 (#335): a parameter as the path of `->` / `->>` is a text path or label, or an integer array index
+ * (`json_key`); SQLite has no JSON type, so any left operand (`left: string`) counts.
+ */
+export type SqliteJsonKeyParams = {
+	left: string
+	keys: {
+		"->": { type: "json_key"; arg: null; nullable: false }
+		"->>": { type: "json_key"; arg: null; nullable: false }
+	}
+}

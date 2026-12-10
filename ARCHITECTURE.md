@@ -35,6 +35,7 @@ Each file holds one concern (MOD-1); a long concern is split into `name-*.ts` fi
 - Public API: `sql-database.ts` (`DataBase`, re-exports), `sql-migrations.ts` (`sqlMigrations`, `migration`), `sql-driver.ts` (`createDriver`, driver config), `sql-query-types.ts` (query/stream checks and result types), `sql-select-result-helper.ts`, `stream-requires-rows.ts`, `sql-to-ts-conversion.ts`.
 - Run-time text: `sql-text-scanner.ts` is the one run-time scanner that skips strings, quoted names, comments and `$$` bodies; the parameter binders use it.
 - `param-probe.ts` (parameter types: the probes and the retry loop) with `param-probe-once.ts` (one pass: a parameter the text names once is typed where it stands, #234), `type-utils.ts` with `numbers-table.ts` (0..199 written out, behind `Inc` / `Dec`, #267).
+- Sync API: `sql-database-sync.ts` (`querySync` / `streamSync` of a database whose driver is synchronous, its type and run-time part, SQLT-83).
 
 **Elsewhere**
 

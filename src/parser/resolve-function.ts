@@ -10,6 +10,7 @@ import type {
 	IsWindowOnlyRow,
 } from "./function-catalog.ts"
 import type { CatalogArityError } from "./function-catalog-arity.ts"
+import type { ArgTypeCheck } from "./function-catalog-argtypes.ts"
 import type { CatalogRowResult } from "./function-catalog-result.ts"
 import type { EnumPeerCheck } from "./parse-enum-checks.ts"
 import type { EmptyExpressionParams, ExpressionParamsShape, ScalarExprAst } from "./parse-expression.ts"
@@ -65,9 +66,7 @@ type ResolveCatalogFunctionCall<
 	C extends FunctionCatalogFacts = DialectFact<Db, "functionCatalog">,
 > =
 	IsCatalogFunction<C, L> extends true
-		? IsTableRow<CatalogRow<C, L, Args["length"]>> extends InFrom
-			? ResolveCatalogRowCall<Name, Args, Db, Scope, Params, Windowed, L, C>
-			: UnknownFunction<Db, C, Name, L>
+		? ResolveCatalogRowCall<Name, Args, Db, Scope, Params, Windowed, InFrom, L, C>
 		: UnknownFunction<Db, C, Name, L>
 
 /** {@link ResolveCatalogFunctionCall} of a name that is in the catalog, in a position its kind allows. */
@@ -78,6 +77,7 @@ type ResolveCatalogRowCall<
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
 	Windowed extends boolean,
+	InFrom extends boolean,
 	L extends string,
 	C extends FunctionCatalogFacts,
 > =
@@ -93,21 +93,38 @@ type ResolveCatalogRowCall<
 						? CatalogArityError<Row, ArgsRes, L> extends infer Arity
 							? Arity extends DbtyperErrorShape
 								? Arity
-								: IsTableRow<Row> extends true
-									? SqlUnknown
-									: EnumPeerCheck<Db, L, ArgsRes, Args> extends infer Peer extends DbtyperErrorShape
-										? Peer
-										: Windowed extends false
-											? IsWindowOnlyRow<Row> extends true
-												? FormatError<Errors["WINDOW_FUNCTION_REQUIRES_OVER_CLAUSE"], [Name]>
-												: CatalogRowResult<C, Row, ArgsRes>
-											: IsWindowCapableRow<Row> extends true
-												? CatalogRowResult<C, Row, ArgsRes>
-												: UnknownFunction<Db, C, Name, L>
+								: ArgTypeCheck<C, L, ArgsRes, Args> extends infer Typed extends DbtyperErrorShape
+									? Typed
+									: IsTableRow<Row> extends InFrom
+										? IsTableRow<Row> extends true
+											? SqlUnknown
+											: ResolveScalarRowCall<Name, Db, C, L, Row, Args, ArgsRes, Windowed>
+										: UnknownFunction<Db, C, Name, L>
 							: never
 						: never
 					: never
 			: never
+
+/** {@link ResolveCatalogRowCall} of a row that is not a table-valued function: enum peers, window rules, result. */
+type ResolveScalarRowCall<
+	Name extends string,
+	Db extends JsqlDatabaseShape,
+	C extends FunctionCatalogFacts,
+	L extends string,
+	Row,
+	Args extends readonly (ScalarExprAst | { kind: "star" })[],
+	ArgsRes extends readonly SqlTypeShape[],
+	Windowed extends boolean,
+> =
+	EnumPeerCheck<Db, L, ArgsRes, Args> extends infer Peer extends DbtyperErrorShape
+		? Peer
+		: Windowed extends false
+			? IsWindowOnlyRow<Row> extends true
+				? FormatError<Errors["WINDOW_FUNCTION_REQUIRES_OVER_CLAUSE"], [Name]>
+				: CatalogRowResult<C, Row, ArgsRes>
+			: IsWindowCapableRow<Row> extends true
+				? CatalogRowResult<C, Row, ArgsRes>
+				: UnknownFunction<Db, C, Name, L>
 
 type PgHint<Hint extends string> = Hint extends "" ? "" : `; ${Hint}`
 

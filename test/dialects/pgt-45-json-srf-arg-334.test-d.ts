@@ -1,0 +1,44 @@
+// #334 (PGT-45): a set-returning JSON function needs a json or jsonb argument (error 3651); an untyped string literal,
+// json and jsonb are accepted.
+import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
+import type { DbtyperError } from "../../src/dbtyper-error.ts"
+import { mockDriver } from "../test-utils/test-databases.ts"
+import { expectType, toBe } from "../test-utils/type-test-utils.ts"
+
+const pg = sqlMigrations({ driver: mockDriver })
+	.apply(`create table t (n integer not null, s text not null, b jsonb not null, j json not null);`)
+	.database()
+const _bad1 = `select jsonb_array_elements(n) as x from t` as const
+const _bad2 = `select json_object_keys(s) as k from t` as const
+const _bad3 = `select x from t, json_array_elements_text(s) as x` as const
+expectType<GetQueryError<typeof pg, typeof _bad1>>(
+	toBe<DbtyperError<3651, "jsonb_array_elements needs a json or jsonb argument, got integer">>(),
+)
+expectType<GetQueryError<typeof pg, typeof _bad2>>(
+	toBe<DbtyperError<3651, "json_object_keys needs a json or jsonb argument, got text">>(),
+)
+expectType<GetQueryError<typeof pg, typeof _bad3>>(
+	toBe<DbtyperError<3651, "json_array_elements_text needs a json or jsonb argument, got text">>(),
+)
+const _ok1 = await pg.query(`select jsonb_array_elements(b) as x from t`)
+const _ok2 = await pg.query(`select jsonb_object_keys('{"a":1}') as k`)
+const _ok3 = await pg.query(`select x from jsonb_array_elements('[1]') as x`)
+const _ok4 = await pg.query(`select x from t, json_array_elements_text(j) as x`)
+const _ok5 = await pg.query(`select jsonb_array_elements(s::jsonb) as x from t`)
+const _ok6 = await pg.query(`select jsonb_array_elements(j) as x from t`)
+
+// PGT-53: the table-valued forms in FROM and in the select list
+const _bad4 = `select e.key from t, jsonb_each(s) as e` as const
+const _bad5 = `select jsonb_each(s) from t` as const
+const _bad6 = `select key from t, json_each_text(t.n)` as const
+expectType<GetQueryError<typeof pg, typeof _bad4>>(
+	toBe<DbtyperError<3651, "jsonb_each needs a json or jsonb argument, got text">>(),
+)
+expectType<GetQueryError<typeof pg, typeof _bad5>>(
+	toBe<DbtyperError<3651, "jsonb_each needs a json or jsonb argument, got text">>(),
+)
+expectType<GetQueryError<typeof pg, typeof _bad6>>(
+	toBe<DbtyperError<3651, "json_each_text needs a json or jsonb argument, got integer">>(),
+)
+const _ok7 = await pg.query(`select e.key from t, jsonb_each(b) as e`)
+const _ok8 = await pg.query(`select key, value from jsonb_each('{"a":1}')`)

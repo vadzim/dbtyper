@@ -1569,6 +1569,12 @@ const errors = {
 		msg: ["round(x, n) and trunc(x, n) exist only for numeric; cast the first argument, e.g. round(x::numeric, 2)"],
 	},
 
+	// #334 (PGT-45): a set-returning JSON function called with an argument that is not json / jsonb. Args: function, given type.
+	FUNCTION_NEEDS_JSON_ARGUMENT: {
+		code: 3651,
+		msg: ["", " needs a json or jsonb argument, got ", ""],
+	},
+
 	// DDL-Specific Errors
 	// CREATE SCHEMA
 	EXPECTED_SCHEMA_NAME_IN_CREATE_SCHEMA: {

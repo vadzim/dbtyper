@@ -1,3 +1,4 @@
+import { addSyncMethods } from "./sql-database-sync.ts"
 import type { JsqlDatabaseShape, JsqlSchemaShape, JsqlDataShape } from "./jsql-shapes.ts"
 import type { ParsedSql } from "./sql-query-types.ts"
 import type { EmptyExpressionParams } from "../parser/parse-expression.ts"
@@ -202,7 +203,9 @@ class DBMigrations {
 
 	database() {
 		const migrations = this.#getMigrations()
-		return new DataBaseImpl(migrations, this.#defaultSchema, this.#driver)
+		const database = new DataBaseImpl(migrations, this.#defaultSchema, this.#driver)
+		addSyncMethods(database, this.#driver) // SQLT-83
+		return database
 	}
 }
 

@@ -29,19 +29,26 @@
 import type { Errors } from "../dbtyper-error.ts"
 import type {
 	PostgresFromFunctions,
+	PostgresArgTypes,
 	PostgresFunctions,
 	PostgresNamedParams,
+	PostgresJsonKeyParams,
 	PostgresOperators,
 	PostgresSqliteOnlyFunctions,
 	PostgresTableFunctions,
 } from "../parser/postgres-functions.ts"
 import type {
 	SqliteFunctions,
+	SqliteJsonKeyParams,
 	SqliteOperators,
 	SqlitePgOnlyFunctions,
 	SqliteTableFunctions,
 } from "../parser/sqlite-functions.ts"
-import type { PostgresSkippedForms, SqliteSkippedForms } from "../parser/statement-keywords.ts"
+import type {
+	CommonSkippedStatementKeywords,
+	PostgresSkippedForms,
+	SqliteSkippedForms,
+} from "../parser/statement-keywords.ts"
 import type {
 	PostgresNumericOrder,
 	PostgresTypeNameWords,
@@ -49,26 +56,6 @@ import type {
 	SqliteNumericOrder,
 } from "./dialect-types.ts"
 import type { SqliteSystemTables } from "./dialect-system-tables.ts"
-
-/** Words that start a skipped statement of both dialects (STMT-18; second words of CREATE/ALTER/DROP: `skippedForms`). */
-type CommonSkippedStatementKeywords = readonly [
-	"grant",
-	"revoke",
-	"truncate",
-	"set",
-	"reset",
-	"show",
-	"vacuum",
-	"analyze",
-	"explain",
-	"begin",
-	"commit",
-	"rollback",
-	"savepoint",
-	"release",
-	"reindex",
-	"values",
-]
 
 /** The function data of a dialect (the `functionCatalog` fact of {@link Dialects}). */
 export type FunctionCatalogFacts = {
@@ -81,6 +68,7 @@ export type FunctionCatalogFacts = {
 	numericOrder: readonly string[]
 	namedParams: object
 	fromFunctions: object
+	argTypes: object
 }
 
 /** Words that start a skipped statement of PostgreSQL only (STMT-18); in a SQLite chain they are the 1900 error (DSEL-7). */
@@ -160,9 +148,9 @@ export type DialectName = keyof Dialects
  * none), `anyType` the type name that stands for "any type", `unlikeTypes` what the common type of two unlike,
  * non-numeric types is ("first" = the first one, "any" = `anyType`), `sum` the result of `sum` per argument type
  * (`else` for the types not listed), `numericOrder` the dialect's {@link Dialects} fact of that name, `namedParams` the
- * parameter names a function takes in named notation (`name => value`, #251; a function not listed takes none), `fromFunctions` the set-returning FROM functions with their column's name, or a table function's column order (PostgresFromFunctions, #286, PGT-53).
+ * parameter names a function takes in named notation (`name => value`, #251; a function not listed takes none), `fromFunctions` the set-returning FROM functions with their column's name, or a table function's column order (PostgresFromFunctions, #286, PGT-53). `argTypes` the types the first argument of a function may have (PostgresArgTypes, #334; a function not listed takes any).
  * Operator and DML facts (SQLT-30…SQLT-43, #73): `operatorRows`: the operators whose result is not that of the shared
- * expression parser, as function rows over `[left, right]` (`SqliteOperators`: `||`, `->`, `->>`; `PostgresOperators`, #281); `globRegexp`: the `GLOB` and `REGEXP`
+ * expression parser, as function rows over `[left, right]` (`SqliteOperators`, `PostgresOperators`, #281); `jsonKeyParams`: the type of an untyped parameter as the key of a JSON operator, and the left types it applies to (PGT-24, #335); `globRegexp`: the `GLOB` and `REGEXP`
  * operators exist (`REGEXP` is always error 1917 until users can declare functions, SQLT-34, FN-Q1); `isOperand`: what may follow `IS [NOT]`
  * ("null" = only NULL as in the shared parser, "value" = any value or `DISTINCT FROM`, null-safe, SQLT-33); `rowNullTest`:
  * a row value may be tested with `IS [NOT] NULL` (#281; SQLite: "row value misused"); `limitComma`:
@@ -247,8 +235,10 @@ export type Dialects = {
 			numericOrder: PostgresNumericOrder
 			namedParams: PostgresNamedParams
 			fromFunctions: PostgresFromFunctions
+			argTypes: PostgresArgTypes
 		}
 		operatorRows: PostgresOperators
+		jsonKeyParams: PostgresJsonKeyParams
 		globRegexp: false
 		numericOrder: PostgresNumericOrder
 		numberLiterals: { fraction: "numeric"; big: "bigint" }
@@ -331,8 +321,10 @@ export type Dialects = {
 			numericOrder: SqliteNumericOrder
 			namedParams: {}
 			fromFunctions: {}
+			argTypes: {}
 		}
 		operatorRows: SqliteOperators
+		jsonKeyParams: SqliteJsonKeyParams
 		globRegexp: true
 		numericOrder: SqliteNumericOrder
 		numberLiterals: { fraction: "real"; big: "integer" }

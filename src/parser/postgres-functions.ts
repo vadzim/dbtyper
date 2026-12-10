@@ -1,4 +1,4 @@
-import type { SqlBigint, SqlBoolean, SqlInteger, SqlText, SqlType } from "../core/sql-type-shape.ts"
+import type { SqlArray, SqlBigint, SqlBoolean, SqlInteger, SqlText, SqlType } from "../core/sql-type-shape.ts"
 
 /**
  * PGT-27…PGT-33: the result of every PostgreSQL function, as data (a row per function, like `SqliteFunctions`).
@@ -298,4 +298,39 @@ export type PostgresFromFunctions = {
 	json_each: ["key", "value"]
 	jsonb_each_text: ["key", "value"]
 	json_each_text: ["key", "value"]
+}
+
+/**
+ * #334 (PGT-45): the types the first argument of a set-returning JSON function may have (`function
+ * jsonb_array_elements(text) does not exist`); other functions are not listed. Read by function-catalog-argtypes.ts.
+ */
+export type PostgresArgTypes = {
+	jsonb_array_elements: "json" | "jsonb"
+	json_array_elements: "json" | "jsonb"
+	jsonb_array_elements_text: "json" | "jsonb"
+	json_array_elements_text: "json" | "jsonb"
+	jsonb_object_keys: "json" | "jsonb"
+	json_object_keys: "json" | "jsonb"
+	// PGT-53: the table-valued forms
+	jsonb_each: "json" | "jsonb"
+	json_each: "json" | "jsonb"
+	jsonb_each_text: "json" | "jsonb"
+	json_each_text: "json" | "jsonb"
+}
+
+/**
+ * PGT-24 (#332, #335): the type of an untyped parameter as the key operand of a JSON operator, as PostgreSQL resolves
+ * it (`left`: the operand types it applies to): `text` for `->`, `->>`, `?`; `text[]` for `#>`, `#>>`, `?|`, `?&`.
+ */
+export type PostgresJsonKeyParams = {
+	left: "json" | "jsonb"
+	keys: {
+		"->": SqlText
+		"->>": SqlText
+		"?": SqlText
+		"#>": SqlArray<SqlText>
+		"#>>": SqlArray<SqlText>
+		"?|": SqlArray<SqlText>
+		"?&": SqlArray<SqlText>
+	}
 }
