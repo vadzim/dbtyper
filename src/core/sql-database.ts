@@ -14,6 +14,7 @@ import type {
 	QueryReturnType,
 	SqlSelectRowObject,
 } from "./sql-query-types.ts"
+import type { SyncMethodsOf } from "./sql-database-sync.ts"
 
 /** Configuration for {@link sqlMigrations}: logical schema name (default `public`) plus the runtime {@link SqlDriver}. */
 /**
@@ -21,7 +22,7 @@ import type {
  * TypeScript keeps a literal value as written (`{ sort: "name" }`, not `{ sort: string }`): PARAM-24 types a CASE sort
  * key as a union of literals. Objects and arrays (JSON, `Date`, PostgreSQL arrays) are inferred as before.
  */
-type ParamPrimitive = string | number | bigint | boolean | null | undefined
+export type ParamPrimitive = string | number | bigint | boolean | null | undefined
 
 export type SqlDatabaseConfig<Driver extends SqlDriver<DriverConfigDraft> = SqlDriver<DriverConfig>> = {
 	defaultSchema?: string
@@ -68,7 +69,12 @@ export type RequireSqliteDefaultSchema<D, DS extends string> =
 			: {}
 		: {}
 
-export type DataBase<Db extends JsqlDatabaseShape, Config extends DriverConfig> = {
+/** The database of a chain: `query` / `stream` always, `querySync` / `streamSync` with a synchronous driver (SQLT-83). */
+export type DataBase<Db extends JsqlDatabaseShape, Config extends DriverConfig> = DataBaseAsync<Db, Config> &
+	SyncMethodsOf<Db, Config>
+
+/** The part of {@link DataBase} every database has; exported so a declaration emit can name it (#312). */
+export type DataBaseAsync<Db extends JsqlDatabaseShape, Config extends DriverConfig> = {
 	__db(): { [K in keyof Db]: Db[K] }
 	__config(): { [K in keyof Config]: Config[K] }
 
