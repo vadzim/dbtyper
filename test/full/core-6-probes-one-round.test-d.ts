@@ -19,7 +19,12 @@ expectType<typeof _andOr>(toBe<Array<{ id: number }>>())
 
 // ❌ ERROR: CORE-6 a wrong value on the right of AND is found
 expectType<Err<`select id from t where s = :a and c0 = :b;`, { a: string; b: string }>>(
-	toBe<DbtyperError<2509, "Incompatible value type for parameter :b">>(),
+	toBe<
+		DbtyperError<
+			2509,
+			"Incompatible value type for parameter :b (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
+		>
+	>(),
 )
 // @ts-expect-error
 await _db.query(`select id from t where s = :a and c0 = :b;`, { a: "x", b: "y" })
@@ -39,7 +44,12 @@ expectType<typeof _boundReverse>(toBe<Array<{ id: number }>>())
 
 // ❌ ERROR: CORE-6 the second parameter takes the type of the first, a wrong value is found
 expectType<Err<`select id from t where :p0 = :p1 and c0 = :p0;`, { p0: number; p1: string }>>(
-	toBe<DbtyperError<2509, "Incompatible value type for parameter :p1">>(),
+	toBe<
+		DbtyperError<
+			2509,
+			"Incompatible value type for parameter :p1 (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
+		>
+	>(),
 )
 // @ts-expect-error
 await _db.query(`select id from t where :p0 = :p1 and c0 = :p0;`, { p0: 1, p1: "x" })
@@ -70,7 +80,14 @@ expectType<
 		`insert into t (id, c0, s, n) values ($1, $2, $3, $4), ($5, $6, $7, $8);`,
 		[number, number, string, null, number, number, string, string]
 	>
->(toBe<DbtyperError<2509, "Incompatible value type for parameter $8">>())
+>(
+	toBe<
+		DbtyperError<
+			2509,
+			"Incompatible value type for parameter $8 (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
+		>
+	>(),
+)
 // @ts-expect-error
 await _db.query(`insert into t (id, c0, s, n) values ($1, $2, $3, $4), ($5, $6, $7, $8);`, [
 	1,
@@ -93,7 +110,12 @@ await _db.query(upsert, [1, 2, "x", 3, "y", null])
 
 // ❌ ERROR: CORE-6 a wrong value in the last DO UPDATE SET assignment
 expectType<Err<typeof upsert, [number, number, string, number, string, string]>>(
-	toBe<DbtyperError<2509, "Incompatible value type for parameter $6">>(),
+	toBe<
+		DbtyperError<
+			2509,
+			"Incompatible value type for parameter $6 (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
+		>
+	>(),
 )
 // @ts-expect-error
 await _db.query(upsert, [1, 2, "x", 3, "y", "z"])
@@ -107,7 +129,12 @@ expectType<typeof _fn>(toBe<Array<{ x: string }>>())
 
 // ❌ ERROR: CORE-6 a wrong value for the last function argument
 expectType<Err<`select substr(:s, :a, :b) as x from t;`, { s: string; a: number; b: string }>>(
-	toBe<DbtyperError<2509, "Incompatible value type for parameter :b">>(),
+	toBe<
+		DbtyperError<
+			2509,
+			"Incompatible value type for parameter :b (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
+		>
+	>(),
 )
 // @ts-expect-error
 await _db.query(`select substr(:s, :a, :b) as x from t;`, { s: "q", a: 1, b: "2" })

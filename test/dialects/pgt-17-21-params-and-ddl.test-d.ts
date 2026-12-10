@@ -18,7 +18,12 @@ await p17.query(`select * from users where at > $1`, [new Date()])
 await p17.query(`select * from users where at > $1`, ["2026-01-01"])
 await p17.query(`select * from users where j = $1`, [{ a: [1, null] }])
 expectType<GetQueryError<typeof p17, `select * from users where at > $1`, [number]>>(
-	toBe<DbtyperError<2509, "Incompatible value type for parameter $1">>(),
+	toBe<
+		DbtyperError<
+			2509,
+			"Incompatible value type for parameter $1 (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
+		>
+	>(),
 )
 // @ts-expect-error a number is not a timestamp
 await p17.query(`select * from users where at > $1`, [1])

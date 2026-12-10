@@ -14,4 +14,11 @@ await db.query(query)
 
 type ReturnedError = GetQueryError<typeof db, typeof query>
 
-expectType<ReturnedError>(toBe<DbtyperError<1106, "Expected FROM after SELECT list">>())
+expectType<ReturnedError>(
+	toBe<
+		DbtyperError<
+			1106,
+			"Expected FROM after SELECT list, or the list holds a form dbtyper does not support (for example substring(x from 'a'), an array slice a[1:2])"
+		>
+	>(),
+)
