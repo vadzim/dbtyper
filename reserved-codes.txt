@@ -50,3 +50,4 @@
 3661 spec PR #48 pgvector/full-text (held design, not built)
 3650 feat/round-double-328 (#328) ROUND_TRUNC_NEEDS_NUMERIC
 3650 sqlite-pg/main-track (merged 99b43664, #328) ROUND_TRUNC_NEEDS_NUMERIC
+3651 feat/json-srf-arg-check (#334) JSON_SRF_NEEDS_JSON_ARGUMENT (requested from spec 2026-12-10)
