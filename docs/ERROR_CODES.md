@@ -451,7 +451,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 3640 | `UNKNOWN_NAMED_ARGUMENT`                      | \`…\` is no parameter name dbtyper knows for …(); pass the argument by position                        |
 | 3647 | `FUNCTION_TAKES_2_OR_3_ARGUMENTS`             | … takes 2 or 3 arguments                                                                               |
 | 3650 | `ROUND_TRUNC_NEEDS_NUMERIC`                   | round(x, n) and trunc(x, n) exist only for numeric; cast the first argument, e.g. round(x::numeric, 2) |
-| 3651 | `FUNCTION_NEEDS_JSON_ARGUMENT`                | … needs a json or jsonb argument, got …                                                                |
+| 3651 | `FUNCTION_NEEDS_JSON_ARGUMENT`                | … needs a … argument, got …                                                                            |
 
 ## 3700-3799: DDL/CREATE SCHEMA
 
