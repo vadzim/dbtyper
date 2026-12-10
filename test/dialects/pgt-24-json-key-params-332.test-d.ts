@@ -35,3 +35,8 @@ expectType<
 
 // PGT-24: an integer key on an array is still accepted (a literal or a typed parameter)
 expectType<GetQueryError<typeof db, `select data -> 0 as a, data ->> cast($1 as int) as b from t`, [1]>>(toBe<null>())
+
+// PGT-Q15: the trial's shape, a text key and a comparison with a second parameter (`value ->> $2 = $3`)
+expectType<QueryParamTypes<typeof db, `select id from t where data ->> $1 = $2`, ["k", "v"]>>(toBe<[string, string]>())
+// PGT-24: one parameter as the key of `->>` and `?` is text in both places
+expectType<QueryParamTypes<typeof db, `select data ->> $1 as v from t where data ? $1`, ["k"]>>(toBe<[string]>())
