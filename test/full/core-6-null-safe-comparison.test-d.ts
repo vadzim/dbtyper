@@ -14,7 +14,12 @@ const isQuery = `select id from users where email is :e and name is not :n` as c
 // @ts-expect-error
 await lite.query(isQuery, { e: 1, n: null })
 expectType<GetQueryError<typeof lite, typeof isQuery, { e: number; n: null }>>(
-	toBe<DbtyperError<2509, "Incompatible value type for parameter :e">>(),
+	toBe<
+		DbtyperError<
+			2509,
+			"Incompatible value type for parameter :e (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
+		>
+	>(),
 )
 
 const dq = `select id from users where email is not distinct from :e or name is distinct from :n` as const
