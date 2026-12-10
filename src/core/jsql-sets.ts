@@ -1,4 +1,4 @@
-import type { FromEntries } from "./type-utils.ts"
+import type { FromEntries, PlainCopy } from "./type-utils.ts"
 
 type Pair = readonly [PropertyKey, unknown]
 
@@ -31,7 +31,7 @@ export type JsqlSchemaSetRelation<Schema, Name extends string, Data> =
 
 				| (E0 extends readonly [Name, unknown] ? never : E0)
 				| (Data extends null ? never : [Name, Data]) extends infer E extends Pair
-			? SchemaWith<Schema, ["sets", FromEntries<E>] | ["sets_entries", E]>
+			? SchemaWith<Schema, ["sets", PlainCopy<FromEntries<E>>] | ["sets_entries", E]>
 			: never
 		: never
 

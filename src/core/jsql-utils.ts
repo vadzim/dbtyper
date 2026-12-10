@@ -1,5 +1,5 @@
 import type { JsqlDatabaseShape, JsqlSchemaShape, JsqlDataShape, JsqlTypeShape } from "./jsql-shapes.ts"
-import type { OmitProp, ReplaceProp } from "./type-utils.ts"
+import type { OmitProp, PlainCopy, ReplaceProp } from "./type-utils.ts"
 import type { SqlTypeShape } from "./sql-type-shape.ts"
 import type { JsqlSchemaSetRelation } from "./jsql-sets.ts"
 
@@ -156,11 +156,11 @@ export type JsqlDbGetTable<Db extends JsqlDatabaseShape, Sch extends string, Tab
 
 /** `Db` with the property `K` set to `V` (#192: never `Db & { … }` or `Omit<Db, …>`, which keep pointing at `Db`). */
 export type JsqlDbSetProp<Db, K extends keyof JsqlDatabaseShape, V> =
-	ReplaceProp<Db, K, V> extends infer R extends JsqlDatabaseShape ? R : never
+	PlainCopy<ReplaceProp<Db, K, V>> extends infer R extends JsqlDatabaseShape ? R : never
 
 /** `Db` without the properties `K` (#192: not `Omit`, see {@link JsqlDbSetProp}). */
 export type JsqlDbOmitProps<Db, K extends keyof JsqlDatabaseShape> =
-	OmitProp<Db, K> extends infer R extends JsqlDatabaseShape ? R : never
+	PlainCopy<OmitProp<Db, K>> extends infer R extends JsqlDatabaseShape ? R : never
 
 export type JsqlDbReplaceSchema<
 	Db extends JsqlDatabaseShape,
@@ -168,8 +168,8 @@ export type JsqlDbReplaceSchema<
 	Schema extends JsqlSchemaShape | null,
 > = (
 	Schema extends null
-		? ReplaceProp<Db, "schemas", OmitProp<Db["schemas"], Name>>
-		: ReplaceProp<Db, "schemas", ReplaceProp<Db["schemas"], Name, Schema>>
+		? PlainCopy<ReplaceProp<Db, "schemas", PlainCopy<OmitProp<Db["schemas"], Name>>>>
+		: PlainCopy<ReplaceProp<Db, "schemas", PlainCopy<ReplaceProp<Db["schemas"], Name, Schema>>>>
 ) extends infer R extends JsqlDatabaseShape
 	? R
 	: never
