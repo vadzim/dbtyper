@@ -46,11 +46,27 @@ export type ReadIdentWord<S extends string, Syntax extends string> = S extends `
 /**
  * `[word, rest, nonAscii]`: `nonAscii` is `"seen"` once a character outside ASCII is read (identifier characters,
  * {@link IdentChar}). The first character is a letter, `_` or outside ASCII.
+ * Two characters are read per step while both are ASCII identifier characters (half the steps of a plain name);
+ * {@link IdentCharsStep} reads one where that stops: the last character, a character outside ASCII, the end.
  */
 type IdentChars<
 	S extends string,
 	Acc extends string = "",
 	NonAscii extends true | "seen" = true,
+> = S extends `${infer C}${infer D}${infer Rest}`
+	? C extends IdentChar
+		? D extends IdentChar
+			? IdentChars<Rest, `${Acc}${C}${D}`, NonAscii>
+			: D extends AsciiChar
+				? [`${Acc}${C}`, `${D}${Rest}`, NonAscii]
+				: IdentChars<Rest, `${Acc}${C}${D}`, "seen">
+		: IdentCharsStep<S, Acc, NonAscii>
+	: IdentCharsStep<S, Acc, NonAscii>
+
+type IdentCharsStep<
+	S extends string,
+	Acc extends string,
+	NonAscii extends true | "seen",
 > = S extends `${infer C}${infer Rest}`
 	? C extends IdentChar
 		? IdentChars<Rest, `${Acc}${C}`, NonAscii>

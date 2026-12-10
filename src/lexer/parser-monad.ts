@@ -100,40 +100,69 @@ export type SkipToken<
 
 type QuestionKey = TokenKey<"?">
 
+/**
+ * A token the short path of {@link ReadToken} does not take: a lexer error, the end of the text (it may carry the
+ * recorded error), `?` (a numbered parameter in SQLite) and the first word of a dialect phrase.
+ */
+type SpecialToken = DbtyperErrorShape | TokenEot | TokenKey<"?" | DialectPhraseHeads>
+
+/** What the lexer returns for a {@link SpecialToken} or with a dialect tag (a third element). */
+type SpecialRead = readonly [SpecialToken, ...unknown[]] | readonly [unknown, unknown, unknown]
+
 type ReadToken<
 	_Rest extends string,
 	Syntax extends string,
 	Counters extends AnyParserCounters,
 	Recorded extends DbtyperErrorShape | null = null,
 > =
-	ReadTokenFromString<_Rest, Syntax> extends [
-		infer Token extends TokenStreamHead,
-		infer Rest extends string,
-		...infer Tag extends DialectConstruct[],
-	]
-		? Token extends DbtyperErrorShape
-			? // #117: this is the one place every parser's token read goes through, so a lexer error (1001-1004, 1008,
-				// 1009) reaches ApplyStatements from any position (WHERE, DDL, INSERT, ...) without per-parser handling;
-				// parsers that hit the truncated end-of-text give their own error, which ApplyStatements drops in favour
-				// of the lexer error. After a lexer error the rest of the text is dropped and the token is end-of-text,
-				// which carries the error; a lexer error is recorded like a dialect error: the root cause
-				TokenBuffer<
-					TokenEot,
-					"",
-					_Rest,
-					Syntax,
-					Counters,
-					Recorded extends DbtyperErrorShape ? Recorded : Token
-				>
-			: TokenBuffer<
-					Token,
-					Rest,
-					_Rest,
-					Syntax,
-					Counters,
-					Recorded extends DbtyperErrorShape ? Recorded : TokenDialectError<Token, Tag, Rest, Syntax>
-				>
+	ReadTokenFromString<_Rest, Syntax> extends infer Read
+		? ReadTokenResult<Read, _Rest, Syntax, Counters, Recorded>
 		: never
+
+/**
+ * The stream at the token the lexer read (`Read`). Every token of every statement goes through here, so the common
+ * case (a word, a number, a string, punctuation: nothing to record, nothing to count) is one test and one `Buffer`;
+ * {@link ReadSpecialToken} gives the same stream for such a token, with more steps.
+ */
+type ReadTokenResult<
+	Read,
+	From extends string,
+	Syntax extends string,
+	Counters extends AnyParserCounters,
+	Recorded extends DbtyperErrorShape | null,
+> = Read extends SpecialRead
+	? ReadSpecialToken<Read, From, Syntax, Counters, Recorded>
+	: Read extends [infer Token extends TokenStreamHead, infer Rest extends string]
+		? Buffer<WithSource<Token, From, Syntax>, Rest, Syntax, Counters, Recorded>
+		: never
+
+type ReadSpecialToken<
+	Read,
+	_Rest extends string,
+	Syntax extends string,
+	Counters extends AnyParserCounters,
+	Recorded extends DbtyperErrorShape | null,
+> = Read extends [
+	infer Token extends TokenStreamHead,
+	infer Rest extends string,
+	...infer Tag extends DialectConstruct[],
+]
+	? Token extends DbtyperErrorShape
+		? // #117: this is the one place every parser's token read goes through, so a lexer error (1001-1004, 1008,
+			// 1009) reaches ApplyStatements from any position (WHERE, DDL, INSERT, ...) without per-parser handling;
+			// parsers that hit the truncated end-of-text give their own error, which ApplyStatements drops in favour
+			// of the lexer error. After a lexer error the rest of the text is dropped and the token is end-of-text,
+			// which carries the error; a lexer error is recorded like a dialect error: the root cause
+			TokenBuffer<TokenEot, "", _Rest, Syntax, Counters, Recorded extends DbtyperErrorShape ? Recorded : Token>
+		: TokenBuffer<
+				Token,
+				Rest,
+				_Rest,
+				Syntax,
+				Counters,
+				Recorded extends DbtyperErrorShape ? Recorded : TokenDialectError<Token, Tag, Rest, Syntax>
+			>
+	: never
 
 /** The stream at `Token`; `From`: the text it was read from; `Rec`: the first other-dialect or lexer error so far. */
 type TokenBuffer<
