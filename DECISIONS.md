@@ -1260,6 +1260,14 @@ Spec 52fbc17: `.ts` or `.js` callers alike. The `.js`-only throw under `DBTYPER_
 - **Partly done.** Both PGT-27 Checks also expect the array itself to be non-null under GROUP BY; that is CORE-30, built on the held feat/aggregate-nullability (#269). The tests check the elements only, so they hold before and after that branch merges.
 - **Held branches.** The change is one line of `ResultShape`, which feat/user-functions rewrites: a small conflict, noted in lead/held-conflicts.md.
 
+## 2026-12-09 CASE and ARRAY[] take PostgreSQL's common numeric type (#316, track A; bug, PGT-3, EXPR-20)
+
+- **Finding.** On PostgreSQL a CASE and an `ARRAY[…]` took their first branch's / element's type: `case when … then qty else big end` was `number` while postgres.js returns a string (PGT-3; checked with `pg_typeof` on PostgreSQL 17: `numeric`, `bigint`, `bigint[]`, `real` for numeric with real).
+- **Rule.** PostgreSQL's [UNION, CASE and related constructs](https://www.postgresql.org/docs/current/typeconv-union-case.html): within the numeric category the candidate moves to a type the others convert to implicitly, i.e. the widest of the numeric hierarchy, wherever it stands. That is the dialect's `numericOrder` row (DLCT-4) that arithmetic and `greatest` / `least` already read (#153); `WiderNumeric` (new src/parser/common-numeric-type.ts) applies it in `MergeCaseThenAccum` and `UnifyArrayElementTypes`. Other categories stay as they were: their TS types do not differ (text kinds are `string`, date / timestamp kinds `Date`). In SQLite (no conversion) every numeric branch is `number` either way.
+- **Also.** An `ARRAY[…]` element is nullable when any element is (it kept the first element's nullability).
+- **COALESCE not in this delivery.** Its row code `first-value` is resolved in `ResultShape` (function-catalog-result.ts), which the held branches feat/user-functions and feat/typed-json both rewrite (typed-json wraps the same `first-value` line for JSON-8), so touching it adds conflicts the night-hold rule forbids; the remainder issue carries it.
+- **Research.** Other tools leave this to the user: sqlc trusts COALESCE's first argument and asks for casts ([sqlc#1663](https://github.com/sqlc-dev/sqlc/issues/1663)); the PostgreSQL docs warn that the result is not always the first argument's type ([functions-conditional](https://www.postgresql.org/docs/17/functions-conditional.html)). Soundness first: the wider type is also the one the driver returns.
+
 ## 2026-12-09 A view follows DROP NOT NULL of the columns it reads (#315, track A; bug, SCHEMA-17)
 
 - **Finding.** A view kept the nullability its columns had at CREATE VIEW. After `ALTER TABLE a ALTER COLUMN name DROP NOT NULL`, `select name from v` was still `string`, while both engines re-evaluate the view against the table and return NULL (review #324, run on node:sqlite 3.54.1).
