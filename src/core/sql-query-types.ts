@@ -142,11 +142,12 @@ type HasSqlHole<S extends string> = S extends unknown ? ({} extends Record<S, 0>
 export type ParsedSql<Stmt extends string> = true extends HasSqlHole<Stmt> ? string : Stmt
 
 /** RUN-51: SQL typed as `string` or as a template with a `string`/`number` hole is never accepted; a literal passes through. */
-export type RequireLiteralSql<Stmt extends string> = true extends HasSqlHole<Stmt>
-	? FormatError<Errors["SQL_NOT_STRING_LITERAL"], []> extends DbtyperError<infer Code, infer Msg>
-		? FormatErrorText<Code, Msg>
-		: never
-	: Stmt
+export type RequireLiteralSql<Stmt extends string> =
+	true extends HasSqlHole<Stmt>
+		? FormatError<Errors["SQL_NOT_STRING_LITERAL"], []> extends DbtyperError<infer Code, infer Msg>
+			? FormatErrorText<Code, Msg>
+			: never
+		: Stmt
 
 /** Type check for .stream() - requires SELECT or RETURNING */
 export type CheckSqlValidForStream<

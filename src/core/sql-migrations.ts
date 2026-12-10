@@ -28,12 +28,19 @@ export interface SqlMigrations<Db extends JsqlDatabaseShape, Config extends Driv
 			CheckSqlValid<ParamsDriverConfig<Config, null, false>, Db, ParsedSql<Source>, EmptyExpressionParams>
 		>
 			? RequireLiteralSql<Source> // RUN-51
-			: NoInfer<CheckSqlValid<ParamsDriverConfig<Config, null, false>, Db, ParsedSql<Source>, EmptyExpressionParams>>,
+			: NoInfer<
+					CheckSqlValid<ParamsDriverConfig<Config, null, false>, Db, ParsedSql<Source>, EmptyExpressionParams>
+				>,
 		name?: string,
 	): SqlMigrations<
 		// Not flattened here: flattening maps the whole schema again at every step, so a chain would cost quadratic
 		// time; `database()` flattens once.
-		ApplyStatements<Db, ParsedSql<Source>, EmptyExpressionParams, ParserSyntaxOf<ParamsDriverConfig<Config, null, false>>>[0],
+		ApplyStatements<
+			Db,
+			ParsedSql<Source>,
+			EmptyExpressionParams,
+			ParserSyntaxOf<ParamsDriverConfig<Config, null, false>>
+		>[0],
 		Config
 	>
 	database(): DataBase<FlattenedJsqlDatabase<Db>, Config>

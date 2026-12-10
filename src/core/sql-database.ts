@@ -111,7 +111,12 @@ export type DataBase<Db extends JsqlDatabaseShape, Config extends DriverConfig> 
 				>,
 		params: ParamsValues,
 	): Promise<
-		QueryReturnType<ParamsDriverConfig<Config, ParamsValues>, Db, ParsedSql<Stmt>, QueryParams<Config, Db, ParsedSql<Stmt>, ParamsValues>>
+		QueryReturnType<
+			ParamsDriverConfig<Config, ParamsValues>,
+			Db,
+			ParsedSql<Stmt>,
+			QueryParams<Config, Db, ParsedSql<Stmt>, ParamsValues>
+		>
 	>
 
 	queryUntyped(statement: string, params?: Record<string, unknown>): Promise<Array<any>>
@@ -124,8 +129,12 @@ export type DataBase<Db extends JsqlDatabaseShape, Config extends DriverConfig> 
 			CheckSqlValidForStream<ParamsDriverConfig<Config, null>, Db, ParsedSql<Stmt>, EmptyExpressionParams>
 		>
 			? RequireLiteralSql<Stmt> // RUN-51
-			: NoInfer<CheckSqlValidForStream<ParamsDriverConfig<Config, null>, Db, ParsedSql<Stmt>, EmptyExpressionParams>>,
-	): Promise<AsyncIterable<SqlSelectRowObject<ParamsDriverConfig<Config, null>, Db, ParsedSql<Stmt>, EmptyExpressionParams>>>
+			: NoInfer<
+					CheckSqlValidForStream<ParamsDriverConfig<Config, null>, Db, ParsedSql<Stmt>, EmptyExpressionParams>
+				>,
+	): Promise<
+		AsyncIterable<SqlSelectRowObject<ParamsDriverConfig<Config, null>, Db, ParsedSql<Stmt>, EmptyExpressionParams>>
+	>
 
 	stream<
 		Stmt extends string,

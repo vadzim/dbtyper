@@ -1,7 +1,12 @@
 // RUN-51, P-11 (#327): SQL whose type is a template with a `${string}` or `${number}` hole is `2120` in query, stream and
 // apply, never parsed and never silently typed. A template whose holes are all literal types stays typed.
 // Probes P5, P6, P10, P11, P23, Q1, Q2 of the interpolated-identifiers spike (2026-12-10).
-import { sqlMigrations, type GetApplyError, type GetQueryError, type GetStreamError } from "../../src/core/sql-database.ts"
+import {
+	sqlMigrations,
+	type GetApplyError,
+	type GetQueryError,
+	type GetStreamError,
+} from "../../src/core/sql-database.ts"
 import { postgresSqlDriver } from "../../src/postgres/index.ts"
 import { betterSqlite3Driver } from "../../src/sqlite/index.ts"
 import type { ParsedSql, RequireLiteralSql } from "../../src/core/sql-query-types.ts"
@@ -41,9 +46,9 @@ type Code<E> = E extends { __sql_parser_error_code__: infer C } ? C : null
 expectType<Code<GetQueryError<typeof db, `select id, note from ${string}.checkpoints`>>>(toBe<2120>())
 expectType<Code<GetQueryError<typeof db, `select id from app.checkpoints limit ${number}`>>>(toBe<2120>())
 expectType<Code<GetStreamError<typeof db, `select id from ${string}.checkpoints`>>>(toBe<2120>())
-const mig = sqlMigrations({ driver: driver() })
-expectType<Code<GetApplyError<typeof mig, `create table ${string}.c2 (id integer);`>>>(toBe<2120>())
-expectType<GetApplyError<typeof mig, `create table c2 (id integer);`>>(toBe<null>())
+const _mig = sqlMigrations({ driver: driver() })
+expectType<Code<GetApplyError<typeof _mig, `create table ${string}.c2 (id integer);`>>>(toBe<2120>())
+expectType<GetApplyError<typeof _mig, `create table c2 (id integer);`>>(toBe<null>())
 
 // RUN-51, P5: inline `${string}` schema was `2207 Unknown schema or table  in FROM` (empty name)
 // @ts-expect-error RUN-51 P5
@@ -128,8 +133,8 @@ expectType<typeof _u>(toBe<any[]>())
 	}
 	{
 		const app = "public"
-		const rows = await db.query(`select id from ${app}.users`)
-		expectType<typeof rows>(toBe<{ id: string }[]>())
+		const _rows = await db.query(`select id from ${app}.users`)
+		expectType<typeof _rows>(toBe<{ id: string }[]>())
 		expectType<GetQueryError<typeof db, `select id from ${typeof app}.users`>>(toBe<null>())
 	}
 }
