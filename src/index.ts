@@ -6,6 +6,7 @@ export { createDriver, sqlMigrations, migration, type DataBase, type SqlDriver }
 // .d.ts that must name them through this entry (TS2883 otherwise). They describe the schema state; their shape is not
 // a stable API, only their reachability is.
 export type { SqlMigrations } from "./core/sql-migrations.ts"
+export type { DataBaseAsync } from "./core/sql-database.ts" // a database without sync methods prints as this (SQLT-83)
 export type { NonNull, SqlTypeOf } from "./core/sql-type-shape.ts"
 export type { NotNullType } from "./parser/parse-create-table.ts"
 export type { FromEntries, MergeRecords } from "./core/type-utils.ts"

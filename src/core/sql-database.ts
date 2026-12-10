@@ -73,7 +73,8 @@ export type RequireSqliteDefaultSchema<D, DS extends string> =
 export type DataBase<Db extends JsqlDatabaseShape, Config extends DriverConfig> = DataBaseAsync<Db, Config> &
 	SyncMethodsOf<Db, Config>
 
-type DataBaseAsync<Db extends JsqlDatabaseShape, Config extends DriverConfig> = {
+/** The part of {@link DataBase} every database has; exported so a declaration emit can name it (#312). */
+export type DataBaseAsync<Db extends JsqlDatabaseShape, Config extends DriverConfig> = {
 	__db(): { [K in keyof Db]: Db[K] }
 	__config(): { [K in keyof Config]: Config[K] }
 
