@@ -2,6 +2,11 @@
 
 Technical choices made while implementing the spec. Newest first. Each entry names its issue and spec IDs.
 
+## 2026-12-10 round(double precision, n) is an error; error 1932 text (#328, #329; PGT-29)
+
+- **#328.** PostgreSQL defines `round(x, n)` / `trunc(x, n)` only for `numeric` ("function round(double precision, integer) does not exist"). A new result code `numeric-cast-float` of the catalog rows `round/2`, `trunc/2` gives numeric, and error 3650 for a `real` / `double precision` first argument, telling to cast (`round(x::numeric, 2)`). Integers still convert implicitly. Web search skipped: no design choice beyond the spec line.
+- **#329.** Error 1932 is raised only for SQLite drivers (the flag `single-statement`), but its text said "runs only the first statement", which is false for better-sqlite3 (throws) and misleading next to PostgreSQL (#323). The text is now driver-neutral; the code is unchanged. STMT-Q5 stays open with the owner.
+
 ## 2026-12-09 postgresSqlDriver and several statements (#323; STMT-Q5, RUN-20)
 
 - **SPEC-Q STMT-Q5** is open, "for now A" (lead, 2026-11-18). Options: A) type of the last statement; B) a compile error for more than one statement in `query`/`stream`. Took A and made the driver honest: `query` without parameters returns the rows of the last result set (postgres.js `unsafe` resolves an array of result sets, connection.js `query.resolve(results || result)`); a result set is told from rows by being an array itself.
