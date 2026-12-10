@@ -1,4 +1,5 @@
 import type { JsqlDatabaseShape, JsqlSchemaShape, JsqlDataShape } from "./jsql-shapes.ts"
+import type { ParsedSql } from "./sql-query-types.ts"
 import type { EmptyExpressionParams } from "../parser/parse-expression.ts"
 import type { ApplyStatements } from "../parser/parse-sql-statement.ts"
 import type { ParserSyntaxOf } from "./dialect.ts"
@@ -24,15 +25,22 @@ export interface SqlMigrations<Db extends JsqlDatabaseShape, Config extends Driv
 	// NoInfer: see DataBase.query in sql-database.ts (#279).
 	apply<Source extends string>(
 		statement: Source extends NoInfer<
-			CheckSqlValid<ParamsDriverConfig<Config, null, false>, Db, Source, EmptyExpressionParams>
+			CheckSqlValid<ParamsDriverConfig<Config, null, false>, Db, ParsedSql<Source>, EmptyExpressionParams>
 		>
 			? RequireLiteralSql<Source> // RUN-51
-			: NoInfer<CheckSqlValid<ParamsDriverConfig<Config, null, false>, Db, Source, EmptyExpressionParams>>,
+			: NoInfer<
+					CheckSqlValid<ParamsDriverConfig<Config, null, false>, Db, ParsedSql<Source>, EmptyExpressionParams>
+				>,
 		name?: string,
 	): SqlMigrations<
 		// Not flattened here: flattening maps the whole schema again at every step, so a chain would cost quadratic
 		// time; `database()` flattens once.
-		ApplyStatements<Db, Source, EmptyExpressionParams, ParserSyntaxOf<ParamsDriverConfig<Config, null, false>>>[0],
+		ApplyStatements<
+			Db,
+			ParsedSql<Source>,
+			EmptyExpressionParams,
+			ParserSyntaxOf<ParamsDriverConfig<Config, null, false>>
+		>[0],
 		Config
 	>
 	database(): DataBase<FlattenedJsqlDatabase<Db>, Config>
