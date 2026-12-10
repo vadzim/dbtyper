@@ -35,11 +35,11 @@ Each file holds one concern (MOD-1); a long concern is split into `name-*.ts` fi
 - Public API: `sql-database.ts` (`DataBase`, re-exports), `sql-migrations.ts` (`sqlMigrations`, `migration`), `sql-driver.ts` (`createDriver`, driver config), `sql-query-types.ts` (query/stream checks and result types), `sql-select-result-helper.ts`, `stream-requires-rows.ts`, `sql-to-ts-conversion.ts`.
 - Run-time text: `sql-text-scanner.ts` is the one run-time scanner that skips strings, quoted names, comments and `$$` bodies; the parameter binders use it.
 - `param-probe.ts` (parameter types: the probes and the retry loop) with `param-probe-once.ts` (one pass: a parameter the text names once is typed where it stands, #234), `type-utils.ts` with `numbers-table.ts` (0..199 written out, behind `Inc` / `Dec`, #267).
+- Sync API: `sql-database-sync.ts` (`querySync` / `streamSync` of a database whose driver is synchronous, its type and run-time part, SQLT-83).
 
 **Elsewhere**
 
 - `src/postgres`, `src/sqlite`: drivers (`dbtyper/postgres`, `dbtyper/sqlite`): run-time adapters plus the type-level driver config (type map, dialect). `bind-colon-named-params-for-pg.ts` binds `:name`.
-- Sync API: `sql-database-sync.ts` (`querySync` / `streamSync` of a database whose driver is synchronous, its type and run-time part, SQLT-83).
 - `src/dbtyper-error.ts`: every error code with its message; codes are never reused (unused ones become `OBSOLETE_*`).
 - `src/index.ts`: the package entry.
 - `scripts`: `find-unused-exports.ts` (with `unused-exports-baseline.json`, which may only shrink), `gen-error-codes.ts` (writes `docs/ERROR_CODES.md` from the registry; `npm run gen-error-codes`), `gen-param-stress.ts`, `bench-editor.ts` and `bench-per-query.ts` (`npm run bench:editor`, `npm run bench:query`: editor latency and the per-query type cost, #219, #231), `create-pr.sh`.

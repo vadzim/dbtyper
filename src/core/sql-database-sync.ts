@@ -18,11 +18,11 @@ import type {
  * SQLite drivers). They check, type and bind exactly as `query` / `stream` of {@link DataBase}; only the promise is
  * gone. A database without such a driver (PostgreSQL, a `createDriver` driver without sync methods) has none of them.
  */
-export type SyncMethodsOf<Db extends JsqlDatabaseShape, Config extends DriverConfig> = [Config] extends [
-	{ synchronous: true },
-]
-	? DataBaseSync<Db, Config> // not distributive: a `never` config (an untyped driver) must not make the database `never`
-	: {}
+export type SyncMethodsOf<Db extends JsqlDatabaseShape, Config extends DriverConfig> = [Config] extends [never]
+	? {} // an untyped (`never`) config: no sync methods, and the database must not become `never` either
+	: [Config] extends [{ synchronous: true }]
+		? DataBaseSync<Db, Config>
+		: {}
 
 type DataBaseSync<Db extends JsqlDatabaseShape, Config extends DriverConfig> = {
 	/** `query` without the promise (SQLT-83): the rows array for SELECT/RETURNING, `[]` for other statements. */
