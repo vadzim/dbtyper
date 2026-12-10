@@ -40,8 +40,17 @@ export type ReadIdentWord<S extends string, Syntax extends string> = S extends `
 				? ReadPlainWord<Text, Tail, Syntax, Lowercase<Text>>
 				: Return<TokenKey<Lowercase<Text>>, Tail>
 			: Return<TokenKey<Lowercase<Text>>, Tail> // what ReadPlainWord gives any other keyword
-		: IdentWordOf<IdentChars<Text>, ` ${Tail}`, Syntax>
-	: IdentWordOf<IdentChars<S>, "", Syntax>
+		: IdentChars<Text> extends [infer Word extends string, infer Left extends string, infer N]
+			? ReadWord<
+					Word,
+					Left extends "" ? Tail : `${Left} ${Tail}`,
+					Syntax,
+					N extends "seen" ? FoldAsciiChars<Word> : Lowercase<Word>
+				>
+			: never
+	: IdentChars<S> extends [infer Word extends string, infer Left extends string, infer N]
+		? ReadWord<Word, Left, Syntax, N extends "seen" ? FoldAsciiChars<Word> : Lowercase<Word>>
+		: never
 
 /**
  * `[word, rest, nonAscii]`: `nonAscii` is `"seen"` once a character outside ASCII is read (identifier characters,
@@ -74,20 +83,6 @@ type IdentCharsStep<
 			? [Acc, S, NonAscii]
 			: IdentChars<Rest, `${Acc}${C}`, "seen">
 	: [Acc, "", NonAscii]
-
-/** `After`: the text after the part `IdentChars` read (`" tail"` when it stopped at a space, the space then dropped). */
-type IdentWordOf<R, After extends string, Syntax extends string> = R extends [
-	infer Word extends string,
-	infer Left extends string,
-	infer N,
-]
-	? ReadWord<
-			Word,
-			Left extends "" ? (After extends ` ${infer Tail}` ? Tail : After) : `${Left}${After}`,
-			Syntax,
-			N extends "seen" ? FoldAsciiChars<Word> : Lowercase<Word>
-		>
-	: never
 
 /**
  * A token that is a one-dialect construct (src/core/dialect.ts). The parser monad turns the tag into the
