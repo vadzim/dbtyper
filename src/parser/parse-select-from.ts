@@ -10,7 +10,15 @@ import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expre
 import type { ParseAlias } from "./parse-alias.ts"
 import type { IndexNamesOf } from "./parse-index.ts"
 import type { ParserRefErrorThirdSentinel } from "./parser-ref-error-third-sentinel.ts"
-import type { CteDefsOnly, FromItemsOnly, MergeScope, ScopeEntry, ScopeMap, TableScopeColumns } from "./parser-scope.ts"
+import type {
+	CteDefsOnly,
+	FromItemsOnly,
+	MergeScope,
+	ScopeEntry,
+	ScopeMap,
+	TableScopeColumns,
+	WithScopeEntry,
+} from "./parser-scope.ts"
 import type { JsqlDbGetData, JsqlDbGetSchema, UnqualifiedSchema } from "../core/jsql-utils.ts"
 import type { CteAsFromEntry, ParseParenDerivedSelect } from "./parse-select-subquery.ts"
 import type { JoinScopeOnly } from "./parse-select.ts"
@@ -234,7 +242,7 @@ type ParseAliasAfterCTE<
 		infer Alias,
 	]
 		? E extends null
-			? [R, null, MergeScope<Record<Alias extends string ? Alias : CteName, CteEntry>, Scope>]
+			? [R, null, WithScopeEntry<Alias extends string ? Alias : CteName, CteEntry, Scope>]
 			: [R, E, Alias]
 		: never
 
@@ -255,11 +263,9 @@ type ParseAliasAfterTable<
 			? [
 					R,
 					null,
-					MergeScope<
-						Record<
-							Alias extends string ? Alias : Tab,
-							{ schema: Sch; table: Tab; columns: TableScopeColumns<Tbl> }
-						>,
+					WithScopeEntry<
+						Alias extends string ? Alias : Tab,
+						{ schema: Sch; table: Tab; columns: TableScopeColumns<Tbl> },
 						Scope
 					>,
 				]

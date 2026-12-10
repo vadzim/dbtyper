@@ -89,6 +89,13 @@ export type MergeScope<Inner extends ScopeMap, Outer extends ScopeMap> = [keyof 
 				: Outer[K & keyof Outer]
 		}
 
+/** `MergeScope<Record<Alias, Entry>, Scope>` without the `Record` layer (#341): one FROM item added to a scope. */
+export type WithScopeEntry<Alias extends string, Entry extends ScopeEntry, Scope extends ScopeMap> = [
+	keyof Scope,
+] extends [never]
+	? { [K in Alias]: Entry }
+	: { [K in Alias | Exclude<keyof Scope, Alias>]: K extends Alias ? Entry : Scope[K & keyof Scope] }
+
 /** Scope entry of an enclosing query level; `outerDepth` is a tuple whose length is the nesting distance. */
 type ScopeEntryOuterDepth<E> = E extends { outerDepth: infer D extends readonly 1[] } ? D : readonly []
 
