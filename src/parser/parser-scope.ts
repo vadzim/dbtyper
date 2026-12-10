@@ -81,9 +81,13 @@ export type ScopeMap = Record<string, ScopeEntry>
  * Merge two scopes with proper shadowing: Inner scope shadows/hides Outer scope.
  * If both scopes have the same alias, Inner wins (standard lexical scoping).
  */
-export type MergeScope<Inner extends ScopeMap, Outer extends ScopeMap> = {
-	[K in keyof Inner | Exclude<keyof Outer, keyof Inner>]: K extends keyof Inner ? Inner[K] : Outer[K & keyof Outer]
-}
+export type MergeScope<Inner extends ScopeMap, Outer extends ScopeMap> = [keyof Outer] extends [never]
+	? Inner
+	: {
+			[K in keyof Inner | Exclude<keyof Outer, keyof Inner>]: K extends keyof Inner
+				? Inner[K]
+				: Outer[K & keyof Outer]
+		}
 
 /** Scope entry of an enclosing query level; `outerDepth` is a tuple whose length is the nesting distance. */
 type ScopeEntryOuterDepth<E> = E extends { outerDepth: infer D extends readonly 1[] } ? D : readonly []
