@@ -33,13 +33,13 @@ Each file holds one concern (MOD-1); a long concern is split into `name-*.ts` fi
 - Dialect seam: `dialect.ts` (the facts), `dialect-lookup.ts` (the readers of a fact by `Syntax` or database state, and the other-dialect errors; `dialect.ts` re-exports them), `dialect-constructs.ts` (the data of constructs that exist in one engine only, and the phrases that signal them), `dialect-types.ts` (type-name aliases and cast rows) and `dialect-system-tables.ts` (the built-in read-only tables of a dialect: SQLite's `sqlite_schema` and its aliases, #255).
 - Schema shape: `jsql-shapes.ts`, `jsql-utils.ts` (database, schema, table and type get/replace; re-exports the others), `jsql-constraints.ts` (constraint names and columns), `jsql-type-refs.ts` (types in use, dropping and renaming referencing constraints), `jsql-columns.ts` (table-level column operations) and `jsql-columns-db.ts` (schema- and database-level), `jsql-sets.ts` (a schema's relations and the pairs they were built from, #227), `jsql-add-column.ts` (ADD COLUMN in one pass), `jsql-rename-type.ts` (ALTER TYPE … RENAME TO), `sql-type-shape.ts`, `comparison-classes.ts`.
 - Public API: `sql-database.ts` (`DataBase`, re-exports), `sql-migrations.ts` (`sqlMigrations`, `migration`), `sql-driver.ts` (`createDriver`, driver config), `sql-query-types.ts` (query/stream checks and result types), `sql-select-result-helper.ts`, `stream-requires-rows.ts`, `sql-to-ts-conversion.ts`.
-- Sync API: `sql-database-sync.ts` (`querySync` / `streamSync` of a database whose driver is synchronous, its type and run-time part, SQLT-83).
 - Run-time text: `sql-text-scanner.ts` is the one run-time scanner that skips strings, quoted names, comments and `$$` bodies; the parameter binders use it.
 - `param-probe.ts` (parameter types: the probes and the retry loop) with `param-probe-once.ts` (one pass: a parameter the text names once is typed where it stands, #234), `type-utils.ts` with `numbers-table.ts` (0..199 written out, behind `Inc` / `Dec`, #267).
 
 **Elsewhere**
 
 - `src/postgres`, `src/sqlite`: drivers (`dbtyper/postgres`, `dbtyper/sqlite`): run-time adapters plus the type-level driver config (type map, dialect). `bind-colon-named-params-for-pg.ts` binds `:name`.
+- Sync API: `sql-database-sync.ts` (`querySync` / `streamSync` of a database whose driver is synchronous, its type and run-time part, SQLT-83).
 - `src/dbtyper-error.ts`: every error code with its message; codes are never reused (unused ones become `OBSOLETE_*`).
 - `src/index.ts`: the package entry.
 - `scripts`: `find-unused-exports.ts` (with `unused-exports-baseline.json`, which may only shrink), `gen-error-codes.ts` (writes `docs/ERROR_CODES.md` from the registry; `npm run gen-error-codes`), `gen-param-stress.ts`, `bench-editor.ts` and `bench-per-query.ts` (`npm run bench:editor`, `npm run bench:query`: editor latency and the per-query type cost, #219, #231), `create-pr.sh`.

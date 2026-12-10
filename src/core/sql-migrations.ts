@@ -1,3 +1,4 @@
+import { addSyncMethods } from "./sql-database-sync.ts"
 import type { JsqlDatabaseShape, JsqlSchemaShape, JsqlDataShape } from "./jsql-shapes.ts"
 import type { ParsedSql } from "./sql-query-types.ts"
 import type { EmptyExpressionParams } from "../parser/parse-expression.ts"
@@ -13,7 +14,6 @@ import type {
 } from "./sql-driver.ts"
 import { isStatementWithoutRows, STREAM_REQUIRES_ROWS_MESSAGE } from "./stream-requires-rows.ts"
 import type { CheckSqlValid, RequireLiteralSql } from "./sql-query-types.ts"
-import { addSyncMethods } from "./sql-database-sync.ts"
 import type {
 	DataBase,
 	DefaultSchemaOf,
@@ -203,7 +203,9 @@ class DBMigrations {
 
 	database() {
 		const migrations = this.#getMigrations()
-		return new DataBaseImpl(migrations, this.#defaultSchema, this.#driver)
+		const database = new DataBaseImpl(migrations, this.#defaultSchema, this.#driver)
+		addSyncMethods(database, this.#driver) // SQLT-83
+		return database
 	}
 }
 
@@ -212,7 +214,6 @@ class DataBaseImpl {
 		this.migrations = migrations
 		this.defaultSchema = defaultSchema
 		this.dbInterface = dbInterface
-		addSyncMethods(this, dbInterface) // SQLT-83
 	}
 
 	query(statement: string, params?: Record<string, unknown>): Promise<Array<unknown>> {
