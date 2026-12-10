@@ -1323,3 +1323,13 @@ Spec 52fbc17: `.ts` or `.js` callers alike. The `.js`-only throw under `DBTYPER_
 - **SPEC-Q RUN-61: `GetQueryError<D, Sql, Params = {}>`.** Existing tests (test/dialects/param-check-lines-5-13-17-18-19.test-d.ts, test/integration/_/unknown-parameter_) pin that `GetQueryError<D, S>` (default `null`) gives 1007 for a `:a` and an explicit `{}` gives 2400. A default of `{}` cannot tell the two apart. Options: A) keep `GetQueryError`'s default `null` (also accepts `{}` explicitly); B) default `{}` and rewrite those tests; took A.
 - **Prior art.** Not searched: the shape is dictated by the spec.
 - **Cost.** tsconfig.test.json: 25,574,287 (main-track, with the #332 test) -> 25,727,697 with the new test file (the new file's own checks; no existing code path changed).
+
+## 2026-12-10 A parameter path of SQLite's `->` / `->>` is typed (#335, track A; SQLT-36, SQLT-49, SQLT-10)
+
+- **Finding.** `CAST(metadata AS TEXT) ->> ? = ?` gave 2405 on SQLite (langgraphjs checkpoint-sqlite trial): #332 typed JSON key parameters on PostgreSQL only, and its probe was gated on a json / jsonb left operand.
+- **Fix.** The probe reads a new dialect fact `jsonKeyParams` (`{ left, keys }`: the left operand types it applies to, the key type per operator; PostgresJsonKeyParams, SqliteJsonKeyParams), so `JsonKeyParamProbe` has no dialect names (DLCT-4). SQLite has no JSON type, so any left operand counts; the key is the existing `json_key` type (`number | bigint | string`: a text path or label, or an integer array index, as SQLite accepts). The compared value (`->> ? = ?`) is typed by the `->>` row (any storage class, SQLT-10).
+- **Integer vs text.** PostgreSQL resolves an untyped key to text (a bound number would be the wrong key), so there it stays `string`; in SQLite an integer binds as an index, so both are accepted.
+- **Housekeeping.** `CommonSkippedStatementKeywords` moved from dialect.ts to statement-keywords.ts (dialect.ts stays under 400 lines).
+- **Not researched.** No design choice beyond following the engine (SQLite JSON docs: `->` / `->>` take a text label/path or an integer index) and the #332 prior art.
+- **Cost.** tsconfig.test.json without the new test: 25,688,304 → 25,690,941 instantiations (+0.01%); with it 25,732,382.
+- **Code.** src/parser/function-catalog-operators.ts, sqlite-functions.ts, postgres-functions.ts, src/core/dialect.ts. Test: test/dialects/sqlt-36-json-key-params-335.test-d.ts.
