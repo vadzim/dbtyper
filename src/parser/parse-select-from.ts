@@ -38,7 +38,7 @@ export type ParseFromTableRef<
 					? ParseParenFromItem<R1, Db, Scope, Params, Enclosing>
 					: CommaListError<R1>
 				: Tok extends TokenKey<"lateral">
-					? IsFromFunctionCall<Db, PeekToken<R1>, SkipToken<R1>> extends true
+					? IsFromFunctionName<Db, PeekToken<R1>> extends true
 						? ParseFromTableRef<R1, Db, Scope, Params, Items, Enclosing> // PGT-53: a function is always LATERAL
 						: Items extends "any"
 							? ParseLateralDerived<R1, Db, Scope, Params, Enclosing>
@@ -63,13 +63,9 @@ export type ParseFromTableRef<
 			: never
 		: never
 
-/** PGT-53: whether `Tok` and the token after it (`R`) start a set-returning or table-valued function call. */
-export type IsFromFunctionCall<Db, Tok, R extends ParserMonad> =
-	AsIdent<Tok> extends TokenIdent<FromFunctionName<Db> | TableFunctionName<Db>>
-		? PeekToken<R> extends TokenKey<"(">
-			? true
-			: false
-		: false
+/** PGT-53: whether `Tok` names a set-returning or table-valued function (`f(` then parses as the call). */
+type IsFromFunctionName<Db, Tok> =
+	AsIdent<Tok> extends TokenIdent<FromFunctionName<Db> | TableFunctionName<Db>> ? true : false
 
 /**
  * PGT-53: the item after `RIGHT` / `FULL JOIN` (no LATERAL). A function call that reads the items before it is 1125,
@@ -84,26 +80,29 @@ export type ParseRightJoinedItem<
 	Enclosing extends ScopeMap,
 	Kind extends string,
 > =
-	ParseFromTableRef<AfterJ, Db, Scope, Params, "any", Enclosing> extends infer Full extends readonly unknown[]
-		? IsFromFunctionCall<Db, PeekToken<AfterJ>, SkipToken<AfterJ>> extends true
-			? Full[1] extends DbtyperErrorShape
-				? Full
-				: ParseFromTableRef<
-							AfterJ,
-							Db,
-							WithoutFromItems<Scope>,
-							Params,
-							"any",
-							Enclosing
-					  >[1] extends DbtyperErrorShape
-					? [
-							AfterJ,
-							FormatError<Errors["LATERAL_JOIN_TYPE_MUST_BE_INNER_OR_LEFT"], [Uppercase<Kind>]>,
-							ParserRefErrorThirdSentinel,
-						]
-					: Full
-			: Full
-		: never
+	IsFromFunctionName<Db, PeekToken<AfterJ>> extends true
+		? PeekToken<AfterJ, "stream"> extends [infer Kept extends ParserMonad]
+			? ParseFromTableRef<Kept, Db, WithoutFromItems<Scope>, Params, "any", Enclosing> extends [
+					infer _R extends ParserMonad,
+					infer ProbeErr,
+					infer _Probe,
+				]
+				? ParseFromTableRef<AfterJ, Db, Scope, Params, "any", Enclosing> extends [
+						infer R0 extends ParserMonad,
+						infer E,
+						infer Third,
+					]
+					? [ProbeErr, E] extends [DbtyperErrorShape, null]
+						? [
+								R0,
+								FormatError<Errors["LATERAL_JOIN_TYPE_MUST_BE_INNER_OR_LEFT"], [Uppercase<Kind>]>,
+								ParserRefErrorThirdSentinel,
+							]
+						: [R0, E, Third]
+					: never
+				: never
+			: never
+		: ParseFromTableRef<AfterJ, Db, Scope, Params, "any", Enclosing>
 
 /** The scope without this level's FROM items: CTE definitions and enclosing levels' entries stay (PGT-53). */
 type WithoutFromItems<Scope extends ScopeMap> = {

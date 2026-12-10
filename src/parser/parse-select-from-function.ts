@@ -131,34 +131,30 @@ type ParseTableFunctionAlias<
 	ParseAlias<Tokens, Db, FunctionAliasRow> extends [infer R extends ParserMonad, infer E, infer Alias]
 		? E extends null
 			? DialectFact<Db, "functionCatalog">["tables"][Name] extends infer Cols extends Record<string, SqlTypeShape>
-				? (
-						Alias extends string
-							? OwnColumnName<Db, Name> extends infer Order extends readonly string[]
-								? ParseColumnAliases<R, Name, Order["length"]>
-								: [R, []]
-							: [R, []]
-					) extends [infer Rc extends ParserMonad, infer Names]
-					? Names extends readonly string[]
-						? [
-								Rc,
-								null,
-								MergeScope<
-									Record<
-										Alias extends string ? Alias : Name,
-										{
-											schema: "__subquery__"
-											table: "__subquery__"
-											columns: RenamedColumns<Cols, OwnColumnName<Db, Name>, Names>
-										}
-									>,
-									Scope
-								>,
+				? Alias extends string
+					? OwnColumnName<Db, Name> extends infer Order extends readonly string[]
+						? ParseColumnAliases<R, Name, Order["length"]> extends [
+								infer Rc extends ParserMonad,
+								infer Names,
 							]
-						: [Rc, Names, ParserRefErrorThirdSentinel]
-					: never
+							? Names extends readonly string[]
+								? [
+										Rc,
+										null,
+										MergeScope<
+											Record<Alias, TableFunctionEntry<RenamedColumns<Cols, Order, Names>>>,
+											Scope
+										>,
+									]
+								: [Rc, Names, ParserRefErrorThirdSentinel]
+							: never
+						: [R, null, MergeScope<Record<Alias, TableFunctionEntry<Cols>>, Scope>]
+					: [R, null, MergeScope<Record<Name, TableFunctionEntry<Cols>>, Scope>]
 				: never
 			: [R, E, Alias]
 		: never
+
+type TableFunctionEntry<Cols> = { schema: "__subquery__"; table: "__subquery__"; columns: Cols }
 
 /**
  * PGT-53: the optional `(a, …)` after a FROM function's alias as `[rest, names | error]` (`[]` when absent); more
