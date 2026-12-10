@@ -1316,11 +1316,21 @@ Spec 52fbc17: `.ts` or `.js` callers alike. The `.js`-only throw under `DBTYPER_
 - **Cost.** tsconfig.test.json without the new test: 25,518,760 → 25,520,657 instantiations (+0.01%); with it 25,574,287.
 - **Code.** src/parser/function-catalog-operators.ts, src/parser/resolve-operators.ts. Test: test/dialects/pgt-24-json-key-params-332.test-d.ts.
 
+## 2026-12-10 A parameter path of SQLite's `->` / `->>` is typed (#335, track A; SQLT-36, SQLT-49, SQLT-10)
+
+- **Finding.** `CAST(metadata AS TEXT) ->> ? = ?` gave 2405 on SQLite (langgraphjs checkpoint-sqlite trial): #332 typed JSON key parameters on PostgreSQL only, and its probe was gated on a json / jsonb left operand.
+- **Fix.** The probe reads a new dialect fact `jsonKeyParams` (`{ left, keys }`: the left operand types it applies to, the key type per operator; PostgresJsonKeyParams, SqliteJsonKeyParams), so `JsonKeyParamProbe` has no dialect names (DLCT-4). SQLite has no JSON type, so any left operand counts; the key is the existing `json_key` type (`number | bigint | string`: a text path or label, or an integer array index, as SQLite accepts). The compared value (`->> ? = ?`) is typed by the `->>` row (any storage class, SQLT-10).
+- **Integer vs text.** PostgreSQL resolves an untyped key to text (a bound number would be the wrong key), so there it stays `string`; in SQLite an integer binds as an index, so both are accepted.
+- **Housekeeping.** `CommonSkippedStatementKeywords` moved from dialect.ts to statement-keywords.ts (dialect.ts stays under 400 lines).
+- **Not researched.** No design choice beyond following the engine (SQLite JSON docs: `->` / `->>` take a text label/path or an integer index) and the #332 prior art.
+- **Cost.** tsconfig.test.json without the new test: 25,688,304 → 25,690,941 instantiations (+0.01%); with it 25,732,382.
+- **Code.** src/parser/function-catalog-operators.ts, sqlite-functions.ts, postgres-functions.ts, src/core/dialect.ts. Test: test/dialects/sqlt-36-json-key-params-335.test-d.ts.
+
 ## 2026-12-10 `querySync` / `streamSync` on synchronous drivers (#337, track A; SQLT-83, SQLT-Q23)
 
 - **Data fact, not a dialect check.** `DriverConfig.synchronous?: true` (src/core/sql-driver.ts), `true` in `SqliteDriverConfig`, absent in the PostgreSQL config. `DataBase<Db, Config>` is `DataBaseAsync & SyncMethodsOf<Db, Config>` (src/core/sql-database-sync.ts): with the flag the database has `querySync` / `streamSync` with the same check types as `query` / `stream` (RUN-5, RUN-51, RUN-12), without it the keys do not exist (DLCT-4: no dialect name is compared).
 - **Drivers.** `SqlDriver` gains optional `querySync` / `streamSync`. The SQLite adapter's `query` / `stream` are now thin async wrappers over the same sync functions (one code path, SQLT-5 unchanged). `createDriver<Config>` requires `querySync` when `Config` says `synchronous: true` (a sync database whose driver cannot run synchronously would otherwise only fail at run time); `streamSync` is optional and falls back to iterating `querySync`'s rows, with the same RUN-12 check as `stream`'s fallback.
-- **Run time matches the type.** `DataBaseImpl` defines `querySync` / `streamSync` only when its driver has `querySync`, so `"querySync" in pgDb` is false.
+- **Run time matches the type.** `database()` adds `querySync` / `streamSync` (`addSyncMethods`, src/core/sql-database-sync.ts) only when its driver has `querySync`, so `"querySync" in pgDb` is false.
 - **`streamSync` on a statement without rows** throws at the call (as `stream` rejects at its await), not at the first `next()`.
 - **Prior art.** Kysely has no sync path over better-sqlite3 ("There's no way to do that", https://answeroverflow.com/m/1277010580913262814; the suggested workaround is to compile with Kysely and run with better-sqlite3 by hand); ts-sql-query ships a separate synchronous query runner for better-sqlite3 (https://ts-sql-query.readthedocs.io/en/latest/advanced/synchronous-query-runners/); Drizzle has sync `.all()` / `.get()` on better-sqlite3 (cited by the spec). Same need, same answer: sync methods only where the driver is sync.
 - **Test.** test/runtime/sqlt-83-sync-api.test.ts (every clause of Check SQLT-83, both drivers, plus bigint mode and `createDriver`).

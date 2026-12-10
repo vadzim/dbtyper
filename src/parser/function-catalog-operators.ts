@@ -1,5 +1,6 @@
+import type { DialectFact } from "../core/dialect.ts"
 import type { ParamProbeFound } from "../core/param-probe.ts"
-import type { Nullable, SqlArray, SqlBoolean, SqlText, SqlTypeShape, SqlUnknown } from "../core/sql-type-shape.ts"
+import type { Nullable, SqlBoolean, SqlText, SqlTypeShape, SqlUnknown } from "../core/sql-type-shape.ts"
 import type { Errors, FormatError } from "../dbtyper-error.ts"
 import type { IsSqlTextType, PgNullableIfEither } from "./resolve-operators.ts"
 
@@ -40,29 +41,21 @@ export type OperatorResult<R extends string, Args extends readonly SqlTypeShape[
 type PgJsonTypes = "json" | "jsonb"
 
 /**
- * PGT-24 (PGT-Q15, #332): a parameter as the key operand of a JSON operator is typed as PostgreSQL resolves it, with
- * no cast: `text` for `->`, `->>`, `?`; `text[]` for `#>`, `#>>`, `?|`, `?&`. An integer key (`-> 0`, `-> $1::int`)
- * is accepted as before; an untyped parameter resolves to text, as in PostgreSQL.
+ * PGT-24 (PGT-Q15, #332, #335): the probe found for an untyped parameter key of a JSON operator, read from the
+ * dialect's `jsonKeyParams` fact (the key type per operator and the left types it applies to); `never` otherwise. An
+ * integer key (`-> 0`, `-> $1::int`) is accepted as before; on PostgreSQL an untyped parameter resolves to text.
  */
-type JsonKeyParamTypes = {
-	"->": SqlText
-	"->>": SqlText
-	"?": SqlText
-	"#>": SqlArray<SqlText>
-	"#>>": SqlArray<SqlText>
-	"?|": SqlArray<SqlText>
-	"?&": SqlArray<SqlText>
-}
-
-/** The probe found for an untyped parameter key of a JSON operator on a json value (PGT-24); `never` otherwise. */
 export type JsonKeyParamProbe<
+	Db,
 	Op extends string,
 	Lv extends SqlTypeShape,
 	Rv extends SqlTypeShape,
-> = Op extends keyof JsonKeyParamTypes
-	? Lv["type"] extends PgJsonTypes
+> = Op extends keyof DialectFact<Db, "jsonKeyParams">["keys"]
+	? Lv["type"] extends DialectFact<Db, "jsonKeyParams">["left"]
 		? Rv extends { type: "param-probe"; arg: infer K extends string | number }
-			? ParamProbeFound<K, JsonKeyParamTypes[Op]>
+			? DialectFact<Db, "jsonKeyParams">["keys"][Op] extends infer T extends SqlTypeShape
+				? ParamProbeFound<K, T>
+				: never
 			: never
 		: never
 	: never

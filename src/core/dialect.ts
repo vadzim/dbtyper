@@ -31,16 +31,22 @@ import type {
 	PostgresFromFunctions,
 	PostgresFunctions,
 	PostgresNamedParams,
+	PostgresJsonKeyParams,
 	PostgresOperators,
 	PostgresSqliteOnlyFunctions,
 } from "../parser/postgres-functions.ts"
 import type {
 	SqliteFunctions,
+	SqliteJsonKeyParams,
 	SqliteOperators,
 	SqlitePgOnlyFunctions,
 	SqliteTableFunctions,
 } from "../parser/sqlite-functions.ts"
-import type { PostgresSkippedForms, SqliteSkippedForms } from "../parser/statement-keywords.ts"
+import type {
+	CommonSkippedStatementKeywords,
+	PostgresSkippedForms,
+	SqliteSkippedForms,
+} from "../parser/statement-keywords.ts"
 import type {
 	PostgresNumericOrder,
 	PostgresTypeNameWords,
@@ -48,26 +54,6 @@ import type {
 	SqliteNumericOrder,
 } from "./dialect-types.ts"
 import type { SqliteSystemTables } from "./dialect-system-tables.ts"
-
-/** Words that start a skipped statement of both dialects (STMT-18; second words of CREATE/ALTER/DROP: `skippedForms`). */
-type CommonSkippedStatementKeywords = readonly [
-	"grant",
-	"revoke",
-	"truncate",
-	"set",
-	"reset",
-	"show",
-	"vacuum",
-	"analyze",
-	"explain",
-	"begin",
-	"commit",
-	"rollback",
-	"savepoint",
-	"release",
-	"reindex",
-	"values",
-]
 
 /** The function data of a dialect (the `functionCatalog` fact of {@link Dialects}). */
 export type FunctionCatalogFacts = {
@@ -162,7 +148,7 @@ export type DialectName = keyof Dialects
  * parameter names a function takes in named notation (`name => value`, #251; a function not listed takes none),
  * `fromFunctions` the one-column set-returning FROM functions with their column's name (PostgresFromFunctions, #286).
  * Operator and DML facts (SQLT-30…SQLT-43, #73): `operatorRows`: the operators whose result is not that of the shared
- * expression parser, as function rows over `[left, right]` (`SqliteOperators`: `||`, `->`, `->>`; `PostgresOperators`, #281); `globRegexp`: the `GLOB` and `REGEXP`
+ * expression parser, as function rows over `[left, right]` (`SqliteOperators`, `PostgresOperators`, #281); `jsonKeyParams`: the type of an untyped parameter as the key of a JSON operator, and the left types it applies to (PGT-24, #335); `globRegexp`: the `GLOB` and `REGEXP`
  * operators exist (`REGEXP` is always error 1917 until users can declare functions, SQLT-34, FN-Q1); `isOperand`: what may follow `IS [NOT]`
  * ("null" = only NULL as in the shared parser, "value" = any value or `DISTINCT FROM`, null-safe, SQLT-33); `rowNullTest`:
  * a row value may be tested with `IS [NOT] NULL` (#281; SQLite: "row value misused"); `limitComma`:
@@ -249,6 +235,7 @@ export type Dialects = {
 			fromFunctions: PostgresFromFunctions
 		}
 		operatorRows: PostgresOperators
+		jsonKeyParams: PostgresJsonKeyParams
 		globRegexp: false
 		numericOrder: PostgresNumericOrder
 		numberLiterals: { fraction: "numeric"; big: "bigint" }
@@ -333,6 +320,7 @@ export type Dialects = {
 			fromFunctions: {}
 		}
 		operatorRows: SqliteOperators
+		jsonKeyParams: SqliteJsonKeyParams
 		globRegexp: true
 		numericOrder: SqliteNumericOrder
 		numberLiterals: { fraction: "real"; big: "integer" }
