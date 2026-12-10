@@ -182,6 +182,11 @@ export type PostgresFunctions = {
 	pg_advisory_unlock: ["boolean", "non-null", "scalar", null, [SqlBigint, SqlBigint]]
 	pg_try_advisory_lock: ["boolean", "non-null", "scalar", null, [SqlBigint, SqlBigint]]
 	pg_try_advisory_xact_lock: ["boolean", "non-null", "scalar", null, [SqlBigint, SqlBigint]]
+	// PGT-54: FROM items only (the "table" kind), columns in PostgresTableFunctions
+	jsonb_each: ["table", "non-null", "table", null, null]
+	json_each: ["table", "non-null", "table", null, null]
+	jsonb_each_text: ["table", "non-null", "table", null, null]
+	json_each_text: ["table", "non-null", "table", null, null]
 	// #249 JSON paths and set-returning JSON functions (typed in the select list like generate_series)
 	jsonb_array_elements: ["jsonb", "non-null", "scalar", null, null]
 	json_array_elements: ["json", "non-null", "scalar", null, null]
@@ -263,6 +268,17 @@ export type PostgresSqliteOnlyFunctions = {
 }
 
 /**
+ * PGT-54: the columns of the table-valued JSON functions: `key` non-null, `value` the argument's json type (a JSON
+ * `null` member is the JSON value `null`), or text for the `_text` forms (a JSON `null` member is SQL NULL).
+ */
+export type PostgresTableFunctions = {
+	jsonb_each: { key: SqlText; value: SqlType<"jsonb"> }
+	json_each: { key: SqlText; value: SqlType<"json"> }
+	jsonb_each_text: { key: SqlText; value: { type: "text"; arg: null; nullable: true } }
+	json_each_text: { key: SqlText; value: { type: "text"; arg: null; nullable: true } }
+}
+
+/**
  * PGT-32, PGT-45 (#286): the one-column set-returning functions that may be a FROM item, with the name PostgreSQL gives
  * their column: `value` for the functions declared with that OUT parameter, `null` for the others (named after the
  * alias, else the function, like `unnest`). The element type is the select-list row of {@link PostgresFunctions}.
@@ -277,4 +293,9 @@ export type PostgresFromFunctions = {
 	jsonb_object_keys: null
 	json_object_keys: null
 	jsonb_path_query: null
+	// PGT-53: a table-valued function (PostgresTableFunctions) lists its columns in order, for `AS alias(a, b)`
+	jsonb_each: ["key", "value"]
+	json_each: ["key", "value"]
+	jsonb_each_text: ["key", "value"]
+	json_each_text: ["key", "value"]
 }

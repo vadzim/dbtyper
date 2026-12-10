@@ -38,9 +38,11 @@ export type ParseFromTableRef<
 					? ParseParenFromItem<R1, Db, Scope, Params, Enclosing>
 					: CommaListError<R1>
 				: Tok extends TokenKey<"lateral">
-					? Items extends "any"
-						? ParseLateralDerived<R1, Db, Scope, Params, Enclosing>
-						: CommaListError<R1>
+					? IsFromFunctionCall<Db, PeekToken<R1>, SkipToken<R1>> extends true
+						? ParseFromTableRef<R1, Db, Scope, Params, Items, Enclosing> // PGT-53: a function is always LATERAL
+						: Items extends "any"
+							? ParseLateralDerived<R1, Db, Scope, Params, Enclosing>
+							: CommaListError<R1>
 					: AsIdent<Tok> extends TokenIdent<infer A extends string>
 						? A extends FromFunctionName<Db> | TableFunctionName<Db>
 							? PeekToken<R1> extends TokenKey<"(">
@@ -61,9 +63,62 @@ export type ParseFromTableRef<
 			: never
 		: never
 
+/** PGT-53: whether `Tok` and the token after it (`R`) start a set-returning or table-valued function call. */
+export type IsFromFunctionCall<Db, Tok, R extends ParserMonad> =
+	AsIdent<Tok> extends TokenIdent<FromFunctionName<Db> | TableFunctionName<Db>>
+		? PeekToken<R> extends TokenKey<"(">
+			? true
+			: false
+		: false
+
+/**
+ * PGT-53: the item after `RIGHT` / `FULL JOIN` (no LATERAL). A function call that reads the items before it is 1125,
+ * as with LATERAL (PostgreSQL makes every function in FROM LATERAL): it is first parsed without those items (only the
+ * CTEs and enclosing levels), and when that fails but the usual parse succeeds, it read them.
+ */
+export type ParseRightJoinedItem<
+	AfterJ extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Scope extends ScopeMap,
+	Params extends ExpressionParamsShape,
+	Enclosing extends ScopeMap,
+	Kind extends string,
+> =
+	ParseFromTableRef<AfterJ, Db, Scope, Params, "any", Enclosing> extends infer Full extends readonly unknown[]
+		? IsFromFunctionCall<Db, PeekToken<AfterJ>, SkipToken<AfterJ>> extends true
+			? Full[1] extends DbtyperErrorShape
+				? Full
+				: ParseFromTableRef<
+							AfterJ,
+							Db,
+							WithoutFromItems<Scope>,
+							Params,
+							"any",
+							Enclosing
+					  >[1] extends DbtyperErrorShape
+					? [
+							AfterJ,
+							FormatError<Errors["LATERAL_JOIN_TYPE_MUST_BE_INNER_OR_LEFT"], [Uppercase<Kind>]>,
+							ParserRefErrorThirdSentinel,
+						]
+					: Full
+			: Full
+		: never
+
+/** The scope without this level's FROM items: CTE definitions and enclosing levels' entries stay (PGT-53). */
+type WithoutFromItems<Scope extends ScopeMap> = {
+	[
+		K in keyof Scope as Scope[K]["schema"] extends "__cte__"
+			? K
+			: Scope[K] extends { outerDepth: unknown }
+				? K
+				: never
+	]: Scope[K]
+}
+
 /**
  * PGT-37: `LATERAL (select …) alias` (the lexer rejects LATERAL on SQLite, SQLT-53): the subquery sees the FROM items
- * before it and the enclosing queries' scopes (`Enclosing`). Not yet: a LATERAL function call.
+ * before it and the enclosing queries' scopes (`Enclosing`); a LATERAL function call is parsed as the function (PGT-53).
  */
 type ParseLateralDerived<
 	R1 extends ParserMonad,

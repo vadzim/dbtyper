@@ -220,4 +220,31 @@ describe("PGT-35 Checks of capabilities/postgres.md against a real PostgreSQL", 
 			c5: ["number"],
 		})
 	})
+
+	it("PGT-53, PGT-54: LATERAL and implicitly LATERAL function calls in FROM; jsonb_each and its text form", async () => {
+		const ddl = `create table d (id int not null, doc jsonb not null, tags text[] not null)`
+		await sql.unsafe(ddl)
+		await sql.unsafe(`insert into d values (1, '{"a": 1, "b": null}', '{x,y}')`)
+		const db = sqlMigrations({ driver }).apply(ddl).database()
+		check(await db.query(`select d.id, t from d, lateral unnest(d.tags) t`), { id: ["number"], t: ["string"] })
+		check(await db.query(`select d.id, t.tag from d left join lateral unnest(d.tags) as t(tag) on true`), {
+			id: ["number"],
+			tag: ["string", "null"],
+		})
+		check(await db.query(`select d.id, x from d join unnest(d.tags) x on true`), { id: ["number"], x: ["string"] })
+		check(await db.query(`select d.id, x from d, unnest(d.tags) x`), { id: ["number"], x: ["string"] })
+		check(await db.query(`select key, value from jsonb_each_text('{"k": "v", "n": null}'::jsonb)`), {
+			key: ["string"],
+			value: ["string", "null"],
+		})
+		const rows = await db.query(`select v.key, v.value from d cross join lateral jsonb_each(d.doc) as v order by 1`)
+		assert.deepEqual(rows, [
+			{ key: "a", value: 1 },
+			{ key: "b", value: null },
+		])
+		await assert.rejects(
+			sql.unsafe(`select t.a from d cross join lateral unnest(d.tags) as t(a, b)`),
+			/has 1 columns available but 2 columns specified/,
+		)
+	})
 })

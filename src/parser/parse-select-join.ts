@@ -9,7 +9,7 @@ import type { ScopeMap } from "./parser-scope.ts"
 import type { SkipFailedExpression } from "./skip-statement.ts"
 import type { WithJoinReads } from "./parse-select-resolve.ts"
 import type { ParseWhereExpression } from "./parse-where-expression.ts"
-import type { ParseFromTableRef } from "./parse-select-from.ts"
+import type { ParseFromTableRef, ParseRightJoinedItem } from "./parse-select-from.ts"
 import type { JoinScopeOnly, TokenKeyOn } from "./parse-select.ts"
 import type { ParseParenNameList } from "./parse-select-cte.ts"
 import type { NarrowPair, NarrowPairs, NarrowScope, ReadsOf, TargetsOf } from "./narrow-not-null.ts"
@@ -318,7 +318,7 @@ type JoinedItemRef<
 				FormatError<Errors["LATERAL_JOIN_TYPE_MUST_BE_INNER_OR_LEFT"], [Uppercase<Kind>]>,
 				ParserRefErrorThirdSentinel,
 			]
-		: ParseFromTableRef<AfterJ, Db, Scope, Params, "any", Enclosing>
+		: ParseRightJoinedItem<AfterJ, Db, Scope, Params, Enclosing, Kind> // PGT-53: an implicitly LATERAL function
 	: ParseFromTableRef<AfterJ, Db, Scope, Params, "any", Enclosing>
 
 /** `USING (a, b)` column list after `USING`. Returns `[Tokens, names | error]`. */

@@ -33,6 +33,7 @@ import type {
 	PostgresNamedParams,
 	PostgresOperators,
 	PostgresSqliteOnlyFunctions,
+	PostgresTableFunctions,
 } from "../parser/postgres-functions.ts"
 import type {
 	SqliteFunctions,
@@ -155,12 +156,11 @@ export type DialectName = keyof Dialects
  * Function facts (SQLT-44…SQLT-52, #76; #175): `functionCatalog` is the dialect's function data ({@link FunctionCatalogFacts}):
  * `rows` the table of functions (`PostgresFunctions`, `SqliteFunctions`; grammar and resolver helpers in
  * function-catalog.ts), `tables` the columns of each table-valued function (a row of kind "table", a FROM item only:
- * SQLite's `json_each` / `json_tree`, SQLT-69…SQLT-72), `hints` the table of names the OTHER dialect has and this one lacks, with a replacement ("" for
+ * SQLite's `json_each` / `json_tree`, SQLT-69…SQLT-72; PostgreSQL's `jsonb_each` …, PGT-54), `hints` the table of names the OTHER dialect has and this one lacks, with a replacement ("" for
  * none), `anyType` the type name that stands for "any type", `unlikeTypes` what the common type of two unlike,
  * non-numeric types is ("first" = the first one, "any" = `anyType`), `sum` the result of `sum` per argument type
  * (`else` for the types not listed), `numericOrder` the dialect's {@link Dialects} fact of that name, `namedParams` the
- * parameter names a function takes in named notation (`name => value`, #251; a function not listed takes none),
- * `fromFunctions` the one-column set-returning FROM functions with their column's name (PostgresFromFunctions, #286).
+ * parameter names a function takes in named notation (`name => value`, #251; a function not listed takes none), `fromFunctions` the set-returning FROM functions with their column's name, or a table function's column order (PostgresFromFunctions, #286, PGT-53).
  * Operator and DML facts (SQLT-30…SQLT-43, #73): `operatorRows`: the operators whose result is not that of the shared
  * expression parser, as function rows over `[left, right]` (`SqliteOperators`: `||`, `->`, `->>`; `PostgresOperators`, #281); `globRegexp`: the `GLOB` and `REGEXP`
  * operators exist (`REGEXP` is always error 1917 until users can declare functions, SQLT-34, FN-Q1); `isOperand`: what may follow `IS [NOT]`
@@ -233,7 +233,7 @@ export type Dialects = {
 		dropReferencedColumn: "cascade"
 		functionCatalog: {
 			rows: PostgresFunctions
-			tables: {}
+			tables: PostgresTableFunctions
 			hints: PostgresSqliteOnlyFunctions
 			anyType: "unknown"
 			unlikeTypes: "first"

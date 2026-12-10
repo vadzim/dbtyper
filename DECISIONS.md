@@ -2,6 +2,14 @@
 
 Technical choices made while implementing the spec. Newest first. Each entry names its issue and spec IDs.
 
+## 2026-12-10 LATERAL function calls in FROM; jsonb_each / json_each (#256, dbtyper#331; PGT-53, PGT-54)
+
+- **Implicitly LATERAL.** A function call in FROM was already parsed in the scope of the items before it (`JOIN unnest(t.tags)`, PGT-32). `LATERAL f(…)` now parses as the plain call, also after a comma (`from d, lateral unnest(d.tags) t`); `, lateral (select …)` stays the comma-list error (PGT-37 "Not yet"). PostgreSQL docs §7.2.1.5 ("LATERAL is optional before a function call") and Tom Lane's [note on the implicit LATERAL of `jsonb_each`](https://www.postgresql.org/message-id/3214468.1607406846@sss.pgh.pa.us).
+- **RIGHT / FULL JOIN f(…) without LATERAL (1125).** The call is parsed once more without this level's FROM items (CTEs and enclosing levels stay); when that fails but the usual parse succeeds, the call read the left side, which PostgreSQL rejects like a RIGHT JOIN LATERAL. Only RIGHT / FULL joins of a function pay the second parse. The message reuses PGT-37's text ("RIGHT JOIN LATERAL is not allowed …").
+- **PGT-54 as table functions.** `jsonb_each`, `json_each`, `jsonb_each_text`, `json_each_text` are catalog rows of kind "table" with columns in `PostgresTableFunctions` (`tables` fact of PostgreSQL, so far `{}`), the same path as SQLite's `json_each` (SQLT-69). In the select list they stay unknown (3619), as before. Their `fromFunctions` row is the column order (`["key", "value"]`): it is what lets `AS e(k, v)` rename columns in order, so SQLite's `json_each`, which has no order row, still rejects a column list as before (SQLite has no such syntax); no new dialect fact.
+- **Column alias lists (3648).** `AS t(a, …)` is read by the shared `ParseParenNameList` (new list kind "alias"); more names than columns is 3648 "Too many column aliases for function f: it has n columns" (PostgreSQL: "table … has n columns available but m columns specified"). A missing `)` in a one-name list now says "Expected column name in the FROM alias" instead of "Expected `)`".
+- Web: no type generator types `jsonb_each` in FROM that I found; sqlc's [#1830](https://github.com/sqlc-dev/sqlc/issues/1830) is the same gap for SQLite `json_each.value`.
+
 ## 2026-12-10 round(double precision, n) is an error; error 1932 text (#328, #329; PGT-29)
 
 - **#328.** PostgreSQL defines `round(x, n)` / `trunc(x, n)` only for `numeric` ("function round(double precision, integer) does not exist"). A new result code `numeric-cast-float` of the catalog rows `round/2`, `trunc/2` gives numeric, and error 3650 for a `real` / `double precision` first argument, telling to cast (`round(x::numeric, 2)`). Integers still convert implicitly. Web search skipped: no design choice beyond the spec line.

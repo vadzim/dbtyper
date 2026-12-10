@@ -1557,7 +1557,13 @@ const errors = {
 		msg: ["", " takes 2 or 3 arguments"],
 	},
 
-	// #328 (PGT-29): 3648, 3649 and 3660, 3661 are reserved by held designs
+	// PGT-53: PostgreSQL "table … has n columns available but m columns specified"
+	TOO_MANY_COLUMN_ALIASES_FOR_FUNCTION: {
+		code: 3648,
+		msg: ["Too many column aliases for function ", ": it has ", " columns"],
+	},
+
+	// #328 (PGT-29): 3649 and 3660, 3661 are reserved by held designs
 	ROUND_TRUNC_NEEDS_NUMERIC: {
 		code: 3650,
 		msg: ["round(x, n) and trunc(x, n) exist only for numeric; cast the first argument, e.g. round(x::numeric, 2)"],
