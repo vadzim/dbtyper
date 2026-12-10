@@ -80,6 +80,9 @@ export type ScopeMap = Record<string, ScopeEntry>
 /**
  * Merge two scopes with proper shadowing: Inner scope shadows/hides Outer scope.
  * If both scopes have the same alias, Inner wins (standard lexical scoping).
+ * #341: one flat object (not `Inner & Omit<Outer, keyof Inner>`): every reader of a scope starts with `keyof` or
+ * `Scope[K]`, and an intersection with `Omit` recomputes both through all its layers; `Inner` itself when `Outer` is
+ * empty (the outer scope of a top-level query).
  */
 export type MergeScope<Inner extends ScopeMap, Outer extends ScopeMap> = [keyof Outer] extends [never]
 	? Inner
@@ -119,7 +122,11 @@ export type CteDefsOnly<Scope extends ScopeMap> = {
 	[K in keyof Scope as Scope[K]["schema"] extends "__cte__" ? K : never]: Scope[K]
 }
 
-/** Drop scope entries that are CTE definitions (not FROM items): they are visible by name only. */
+/**
+ * Drop scope entries that are CTE definitions (not FROM items): they are visible by name only. #341: the keys are
+ * computed in the key position, not by an `as` clause: TypeScript does not cache `keyof` of a mapped type with an `as`
+ * clause (#340), and the scope's readers take `keyof` of it many times.
+ */
 export type FromItemsOnly<Scope extends ScopeMap> = {
 	[K in { [P in keyof Scope]: Scope[P]["schema"] extends "__cte__" ? never : P }[keyof Scope]]: Scope[K]
 }
