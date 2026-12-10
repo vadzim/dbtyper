@@ -1,4 +1,4 @@
-// CORE-9, SEL-18 (#317): in `a RIGHT | FULL JOIN b USING (id)` the qualified `a.id` is a column of the optional
+// CORE-9, SEL-18, CORE-24, CORE-25 (#317): in `a RIGHT | FULL JOIN b USING (id)` the qualified `a.id` is a column of the optional
 // side (NULL for every row of `b` without a match), while the merged unqualified `id` keeps CORE-9's nullability.
 import { sqlMigrations } from "../../src/core/sql-database.ts"
 import { mockDriver, sqliteMockDriver } from "../test-utils/test-databases.ts"
@@ -42,6 +42,12 @@ const _c = await pg.query(
 expectType<typeof _c>(toBe<Array<{ id: number; aid: number | null; bid: number; cid: number | null }>>())
 const _c2 = await pg.query(`select id, a.id as aid from a join b using (id) right join c using (id)`)
 expectType<typeof _c2>(toBe<Array<{ id: number; aid: number | null }>>())
+
+// CORE-25: an inner USING join narrows the merged id, not a.id of an earlier outer join (still NULL for unmatched b)
+const _ci = await pg.query(`select id, a.id as aid from a right join b using (id) join c using (id)`)
+expectType<typeof _ci>(toBe<Array<{ id: number; aid: number | null }>>())
+const _cil = await lite.query(`select id, a.id as aid from a full join b using (id) join c using (id)`)
+expectType<typeof _cil>(toBe<Array<{ id: number; aid: number | null }>>())
 
 // CORE-24: a WHERE on the merged id narrows it, not a.id (a.id is still NULL for unmatched rows of b)
 const _w = await pg.query(`select id, a.id as aid from a full join b using (id) where id is not null`)

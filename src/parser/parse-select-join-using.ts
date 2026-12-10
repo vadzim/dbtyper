@@ -132,7 +132,14 @@ export type ApplyJoinUsing<Kind extends JoinKind, Old extends ScopeMap, Merged e
 										schema: Marked[K]["schema"]
 										table: Marked[K]["table"]
 										columns: Kind extends "inner"
-											? NarrowColumns<Marked[K]["columns"], LeftColumnsIn<Old, Cols, K>>
+											? // CORE-25: the item's own copy only where it is the merged column (not after an earlier USING of it)
+												NarrowColumns<
+													Marked[K]["columns"],
+													Exclude<
+														LeftColumnsIn<Old, Cols, K>,
+														keyof UsingColumnsOf<Old[K & keyof Old]>
+													>
+												>
 											: Marked[K]["columns"]
 										hidden: HiddenColumnsOf<Marked[K]>
 										using: {
