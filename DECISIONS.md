@@ -1222,7 +1222,7 @@ No source change was needed: the PostgreSQL row-comparison code (#252) already t
 
 Spec 52fbc17: `.ts` or `.js` callers alike. The `.js`-only throw under `DBTYPER_TEST_MIGRATIONS` is removed from shipped code (the core no longer imports `node:path` / `node:url`); `migration()` returns its argument. A `.js` and a `.ts` module are both tested in test/runtime/run-4-migration-function.test.ts.
 
-## 2026-12-09 CASE and ARRAY[] take PostgreSQL's common numeric type (#316, track A; bug, PGT-3, EXPR-20, EXPR-Q4)
+## 2026-12-09 CASE and ARRAY[] take PostgreSQL's common numeric type (#316, track A; bug, PGT-3, EXPR-20)
 
 - **Finding.** On PostgreSQL a CASE and an `ARRAY[…]` took their first branch's / element's type: `case when … then qty else big end` was `number` while postgres.js returns a string (PGT-3; checked with `pg_typeof` on PostgreSQL 17: `numeric`, `bigint`, `bigint[]`, `real` for numeric with real).
 - **Rule.** PostgreSQL's [UNION, CASE and related constructs](https://www.postgresql.org/docs/current/typeconv-union-case.html): within the numeric category the candidate moves to a type the others convert to implicitly, i.e. the widest of the numeric hierarchy, wherever it stands. That is the dialect's `numericOrder` row (DLCT-4) that arithmetic and `greatest` / `least` already read (#153); `WiderNumeric` (new src/parser/common-numeric-type.ts) applies it in `MergeCaseThenAccum` and `UnifyArrayElementTypes`. Other categories stay as they were: their TS types do not differ (text kinds are `string`, date / timestamp kinds `Date`). In SQLite (no conversion) every numeric branch is `number` either way.

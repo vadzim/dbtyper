@@ -1,4 +1,4 @@
-// #316 (PGT-3, EXPR-20, EXPR-21, EXPR-Q4): PostgreSQL's CASE and ARRAY[…] take the common type of their branches (docs 10.5 "UNION, CASE, and Related Constructs"): numeric ones widen along the numeric hierarchy, so
+// #316 (PGT-3, EXPR-20, EXPR-21): PostgreSQL's CASE and ARRAY[…] take the common type of their branches (docs 10.5 "UNION, CASE, and Related Constructs"): numeric ones widen along the numeric hierarchy, so
 // an integer branch next to a bigint / numeric one gives a string (PGT-3). Each expected type was checked with
 // `pg_typeof` on PostgreSQL 17. COALESCE (FN-8) follows in the remainder issue of #316.
 import { sqlMigrations } from "../../src/core/sql-database.ts"
@@ -58,12 +58,42 @@ const _nulls = await pg.query(`select
 	case when qty > 1 then tags else array['x'] end as t
 from a`)
 expectType<typeof _nulls>(
-	toBe<{ n1: string | null; n2: number | null; n3: string | null; e: "sad" | "ok" | null; t: readonly string[] | null }[]>(),
+	toBe<
+		{
+			n1: string | null
+			n2: number | null
+			n3: string | null
+			e: "sad" | "ok" | null
+			t: readonly string[] | null
+		}[]
+	>(),
 )
 
 // #316: an ARRAY[…] element is nullable when any element is
 const _arrNull = await pg.query(`select array[qty, nq] as a, array[nq, big] as b from a`)
 expectType<typeof _arrNull>(toBe<{ a: readonly (number | null)[]; b: readonly (string | null)[] }[]>())
+
+// #316 review: nested arrays widen element-wise, a NULL element takes no part in the type, a big literal is bigint
+const _edges = await pg.query(`select
+	array[array[qty], array[big]] as nested,
+	case when qty > 1 then array[qty] else array[big] end as arrs,
+	array[null, big] as nb,
+	array[qty, null] as qn,
+	case when qty > 1 then 1 else 5000000000 end as lit,
+	case when qty > 1 then (case when qty > 2 then s else qty end) else price end as nest
+from a`)
+expectType<typeof _edges>(
+	toBe<
+		{
+			nested: readonly (readonly string[])[]
+			arrs: readonly string[]
+			nb: readonly (string | null)[]
+			qn: readonly (number | null)[]
+			lit: string
+			nest: string
+		}[]
+	>(),
+)
 
 // SQLite (SQLT-35): branches are all numbers either way
 const lite = sqlMigrations({ driver: sqliteDriver })

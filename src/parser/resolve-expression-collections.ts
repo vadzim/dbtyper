@@ -50,15 +50,17 @@ type UnifyArrayElementTypes<
 > = Rest extends readonly []
 	? First
 	: Rest extends readonly [infer Next extends SqlTypeShape, ...infer Tail extends readonly SqlTypeShape[]]
-		? SameComparisonClass<First, Next> extends true
-			? WiderNumeric<Order, First, Next> extends infer W extends SqlTypeShape
-				? UnifyArrayElementTypes<
-						[First["nullable"] | Next["nullable"]] extends [false] ? W : Nullable<W>,
-						Tail,
-						Order
-					>
-				: never
-			: SqlUnknown
+		? First["type"] extends "null"
+			? UnifyArrayElementTypes<Nullable<Next>, Tail, Order> // `array[null, big]` is bigint[]
+			: SameComparisonClass<First, Next> extends true
+				? WiderNumeric<Order, First, Next> extends infer W extends SqlTypeShape
+					? UnifyArrayElementTypes<
+							[First["nullable"] | Next["nullable"]] extends [false] ? W : Nullable<W>,
+							Tail,
+							Order
+						>
+					: never
+				: SqlUnknown
 		: never
 
 // Parse expression to AST to be resolved later when `FROM` scope is known (`OR` … `AND` … `NOT` … comparisons … arithmetic).
