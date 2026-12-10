@@ -17,3 +17,8 @@ Error codes: no duplicates inside or between branches (reserved-codes.txt).
 60529fe4 vs feat/user-functions: src/core/sql-migrations.ts — the stream() condition `!Array.isArray(rows) || (rows.length === 0 && isStatementWithoutRows(statement))` and its import; keep both sides' lines
 7db208dc vs feat/query-corpus-gaps: DECISIONS.md — keep both entries (both add a section at the top)
 - b8eea707 vs feat/user-functions: src/parser/function-catalog-result.ts — ResultShape `array-of-arg` branch: keep user-functions' restructured chain and write its result as `SqlArray<FirstArg<C, Args>>` (no `NonNull`, #325 PGT-27).
+e89cd791 vs feat/query-corpus-gaps: src/core/jsql-shapes.ts — keep both optional fields (`lineage` and the three `partition*`).
+e89cd791 vs feat/query-corpus-gaps: src/core/sql-migrations.ts — keep both flattened field lines (`lineage` and `partitions` / `partition_of` / `partition_key`), joined by `&`.
+e89cd791 vs feat/query-corpus-gaps: src/parser/parse-alter-table-alter-column.ts — keep `PartitionGuard`, and wrap its `JsqlDbReplaceColumnNullability<…, "nullable">` in `JsqlDbWidenViews<…, `${Sch}.${Tab}.${Col}`>`.
+e89cd791 vs feat/query-corpus-gaps: src/parser/parse-alter-table-rename.ts — keep `PartitionGuard` / `RenamePartitionKeyColumn`, and wrap its `JsqlDbRenameRefs<…>` in `JsqlDbRenameViewLineage<…, `${Sch}.${Tab}.${Old}`, `${Sch}.${Tab}.${New}`>`.
+6c61bd37 vs feat/typed-json: src/parser/parse-select-join-using.ts — keep main-track's `NullableScopeEntry` (required `hidden`, new `using`) and add typed-json's `optional: E` line to it.
