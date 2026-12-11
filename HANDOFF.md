@@ -2,7 +2,7 @@
 
 Branch `sqlite-pg/lead` (orphan; never merged into the product). It holds the code lead's state, so that nothing important lives only in a Claude session (owner, 2026-12-04: "i dont like that smth more or less important stores in claude session, not in git"). The live dashboard stays in `~/work/dbtyper/STATUS.md` (local, not committed); everything in it that matters is here too.
 
-Last update: 2026-12-07.
+Last update: 2026-12-11.
 
 ## First steps for a fresh session
 1. Read this file, then `~/work/dbtyper/STATUS.md`, then `lead/brief-a.txt` (the agent brief template).
@@ -13,8 +13,10 @@ Last update: 2026-12-07.
    Delete it when nothing runs.
 5. `git -C ~/work/dbtyper/code fetch -q`, then check the SHAs below against origin.
 
-## State (2026-12-04)
-- Track A integration branch `sqlite-pg/main-track` 45618ae5 (night run 2026-12-09/10 + #328 #329 #332 #333; CI green). Base `sqlite-pg/base` 45030349 (SPEC_SYNC planned a553ea0). dev b01ebbb, main f2821e4 (both old: nothing promoted since).
+## State (2026-12-11)
+- Track A integration branch `sqlite-pg/main-track` 5a8c76ac (CI green on 5a8c76ac). Base `sqlite-pg/base` 2b7ede29 (SPEC_SYNC planned d92ba59). dev b01ebbb, main f2821e4 (both old: nothing promoted since).
+- 2026-12-10 day: langgraphjs follow-ups #335 e0c6cd44, #336 5d4e537c (public CheckedSql/QueryRow/GetQueryError/DbtyperError), #337 50f445c8 (querySync/streamSync, driver `synchronous: true`); #334 part a d871fa7f+6e01d5e2 (3651, strict json/jsonb), part b on held feat/correlated-subqueries-334 49c99089 (#334 stays open). Perf (owner ask): #340 a7d31995, #338 d56cfd05, #339 54693542, #341 5a8c76ac; test config 25.9M → 22.8M instantiations, schema chain ≈ −20%, report −30%, erroring query ≈ −50%. Report ~/work/dbtyper/reports/perf-2026-12-10.md. #326 open (findings 0fb9b4a2). #330 held (conflicts with user-functions, typed-json).
+- Open owner question (asked in console 2026-12-10): send 'schema behind a generated declaration file' (hover ≈ −85%, #219 option 1) to the spec session as a design question?
 - Release candidate `sqlite-pg/rc-a` **8b5537e**: all 4 CI jobs green, 599 tests. Release note `lead/rc-a-2026-11-19.md`, "Update 12".
   Track A is ahead of it only by 4cd061a (done-check start script, tooling).
 - Night run 2026-12-09/10 done: #314–#327 fixes merged; next: PGT-53/54 on held feat/correlated-subqueries (spec bd00ebf, allowed), #330 COALESCE (held-branch conflict), #326. Owner decisions added: spec PR #44 runtime schema (items 181–185), STMT-Q5 compile error, LICENSE.
