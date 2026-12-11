@@ -10,12 +10,21 @@ import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expre
 import type { ParseAlias } from "./parse-alias.ts"
 import type { IndexNamesOf } from "./parse-index.ts"
 import type { ParserRefErrorThirdSentinel } from "./parser-ref-error-third-sentinel.ts"
-import type { CteDefsOnly, FromItemsOnly, MergeScope, ScopeEntry, ScopeMap, TableScopeColumns } from "./parser-scope.ts"
+import type {
+	CteDefsOnly,
+	FromItemsOnly,
+	MergeScope,
+	ScopeEntry,
+	ScopeMap,
+	TableScopeColumns,
+	WithScopeEntry,
+} from "./parser-scope.ts"
 import type { JsqlDbGetData, JsqlDbGetSchema, UnqualifiedSchema } from "../core/jsql-utils.ts"
 import type { CteAsFromEntry, ParseParenDerivedSelect } from "./parse-select-subquery.ts"
 import type { JoinScopeOnly } from "./parse-select.ts"
 import type { ParseJoinChain } from "./parse-select-join.ts"
 import type { FromFunctionName, ParseFromFunction, TableFunctionName } from "./parse-select-from-function.ts"
+import type { MissingQualifiedTableError } from "./name-suggest.ts"
 
 /** One FROM item (a `,` item too: SEL-43, SQLT-72), as `[rest, error | null, scope]`. */
 export type ParseFromTableRef<
@@ -118,17 +127,9 @@ type ParseFromTableAfterLeadingIdent<
 							? ParseAliasAfterTable<R3, Db, A, B, Tbl, Scope>
 							: SystemTableOf<Db, B> extends infer Sys extends JsqlDataShape
 								? [JsqlDbGetSchema<Db, A>] extends [null]
-									? [
-											R3,
-											FormatError<Errors["UNKNOWN_SCHEMA_OR_TABLE"], [A, "FROM"]>,
-											ParserRefErrorThirdSentinel,
-										]
+									? [R3, MissingQualifiedTableError<Db, A, B, "FROM">, ParserRefErrorThirdSentinel]
 									: ParseAliasAfterTable<R3, Db, A, B, Sys, Scope>
-								: [
-										R3,
-										FormatError<Errors["UNKNOWN_SCHEMA_OR_TABLE"], [A, "FROM"]>,
-										ParserRefErrorThirdSentinel,
-									]
+								: [R3, MissingQualifiedTableError<Db, A, B, "FROM">, ParserRefErrorThirdSentinel]
 						: [
 								R3,
 								FormatError<Errors["EXPECTED_TABLE_NAME"], ["after `.` in FROM"]>,
@@ -224,7 +225,7 @@ type ParseAliasAfterCTE<
 		infer Alias,
 	]
 		? E extends null
-			? [R, null, MergeScope<Record<Alias extends string ? Alias : CteName, CteEntry>, Scope>]
+			? [R, null, WithScopeEntry<Alias extends string ? Alias : CteName, CteEntry, Scope>]
 			: [R, E, Alias]
 		: never
 
@@ -245,11 +246,9 @@ type ParseAliasAfterTable<
 			? [
 					R,
 					null,
-					MergeScope<
-						Record<
-							Alias extends string ? Alias : Tab,
-							{ schema: Sch; table: Tab; columns: TableScopeColumns<Tbl> }
-						>,
+					WithScopeEntry<
+						Alias extends string ? Alias : Tab,
+						{ schema: Sch; table: Tab; columns: TableScopeColumns<Tbl> },
 						Scope
 					>,
 				]

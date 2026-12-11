@@ -269,7 +269,9 @@ const errors = {
 
 	MULTIPLE_STATEMENTS_IN_QUERY: {
 		code: 1932,
-		msg: ["This driver runs only the first statement of a text; send one statement per query or stream call"],
+		msg: [
+			"This driver takes one statement per query or stream call (a text with several statements fails or runs only its first); send each statement separately",
+		],
 	},
 
 	// Parser Syntax Errors - Expected Keywords/Tokens
@@ -301,7 +303,9 @@ const errors = {
 	},
 	EXPECTED_FROM_AFTER_SELECT_LIST: {
 		code: 1106,
-		msg: ["Expected FROM after SELECT list"],
+		msg: [
+			"Expected FROM after SELECT list, or the list holds a form dbtyper does not support (for example substring(x from 'a'), an array slice a[1:2])",
+		],
 	},
 	EXPECTED_BY_AFTER_GROUP: {
 		code: 1107,
@@ -880,6 +884,11 @@ const errors = {
 		code: 2221,
 		msg: ["Unknown index ", " on table ", ""],
 	},
+	// #311: `schema.table` of a known schema, with a table name one edit away
+	UNKNOWN_TABLE_IN_SCHEMA_DID_YOU_MEAN: {
+		code: 2222,
+		msg: ["Unknown table ", " in ", "; did you mean ", "?"],
+	},
 	OBSOLETE_2201_UNKNOWN_TABLE_UPDATE: {
 		code: 2201,
 		msg: ["Use UNKNOWN_TABLE with context parameter"],
@@ -1062,7 +1071,10 @@ const errors = {
 
 	INCOMPATIBLE_PARAMETER_VALUE_TYPE: {
 		code: 2509,
-		msg: ["Incompatible value type for parameter ", ""],
+		msg: [
+			"Incompatible value type for parameter ",
+			" (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)",
+		],
 	},
 	// PARAM-23: an array value for a parameter the SQL gives one value; the hint is the dialect's list idiom
 	PARAMETER_TAKES_ONE_VALUE_NOT_ARRAY: {
@@ -1406,6 +1418,11 @@ const errors = {
 		code: 3418,
 		msg: ["", " is not allowed with ", ""],
 	},
+	// #310: an aggregate call in WHERE or JOIN ON (both engines reject it; HAVING and subqueries may hold one)
+	AGGREGATE_NOT_ALLOWED_IN_CLAUSE: {
+		code: 3420,
+		msg: ["Aggregate functions are not allowed in ", ""],
+	},
 
 	COMPOUND_ORDER_BY_NOT_AN_OUTPUT_COLUMN: {
 		code: 3414,
@@ -1551,6 +1568,23 @@ const errors = {
 	UNKNOWN_NAMED_ARGUMENT: {
 		code: 3640,
 		msg: ["`", "` is no parameter name dbtyper knows for ", "(); pass the argument by position"],
+	},
+	// #310: substr / substring with an argument count the engine rejects (3641…3646 are taken by a held branch)
+	FUNCTION_TAKES_2_OR_3_ARGUMENTS: {
+		code: 3647,
+		msg: ["", " takes 2 or 3 arguments"],
+	},
+
+	// #328 (PGT-29): 3648, 3649 and 3660, 3661 are reserved by held designs
+	ROUND_TRUNC_NEEDS_NUMERIC: {
+		code: 3650,
+		msg: ["round(x, n) and trunc(x, n) exist only for numeric; cast the first argument, e.g. round(x::numeric, 2)"],
+	},
+
+	// #334 (PGT-45): a set-returning JSON function called with an argument that is not json / jsonb. Args: function, needed type, given type.
+	FUNCTION_NEEDS_JSON_ARGUMENT: {
+		code: 3651,
+		msg: ["", " needs a ", " argument, got ", ""],
 	},
 
 	// DDL-Specific Errors

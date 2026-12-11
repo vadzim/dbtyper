@@ -52,7 +52,12 @@ const p18 = `select * from users where age > :a` as const
 // @ts-expect-error
 await db.query(p18, { a: "x" })
 expectType<GetQueryError<typeof db, typeof p18, { a: "x" }>>(
-	toBe<DbtyperError<2509, "Incompatible value type for parameter :a">>(),
+	toBe<
+		DbtyperError<
+			2509,
+			"Incompatible value type for parameter :a (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
+		>
+	>(),
 )
 
 // ❌ ERROR: PARAM-19 a column problem and a missing parameter value; never any / unknown / never

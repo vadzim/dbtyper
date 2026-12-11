@@ -4,14 +4,14 @@ import type { TokenIdent, AsIdent } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
-import type { ScopeMap } from "./parser-scope.ts"
+import type { MergeScope, ScopeMap } from "./parser-scope.ts"
 import type { ExpressionParamsShape } from "./parse-expression.ts"
 import type { ParseWhereExpression } from "./parse-where-expression.ts"
 import type { JsqlConstraintNames, JsqlDataGetColumnType } from "../core/jsql-utils.ts"
 import type { SkipFailedExpression, SkipFailedStatement } from "./skip-statement.ts"
 import type { ParseSetAssignments, ResolveSetAssignmentsOnePass, PendingAssignments } from "./parse-set-assignments.ts"
 import type { ParseInsertMaybeReturning } from "./parse-insert-returning.ts"
-import type { InsertExcludedScope } from "./parse-insert-values.ts"
+import type { DialectFact } from "../core/dialect.ts"
 
 export type ParseInsertOptionalTail<
 	Tokens extends ParserMonad,
@@ -188,7 +188,7 @@ type ParseInsertOnConflictAfterUpdateKw<
 	PeekToken<R4> extends infer TSet
 		? SkipToken<R4> extends infer R5 extends ParserMonad
 			? TSet extends TokenKey<"set">
-				? InsertExcludedScope<Sch, Tab, Tbl, Scope> extends infer UpsertScope extends ScopeMap
+				? InsertExcludedScope<Db, Sch, Tab, Tbl, Scope> extends infer UpsertScope extends ScopeMap
 					? ParseSetAssignments<R5, "upsert", Db, UpsertScope, Params, Tbl> extends [
 							infer R6 extends ParserMonad,
 							infer Db6 extends JsqlDatabaseShape,
@@ -297,3 +297,24 @@ type ParseInsertAfterUpsertSet<
 				: never
 			: never
 		: ParseInsertOptionalTail<Tokens, Db, BaseScope, Params, Tbl, Sch, Tab, Cols, SetCols, undefined>
+
+/**
+ * The scope of `ON CONFLICT DO UPDATE` (SET and WHERE): the target and `excluded`. Where an unqualified column reads the
+ * target row only (the dialect fact `excludedUnqualified`, SQLite, #309), every `excluded` column is hidden from
+ * unqualified lookup; elsewhere a name of both is ambiguous (3404, PostgreSQL).
+ */
+type InsertExcludedScope<
+	Db extends JsqlDatabaseShape,
+	Sch extends string,
+	Tab extends string,
+	Tbl extends JsqlDataShape,
+	BaseScope extends ScopeMap,
+> = MergeScope<
+	Record<
+		"excluded",
+		DialectFact<Db, "excludedUnqualified"> extends "target"
+			? { schema: Sch; table: Tab; columns: Tbl["columns"]; hidden: Extract<keyof Tbl["columns"], string> }
+			: { schema: Sch; table: Tab; columns: Tbl["columns"] }
+	>,
+	BaseScope
+>

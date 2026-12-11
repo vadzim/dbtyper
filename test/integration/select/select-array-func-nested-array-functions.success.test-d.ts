@@ -14,7 +14,7 @@ const _result = await _db.query(`select array_length(array_append(tags, 'extra')
 expectType<typeof _result>(
 	toBe<
 		{
-			nested_len: number
+			nested_len: number | null // FN-Q2, #308: NULL for an empty array
 		}[]
 	>(),
 )

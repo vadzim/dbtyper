@@ -17,7 +17,26 @@ export type ScopeEntry = {
 	order?: unknown
 	/** PGT-26: a data-modifying CTE without RETURNING: it has no columns and cannot be read (2200). */
 	noReturning?: true
+	/**
+	 * CORE-9, #317: the merged columns of `JOIN … USING` / `NATURAL JOIN` whose left copy is this item: what an
+	 * unqualified reference reads, while `alias.c` and `alias.*` read `columns` (SEL-18: the item's own nullability).
+	 */
+	using?: Record<string, SqlTypeShape>
 }
+
+/** CORE-9, #317: the merged USING columns of a scope entry (`{}` when none). */
+export type UsingColumnsOf<E> = E extends { using: infer U extends Record<string, SqlTypeShape> } ? U : {}
+
+/** The column `C` of the entry `E` as an unqualified reference reads it: the merged USING column, else its own. */
+export type UnqualifiedColumn<E, C> = E extends { using: infer U }
+	? C extends keyof U
+		? U[C]
+		: E extends { columns: infer Cols }
+			? Cols[C & keyof Cols]
+			: never
+	: E extends { columns: infer Cols }
+		? Cols[C & keyof Cols]
+		: never
 
 /** Union of the hidden column names of a scope entry (`never` when none). */
 export type HiddenColumnsOf<E> = E extends { hidden: infer H extends string } ? H : never
@@ -61,8 +80,24 @@ export type ScopeMap = Record<string, ScopeEntry>
 /**
  * Merge two scopes with proper shadowing: Inner scope shadows/hides Outer scope.
  * If both scopes have the same alias, Inner wins (standard lexical scoping).
+ * #341: one flat object (not `Inner & Omit<Outer, keyof Inner>`): every reader of a scope starts with `keyof` or
+ * `Scope[K]`, and an intersection with `Omit` recomputes both through all its layers; `Inner` itself when `Outer` is
+ * empty (the outer scope of a top-level query).
  */
-export type MergeScope<Inner extends ScopeMap, Outer extends ScopeMap> = Inner & Omit<Outer, keyof Inner>
+export type MergeScope<Inner extends ScopeMap, Outer extends ScopeMap> = [keyof Outer] extends [never]
+	? Inner
+	: {
+			[K in keyof Inner | Exclude<keyof Outer, keyof Inner>]: K extends keyof Inner
+				? Inner[K]
+				: Outer[K & keyof Outer]
+		}
+
+/** `MergeScope<Record<Alias, Entry>, Scope>` without the `Record` layer (#341): one FROM item added to a scope. */
+export type WithScopeEntry<Alias extends string, Entry extends ScopeEntry, Scope extends ScopeMap> = [
+	keyof Scope,
+] extends [never]
+	? { [K in Alias]: Entry }
+	: { [K in Alias | Exclude<keyof Scope, Alias>]: K extends Alias ? Entry : Scope[K & keyof Scope] }
 
 /** Scope entry of an enclosing query level; `outerDepth` is a tuple whose length is the nesting distance. */
 type ScopeEntryOuterDepth<E> = E extends { outerDepth: infer D extends readonly 1[] } ? D : readonly []
@@ -77,7 +112,8 @@ export type MarkOuterScope<Outer extends ScopeMap> = {
 		table: Outer[K]["table"]
 		columns: Outer[K]["columns"]
 		outerDepth: readonly [...ScopeEntryOuterDepth<Outer[K]>, 1]
-		hidden?: HiddenColumnsOf<Outer[K]>
+		hidden: HiddenColumnsOf<Outer[K]>
+		using: UsingColumnsOf<Outer[K]>
 	}
 }
 
@@ -86,9 +122,13 @@ export type CteDefsOnly<Scope extends ScopeMap> = {
 	[K in keyof Scope as Scope[K]["schema"] extends "__cte__" ? K : never]: Scope[K]
 }
 
-/** Drop scope entries that are CTE definitions (not FROM items): they are visible by name only. */
+/**
+ * Drop scope entries that are CTE definitions (not FROM items): they are visible by name only. #341: the keys are
+ * computed in the key position, not by an `as` clause: TypeScript does not cache `keyof` of a mapped type with an `as`
+ * clause (#340), and the scope's readers take `keyof` of it many times.
+ */
 export type FromItemsOnly<Scope extends ScopeMap> = {
-	[K in keyof Scope as Scope[K]["schema"] extends "__cte__" ? never : K]: Scope[K]
+	[K in { [P in keyof Scope]: Scope[P]["schema"] extends "__cte__" ? never : P }[keyof Scope]]: Scope[K]
 }
 
 /**

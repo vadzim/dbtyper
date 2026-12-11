@@ -12,7 +12,7 @@ Needs Node 22+; better-sqlite3 ships prebuilt binaries for common platforms (a c
 
 ## Layout
 
-- `migrations/*.do.*.js` — SQL strings via `migration(...)`; one `generateSql()` per file
+- `migrations/*.do.*.ts` — SQL strings via `migration(...)`; one `generateSql()` per file
 - `src/example-schema.ts` — the list of modules, and `exampleDb(driver)`, which feeds the same SQL to `sqlMigrations(...).apply(...)` for the types
 - `src/migrate.ts` — the runtime runner: runs the same modules against the file, `PRAGMA user_version` counts what was applied
 - `src/sample-app.ts` — opens the database, migrates it, wires `betterSqlite3Driver(db)`
@@ -20,7 +20,7 @@ Needs Node 22+; better-sqlite3 ships prebuilt binaries for common platforms (a c
 
 ## The code and its typed results
 
-Schema (`migrations/001.do.users.js`): `users (id integer primary key, name text not null, email text, profile json not null)`.
+Schema (`migrations/001.do.users.ts`): `users (id integer primary key, name text not null, email text, profile json not null)`.
 
 ```ts
 import Database from "better-sqlite3"

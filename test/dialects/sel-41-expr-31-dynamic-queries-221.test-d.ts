@@ -23,10 +23,20 @@ const _s41b = await lt.query(s41, { sort: "id" })
 expectType<typeof _s41a>(toBe<Array<{ id: number; name: string }>>())
 expectType<typeof _s41b>(toBe<Array<{ id: number; name: string }>>())
 expectType<GetQueryError<typeof pg, typeof s41, { sort: "nme" }>>(
-	toBe<DbtyperError<2509, "Incompatible value type for parameter :sort">>(),
+	toBe<
+		DbtyperError<
+			2509,
+			"Incompatible value type for parameter :sort (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
+		>
+	>(),
 )
 expectType<GetQueryError<typeof lt, typeof s41, { sort: "nme" }>>(
-	toBe<DbtyperError<2509, "Incompatible value type for parameter :sort">>(),
+	toBe<
+		DbtyperError<
+			2509,
+			"Incompatible value type for parameter :sort (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
+		>
+	>(),
 )
 const _s41dir =
 	`select id from users order by case when :dir = 'asc' then name end asc, case when :dir = 'desc' then name end desc` as const
@@ -61,15 +71,30 @@ expectType<QueryParamTypes<typeof pg, typeof s42pg, { n: 2; m: 1 }>>(toBe<{ n: n
 const _s42 = await pg.query(s42pg, { n: 2, m: 1 })
 expectType<typeof _s42>(toBe<Array<{ id: number }>>())
 expectType<GetQueryError<typeof pg, typeof s42pg, { n: null; m: 0 }>>(
-	toBe<DbtyperError<2509, "Incompatible value type for parameter :n">>(),
+	toBe<
+		DbtyperError<
+			2509,
+			"Incompatible value type for parameter :n (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
+		>
+	>(),
 )
 expectType<GetQueryError<typeof pg, typeof s42pg, { n: "2"; m: 0 }>>(
-	toBe<DbtyperError<2509, "Incompatible value type for parameter :n">>(),
+	toBe<
+		DbtyperError<
+			2509,
+			"Incompatible value type for parameter :n (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
+		>
+	>(),
 )
 const _s42lt = `select id from users order by id limit ? offset ?` as const
 expectType<QueryParamTypes<typeof lt, typeof _s42lt, [2, 1]>>(toBe<[number | bigint, number | bigint]>())
 expectType<GetQueryError<typeof lt, typeof _s42lt, [null, 0]>>(
-	toBe<DbtyperError<2509, "Incompatible value type for parameter ?1">>(),
+	toBe<
+		DbtyperError<
+			2509,
+			"Incompatible value type for parameter ?1 (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
+		>
+	>(),
 )
 // PARAM-25 (was SEL-42): `limit coalesce(:n, 100)` takes null
 const _s42opt = `select id from users order by id limit coalesce(:n, 100)` as const

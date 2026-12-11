@@ -11,7 +11,7 @@
 	},
 	"scripts": {
 		"build:lib": "[ -f ../../dist/src/index.js ] || npm --prefix ../.. run build",
-		"typecheck": "tsc --noEmit -p tsconfig.json",
+		"typecheck": "tsc --noEmit -p tsconfig.json && tsc -p tsconfig.declaration.json && tsc -p tsconfig.declaration-use.json",
 		"format:check": "prettier --check .",
 		"test": "npm run build:lib && npm run typecheck && node --test \"test/**/*.test.ts\" && npm run format:check",
 		"demo": "npm run build:lib && tsx src/demo.ts"
