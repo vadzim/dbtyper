@@ -80,8 +80,24 @@ export type ScopeMap = Record<string, ScopeEntry>
 /**
  * Merge two scopes with proper shadowing: Inner scope shadows/hides Outer scope.
  * If both scopes have the same alias, Inner wins (standard lexical scoping).
+ * #341: one flat object (not `Inner & Omit<Outer, keyof Inner>`): every reader of a scope starts with `keyof` or
+ * `Scope[K]`, and an intersection with `Omit` recomputes both through all its layers; `Inner` itself when `Outer` is
+ * empty (the outer scope of a top-level query).
  */
-export type MergeScope<Inner extends ScopeMap, Outer extends ScopeMap> = Inner & Omit<Outer, keyof Inner>
+export type MergeScope<Inner extends ScopeMap, Outer extends ScopeMap> = [keyof Outer] extends [never]
+	? Inner
+	: {
+			[K in keyof Inner | Exclude<keyof Outer, keyof Inner>]: K extends keyof Inner
+				? Inner[K]
+				: Outer[K & keyof Outer]
+		}
+
+/** `MergeScope<Record<Alias, Entry>, Scope>` without the `Record` layer (#341): one FROM item added to a scope. */
+export type WithScopeEntry<Alias extends string, Entry extends ScopeEntry, Scope extends ScopeMap> = [
+	keyof Scope,
+] extends [never]
+	? { [K in Alias]: Entry }
+	: { [K in Alias | Exclude<keyof Scope, Alias>]: K extends Alias ? Entry : Scope[K & keyof Scope] }
 
 /** Scope entry of an enclosing query level; `outerDepth` is a tuple whose length is the nesting distance. */
 type ScopeEntryOuterDepth<E> = E extends { outerDepth: infer D extends readonly 1[] } ? D : readonly []
@@ -106,9 +122,13 @@ export type CteDefsOnly<Scope extends ScopeMap> = {
 	[K in keyof Scope as Scope[K]["schema"] extends "__cte__" ? K : never]: Scope[K]
 }
 
-/** Drop scope entries that are CTE definitions (not FROM items): they are visible by name only. */
+/**
+ * Drop scope entries that are CTE definitions (not FROM items): they are visible by name only. #341: the keys are
+ * computed in the key position, not by an `as` clause: TypeScript does not cache `keyof` of a mapped type with an `as`
+ * clause (#340), and the scope's readers take `keyof` of it many times.
+ */
 export type FromItemsOnly<Scope extends ScopeMap> = {
-	[K in keyof Scope as Scope[K]["schema"] extends "__cte__" ? never : K]: Scope[K]
+	[K in { [P in keyof Scope]: Scope[P]["schema"] extends "__cte__" ? never : P }[keyof Scope]]: Scope[K]
 }
 
 /**

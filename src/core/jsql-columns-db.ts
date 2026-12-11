@@ -1,4 +1,4 @@
-import type { JsqlDatabaseShape, JsqlSchemaShape } from "./jsql-shapes.ts"
+import type { JsqlDatabaseShape, JsqlDataShape, JsqlSchemaShape } from "./jsql-shapes.ts"
 import type { SqlTypeShape } from "./sql-type-shape.ts"
 import type {
 	JsqlDbGetSchema,
@@ -29,7 +29,11 @@ type JsqlSchemaReplaceColumn<
 	Col extends string,
 	Column extends JsqlColumnShape | SqlTypeShape | null,
 	Spelling extends string,
-> = JsqlSchemaReplaceData<Schema, Tab, JsqlTableReplaceColumn<JsqlSchemaGetTable<Schema, Tab>, Col, Column, Spelling>>
+> =
+	JsqlTableReplaceColumn<JsqlSchemaGetTable<Schema, Tab>, Col, Column, Spelling> extends infer T extends
+		JsqlDataShape | null
+		? JsqlSchemaReplaceData<Schema, Tab, T>
+		: never
 
 type JsqlSchemaReplaceColumnType<
 	Schema extends JsqlSchemaShape | null,
@@ -43,11 +47,11 @@ type JsqlSchemaReplaceColumnNullability<
 	Tab extends string,
 	Col extends string,
 	Nullability extends "not_null" | "nullable" | null,
-> = JsqlSchemaReplaceData<
-	Schema,
-	Tab,
-	JsqlTableReplaceColumnNullability<JsqlSchemaGetTable<Schema, Tab>, Col, Nullability>
->
+> =
+	JsqlTableReplaceColumnNullability<JsqlSchemaGetTable<Schema, Tab>, Col, Nullability> extends infer T extends
+		JsqlDataShape | null
+		? JsqlSchemaReplaceData<Schema, Tab, T>
+		: never
 
 type JsqlSchemaReplaceColumnDefault<
 	Schema extends JsqlSchemaShape | null,

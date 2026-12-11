@@ -34,18 +34,12 @@ export type SelectResultToCteScopeEntry<Db extends JsqlDatabaseShape, Res extend
 /** #207: the user types a CTE's or subquery's select reads (in a CREATE VIEW only, see `WithViewUserTypes`). */
 type ResUserTypes<Res> = Res extends { user_types: infer U } ? { user_types: U } : {}
 
-/** A CTE read in FROM: a FROM item now, with the CTE's columns, spellings and order. */
+/** A CTE read in FROM: a FROM item now, with the CTE's columns, spellings and order (#341: one object, not an intersection). */
 export type CteAsFromEntry<E extends ScopeEntry> = {
-	schema: "__subquery__"
-	table: E["table"]
-	columns: E["columns"]
-} & (E extends {
-	order: infer O
+	[P in keyof E & ("schema" | "table" | "columns" | "order" | "spelled" | "user_types")]: P extends "schema"
+		? "__subquery__"
+		: E[P]
 }
-	? { order: O }
-	: {}) &
-	(E extends { spelled: infer Sp } ? { spelled: Sp } : {}) &
-	(E extends { user_types: infer U } ? { user_types: U } : {})
 
 type SelectResultToDerivedScopeEntry<Db extends JsqlDatabaseShape, Res extends JsqlSelectStatementResult> = {
 	schema: "__subquery__"

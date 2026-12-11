@@ -18,7 +18,7 @@ export type { SqlMigrations } from "./core/sql-migrations.ts"
 export type { DataBaseAsync } from "./core/sql-database.ts" // a database without sync methods prints as this (SQLT-83)
 export type { NonNull, SqlTypeOf } from "./core/sql-type-shape.ts"
 export type { NotNullType } from "./parser/parse-create-table.ts"
-export type { FromEntries, MergeRecords } from "./core/type-utils.ts"
+export type { FromEntries, MergeRecords, ObjectOf } from "./core/type-utils.ts"
 export type { JsqlConstraints } from "./core/jsql-constraints.ts"
 export type { JsqlDomainType } from "./core/jsql-utils.ts"
 export type { JsqlColumnFactsOf } from "./core/jsql-add-column.ts"

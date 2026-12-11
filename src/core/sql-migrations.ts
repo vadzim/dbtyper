@@ -110,7 +110,13 @@ type FlattenedJsqlDatabase<Db extends JsqlDatabaseShape> = {
 													columns: Table["columns"] extends infer Columns
 														? {
 																[CK in keyof Columns as NonIndexKey<CK>]: Columns[CK]
-															}
+															} extends infer Flat
+															? // #340: `keyof` of a mapped type with an `as` clause is not cached: TypeScript runs
+																// the clause for every column again on each `keyof` (every column lookup of every
+																// query, ~700 instantiations a query). A plain homomorphic copy answers `keyof` from its
+																// constraint, computed once. Written inline, not as an alias, so hovers do not change.
+																{ [K in keyof Flat]: Flat[K] }
+															: never
 														: never
 													column_facts: Table["column_facts"] extends infer ColumnFacts
 														? [keyof ColumnFacts] extends [never]
