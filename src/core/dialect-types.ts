@@ -157,3 +157,10 @@ export type PostgresNumericOrder = readonly ["double precision", "real", "numeri
 
 /** SQLT-35: with any REAL operand the result is REAL, else a NUMERIC operand makes it NUMERIC, else it is an integer. */
 export type SqliteNumericOrder = readonly ["real", "numeric", "integer", "bigint"]
+
+/**
+ * #253: SQLite's fallback keywords (its parser takes them as names when nothing else fits) that the lexer reads as
+ * keywords and PostgreSQL reserves; each checked in real SQLite as a column name in CREATE TABLE and a SELECT list.
+ * `cast` is left out: SQLite takes it in CREATE TABLE only.
+ */
+export type SqliteNameKeywords = "row" | "column" | "window" | "over" | "offset" | "do" | "like" | "end"

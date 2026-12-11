@@ -1,7 +1,7 @@
 {
 	"name": "dbtyper-nest",
 	"version": "0.1.0",
-	"description": "NestJS integration for dbtyper (compiled schema + SqlDriver lifecycle).",
+	"description": "NestJS integration for dbtyper: registers a compiled database by id and exposes an injection decorator for it.",
 	"type": "module",
 	"license": "ISC",
 	"author": "vadzimzienka@gmail.com",
@@ -24,8 +24,9 @@
 	"exports": {
 		".": {
 			"types": "./dist/src/index.d.ts",
-			"import": "./dist/src/index.js"
-		}
+			"default": "./dist/src/index.js"
+		},
+		"./package.json": "./package.json"
 	},
 	"files": [
 		"dist",

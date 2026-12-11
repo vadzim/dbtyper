@@ -47,9 +47,9 @@ export type ReadOperatorIn<S extends string, Syntax extends string> = "question-
 	? ReadOperator<S> extends [TokenKey<infer Word extends string>, infer Tail extends string]
 		? Word extends `${infer Before}?${infer After}`
 			? Before extends ""
-				? Return<TokenKey<"?">, `${After}${Tail}`>
+				? [TokenKey<"?">, `${After}${Tail}`]
 				: ReadOperator<Before> extends [infer Op, infer Left extends string] // `<>-?`: `<>`, then `-`
-					? Return<Op, `${Left}?${After}${Tail}`>
+					? [Op, `${Left}?${After}${Tail}`]
 					: never
 			: ReadOperator<S>
 		: ReadOperator<S>
@@ -67,11 +67,11 @@ export type ReadTokenFromString<S extends string, Syntax extends string> = S ext
 		: Head extends Whitespace
 			? ReadTokenFromString<SkipSpaces<Rest, LexerFact<Syntax, "nestedComments">>, Syntax>
 			: Head extends SimpleKeyChar
-				? Return<TokenKey<Head>, Rest>
+				? [TokenKey<Head>, Rest]
 				: Head extends "."
 					? ReadDot<Rest>
 					: ReadTokenOther<S, Head, Rest, Syntax>
-	: Return<TokenEot, "">
+	: [TokenEot, ""]
 
 /** Characters that are a token of their own and nothing else. */
 type SimpleKeyChar = "," | "(" | ")" | ";"
@@ -80,8 +80,8 @@ type SimpleKeyChar = "," | "(" | ")" | ";"
 type ReadDot<Rest extends string> = Rest extends `${infer Second}${infer Rest2}`
 	? Second extends Digit
 		? GetNumberFrac<Rest2, `.${Second}`>
-		: Return<TokenKey<".">, Rest>
-	: Return<TokenKey<".">, Rest>
+		: [TokenKey<".">, Rest]
+	: [TokenKey<".">, Rest]
 
 type ReadTokenOther<
 	S extends string,
@@ -101,11 +101,11 @@ type ReadTokenOther<
 					: Head extends '"'
 						? Rest extends `${infer String}"${infer Rest}`
 							? QuotedIdent<String, Rest, Syntax>
-							: Return<FormatError<Errors["UNCLOSED_QUOTED_IDENTIFIER"], []>, S>
+							: [FormatError<Errors["UNCLOSED_QUOTED_IDENTIFIER"], []>, S]
 						: Head extends "["
 							? ReadBracket<Head, Rest, Syntax>
 							: Head extends AsciiChar
-								? Return<TokenKey<Head>, Rest>
+								? [TokenKey<Head>, Rest]
 								: ReadIdentWord<S, Syntax>
 
 /** An operator character: `--` and `/*` start a comment; `@` and `?` may start a parameter, `` ` `` a quoted name. */
@@ -117,7 +117,7 @@ type ReadOperatorToken<
 > = Head extends "/" | "-"
 	? Rest extends `${Head extends "/" ? "*" : "-"}${string}`
 		? SkipSpaces<S, LexerFact<Syntax, "nestedComments">> extends S
-			? Return<FormatError<Errors["UNCLOSED_BLOCK_COMMENT"], []>, S>
+			? [FormatError<Errors["UNCLOSED_BLOCK_COMMENT"], []>, S]
 			: ReadTokenFromString<SkipSpaces<S, LexerFact<Syntax, "nestedComments">>, Syntax>
 		: ReadOperatorIn<S, Syntax>
 	: Head extends "@" | "?"
@@ -139,26 +139,26 @@ type ReadBracket<Head extends string, Rest extends string, Syntax extends string
 		? Rest extends `${infer Name}]${infer Rest2}`
 			? // `text[]`, `array[1, 2]`, `array['a']`, `a[1]` keep their brackets (SQLT-53)
 				Name extends "" | `${string},${string}` | `${string}'${string}` | `${Digit}${string}`
-				? Return<TokenKey<Head>, Rest>
+				? [TokenKey<Head>, Rest]
 				: QuotedIdent<Name, Rest2, Syntax>
-			: Return<TokenKey<Head>, Rest>
-		: Return<TokenKey<Head>, Rest>
+			: [TokenKey<Head>, Rest]
+		: [TokenKey<Head>, Rest]
 
 /** `::`, a `:name` parameter where named parameters are on, else `:`. */
 type ReadColon<Rest extends string, Syntax extends string> = Rest extends `${infer Next}${infer Rest2}`
 	? Next extends ":"
-		? Return<TokenKey<"::">, Rest2>
+		? [TokenKey<"::">, Rest2]
 		: Next extends TokenChar
 			? "named-params" extends Syntax
 				? ReadNamedParam<Next, Rest2>
-				: Return<TokenKey<":">, Rest>
-			: Return<TokenKey<":">, Rest>
-	: Return<TokenKey<":">, Rest>
+				: [TokenKey<":">, Rest]
+			: [TokenKey<":">, Rest]
+	: [TokenKey<":">, Rest]
 
 /** The parameter `${Next}…` (the prefix `:` / `@` / `$` already read). */
 type ReadNamedParam<Next extends string, Rest extends string> =
 	ReadTokenChars<Rest> extends { token: infer Token extends string; rest: infer Rest3 extends string }
-		? Return<TokenParam<`${Next}${Token}`>, Rest3>
+		? [TokenParam<`${Next}${Token}`>, Rest3]
 		: never
 
 /** `$`: a SQLite `$name` parameter, a PostgreSQL `$1` parameter or `$$…$$` / `$tag$…$tag$` string, else an error. */
@@ -185,11 +185,11 @@ type ReadDollarStringIn<S extends string, Rest extends string, Syntax extends st
 		? Tagged<ReadDollarString<Rest>, "pg-dollar-string">
 		: IsDialectForbidden<Syntax, "pg-dollar-string"> extends true
 			? ReadDollarString<Rest> extends Return<infer Str extends TokenString<string>, infer Rest3 extends string>
-				? Tagged<Return<Str, Rest3>, "pg-dollar-string">
+				? Tagged<[Str, Rest3], "pg-dollar-string">
 				: UnexpectedAt<S>
 			: UnexpectedAt<S>
 
-type UnexpectedAt<S extends string> = Return<FormatError<Errors["UNEXPECTED_TOKEN"], [SomeSymbols<S>]>, S>
+type UnexpectedAt<S extends string> = [FormatError<Errors["UNEXPECTED_TOKEN"], [SomeSymbols<S>]>, S]
 
 /**
  * `NonAscii`: a character outside ASCII belongs to the word too (identifiers); once one is read it becomes `"seen"`,

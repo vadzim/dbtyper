@@ -33,8 +33,8 @@ export type SqliteFunctions = {
 	ltrim: ["text", "args", "scalar", null, [SqlText, SqlText]]
 	rtrim: ["text", "args", "scalar", null, [SqlText, SqlText]]
 	replace: ["text", "args", "scalar", null, [SqlText, SqlText, SqlText]]
-	substr: ["text", "args", "scalar", null, [SqlText, SqlInteger, SqlInteger]]
-	substring: ["text", "args", "scalar", null, [SqlText, SqlInteger, SqlInteger]]
+	substr: ["text", "args", "scalar", "twoOrThree", [SqlText, SqlInteger, SqlInteger]]
+	substring: ["text", "args", "scalar", "twoOrThree", [SqlText, SqlInteger, SqlInteger]]
 	printf: ["text", "first", "scalar", null, null]
 	format: ["text", "first", "scalar", null, null]
 	quote: ["text", "args", "scalar", null, null]
@@ -60,15 +60,15 @@ export type SqliteFunctions = {
 	ceil: ["real", "args", "scalar", null, null]
 	ceiling: ["real", "args", "scalar", null, null]
 	floor: ["real", "args", "scalar", null, null]
-	sqrt: ["real", "args", "scalar", null, null]
-	pow: ["real", "args", "scalar", null, null]
-	power: ["real", "args", "scalar", null, null]
+	sqrt: ["real", "null", "scalar", null, null] // SQLT-46: NULL out of domain (#319)
+	pow: ["real", "null", "scalar", null, null]
+	power: ["real", "null", "scalar", null, null]
 	exp: ["real", "args", "scalar", null, null]
-	ln: ["real", "args", "scalar", null, null]
-	log: ["real", "args", "scalar", null, null]
-	log10: ["real", "args", "scalar", null, null]
-	log2: ["real", "args", "scalar", null, null]
-	mod: ["real", "args", "scalar", null, null]
+	ln: ["real", "null", "scalar", null, null]
+	log: ["real", "null", "scalar", null, null]
+	log10: ["real", "null", "scalar", null, null]
+	log2: ["real", "null", "scalar", null, null]
+	mod: ["real", "null", "scalar", null, null]
 	pi: ["real", "args", "scalar", null, null]
 	// SQLT-81 aggregates; nullability CORE-30 (`agg-values`: NULL on no rows and on all-NULL input)
 	count: ["integer", "non-null", "aggregate", null, null]
@@ -106,6 +106,9 @@ export type SqliteFunctions = {
 	json_valid: ["integer", "args", "scalar", null, [SqlText]]
 	json_type: ["text", "args", "scalar", null, [SqlText, SqlText]]
 	json_extract: ["any", "null", "scalar", null, JsonPaths]
+	// SQLT-49 (#319): with a path, NULL for a missing path
+	"json_type/2": ["text", "null", "scalar", null, [SqlText, SqlText]]
+	"json_array_length/2": ["integer", "null", "scalar", null, [SqlText, SqlText]]
 	// SQLT-50 other
 	typeof: ["typeof", "non-null", "scalar", null, null]
 	randomblob: ["blob", "args", "scalar", null, null]
@@ -125,8 +128,8 @@ export type SqliteFunctions = {
 	cume_dist: ["real", "non-null", "window", null, null]
 	lag: ["arg", "lag", "window", null, null]
 	lead: ["arg", "lag", "window", null, null]
-	first_value: ["arg", "args", "window", null, null]
-	last_value: ["arg", "args", "window", null, null]
+	first_value: ["arg", "frame", "window", null, null]
+	last_value: ["arg", "frame", "window", null, null]
 	nth_value: ["arg", "null", "window", null, null]
 	// SQLT-69…SQLT-72 table-valued functions: FROM items only (the "table" kind), columns in SqliteTableFunctions
 	json_each: ["table", "non-null", "table", "jsonTable", [SqlText, SqlText]]
@@ -209,4 +212,16 @@ export type SqlitePgOnlyFunctions = {
 	bool_and: "use min(x)"
 	bool_or: "use max(x)"
 	every: "use min(x)"
+}
+
+/**
+ * SQLT-36, SQLT-49 (#335): a parameter as the path of `->` / `->>` is a text path or label, or an integer array index
+ * (`json_key`); SQLite has no JSON type, so any left operand (`left: string`) counts.
+ */
+export type SqliteJsonKeyParams = {
+	left: string
+	keys: {
+		"->": { type: "json_key"; arg: null; nullable: false }
+		"->>": { type: "json_key"; arg: null; nullable: false }
+	}
 }

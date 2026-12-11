@@ -29,40 +29,32 @@
 import type { Errors } from "../dbtyper-error.ts"
 import type {
 	PostgresFromFunctions,
+	PostgresArgTypes,
 	PostgresFunctions,
 	PostgresNamedParams,
+	PostgresJsonKeyParams,
 	PostgresOperators,
 	PostgresSqliteOnlyFunctions,
 } from "../parser/postgres-functions.ts"
 import type {
 	SqliteFunctions,
+	SqliteJsonKeyParams,
 	SqliteOperators,
 	SqlitePgOnlyFunctions,
 	SqliteTableFunctions,
 } from "../parser/sqlite-functions.ts"
-import type { PostgresSkippedForms, SqliteSkippedForms } from "../parser/statement-keywords.ts"
-import type { PostgresNumericOrder, PostgresTypeNameWords, SqliteNumericOrder } from "./dialect-types.ts"
+import type {
+	CommonSkippedStatementKeywords,
+	PostgresSkippedForms,
+	SqliteSkippedForms,
+} from "../parser/statement-keywords.ts"
+import type {
+	PostgresNumericOrder,
+	PostgresTypeNameWords,
+	SqliteNameKeywords,
+	SqliteNumericOrder,
+} from "./dialect-types.ts"
 import type { SqliteSystemTables } from "./dialect-system-tables.ts"
-
-/** Words that start a skipped statement of both dialects (STMT-18; second words of CREATE/ALTER/DROP: `skippedForms`). */
-type CommonSkippedStatementKeywords = readonly [
-	"grant",
-	"revoke",
-	"truncate",
-	"set",
-	"reset",
-	"show",
-	"vacuum",
-	"analyze",
-	"explain",
-	"begin",
-	"commit",
-	"rollback",
-	"savepoint",
-	"release",
-	"reindex",
-	"values",
-]
 
 /** The function data of a dialect (the `functionCatalog` fact of {@link Dialects}). */
 export type FunctionCatalogFacts = {
@@ -75,6 +67,7 @@ export type FunctionCatalogFacts = {
 	numericOrder: readonly string[]
 	namedParams: object
 	fromFunctions: object
+	argTypes: object
 }
 
 /** Words that start a skipped statement of PostgreSQL only (STMT-18); in a SQLite chain they are the 1900 error (DSEL-7). */
@@ -155,9 +148,9 @@ export type DialectName = keyof Dialects
  * non-numeric types is ("first" = the first one, "any" = `anyType`), `sum` the result of `sum` per argument type
  * (`else` for the types not listed), `numericOrder` the dialect's {@link Dialects} fact of that name, `namedParams` the
  * parameter names a function takes in named notation (`name => value`, #251; a function not listed takes none),
- * `fromFunctions` the one-column set-returning FROM functions with their column's name (PostgresFromFunctions, #286).
+ * `fromFunctions` the one-column set-returning FROM functions with their column's name (PostgresFromFunctions, #286), `argTypes` the type name the first argument of a function must have (PostgresArgTypes, #334; a function not listed takes any).
  * Operator and DML facts (SQLT-30…SQLT-43, #73): `operatorRows`: the operators whose result is not that of the shared
- * expression parser, as function rows over `[left, right]` (`SqliteOperators`: `||`, `->`, `->>`; `PostgresOperators`, #281); `globRegexp`: the `GLOB` and `REGEXP`
+ * expression parser, as function rows over `[left, right]` (`SqliteOperators`, `PostgresOperators`, #281); `jsonKeyParams`: the type of an untyped parameter as the key of a JSON operator, and the left types it applies to (PGT-24, #335); `globRegexp`: the `GLOB` and `REGEXP`
  * operators exist (`REGEXP` is always error 1917 until users can declare functions, SQLT-34, FN-Q1); `isOperand`: what may follow `IS [NOT]`
  * ("null" = only NULL as in the shared parser, "value" = any value or `DISTINCT FROM`, null-safe, SQLT-33); `rowNullTest`:
  * a row value may be tested with `IS [NOT] NULL` (#281; SQLite: "row value misused"); `limitComma`:
@@ -168,7 +161,7 @@ export type DialectName = keyof Dialects
  * `copyFramedWindow`: a parenthesised window spec may start from a named window that has a frame clause (`OVER (w)`,
  * `OVER (w ORDER BY …)`, `w2 AS (w)`; SQLite) or that is error 4608 (PostgreSQL: write `OVER w`; FN-33, #214).
  * Statement facts (PGT-26): `dmlInCte`: `WITH x AS (INSERT | UPDATE | DELETE … RETURNING …)` is a typed CTE (SQLite: an error); `viewIfNotExists`: `CREATE VIEW IF NOT EXISTS` exists (SQLite, SQLT-22; PostgreSQL has it only for `OR REPLACE`);
- * `trackedIndexes`: `CREATE INDEX` / `DROP INDEX` names are kept on their table for `INDEXED BY` (SQLite, SQLT-74; parse-index.ts).
+ * `trackedIndexes`: `CREATE INDEX` / `DROP INDEX` names are kept on their table for `INDEXED BY` (SQLite, SQLT-74; parse-index.ts). `excludedUnqualified`: what an unqualified column in `ON CONFLICT DO UPDATE` reads ("ambiguous" = the target and `excluded` both, 3404, PostgreSQL; "target" = the target row, SQLite, #309).
  * `skippedStatements`: the first words of statements stepped over unchecked (STMT-18, STMT-19, #144); `skippedForms`: the
  * second words of `CREATE` / `ALTER` / `DROP` statements stepped over unchecked (the parsed ones are in statement-keywords.ts;
  * any other second word is an error, #158); `otherDialectForms`: the first words and the CREATE / ALTER / DROP second words
@@ -200,13 +193,6 @@ export type DialectName = keyof Dialects
  * though PostgreSQL does (SQLite: `syntax error`, #253). The token carries the mark ({@link NameMark}); `AsIdent` reads it.
  * (without a dialect flag, in low-level lexer tests, the PostgreSQL row applies).
  */
-/**
- * #253: SQLite's fallback keywords (its parser takes them as names when nothing else fits) that the lexer reads as
- * keywords and PostgreSQL reserves; each checked in real SQLite as a column name in CREATE TABLE and a SELECT list.
- * `cast` is left out: SQLite takes it in CREATE TABLE only.
- */
-type SqliteNameKeywords = "row" | "column" | "window" | "over" | "offset" | "do" | "like" | "end"
-
 export type Dialects = {
 	postgres: {
 		title: "PostgreSQL"
@@ -249,8 +235,10 @@ export type Dialects = {
 			numericOrder: PostgresNumericOrder
 			namedParams: PostgresNamedParams
 			fromFunctions: PostgresFromFunctions
+			argTypes: PostgresArgTypes
 		}
 		operatorRows: PostgresOperators
+		jsonKeyParams: PostgresJsonKeyParams
 		globRegexp: false
 		numericOrder: PostgresNumericOrder
 		numberLiterals: { fraction: "numeric"; big: "bigint" }
@@ -270,6 +258,8 @@ export type Dialects = {
 		dmlInCte: true
 		viewIfNotExists: false
 		trackedIndexes: false
+		excludedUnqualified: "ambiguous"
+		zeroDivisor: "error" // #319: what `x / 0` and `x % 0` give ("null" = NULL, typed nullable, zero-divisor.ts)
 		skippedStatements: readonly [...CommonSkippedStatementKeywords, ...PostgresOnlyStatementKeywords, "end"]
 		skippedForms: PostgresSkippedForms
 		otherDialectForms: {
@@ -331,8 +321,10 @@ export type Dialects = {
 			numericOrder: SqliteNumericOrder
 			namedParams: {}
 			fromFunctions: {}
+			argTypes: {}
 		}
 		operatorRows: SqliteOperators
+		jsonKeyParams: SqliteJsonKeyParams
 		globRegexp: true
 		numericOrder: SqliteNumericOrder
 		numberLiterals: { fraction: "real"; big: "integer" }
@@ -352,6 +344,8 @@ export type Dialects = {
 		dmlInCte: false
 		viewIfNotExists: true
 		trackedIndexes: true
+		excludedUnqualified: "target"
+		zeroDivisor: "null" // SQLT-35
 		skippedStatements: readonly [...CommonSkippedStatementKeywords, "pragma", "end"]
 		skippedForms: SqliteSkippedForms
 		otherDialectForms: {
