@@ -59,7 +59,7 @@ expectType<typeof _num>(
 			f: number | null
 			g: number
 			h: string | null
-			i: number
+			i: number | null // SQLT-46 (#319): sqrt is NULL out of domain
 			j: number
 		}>
 	>(),

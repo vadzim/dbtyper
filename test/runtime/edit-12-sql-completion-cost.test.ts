@@ -11,7 +11,8 @@ const users = `const db = sqlMigrations({ driver: mockDriver }).apply("create ta
 /**
  * #281: a limit per case, about 1.5 times the count measured on TS 7.0.2 (query 360, query with parameters 9,709,
  * stream 358, stream with parameters 9,613, apply 35), so a regression of a few times fails; one 200k limit for all
- * let a 20-fold one pass.
+ * let a 20-fold one pass. #327 (RUN-51's hole check, `HasSqlHole`) adds about 40 per call: query 420, query with
+ * parameters 9,797, stream 400, stream with parameters 9,272, apply 77; the apply limit moves from 60 to 120.
  */
 const cases: Record<string, { source: string; limit: number }> = {
 	query: { source: `${header}${users}await db.query("select id from users where id = |")\n`, limit: 550 },
@@ -26,7 +27,7 @@ const cases: Record<string, { source: string; limit: number }> = {
 	},
 	apply: {
 		source: `${header}sqlMigrations({ driver: mockDriver }).apply("create table users (id inte|)")\n`,
-		limit: 60,
+		limit: 120,
 	},
 }
 

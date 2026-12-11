@@ -10,6 +10,7 @@ import type {
 	IsWindowOnlyRow,
 } from "./function-catalog.ts"
 import type { CatalogArityError } from "./function-catalog-arity.ts"
+import type { ArgTypeCheck } from "./function-catalog-argtypes.ts"
 import type { CatalogRowResult } from "./function-catalog-result.ts"
 import type { EnumPeerCheck } from "./parse-enum-checks.ts"
 import type { EmptyExpressionParams, ExpressionParamsShape, ScalarExprAst } from "./parse-expression.ts"
@@ -97,13 +98,19 @@ type ResolveCatalogRowCall<
 									? SqlUnknown
 									: EnumPeerCheck<Db, L, ArgsRes, Args> extends infer Peer extends DbtyperErrorShape
 										? Peer
-										: Windowed extends false
-											? IsWindowOnlyRow<Row> extends true
-												? FormatError<Errors["WINDOW_FUNCTION_REQUIRES_OVER_CLAUSE"], [Name]>
-												: CatalogRowResult<C, Row, ArgsRes>
-											: IsWindowCapableRow<Row> extends true
-												? CatalogRowResult<C, Row, ArgsRes>
-												: UnknownFunction<Db, C, Name, L>
+										: ArgTypeCheck<C, L, ArgsRes, Args> extends infer Typed extends
+													DbtyperErrorShape
+											? Typed
+											: Windowed extends false
+												? IsWindowOnlyRow<Row> extends true
+													? FormatError<
+															Errors["WINDOW_FUNCTION_REQUIRES_OVER_CLAUSE"],
+															[Name]
+														>
+													: CatalogRowResult<C, Row, ArgsRes>
+												: IsWindowCapableRow<Row> extends true
+													? CatalogRowResult<C, Row, ArgsRes>
+													: UnknownFunction<Db, C, Name, L>
 							: never
 						: never
 					: never

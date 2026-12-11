@@ -1,5 +1,5 @@
 import type { AffinityCommonType } from "../core/comparison-classes.ts"
-import type { ComparisonClassesOf } from "../core/dialect.ts"
+import type { ComparisonClassesOf, DialectFact } from "../core/dialect.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { Nullable, SqlNull, SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
@@ -8,6 +8,7 @@ import type { EmptyExpressionParams, ExpressionParamsShape, ScalarExprAst } from
 import type { ScopeMap } from "./parser-scope.ts"
 import type { MergeComparison, SameComparisonClass } from "./resolve-expression-compare.ts"
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
+import type { WiderNumeric } from "./common-numeric-type.ts"
 import type { ConditionProbeOr, IsConditionType } from "./resolve-operators.ts"
 import type { CaseOperandParam, CaseWhenLiterals } from "./resolve-expression-dynamic.ts"
 
@@ -65,7 +66,7 @@ type MergeCaseThenAccum<
 				: SameComparisonClass<Acc, Tv, AccAst, TvAst, Classes> extends true
 					? CaseLiteralToEnum<
 							[AffinityCommonType<Acc, Tv, Classes>] extends [never]
-								? Acc
+								? WiderNumeric<DialectFact<Db, "numericOrder">, Acc, Tv> // #316: docs 10.5
 								: AffinityCommonType<Acc, Tv, Classes>,
 							AccAst,
 							Tv

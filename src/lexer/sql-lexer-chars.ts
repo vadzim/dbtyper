@@ -66,16 +66,24 @@ export type SkipSpaces<S, Nested extends boolean = true> =
 		: never
 
 /**
- * Skips up to 100 spaces per call; `SkipSpaces` calls it again while more are left. The bound keeps the recursion
- * depth of one call under TypeScript's instantiation depth limit (found by trial on long indented SQL, #48, #105);
- * it is a depth bound, not a limit on the number of spaces.
+ * Skips up to 100 steps of spaces and comments per call; `SkipSpaces` calls it again while more are left. The bound
+ * keeps the recursion depth of one call under TypeScript's instantiation depth limit (found by trial on long indented
+ * SQL, #48, #105); it is a depth bound, not a limit on the number of spaces. A run of whitespace is read two
+ * characters per step (#338: indentation, `\n\t\t`); after one whitespace character anything but `-` and `/` (which
+ * may start a comment) ends the run at once.
  * TLVL-4: the limit dodged is the instantiation depth limit (TS2589); tests: test/stress/sqlt-105-long-statement.
  */
 type SkipSomeSpaces<S, Acc extends unknown[] = [], Nested extends boolean = true> = Acc["length"] extends 100
 	? [S, true]
 	: S extends `${infer C}${infer Rest}`
 		? C extends Whitespace
-			? SkipSomeSpaces<Rest, [...Acc, 1], Nested>
+			? Rest extends `${infer D}${infer Rest2}`
+				? D extends Whitespace
+					? SkipSomeSpaces<Rest2, [...Acc, 1], Nested>
+					: D extends "-" | "/"
+						? SkipSomeSpaces<Rest, [...Acc, 1], Nested>
+						: [Rest, false]
+				: ["", false]
 			: S extends `--${infer Comment}`
 				? Comment extends `${string}\n${infer Rest}`
 					? SkipSomeSpaces<Rest, [...Acc, 1], Nested>

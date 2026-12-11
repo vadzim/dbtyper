@@ -12,6 +12,7 @@ import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
 import type { DbDialectOnlyError } from "../core/dialect.ts"
+import type { JsqlDbRenameViewLineage } from "../core/jsql-view-lineage.ts"
 import type { JsqlDbRenameConstraintName } from "../core/jsql-constraints.ts"
 import type { SkipFailedExpression, SkipFailedStatement } from "./skip-statement.ts"
 import type { FinishAlterStatement, ParseAlterActions, ParseAlterAfterOptionalColumnKw } from "./parse-alter-table.ts"
@@ -41,7 +42,12 @@ type ParseAlterRenameAfterToKw<
 							? ParseAlterActions<
 									SkipToken<R3>,
 									// #207: the FOREIGN KEYs that reference the column follow it
-									JsqlDbRenameRefs<NewDb, `${Sch}.${Tab}.${Old}`, `${Sch}.${Tab}.${New}`>,
+									// SCHEMA-17, #315: and so do the views that read it
+									JsqlDbRenameViewLineage<
+										JsqlDbRenameRefs<NewDb, `${Sch}.${Tab}.${Old}`, `${Sch}.${Tab}.${New}`>,
+										`${Sch}.${Tab}.${Old}`,
+										`${Sch}.${Tab}.${New}`
+									>,
 									Sch,
 									Tab
 								>
@@ -81,8 +87,13 @@ type ParseAlterRenameTable<
 			? JsqlDbGetData<Db, Sch, Tab> extends infer Data extends JsqlDataShape
 				? FinishAlterStatement<
 						SkipToken<Tokens>,
-						JsqlDbRenameRefs<
-							JsqlDbReplaceData<JsqlDbReplaceData<Db, Sch, Tab, null>, Sch, New, Data>,
+						JsqlDbRenameViewLineage<
+							JsqlDbRenameRefs<
+								JsqlDbReplaceData<JsqlDbReplaceData<Db, Sch, Tab, null>, Sch, New, Data>,
+								`${Sch}.${Tab}`,
+								`${Sch}.${New}`,
+								true
+							>,
 							`${Sch}.${Tab}`,
 							`${Sch}.${New}`,
 							true

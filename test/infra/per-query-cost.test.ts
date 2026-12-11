@@ -9,12 +9,15 @@ import { perQueryCost, type QueryShape } from "../bench/per-query-cost.ts"
  * (`npm run bench:query`, DECISIONS.md "Per-query type cost") before raising the number.
  * #234 (one pass for parameters) brought the three shapes with parameters from 11.5k, 15.9k and 10.8k to 9.3k, 12.8k
  * and 9.1k; their budgets are those values plus about 10%.
+ * #340: a select with an unknown column and a named parameter (what the editor checks while a name is typed) cost 14.6k,
+ * one parse per overload pass; now 8.3k, budget plus about 10%.
  */
 const budgets: Record<QueryShape, number> = {
 	"select, positional parameter": 10_200,
 	"left join, named parameter": 14_100,
 	"insert returning, three parameters": 10_000,
 	"select, no parameters": 9_000,
+	"select, unknown column, named parameter": 9_100,
 }
 
 test("#231: per-query type-check cost stays within its budget", () => {
