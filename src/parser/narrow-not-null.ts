@@ -69,7 +69,7 @@ type TargetPair<Scope extends ScopeMap, P> = P extends readonly [infer C extends
 			? IsLevelItem<Scope[K]> extends true
 				? C extends keyof UsingColumnsOf<Scope[K]>
 					? [K, UsingTarget<C>] // CORE-9, #317: the merged column, not the item's own
-					: [K, C]
+					: NullablePair<Scope[K], K, C>
 				: never
 			: never
 		: never
@@ -77,7 +77,7 @@ type TargetPair<Scope extends ScopeMap, P> = P extends readonly [infer C extends
 		? T extends keyof Scope
 			? C extends keyof Scope[T]["columns"]
 				? IsLevelItem<Scope[T]> extends true
-					? [T, C]
+					? NullablePair<Scope[T], T, C>
 					: never
 				: never
 			: never
@@ -86,12 +86,17 @@ type TargetPair<Scope extends ScopeMap, P> = P extends readonly [infer C extends
 				? Scope[T] extends { schema: S; table: T; columns: infer Cols }
 					? C extends keyof Cols
 						? IsLevelItem<Scope[T]> extends true
-							? [T, C]
+							? NullablePair<Scope[T], T, C>
 							: never
 						: never
 					: never
 				: never
 			: never
+
+/** `[K, C]`, or `never` when the column is already non-null: most tests are on NOT NULL keys and need no second resolve. */
+type NullablePair<E, K extends string, C extends string> = E extends { columns: { [P in C]: { nullable: false } } }
+	? never
+	: [K, C]
 
 /** The FROM items and columns the targets (a union of {@link NarrowTargets}) name in `Scope`. */
 export type NarrowPairs<Scope extends ScopeMap, Targets> = Targets extends unknown ? TargetPair<Scope, Targets> : never
