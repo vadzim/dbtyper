@@ -39,8 +39,10 @@ Delivery (merge, never rebase or force; push ONLY sqlite-pg/main-track and your 
 4. Only after the push succeeded: `gh issue close <N> -R vadzim/dbtyper -c "dbtyper lead: merged in <sha>"` (GitHub does not auto-close from non-default branches), remove the in-progress label.
 5. Remove your worktrees (`git worktree remove --force <path>`) and the local deliver branch. Stop every background shell and monitor before you report.
 
-Report in ≤8 lines: verdict, merge SHA (copied from git log), what changed, tests, instantiations, new error codes, SPEC-Qs. Report the worst architectural smell you see, in one line (owner 2026-12-11).
+Report in ≤8 lines: verdict, merge SHA (copied from git log), what changed, tests, instantiations, new error codes, SPEC-Qs. End with `Worst smell: <file:line — one line>` (owner 2026-12-11).
 
 Commit trailers: end EVERY commit message (feature commits and merge commits) with these two lines:
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_018SgK67vy53LEeAUaf7nNcJ
+
+Check-line tests (METHOD §6.5, specflow 0e61900): tests citing a spec Check ID are written by an agent other than the implementer (the lead runs a test-first agent or the reviewer writes them), except lite-lane and one-ID bug fixes. Never edit or delete a test that cites a Check ID unless the spec's Check line changed; if you think such a test is wrong, report SPEC-Q instead.
