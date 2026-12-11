@@ -1,7 +1,7 @@
 // #319 (SQLT-35, SQLT-46, SQLT-49; SQLT-Q22 for now A): SQLite returns NULL where PostgreSQL raises an error: `/` and
 // `%` by zero, sqrt / pow / power / ln / log / log10 / log2 / mod out of domain, json_type / json_array_length with a
 // missing path. These are typed nullable; PostgreSQL keeps its non-null results.
-import { sqlMigrations } from "../../src/core/sql-database.ts"
+import { sqlMigrations, type JsonText } from "../../src/core/sql-database.ts"
 import { mockDriver, sqliteBigintDriver, sqliteDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
 
@@ -88,8 +88,9 @@ const _json = await db.query(
 expectType<typeof _json>(
 	toBe<
 		{
-			a: string
-			b: string
+			// typed JSON (#272, JSON-15): the text of a built JSON value carries its shape
+			a: JsonText<readonly [number, number]>
+			b: JsonText<{ a: string }>
 			c: number | null
 			d: number
 			e: string | number | Uint8Array | null
