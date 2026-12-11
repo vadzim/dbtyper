@@ -69,4 +69,8 @@ export type SqliteDriverConfig<Bigint extends boolean = false, SingleStatement e
 	paramTypes: SqliteParamTypeMap
 	syntax: "question-params" | "named-params"
 	singleStatement: SingleStatement extends true ? true : undefined
+	/** CORE-6: better-sqlite3 and node:sqlite both bind `undefined` as NULL (#333). */
+	bindsUndefinedAsNull: true
+	/** SQLT-83: both drivers are synchronous underneath, so the database also has `querySync` / `streamSync`. */
+	synchronous: true
 }

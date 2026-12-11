@@ -3,7 +3,13 @@ import type { ParserMonad, SkipToken } from "../lexer/parser-monad.ts"
 import type { IsParamProbeFound, ProbeBindingsOf } from "../core/param-probe.ts"
 import type { BindOnceProbes } from "../core/param-probe-once.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
-import type { EmptyExpressionParams, ExpressionParamsShape, ParseExpressionAST } from "./parse-expression.ts"
+import type {
+	EmptyExpressionParams,
+	ExpressionParamsShape,
+	ParseExpressionAST,
+	ScalarExprAst,
+} from "./parse-expression.ts"
+import type { AstContainsAggregateCall } from "./parse-select-grouped-aggregate.ts"
 import type { ExprEnvOf } from "./parse-expression-ast.ts"
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
 import type { ConditionProbeOr, IsConditionType } from "./resolve-operators.ts"
@@ -34,17 +40,19 @@ export type ParseWhereExpression<
 	]
 		? Ast extends DbtyperErrorShape
 			? SkipFailedExpression<Rw, Ast>
-			: ConditionError<Ast, Db, Scope, Params, Clause> extends infer E
-				? E extends DbtyperErrorShape
-					? ConditionProbes<E, Ast, Db, Scope, Params, Clause, E> extends infer Found
-						? Found extends readonly unknown[]
-							? ValidCondition<SkipToken<Rw, Found>, Ast, Db, Scope, Narrow>
-							: Found extends DbtyperErrorShape
-								? SkipFailedExpression<Rw, Found>
-								: never
-						: never
-					: ValidCondition<Rw, Ast, Db, Scope, Narrow>
-				: never
+			: AggregateInClause<Db, Ast, Clause> extends infer Agg extends DbtyperErrorShape
+				? SkipFailedExpression<Rw, Agg>
+				: ConditionError<Ast, Db, Scope, Params, Clause> extends infer E
+					? E extends DbtyperErrorShape
+						? ConditionProbes<E, Ast, Db, Scope, Params, Clause, E> extends infer Found
+							? Found extends readonly unknown[]
+								? ValidCondition<SkipToken<Rw, Found>, Ast, Db, Scope, Narrow>
+								: Found extends DbtyperErrorShape
+									? SkipFailedExpression<Rw, Found>
+									: never
+							: never
+						: ValidCondition<Rw, Ast, Db, Scope, Narrow>
+					: never
 		: never
 
 type ValidCondition<
@@ -56,6 +64,15 @@ type ValidCondition<
 > = Narrow extends true
 	? [Rw, { reads: ViewReads<Db, Ast, Scope>; targets: [NarrowTargets<Ast>] }]
 	: [Rw, ViewReads<Db, Ast, Scope>] // null, but a CREATE VIEW's types read (#210)
+
+/** #310: an aggregate call in a condition other than HAVING (WHERE, JOIN ON) is an error in both engines. */
+type AggregateInClause<Db, Ast, Clause extends string> = Clause extends "HAVING"
+	? null
+	: Ast extends ScalarExprAst
+		? AstContainsAggregateCall<Db, Ast> extends true
+			? FormatError<Errors["AGGREGATE_NOT_ALLOWED_IN_CLAUSE"], [Clause]>
+			: null
+		: null
 
 /** The error of the condition `Ast`, `null` for a valid one. */
 type ConditionError<

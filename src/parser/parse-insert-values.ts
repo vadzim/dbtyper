@@ -10,7 +10,7 @@ import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
-import type { MergeScope, ScopeMap } from "./parser-scope.ts"
+import type { ScopeMap } from "./parser-scope.ts"
 import type { ValidateMutationValueForColumn } from "./parser-validate-mutation-value.ts"
 import type { ExpressionParamsShape, ParseExpressionAST, ScalarExprAst } from "./parse-expression.ts"
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
@@ -306,23 +306,6 @@ type ParseInsertValuesCellsNext<
 					? Found
 					: FormatError<Errors["EXPECTED_COMMA_BETWEEN_INSERT_VALUES"], []>
 			>
-
-export type InsertExcludedScope<
-	Sch extends string,
-	Tab extends string,
-	Tbl extends JsqlDataShape,
-	BaseScope extends ScopeMap,
-> = MergeScope<
-	Record<
-		"excluded",
-		{
-			schema: Sch
-			table: Tab
-			columns: Tbl["columns"]
-		}
-	>,
-	BaseScope
->
 
 export type BuildInsertResult<
 	Sch extends string,
