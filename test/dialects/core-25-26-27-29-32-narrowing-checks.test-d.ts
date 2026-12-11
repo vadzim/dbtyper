@@ -1,5 +1,7 @@
 // CORE-25, CORE-26, CORE-27, CORE-29, CORE-32 narrowing Checks (verification/core-typing.md @ dbtyper-spec design/not-null-narrowing 406fdcc) that already hold.
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
+import type { GetQueryError } from "../../src/core/sql-database.ts"
+import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import { type Both, type PgRows, type LiteRows, pgDb, liteDb } from "../test-utils/narrowing-rows.ts"
 
 // `number` is both dialects' integer here; `Both<S>` is the rows of S in PostgreSQL and in SQLite.
@@ -104,3 +106,16 @@ expectType<Both<`update users set name = 'x' from posts where posts.title = user
 expectType<
 	Both<`insert into users (name, email) select title, title from posts where title is not null returning email`>
 >(toBe<[{ email: string | null }[], { email: string | null }[]]>()) // Check CORE-29
+
+// Check CORE-32: `{ p: null }` for `email = :p` is dbtyper:2509 (CORE-6 types `p` as `string`), in both dialects
+const _core32p = `select email from users where email = :p` as const
+// @ts-expect-error
+await pgDb.query(_core32p, { p: null })
+// @ts-expect-error
+await liteDb.query(_core32p, { p: null })
+expectType<GetQueryError<typeof pgDb, typeof _core32p, { p: null }> extends DbtyperError<2509, string> ? true : false>(
+	toBe<true>(),
+)
+expectType<
+	GetQueryError<typeof liteDb, typeof _core32p, { p: null }> extends DbtyperError<2509, string> ? true : false
+>(toBe<true>())
