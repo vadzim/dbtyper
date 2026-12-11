@@ -81,13 +81,10 @@ describe("RUN-42 … RUN-44 untyped migration steps", () => {
 		assert.deepEqual(db.migrations, [{ source: search.generateSql(), path: "003" }])
 	})
 
-	it("Check RUN-44: with DBTYPER_TEST_MIGRATIONS set, the same module as a .ts file throws", async () => {
-		if (!process.env.DBTYPER_TEST_MIGRATIONS) {
-			return
-		}
+	it("Check RUN-44, RUN-4: the same module as a .ts file gives the same SQL and effect", async () => {
 		const ts = await import("./migration-modules/003.do.search-in-ts.ts")
-		assert.throws(() => ts.generateSql(), /should be called from a JavaScript file/)
-		assert.throws(() => ts.effect(), /should be called from a JavaScript file/)
+		assert.equal(ts.generateSql(), search.generateSql())
+		assert.equal(ts.effect(), search.effect())
 	})
 })
 
