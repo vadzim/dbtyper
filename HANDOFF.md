@@ -25,7 +25,7 @@ Last update: 2026-12-11.
 
 - Owner answered the product-shaping list P1–P10 on 2026-12-11 (spec 7f097c6): all A / «ok as now» except P6 CORE-Q4 = B (non-null narrowing from comparisons, LIKE, IN, BETWEEN in top-level AND of WHERE/HAVING/INNER JOIN ON). The spec session will merge PRs #44 #33 #41 #31 #32 #11 #10 (and #30 after P6); each arrives as `spec pushed` → sync → issues, and the matching held branches land. #35 still waits for him.
 
-- P6 CORE-32 narrowing (spec PR #30 406fdcc): tests first on feat/not-null-narrowing 056b5763 (35 pass, 31 pending), implementer running; held until the spec session says `spec pushed` for the 8 merges (#30 #31 #32 #33 #41 #44 #11 #10), which wait for the owner's confirmation in its console.
+- P6 CORE-32 narrowing (spec PR #30 406fdcc): built and gated on feat/not-null-narrowing e194926d (66+ Check assertions pass; 28 older assertions follow CORE-32; EXPR-12 PG IS TRUE/UNKNOWN; spec design 2af1283; +1.2% test config, joins −3…4%); held until the spec session says `spec pushed` for the 8 merges (#30 #31 #32 #33 #41 #44 #11 #10), which wait for the owner's confirmation in its console.
 
 ## Waiting on the owner (Vadzim)
 1. Promote rc-a 8b5537e: he must type "promote rc-a" in the code lead's console himself; a relayed yes is not enough. Then: rc-a → base → dev → main by the exact green SHA, merge main back into dev, report to xata.
