@@ -12,6 +12,7 @@ import type {
 	SqlUnknown,
 } from "../core/sql-type-shape.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
+import type { JsonKeyParamProbe } from "./function-catalog-operators.ts"
 import type { CatalogRowResult, FirstInOrder } from "./function-catalog-result.ts"
 import type { EmptyExpressionParams, ExpressionParamsShape, ScalarExprAst } from "./parse-expression.ts"
 import type { ScopeMap } from "./parser-scope.ts"
@@ -50,7 +51,9 @@ export type ResolveCustomOp<
 					? Rv
 					: Lv extends SqlTypeShape
 						? Rv extends SqlTypeShape
-							? [Op extends "||" ? ConcatParamProbe<Lv, Rv> : never] extends [infer Probe]
+							? [Op extends "||" ? ConcatParamProbe<Lv, Rv> : JsonKeyParamProbe<Db, Op, Lv, Rv>] extends [
+									infer Probe,
+								]
 								? [Probe] extends [never]
 									? Op extends keyof DialectFact<Db, "operatorRows">
 										? CatalogRowResult<

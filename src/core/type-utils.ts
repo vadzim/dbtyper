@@ -33,13 +33,26 @@ export type Dec<N extends number> = DecData[N]
 export type FromEntries<E extends readonly [PropertyKey, unknown]> = { [X in E as X[0]]: X[1] }
 
 /**
+ * {@link FromEntries} for the schema state (#339): the same object, with the keys taken from the pairs (`E[0]`) and
+ * the values from `FromEntries<E>`. TypeScript does not cache `keyof` of a mapped type with an `as` clause: each
+ * `keyof` (a `Name extends keyof Sets` test, the `[P in keyof T]` of the next `ReplaceProp`) runs the clause again for
+ * every pair. Here `keyof` is the union `E[0]`, computed once, and the `as` clause runs once, when the first property
+ * is read. Like `FromEntries` it holds its pairs only (#192). Not homomorphic: pairs carry no modifiers. `O` is
+ * never passed; it is a parameter so that the one alias a declaration file has to name is this one.
+ */
+export type ObjectOf<
+	E extends readonly [PropertyKey, unknown],
+	O extends Record<PropertyKey, unknown> = FromEntries<E>,
+> = { [K in E[0]]: O[K] }
+
+/**
  * `T` with the property `K` set to `V`. #192: the result is built from the `[key, value]` pairs of `T` (values
  * resolved), so it does not point at `T`. A mapped type over `T` (`Omit<T, K> & Record<K, V>`,
  * `{ [P in keyof T]: … }`) keeps `T` in its mapper, the next update keeps that one, and TypeScript walks the whole
  * chain of earlier states each time the schema is instantiated: the instantiation depth (limit 100, TS2589) grew
  * with every schema change of a migration chain. Two more things keep `T` alive in the same way, so both are avoided:
  * the alias arguments of a result that is itself an alias instantiation (hence the pairs are computed inline in the
- * `extends` check, not in an alias `EntriesOf<T>`, and the result is `FromEntries<pairs>`), and an object type
+ * `extends` check, not in an alias `EntriesOf<T>`, and the result is `ObjectOf<pairs>`), and an object type
  * written inside a conditional type (it keeps every type parameter and every `infer` in scope).
  * Rule for the schema state: change it with `ReplaceProp` / `OmitProp` only, and build its objects with an alias
  * whose parameters are the parts of the object (`JsqlCreateTable`, `JsqlConstraints`, …).
@@ -47,13 +60,13 @@ export type FromEntries<E extends readonly [PropertyKey, unknown]> = { [X in E a
 export type ReplaceProp<T, K extends string | symbol, V> = {
 	[P in keyof T]-?: [P, T[P]]
 }[keyof T] extends infer E extends readonly [PropertyKey, unknown]
-	? FromEntries<Exclude<E, readonly [K, unknown]> | [K, V]>
+	? ObjectOf<Exclude<E, readonly [K, unknown]> | [K, V]>
 	: never
 
 /** `T` without the properties `K`; like {@link ReplaceProp} it does not point at `T` (use it instead of `Omit` on schema state). */
 export type OmitProp<T, K extends string | symbol> = { [P in keyof T]-?: [P, T[P]] }[keyof T] extends infer E extends
 	readonly [PropertyKey, unknown]
-	? FromEntries<Exclude<E, readonly [K, unknown]>>
+	? ObjectOf<Exclude<E, readonly [K, unknown]>>
 	: never
 
 export type UnionToIntersection<U> = (U extends unknown ? (x: U) => void : never) extends (x: infer I) => void

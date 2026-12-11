@@ -24,8 +24,9 @@ Each file holds one concern (MOD-1); a long concern is split into `name-*.ts` fi
 - `parse-expression.ts` (entry; re-exports) with `parse-expression-ast.ts` (AST and env types), `-bool` (AND/OR/NOT, the `ParseExpressionAST` entry), `-relational` (IS, comparisons, ANY/ALL), `-predicates` (IN, BETWEEN, LIKE, CASE), `-arith`, `-other-op` (`||` and other operators), `-primary` (operands, identifiers), `-paren` (parentheses, nesting depth, operand dispatch), `-cast` (CAST, `::`); `-row` (row values and their comparison); `parse-expression-at-time-zone.ts` (`AT TIME ZONE`, `AT LOCAL`); `parse-function-call.ts` (calls, OVER), `parse-window-spec.ts` (window definitions and frames); `parse-where-expression.ts`.
 - `resolve-expression.ts` (AST to type: the per-kind table) with `-compare`, `-case`, `-collections` (array constructor, IN, ANY/ALL, subqueries), `-ident` (identifier chains, parameter lookup), `-params` (parameter probing, NULL propagation); `resolve-column-ref.ts`, `resolve-operators.ts`, `resolve-cast.ts`, `resolve-function.ts`.
 - Function catalogs: `function-catalog.ts` is the one row grammar and the `Catalogs` table (rows and hints per catalog kind); `function-catalog-arity.ts` the argument-count rules that are compile errors; `function-catalog-result.ts` the result codes and nullability names of a row; `function-catalog-operators.ts` the `op-…` result codes of operator rows (a dialect's `operatorRows`: `PostgresOperators`, `SqliteOperators`, #281); `postgres-functions.ts` and `sqlite-functions.ts` are data, one row per function.
+- Window frames: `window-frame-nullability.ts` (`first_value` / `last_value` over a frame that may be empty are nullable, #320).
 - Narrowing (CORE-24…CORE-29): `narrow-not-null.ts` (the columns a WHERE / ON / HAVING proves non-null and the narrowed scope).
-- Scope and helpers: `parser-scope.ts`, `scope-unqualified-helpers.ts`, `set-operation-types.ts`, `parser-validate-mutation-value.ts`, `parser-ref-error-third-sentinel.ts`.
+- Scope and helpers: `name-suggest.ts` (the one-edit name hints of STMT-19 and of an unknown `schema.table`, #311), `parser-scope.ts`, `scope-unqualified-helpers.ts`, `set-operation-types.ts`, `parser-validate-mutation-value.ts`, `parser-ref-error-third-sentinel.ts`.
 
 **`src/core`**
 
@@ -34,13 +35,14 @@ Each file holds one concern (MOD-1); a long concern is split into `name-*.ts` fi
 - Public API: `sql-database.ts` (`DataBase`, re-exports), `sql-migrations.ts` (`sqlMigrations`, `migration`, the chain steps `apply`, `applyUntyped`, `declare`), `sql-migrations-effect.ts` (the `effect` check and schema of `applyUntyped` / `declare`), `sql-driver.ts` (`createDriver`, driver config), `sql-query-types.ts` (query/stream checks and result types), `sql-select-result-helper.ts`, `stream-requires-rows.ts`, `sql-to-ts-conversion.ts`.
 - Run-time text: `sql-text-scanner.ts` is the one run-time scanner that skips strings, quoted names, comments and `$$` bodies; the parameter binders use it.
 - `param-probe.ts` (parameter types: the probes and the retry loop) with `param-probe-once.ts` (one pass: a parameter the text names once is typed where it stands, #234), `type-utils.ts` with `numbers-table.ts` (0..199 written out, behind `Inc` / `Dec`, #267).
+- Sync API: `sql-database-sync.ts` (`querySync` / `streamSync` of a database whose driver is synchronous, its type and run-time part, SQLT-83).
 
 **Elsewhere**
 
 - `src/postgres`, `src/sqlite`: drivers (`dbtyper/postgres`, `dbtyper/sqlite`): run-time adapters plus the type-level driver config (type map, dialect). `bind-colon-named-params-for-pg.ts` binds `:name`.
 - `src/dbtyper-error.ts`: every error code with its message; codes are never reused (unused ones become `OBSOLETE_*`).
 - `src/index.ts`: the package entry.
-- `scripts`: `find-unused-exports.ts` (with `unused-exports-baseline.json`, which may only shrink), `gen-error-codes.ts` (writes `docs/ERROR_CODES.md` from the registry; `npm run gen-error-codes`), `gen-param-stress.mjs`, `bench-editor.ts` and `bench-per-query.ts` (`npm run bench:editor`, `npm run bench:query`: editor latency and the per-query type cost, #219, #231), `create-pr.sh`.
+- `scripts`: `find-unused-exports.ts` (with `unused-exports-baseline.json`, which may only shrink), `gen-error-codes.ts` (writes `docs/ERROR_CODES.md` from the registry; `npm run gen-error-codes`), `gen-param-stress.ts`, `bench-editor.ts` and `bench-per-query.ts` (`npm run bench:editor`, `npm run bench:query`: editor latency and the per-query type cost, #219, #231), `create-pr.sh`.
 
 A migration is parsed by `ApplyStatements`, which walks statements with `ParseSqlStatement` and threads the schema type; a query is parsed against the final schema.
 
@@ -63,4 +65,4 @@ Function result types and nullability are rows in `postgres-functions.ts` and `s
 
 `test/integration` holds `*.success.test-d.ts` / `*.error.test-d.ts` type tests and runtime tests; `test/dialects` the SQLite and PostgreSQL cases tagged with spec IDs; `test/infra` checks of the repository itself (every error code is tested, file naming); `test/runtime`, `test/sqlite`, `test/stress`, `test/full`, `test/framework`, `test/error-recovery` the rest.
 
-The gate (`npm run test:ci`): `typecheck:full`, the example typechecks and tests, `node --test` with `DBTYPER_TEST_MIGRATIONS=1`, `lint`, `find-unused` (an export used nowhere fails; the baseline may only shrink) and `format:check` (prettier).
+The gate (`npm run test:ci`): `typecheck:full`, the example typechecks and tests, `node --test`, `lint`, `find-unused` (an export used nowhere fails; the baseline may only shrink) and `format:check` (prettier).

@@ -14,6 +14,7 @@ const query = `select users.id from users where public.nope.id = 'u';` as const
 // @ts-expect-error
 await db.query(query)
 
+// #311: the schema public exists, so the table is unknown
 type ReturnedError = GetQueryError<typeof db, typeof query>
 
-expectType<ReturnedError>(toBe<DbtyperError<2207, "Unknown schema or table public.nope in ">>())
+expectType<ReturnedError>(toBe<DbtyperError<2200, "Unknown table public.nope in ">>())

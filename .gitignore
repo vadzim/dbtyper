@@ -34,3 +34,6 @@ folder_context.md
 project_context.md
 POLYCODE.md
 report.*.json
+
+.done-check/
+done-check-runs/

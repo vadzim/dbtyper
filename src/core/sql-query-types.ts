@@ -24,6 +24,16 @@ export type SqlSelectRowObject<
 		: never
 	: never
 
+/**
+ * CORE-6 (CORE-Q12, #333): where `null` is accepted, `undefined` is too, for a driver that binds `undefined` as NULL
+ * (`bindsUndefinedAsNull`: better-sqlite3, node:sqlite; postgres.js throws UNDEFINED_VALUE, so it stays 2509).
+ */
+type AcceptUndefinedAsNull<Config extends DriverConfig, Accepted> = Config extends { bindsUndefinedAsNull: true }
+	? null extends Accepted
+		? Accepted | undefined
+		: Accepted
+	: Accepted
+
 /** CORE-6: the first value that is not of the TypeScript type the SQL gives its parameter, as an error. */
 type CheckParamValues<
 	Config extends DriverConfig,
@@ -38,12 +48,15 @@ type CheckParamValues<
 			? S["type"] extends "param-unused"
 				? never // PARAM-14
 				: [Values[K]] extends [
-							SqlTypeShapeToTs<
-								S,
-								Config extends { paramTypes: infer P extends Record<string, unknown> }
-									? P
-									: Config["scalarTypes"],
-								Db
+							AcceptUndefinedAsNull<
+								Config,
+								SqlTypeShapeToTs<
+									S,
+									Config extends { paramTypes: infer P extends Record<string, unknown> }
+										? P
+										: Config["scalarTypes"],
+									Db
+								>
 							>,
 					  ]
 					? never
@@ -127,12 +140,27 @@ export type QueryParamSqlTypes<Config extends DriverConfig, Db extends JsqlDatab
 
 type FormatErrorText<Code extends number, Msg extends string> = `error [dbtyper:${Code}]: ${Msg}`
 
-/** RUN-51: SQL typed as a plain `string` is never accepted; a literal passes through. */
-export type RequireLiteralSql<Stmt extends string> = string extends Stmt
-	? FormatError<Errors["SQL_NOT_STRING_LITERAL"], []> extends DbtyperError<infer Code, infer Msg>
-		? FormatErrorText<Code, Msg>
-		: never
-	: Stmt
+/**
+ * RUN-51 (#327): `true` for a member of `S` that is not a finite literal: `string`, or a template with a `${string}`,
+ * `${number}` or `${bigint}` hole. Such a key makes `Record` an index signature, which `{}` satisfies; a literal key makes a
+ * required property, which `{}` lacks. One mapped type per member, no walk over the text.
+ */
+type HasSqlHole<S extends string> = S extends unknown ? ({} extends Record<S, 0> ? true : false) : never
+
+/**
+ * RUN-51 (#327): the SQL the parser sees. SQL with a hole is never parsed (it would read the hole as an empty name or a
+ * word `${number}`, and a migration with a hole would add tables a query with another hole then matches, P-11): it is
+ * read as plain `string`, which every check passes untouched, and {@link RequireLiteralSql} turns it into `2120`.
+ */
+export type ParsedSql<Stmt extends string> = true extends HasSqlHole<Stmt> ? string : Stmt
+
+/** RUN-51: SQL typed as `string` or as a template with a `string`/`number` hole is never accepted; a literal passes through. */
+export type RequireLiteralSql<Stmt extends string> =
+	true extends HasSqlHole<Stmt>
+		? FormatError<Errors["SQL_NOT_STRING_LITERAL"], []> extends DbtyperError<infer Code, infer Msg>
+			? FormatErrorText<Code, Msg>
+			: never
+		: Stmt
 
 /** Type check for .stream() - requires SELECT or RETURNING */
 export type CheckSqlValidForStream<
@@ -141,13 +169,16 @@ export type CheckSqlValidForStream<
 	Stmt extends string,
 	Params extends ExpressionParamsShape | DbtyperErrorShape | null,
 > =
-	Params extends DbtyperError<infer PCode, infer PMsg>
-		? FormatErrorText<PCode, PMsg>
-		: Params extends ExpressionParamsShape | null
-			? SqlSelectResultTs<Config, Db, Stmt, Params> extends DbtyperError<infer Code, infer Msg>
-				? FormatErrorText<Code, Msg>
-				: Stmt
-			: never
+	// RUN-51: plain `string` (also SQL with a hole, via ParsedSql) is not parsed: `2120` comes from RequireLiteralSql, not 3501
+	string extends Stmt
+		? Stmt
+		: Params extends DbtyperError<infer PCode, infer PMsg>
+			? FormatErrorText<PCode, PMsg>
+			: Params extends ExpressionParamsShape | null
+				? SqlSelectResultTs<Config, Db, Stmt, Params> extends DbtyperError<infer Code, infer Msg>
+					? FormatErrorText<Code, Msg>
+					: Stmt
+				: never
 
 export type CheckSqlValid<
 	Config extends DriverConfig,
@@ -193,11 +224,15 @@ export type QueryReturnType<
 		: Array<SqlSelectRowObject<Config, Db, Stmt, Params>>
 	: unknown
 
+/** RUN-51: the `2120` of {@link RequireLiteralSql} as an error object for the `Get*Error` helpers, or `null`. */
+type LiteralSqlError<Stmt extends string> =
+	true extends HasSqlHole<Stmt> ? FormatError<Errors["SQL_NOT_STRING_LITERAL"], []> : null
+
 export type GetApplyError<D, Stmt extends string> =
 	D extends SqlMigrations<infer Db, infer Config>
-		? CheckSqlValid<ParamsDriverConfig<Config, null, false>, Db, Stmt, null> extends infer Ret
+		? CheckSqlValid<ParamsDriverConfig<Config, null, false>, Db, ParsedSql<Stmt>, null> extends infer Ret
 			? Stmt extends Ret
-				? null
+				? LiteralSqlError<Stmt>
 				: Ret extends FormatErrorText<infer Code, infer Msg>
 					? DbtyperError<Code, Msg>
 					: never
@@ -213,11 +248,11 @@ export type GetQueryError<
 		? CheckSqlValid<
 				ParamsDriverConfig<Config, ParamsValues>,
 				Db,
-				Stmt,
-				QueryParams<Config, Db, Stmt, ParamsValues>
+				ParsedSql<Stmt>,
+				QueryParams<Config, Db, ParsedSql<Stmt>, ParamsValues>
 			> extends infer Ret
 			? Stmt extends Ret
-				? null
+				? LiteralSqlError<Stmt>
 				: Ret extends FormatErrorText<infer Code, infer Msg>
 					? DbtyperError<Code, Msg>
 					: never
@@ -233,13 +268,69 @@ export type GetStreamError<
 		? CheckSqlValidForStream<
 				ParamsDriverConfig<Config, ParamsValues>,
 				Db,
-				Stmt,
-				QueryParams<Config, Db, Stmt, ParamsValues>
+				ParsedSql<Stmt>,
+				QueryParams<Config, Db, ParsedSql<Stmt>, ParamsValues>
 			> extends infer Ret
 			? Stmt extends Ret
-				? null
+				? LiteralSqlError<Stmt>
 				: Ret extends FormatErrorText<infer Code, infer Msg>
 					? DbtyperError<Code, Msg>
 					: never
+			: never
+		: never
+
+/** RUN-61: the default `{}` of the public check types means no parameters, the `null` of `query(sql)`. */
+type PublicParamValues<Params> = [keyof Params] extends [never] ? null : Params
+
+type PublicParams<Config extends DriverConfig, Db extends JsqlDatabaseShape, Sql extends string, Values> = QueryParams<
+	Config,
+	Db,
+	ParsedSql<Sql>,
+	Values
+>
+
+/**
+ * RUN-61 (RUN-Q20): `Sql` when it is valid for database type `D` with these params, else the dbtyper error text, the
+ * same as `query` takes (RUN-9, RUN-51). For a parameter `sql: CheckedSql<D, S, P>` of a function over another API.
+ * `NoInfer` keeps `S` inferred from the argument alone (#279).
+ */
+export type CheckedSql<D, Sql extends string, Params = {}> =
+	D extends DataBase<infer Db, infer Config>
+		? PublicParamValues<Params> extends infer Values
+			? Sql extends NoInfer<
+					CheckSqlValid<
+						ParamsDriverConfig<Config, Values>,
+						Db,
+						ParsedSql<Sql>,
+						PublicParams<Config, Db, Sql, Values>
+					>
+				>
+				? RequireLiteralSql<Sql>
+				: NoInfer<
+						CheckSqlValid<
+							ParamsDriverConfig<Config, Values>,
+							Db,
+							ParsedSql<Sql>,
+							PublicParams<Config, Db, Sql, Values>
+						>
+					>
+			: never
+		: never
+
+/**
+ * RUN-61, RUN-5: one result row of `Sql` for database type `D` (what `.get()` returns); `never` for a statement
+ * without rows and for invalid SQL (see {@link GetQueryError}).
+ */
+export type QueryRow<D, Sql extends string, Params = {}> =
+	D extends DataBase<infer Db, infer Config>
+		? PublicParamValues<Params> extends infer Values
+			? QueryReturnType<
+					ParamsDriverConfig<Config, Values>,
+					Db,
+					ParsedSql<Sql>,
+					PublicParams<Config, Db, Sql, Values>
+				> extends Array<infer Row>
+				? Row
+				: never
 			: never
 		: never

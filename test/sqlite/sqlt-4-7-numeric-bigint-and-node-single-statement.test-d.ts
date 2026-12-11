@@ -27,7 +27,8 @@ const _node = sqlMigrations({ driver: nodeSqliteDriver(nodeHandle) })
 const _one = `select id from t` as const
 const _two = `select id from t; select id from t` as const
 const _trailing = `select id from t;;` as const
-const _msg = "This driver runs only the first statement of a text; send one statement per query or stream call" as const
+const _msg =
+	"This driver takes one statement per query or stream call (a text with several statements fails or runs only its first); send each statement separately" as const
 expectType<GetQueryError<typeof _node, typeof _one>>(toBe<null>())
 expectType<GetQueryError<typeof _node, typeof _trailing>>(toBe<null>())
 expectType<GetQueryError<typeof _node, typeof _two>>(toBe<DbtyperError<1932, typeof _msg>>())
