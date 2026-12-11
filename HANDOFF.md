@@ -23,6 +23,8 @@ Last update: 2026-12-11.
 
 - 14-day silent acceptance (owner via xata 2026-12-11, spec cf515f9): on 2026-12-25 the spec session merges non-listed design PRs (#8 #16 #37 #38 #39 #42 among ours, plus #48 #49) unless the owner objects; then deliver their held branches (refreshed by #342) to main-track. Product-shaping PRs (#30 #31 #32 #33 #35 #41 #44) still wait for his answer.
 
+- Owner answered the product-shaping list P1–P10 on 2026-12-11 (spec 7f097c6): all A / «ok as now» except P6 CORE-Q4 = B (non-null narrowing from comparisons, LIKE, IN, BETWEEN in top-level AND of WHERE/HAVING/INNER JOIN ON). The spec session will merge PRs #44 #33 #41 #31 #32 #11 #10 (and #30 after P6); each arrives as `spec pushed` → sync → issues, and the matching held branches land. #35 still waits for him.
+
 ## Waiting on the owner (Vadzim)
 1. Promote rc-a 8b5537e: he must type "promote rc-a" in the code lead's console himself; a relayed yes is not enough. Then: rc-a → base → dev → main by the exact green SHA, merge main back into dev, report to xata.
 2. Before an npm publish: the LICENSE holder's name (#127 item 4; package.json says ISC) and a version bump (npm has 0.0.4). CHANGELOG.md has an Unreleased draft.
