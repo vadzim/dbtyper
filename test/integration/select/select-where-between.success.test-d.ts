@@ -12,7 +12,7 @@ expectType<typeof _result>(
 	toBe<
 		Array<{
 			id: string | null
-			age: number | null
+			age: number // CORE-32
 		}>
 	>(),
 )

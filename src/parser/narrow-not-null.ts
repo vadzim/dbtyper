@@ -7,23 +7,48 @@ import type { RawSelectItem } from "./parse-select.ts"
 import type { ResolveSelectListFrom } from "./parse-select-resolve.ts"
 
 /**
- * CORE-24, CORE-25, CORE-27: the plain column references a condition proves non-null: the operand of a top-level
- * `c IS NOT NULL` conjunct and both sides of a top-level `a = b` conjunct between two columns. Only the `AND` spine is
- * walked (parentheses leave no node), so `OR`, `NOT`, `CASE`, calls and other operators narrow nothing. `never` when
- * none: the cheap test every caller makes before any narrowing work.
+ * CORE-24, CORE-25, CORE-27, CORE-32: the plain column references a condition proves non-null. Only the `AND` spine
+ * is walked (parentheses leave no node), so `OR`, `CASE`, calls and other operators narrow nothing; each conjunct is a
+ * null-rejecting predicate ({@link RejectTargets}) or `NOT` around one ({@link NotTargets}). `never` when none: the cheap
+ * test every caller makes before any narrowing work.
  */
 export type NarrowTargets<A> = A extends { kind: "and"; left: infer L; right: infer R }
 	? NarrowTargets<L> | NarrowTargets<R>
-	: A extends { kind: "is_not_null"; expr: { kind: "col"; parts: infer P extends ScalarIdentParts } }
-		? P
-		: A extends {
-					kind: "cmp"
-					op: "eq"
-					left: { kind: "col"; parts: infer P1 extends ScalarIdentParts }
-					right: { kind: "col"; parts: infer P2 extends ScalarIdentParts }
-			  }
-			? P1 | P2
-			: never
+	: A extends { kind: "not"; inner: infer I }
+		? NotTargets<I>
+		: RejectTargets<A>
+
+/** The parts of a plain column reference (`never` for anything else). */
+type ColParts<E> = E extends { kind: "col"; parts: infer P extends ScalarIdentParts } ? P : never
+
+/**
+ * CORE-24, CORE-32: `c IS NOT NULL`; a comparison (each side); `LIKE` / `ILIKE` (either operand); `c IN (…)` with a list
+ * or a subquery (`c` only); `c BETWEEN a AND b` (all three). `IS [NOT] DISTINCT FROM` (`is_cmp`) and `= ANY` are none.
+ */
+type RejectTargets<A> = A extends { kind: "is_not_null"; expr: infer E }
+	? ColParts<E>
+	: A extends { kind: "cmp"; left: infer L; right: infer R }
+		? ColParts<L> | ColParts<R>
+		: A extends { kind: "like"; expr: infer E; pattern: infer P }
+			? ColParts<E> | ColParts<P>
+			: A extends { kind: "in_list" | "in_subquery"; expr: infer E }
+				? ColParts<E>
+				: A extends { kind: "between"; expr: infer E; low: infer Lo; high: infer Hi }
+					? ColParts<E> | ColParts<Lo> | ColParts<Hi>
+					: never
+
+/**
+ * CORE-32: `NOT (…)` around a predicate narrows its columns too, `NOT (c IS NULL)` narrows `c`; but `NOT BETWEEN`
+ * narrows only `c`, `NOT IN (subquery)` nothing (an empty subquery passes a NULL `c`), and `NOT (c IS NOT NULL)` or a
+ * `NOT` around anything else nothing (CORE-27).
+ */
+type NotTargets<I> = I extends { kind: "is_null"; expr: infer E }
+	? ColParts<E>
+	: I extends { kind: "between"; expr: infer E }
+		? ColParts<E>
+		: I extends { kind: "in_subquery" | "is_not_null" }
+			? never
+			: RejectTargets<I>
 
 /** The reads of a `ParseWhereExpression` outcome with `Narrow` (the outcome itself without it). */
 export type ReadsOf<W> = W extends { reads: infer R } ? R : W

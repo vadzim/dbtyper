@@ -1,4 +1,4 @@
-// CORE-25, CORE-26, CORE-27, CORE-29, CORE-32 narrowing Checks (verification/core-typing.md @ dbtyper-spec design/not-null-narrowing 406fdcc) that already hold.
+// CORE-25, CORE-26, CORE-27, CORE-29, CORE-32 narrowing Checks (verification/core-typing.md @ dbtyper-spec design/not-null-narrowing 406fdcc).
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
 import type { GetQueryError } from "../../src/core/sql-database.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
@@ -119,3 +119,68 @@ expectType<GetQueryError<typeof pgDb, typeof _core32p, { p: null }> extends Dbty
 expectType<
 	GetQueryError<typeof liteDb, typeof _core32p, { p: null }> extends DbtyperError<2509, string> ? true : false
 >(toBe<true>())
+
+// Formerly the .pending file: the Checks this implementation made pass.
+const _pgP = await pgDb.query("select email from users where email = :p", { p: "x" })
+const _liteP = await liteDb.query("select email from users where email = :p", { p: "x" })
+expectType<typeof _pgP>(toBe<{ email: string }[]>()) // Check CORE-32 (parameter: three-valued logic, :p NULL passes no row)
+expectType<typeof _liteP>(toBe<{ email: string }[]>()) // Check CORE-32 (parameter)
+expectType<Both<`select email from users where not (email is null)`>>(
+	toBe<[{ email: string }[], { email: string }[]]>(),
+) // Check CORE-32
+expectType<Both<`select email from users where email = 'a'`>>(toBe<[{ email: string }[], { email: string }[]]>()) // Check CORE-32
+expectType<Both<`select email from users where email <> 'a'`>>(toBe<[{ email: string }[], { email: string }[]]>()) // Check CORE-32
+expectType<Both<`select email from users where email != 'a'`>>(toBe<[{ email: string }[], { email: string }[]]>()) // Check CORE-32
+expectType<Both<`select email from users where email < 'a'`>>(toBe<[{ email: string }[], { email: string }[]]>()) // Check CORE-32
+expectType<Both<`select email from users where email <= 'a'`>>(toBe<[{ email: string }[], { email: string }[]]>()) // Check CORE-32
+expectType<Both<`select email from users where email > 'a'`>>(toBe<[{ email: string }[], { email: string }[]]>()) // Check CORE-32
+expectType<Both<`select email from users where email >= 'a'`>>(toBe<[{ email: string }[], { email: string }[]]>()) // Check CORE-32
+expectType<Both<`select email from users where 'a' < email`>>(toBe<[{ email: string }[], { email: string }[]]>()) // Check CORE-32
+expectType<Both<`select email from users where email = lower(name)`>>(
+	toBe<[{ email: string }[], { email: string }[]]>(),
+) // Check CORE-32
+expectType<Both<`select u.email, p.title from users u join posts p on p.title <> u.email`>>(
+	toBe<[{ email: string; title: string }[], { email: string; title: string }[]]>(),
+) // Check CORE-32
+expectType<Both<`select u.email, p.title from users u cross join posts p where u.email < p.title`>>(
+	toBe<[{ email: string; title: string }[], { email: string; title: string }[]]>(),
+) // Check CORE-32
+expectType<Both<`select email from users where email like '%@x'`>>(toBe<[{ email: string }[], { email: string }[]]>()) // Check CORE-32
+expectType<Both<`select email from users where email not like '%@x'`>>(
+	toBe<[{ email: string }[], { email: string }[]]>(),
+) // Check CORE-32
+expectType<Both<`select p.title from users u join posts p on p.user_id = u.id and u.name like p.title`>>(
+	toBe<[{ title: string }[], { title: string }[]]>(),
+) // Check CORE-32
+expectType<PgRows<`select email from users where email ilike '%@X'`>>(toBe<{ email: string }[]>()) // Check CORE-32 (PostgreSQL)
+expectType<Both<`select email from users where email in ('a', 'b')`>>(
+	toBe<[{ email: string }[], { email: string }[]]>(),
+) // Check CORE-32
+expectType<Both<`select email from users where email in (select title from posts)`>>(
+	toBe<[{ email: string }[], { email: string }[]]>(),
+) // Check CORE-32
+expectType<Both<`select email from users where email not in ('a')`>>(toBe<[{ email: string }[], { email: string }[]]>()) // Check CORE-32
+expectType<Both<`select email from users where email between 'a' and 'm'`>>(
+	toBe<[{ email: string }[], { email: string }[]]>(),
+) // Check CORE-32
+expectType<Both<`select email from users where email not between 'a' and 'm'`>>(
+	toBe<[{ email: string }[], { email: string }[]]>(),
+) // Check CORE-32
+expectType<Both<`select title from posts where 'm' between title and 'z'`>>(
+	toBe<[{ title: string }[], { title: string }[]]>(),
+) // Check CORE-32
+expectType<Both<`select email from users where not (email = 'a')`>>(toBe<[{ email: string }[], { email: string }[]]>()) // Check CORE-32
+expectType<Both<`select email from users where not (email like 'a%')`>>(
+	toBe<[{ email: string }[], { email: string }[]]>(),
+) // Check CORE-32
+expectType<Both<`select email from users group by email having email > 'a'`>>(
+	toBe<[{ email: string }[], { email: string }[]]>(),
+) // Check CORE-32
+expectType<Both<`select p.title from users u left join posts p on p.user_id = u.id where p.title > ''`>>(
+	toBe<[{ title: string }[], { title: string }[]]>(),
+) // Check CORE-32
+expectType<PgRows<`select email from users where (email = 'a') is not true`>>(toBe<{ email: string | null }[]>()) // Check CORE-27 (PostgreSQL)
+expectType<PgRows<`select email from users where (email = 'a') is unknown`>>(toBe<{ email: string | null }[]>()) // Check CORE-27 (PostgreSQL)
+expectType<Both<`delete from users where email like '%@x' returning email`>>(
+	toBe<[{ email: string }[], { email: string }[]]>(),
+) // Check CORE-29

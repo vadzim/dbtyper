@@ -15,7 +15,7 @@ expectType<typeof _result>(
 		Array<{
 			id: string | null
 			name: string | null
-			age: number | null
+			age: number // CORE-32
 		}>
 	>(),
 )

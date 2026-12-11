@@ -11,7 +11,7 @@ const _result = await _db.query(`delete from users where id = '1' returning *;`)
 expectType<typeof _result>(
 	toBe<
 		Array<{
-			id: string | null
+			id: string // CORE-32
 			name: string | null
 		}>
 	>(),
