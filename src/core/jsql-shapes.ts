@@ -74,6 +74,8 @@ export type JsqlDataShape<Kind extends "table" | "view" = "table" | "view"> = {
 	partition_of?: unknown
 	/** A partitioned table: the columns its key reads, a union (PGT-49, error 3218). */
 	partition_key?: unknown
+	/** A view: what each column reads, `schema.table.column` or `?` (SCHEMA-17, #315, src/core/jsql-view-lineage.ts). */
+	lineage?: unknown
 }
 
 export type JsqlColumnFactsEntry = {

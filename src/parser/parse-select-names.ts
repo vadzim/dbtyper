@@ -37,7 +37,7 @@ export type EntryData<Db, E> = E extends { schema: "__subquery__" | "__cte__" }
 		: null
 
 /** `Names` that are keys of `Keys`, in order. */
-type NamesIn<Names extends readonly string[], Keys> = Names extends readonly [
+export type NamesIn<Names extends readonly string[], Keys> = Names extends readonly [
 	infer H extends string,
 	...infer R extends readonly string[],
 ]

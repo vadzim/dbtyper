@@ -4,6 +4,7 @@ import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { FormatError, Errors } from "../dbtyper-error.ts"
 import type { ParserRefErrorThirdSentinel } from "./parser-ref-error-third-sentinel.ts"
 import type { ParseNameParts } from "./parse-qualified-name.ts"
+import type { MissingQualifiedTableError } from "./name-suggest.ts"
 
 type TableRefRow<Ctx extends string> = {
 	name: FormatError<Errors["EXPECTED_TABLE_NAME"], [`in ${Ctx}`]>
@@ -34,19 +35,25 @@ type LookUpTableRef<
 > =
 	JsqlDbGetData<Db, Sch, Tab> extends infer Tbl
 		? [Tbl] extends [never]
-			? [Rest, TableRefMissing<Written, Tab, Ctx>, ParserRefErrorThirdSentinel]
+			? [Rest, TableRefMissing<Db, Written, Sch, Tab, Ctx>, ParserRefErrorThirdSentinel]
 			: [Tbl] extends [JsqlDataShape<"view">]
 				? Verb extends string
 					? [Rest, FormatError<Errors["CANNOT_WRITE_VIEW"], [Tab, Verb]>, ParserRefErrorThirdSentinel]
 					: [Rest, null, TableRefTarget<Sch, Tab, JsqlDataShape<"view">>]
 				: Tbl extends JsqlDataShape
 					? [Rest, null, TableRefTarget<Sch, Tab, Tbl>]
-					: [Rest, TableRefMissing<Written, Tab, Ctx>, ParserRefErrorThirdSentinel]
+					: [Rest, TableRefMissing<Db, Written, Sch, Tab, Ctx>, ParserRefErrorThirdSentinel]
 		: never
 
-/** A written schema is named in the message ("unknown schema or table"), else the table. */
-type TableRefMissing<Written extends string | null, Tab extends string, Ctx extends string> = Written extends string
-	? FormatError<Errors["UNKNOWN_SCHEMA_OR_TABLE"], [Written, Ctx]>
+/** A written schema: {@link MissingQualifiedTableError} (#311); else the table. */
+type TableRefMissing<
+	Db extends JsqlDatabaseShape,
+	Written extends string | null,
+	Sch extends string,
+	Tab extends string,
+	Ctx extends string,
+> = Written extends string
+	? MissingQualifiedTableError<Db, Sch, Tab, Ctx>
 	: FormatError<Errors["UNKNOWN_TABLE"], [Tab, Ctx]>
 
 /**

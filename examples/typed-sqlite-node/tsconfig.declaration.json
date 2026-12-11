@@ -1,0 +1,17 @@
+{
+	// #312: a library that exports its db with `declaration: true` must get a .d.ts. This emits the declarations of
+	// src/ and declaration/ to .logs/declaration. preserveSymlinks keeps "dbtyper" at node_modules/dbtyper (the workspace
+	// link), as an installed package is seen, so an inferred type that reaches a type the package does not export fails
+	// with TS2883. tsconfig.declaration-use.json then type-checks a consumer of the emitted files.
+	"extends": "./tsconfig.json",
+	"compilerOptions": {
+		"noEmit": false,
+		"emitDeclarationOnly": true,
+		"declaration": true,
+		"declarationMap": false,
+		"preserveSymlinks": true,
+		"rootDir": ".",
+		"outDir": ".logs/declaration"
+	},
+	"include": ["src/**/*.ts", "declaration/*.ts"]
+}

@@ -1,7 +1,6 @@
-import { dirname, sep } from "node:path"
-import { fileURLToPath } from "node:url"
-
+import { addSyncMethods } from "./sql-database-sync.ts"
 import type { JsqlDatabaseShape, JsqlSchemaShape, JsqlDataShape } from "./jsql-shapes.ts"
+import type { ParsedSql } from "./sql-query-types.ts"
 import type { EmptyExpressionParams } from "../parser/parse-expression.ts"
 import type { ApplyStatements } from "../parser/parse-sql-statement.ts"
 import type { ParserSyntaxOf } from "./dialect.ts"
@@ -13,7 +12,7 @@ import type {
 	RequireDriverDialect,
 	SqlDriver,
 } from "./sql-driver.ts"
-import { STREAM_REQUIRES_ROWS_MESSAGE } from "./stream-requires-rows.ts"
+import { isStatementWithoutRows, STREAM_REQUIRES_ROWS_MESSAGE } from "./stream-requires-rows.ts"
 import type { CheckSqlValid, RequireLiteralSql } from "./sql-query-types.ts"
 import type {
 	DataBase,
@@ -27,15 +26,22 @@ export interface SqlMigrations<Db extends JsqlDatabaseShape, Config extends Driv
 	// NoInfer: see DataBase.query in sql-database.ts (#279).
 	apply<Source extends string>(
 		statement: Source extends NoInfer<
-			CheckSqlValid<ParamsDriverConfig<Config, null, false>, Db, Source, EmptyExpressionParams>
+			CheckSqlValid<ParamsDriverConfig<Config, null, false>, Db, ParsedSql<Source>, EmptyExpressionParams>
 		>
 			? RequireLiteralSql<Source> // RUN-51
-			: NoInfer<CheckSqlValid<ParamsDriverConfig<Config, null, false>, Db, Source, EmptyExpressionParams>>,
+			: NoInfer<
+					CheckSqlValid<ParamsDriverConfig<Config, null, false>, Db, ParsedSql<Source>, EmptyExpressionParams>
+				>,
 		name?: string,
 	): SqlMigrations<
 		// Not flattened here: flattening maps the whole schema again at every step, so a chain would cost quadratic
 		// time; `database()` flattens once.
-		ApplyStatements<Db, Source, EmptyExpressionParams, ParserSyntaxOf<ParamsDriverConfig<Config, null, false>>>[0],
+		ApplyStatements<
+			Db,
+			ParsedSql<Source>,
+			EmptyExpressionParams,
+			ParserSyntaxOf<ParamsDriverConfig<Config, null, false>>
+		>[0],
 		Config
 	>
 	database(): DataBase<FlattenedJsqlDatabase<Db>, Config>
@@ -70,47 +76,8 @@ export type MigrationExport = {
 	path: string
 }
 
-const DBTYPER_DIR = dirname(dirname(fileURLToPath(import.meta.url)))
-
-/**
- * RUN-4: the file of the first stack frame outside dbtyper (its `src/` or `dist/` folder). Reads frames with and
- * without parentheses (`at f (file:///a.mjs:1:2)`, `at /a.js:1:2`, `at async f (...)`), file URLs and plain paths,
- * any extension; skips `node:` internals. Returns undefined when no such frame exists.
- */
-export function migrationCallerFile(stack: string, ownDir: string = DBTYPER_DIR): string | undefined {
-	for (const line of stack.split("\n")) {
-		const match = /^\s*at (?:.*? \()?(.*?):\d+:\d+\)?\s*$/.exec(line)
-		if (match === null) {
-			continue
-		}
-		let file = match[1]!
-		if (file.startsWith("node:")) {
-			continue
-		}
-		if (file.startsWith("file://")) {
-			try {
-				file = fileURLToPath(file)
-			} catch {
-				continue
-			}
-		}
-		if (file.startsWith(ownDir + sep)) {
-			continue
-		}
-		return file
-	}
-	return undefined
-}
-
+/** RUN-4: returns the SQL unchanged, its literal type kept; a TypeScript or a JavaScript migration module may call it. */
 export function migration<S extends string>(source: S): S {
-	if (process.env.DBTYPER_TEST_MIGRATIONS) {
-		const caller = migrationCallerFile(new Error().stack ?? "")
-		if (caller !== undefined && !/\.[mc]?js$/.test(caller)) {
-			throw new Error(
-				"migration() should be called from a JavaScript file while running tests to test that dbtyper works with js",
-			)
-		}
-	}
 	return source
 }
 
@@ -143,7 +110,13 @@ type FlattenedJsqlDatabase<Db extends JsqlDatabaseShape> = {
 													columns: Table["columns"] extends infer Columns
 														? {
 																[CK in keyof Columns as NonIndexKey<CK>]: Columns[CK]
-															}
+															} extends infer Flat
+															? // #340: `keyof` of a mapped type with an `as` clause is not cached: TypeScript runs
+																// the clause for every column again on each `keyof` (every column lookup of every
+																// query, ~700 instantiations a query). A plain homomorphic copy answers `keyof` from its
+																// constraint, computed once. Written inline, not as an alias, so hovers do not change.
+																{ [K in keyof Flat]: Flat[K] }
+															: never
 														: never
 													column_facts: Table["column_facts"] extends infer ColumnFacts
 														? [keyof ColumnFacts] extends [never]
@@ -184,7 +157,9 @@ type FlattenedJsqlDatabase<Db extends JsqlDatabaseShape> = {
 														: {}) &
 													(Table extends { partition_key: infer Pk2 }
 														? { partition_key: Pk2 }
-														: {})
+														: {}) &
+													// SCHEMA-17, #315: what each view column reads
+													(Table extends { lineage: infer L } ? { lineage: L } : {})
 											: never
 									}
 								: never
@@ -242,7 +217,9 @@ class DBMigrations {
 
 	database() {
 		const migrations = this.#getMigrations()
-		return new DataBaseImpl(migrations, this.#defaultSchema, this.#driver)
+		const database = new DataBaseImpl(migrations, this.#defaultSchema, this.#driver)
+		addSyncMethods(database, this.#driver) // SQLT-83
+		return database
 	}
 }
 
@@ -266,7 +243,7 @@ class DataBaseImpl {
 
 		const rows = await db.query(statement, params)
 
-		if (!Array.isArray(rows)) {
+		if (!Array.isArray(rows) || (rows.length === 0 && isStatementWithoutRows(statement))) {
 			throw new Error(STREAM_REQUIRES_ROWS_MESSAGE)
 		}
 

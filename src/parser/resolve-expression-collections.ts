@@ -1,8 +1,9 @@
 import type { JsqlDatabaseShape, JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
 import type { ParamProbeFound, ParamUnresolved } from "../core/param-probe.ts"
-import type { ComparisonClassesOf } from "../core/dialect.ts"
+import type { ComparisonClassesOf, DialectFact } from "../core/dialect.ts"
 import type { NonNull, Nullable, SqlArray, SqlBoolean, SqlTypeShape, SqlUnknown } from "../core/sql-type-shape.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
+import type { WiderNumeric } from "./common-numeric-type.ts"
 import type { EnumComparisonCheck, WithEnumCheck } from "./parse-enum-checks.ts"
 import type {
 	EmptyExpressionParams,
@@ -29,22 +30,38 @@ export type ResolveArrayCtorElements<
 				? ResolveArrayCtorElements<R, Db, Scope, Params, readonly [...AccTypes, V]>
 				: never
 		: never
-	: InferArrayType<AccTypes>
+	: InferArrayType<AccTypes, DialectFact<Db, "numericOrder">>
 
-type InferArrayType<Types extends readonly SqlTypeShape[]> = Types extends readonly []
+type InferArrayType<Types extends readonly SqlTypeShape[], Order extends readonly string[]> = Types extends readonly []
 	? FormatError<Errors["CANNOT_DETERMINE_TYPE_OF_EMPTY_ARRAY"], []>
 	: Types extends readonly [infer First extends SqlTypeShape, ...infer Rest extends readonly SqlTypeShape[]]
-		? UnifyArrayElementTypes<First, Rest> extends infer Unified extends SqlTypeShape
+		? UnifyArrayElementTypes<First, Rest, Order> extends infer Unified extends SqlTypeShape
 			? { type: "array"; arg: Unified; nullable: false }
 			: never
 		: never
 
-type UnifyArrayElementTypes<First extends SqlTypeShape, Rest extends readonly SqlTypeShape[]> = Rest extends readonly []
+/**
+ * The element type of `ARRAY[…]`: numeric elements widen to the widest (#316, PostgreSQL docs 10.5: `array[qty, big]`
+ * is `bigint[]`); nullable when any element is; elements of different classes give `unknown`.
+ */
+type UnifyArrayElementTypes<
+	First extends SqlTypeShape,
+	Rest extends readonly SqlTypeShape[],
+	Order extends readonly string[],
+> = Rest extends readonly []
 	? First
 	: Rest extends readonly [infer Next extends SqlTypeShape, ...infer Tail extends readonly SqlTypeShape[]]
-		? SameComparisonClass<First, Next> extends true
-			? UnifyArrayElementTypes<First, Tail>
-			: SqlUnknown
+		? First["type"] extends "null"
+			? UnifyArrayElementTypes<Nullable<Next>, Tail, Order> // `array[null, big]` is bigint[]
+			: SameComparisonClass<First, Next> extends true
+				? WiderNumeric<Order, First, Next> extends infer W extends SqlTypeShape
+					? UnifyArrayElementTypes<
+							[First["nullable"] | Next["nullable"]] extends [false] ? W : Nullable<W>,
+							Tail,
+							Order
+						>
+					: never
+				: SqlUnknown
 		: never
 
 // Parse expression to AST to be resolved later when `FROM` scope is known (`OR` … `AND` … `NOT` … comparisons … arithmetic).

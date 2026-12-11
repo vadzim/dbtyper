@@ -9,6 +9,7 @@ import type { FirstDuplicateName } from "./set-operation-types.ts"
 import type { ItemAs, RawSelectItem } from "./parse-select.ts"
 import type { OutNameFromParts, ScopeEntryOfSingle, SingleAliasScope } from "./parse-select-returning.ts"
 import type { ItemUserTypes, AllUserTypes, AstUserTypes } from "./parse-select-user-types.ts"
+import type { SelectLineage } from "./parse-select-lineage.ts"
 import type {
 	KeyDb,
 	NamesDb,
@@ -122,7 +123,8 @@ type ParamItemNames<Items extends readonly RawSelectItem[], Names extends readon
  * #207 (item 1): in the SELECT of a CREATE VIEW (`pendingView`), the domain and composite types (`schema.name`) the
  * select list reads: a column of one (the table's `user_types`), any column of a view that has one, `*` and `alias.*`
  * over them, a subquery's. The view keeps them as its `user_types` (keyed by the type itself), so DROP DOMAIN | TYPE
- * … CASCADE drops it as PostgreSQL does. Other queries never compute this.
+ * … CASCADE drops it as PostgreSQL does; and what each output column reads (`lineage`, SCHEMA-17, #315). Other queries
+ * never compute this.
  */
 type WithViewUserTypes<
 	Res,
@@ -133,8 +135,8 @@ type WithViewUserTypes<
 > = Db extends { pendingView: true }
 	? ItemUserTypes<Items[number], Db, FromScope, Scope> extends infer U extends string
 		? [U] extends [never]
-			? Res
-			: Res & { user_types: { [K in U]: K } }
+			? Res & SelectLineage<Items, Db, FromScope, Scope>
+			: Res & { user_types: { [K in U]: K } } & SelectLineage<Items, Db, FromScope, Scope>
 		: Res
 	: Res
 

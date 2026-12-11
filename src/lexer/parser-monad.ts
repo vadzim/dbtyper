@@ -20,22 +20,31 @@ import type { Whitespace } from "./sql-lexer-chars.ts"
 
 export type CreateParserMonad<Query extends string, Syntax extends string = LexerFeatures> = ReadToken<
 	Query,
-	Syntax,
-	ParserCounters<0, []>
+	ParserContext<Syntax, 0, [], null>
 >
 
 /**
- * What the token stream counts while it is read: `index`, the number of `?` parameters read so far (SQLT-30), and
- * `probes`, the parameter types the clauses read so far have given to their parameters (#234; `[key, type]` pairs in
- * the order they were found, src/core/param-probe-once.ts). One slot for both, handed on as it is by every token
- * read: a slot of its own for the probes cost every query about 170 instantiations (three per token).
+ * What the token stream carries from token to token besides the text, in one slot handed on as it is by every token
+ * read (#338: one slot instead of three is four instantiations less per token):
+ * - `syntax`: the lexer features and the dialect flag;
+ * - `index`: the number of `?` parameters read so far (SQLT-30);
+ * - `probes`: the parameter types the clauses read so far have given to their parameters (#234; `[key, type]` pairs
+ *   in the order they were found, src/core/param-probe-once.ts);
+ * - `recorded`: the first other-dialect or lexer error met so far (DSEL-5, DSEL-6, #116 item 25), or `null`.
  */
-interface ParserCounters<Index extends number, Probes extends readonly unknown[]> {
+interface ParserContext<
+	Syntax extends string,
+	Index extends number,
+	Probes extends readonly unknown[],
+	Recorded extends DbtyperErrorShape | null,
+> {
+	syntax: Syntax
 	index: Index
 	probes: Probes
+	recorded: Recorded
 }
 
-type AnyParserCounters = ParserCounters<number, readonly unknown[]>
+type AnyParserContext = ParserContext<string, number, readonly unknown[], DbtyperErrorShape | null>
 
 /**
  * What the token carries after `SkipToken<M, "probes">`: the parameter types recorded on the stream (#234), read with
@@ -43,9 +52,9 @@ type AnyParserCounters = ParserCounters<number, readonly unknown[]>
  */
 export type TokenWithRecordedProbes<Probes extends readonly unknown[] = readonly unknown[]> = { recordedProbes: Probes }
 
-export type ParserMonad = Buffer<TokenStreamHead, string, string, AnyParserCounters, DbtyperErrorShape | null>
+export type ParserMonad = Buffer<TokenStreamHead, string, AnyParserContext>
 
-export type EmptyTokenList = Buffer<TokenEot, "", string, AnyParserCounters, DbtyperErrorShape | null>
+export type EmptyTokenList = Buffer<TokenEot, "", AnyParserContext>
 
 export type PeekToken<M extends ParserMonad> = M[typeof tokenKey]
 
@@ -84,14 +93,17 @@ export type SkipToken<
 	M extends ParserMonad,
 	Mode extends readonly unknown[] | "probes" | `mentions ${string}` | null = null,
 > = Mode extends null
-	? ReadToken<M[typeof restKey], M[typeof syntaxKey], M[typeof countersKey], M[typeof dialectErrorKey]>
+	? ReadToken<M[typeof restKey], M[typeof contextKey]>
 	: Mode extends readonly unknown[]
 		? Buffer<
 				M[typeof tokenKey],
 				M[typeof restKey],
-				M[typeof syntaxKey],
-				ParserCounters<M[typeof countersKey]["index"], [...M[typeof countersKey]["probes"], ...Mode]>,
-				M[typeof dialectErrorKey]
+				ParserContext<
+					M[typeof contextKey]["syntax"],
+					M[typeof contextKey]["index"],
+					[...M[typeof contextKey]["probes"], ...Mode],
+					M[typeof contextKey]["recorded"]
+				>
 			>
 		: Mode extends `mentions ${infer Word}`
 			? Buffer<
@@ -101,78 +113,99 @@ export type SkipToken<
 							? M[typeof tokenKey] & { mentions: true }
 							: M[typeof tokenKey],
 					M[typeof restKey],
-					M[typeof syntaxKey],
-					M[typeof countersKey],
-					M[typeof dialectErrorKey]
+					M[typeof contextKey]
 				>
 			: Buffer<
-					M[typeof tokenKey] & TokenWithRecordedProbes<M[typeof countersKey]["probes"]>,
+					M[typeof tokenKey] & TokenWithRecordedProbes<M[typeof contextKey]["probes"]>,
 					M[typeof restKey],
-					M[typeof syntaxKey],
-					M[typeof countersKey],
-					M[typeof dialectErrorKey]
+					M[typeof contextKey]
 				>
 
 type QuestionKey = TokenKey<"?">
 
-type ReadToken<
-	_Rest extends string,
-	Syntax extends string,
-	Counters extends AnyParserCounters,
-	Recorded extends DbtyperErrorShape | null = null,
-> =
-	ReadTokenFromString<_Rest, Syntax> extends [
-		infer Token extends TokenStreamHead,
-		infer Rest extends string,
-		...infer Tag extends DialectConstruct[],
-	]
-		? Token extends DbtyperErrorShape
-			? // #117: this is the one place every parser's token read goes through, so a lexer error (1001-1004, 1008,
-				// 1009) reaches ApplyStatements from any position (WHERE, DDL, INSERT, ...) without per-parser handling;
-				// parsers that hit the truncated end-of-text give their own error, which ApplyStatements drops in favour
-				// of the lexer error. After a lexer error the rest of the text is dropped and the token is end-of-text,
-				// which carries the error; a lexer error is recorded like a dialect error: the root cause
-				TokenBuffer<
-					TokenEot,
-					"",
-					_Rest,
-					Syntax,
-					Counters,
-					Recorded extends DbtyperErrorShape ? Recorded : Token
-				>
-			: TokenBuffer<
-					Token,
-					Rest,
-					_Rest,
-					Syntax,
-					Counters,
-					Recorded extends DbtyperErrorShape ? Recorded : TokenDialectError<Token, Tag, Rest, Syntax>
-				>
+/**
+ * A token the short path of {@link ReadToken} does not take: a lexer error, the end of the text (it may carry the
+ * recorded error), `?` (a numbered parameter in SQLite) and the first word of a dialect phrase.
+ */
+type SpecialToken = DbtyperErrorShape | TokenEot | TokenKey<"?" | DialectPhraseHeads>
+
+/** What the lexer returns for a {@link SpecialToken} or with a dialect tag (a third element). */
+type SpecialRead = readonly [SpecialToken, ...unknown[]] | readonly [unknown, unknown, unknown]
+
+/**
+ * The stream at the next token of `_Rest`. Every token of every statement goes through here, so the common case (a
+ * word, a number, a string, punctuation: nothing to record, nothing to count) is one test and one `Buffer`, written
+ * inline (#338: an alias for this step cost one instantiation per token); {@link ReadSpecialToken} gives the same
+ * stream for a {@link SpecialRead}, with more steps. In a SQLite chain the token remembers the text it was read from
+ * (lexer fact `keepWritten`, see {@link SourceSpan}). The lexer stays in the check position: passed as an alias
+ * argument it is also instantiated where the text is still generic (+5.3% on the #219 chain, DECISIONS 2026-12-10).
+ */
+type ReadToken<_Rest extends string, Ctx extends AnyParserContext> =
+	ReadTokenFromString<_Rest, Ctx["syntax"]> extends infer Read
+		? Read extends SpecialRead
+			? ReadSpecialToken<Read, _Rest, Ctx>
+			: Read extends [infer Token extends TokenStreamHead, infer Rest extends string]
+				? LexerFact<Ctx["syntax"], "keepWritten"> extends true
+					? Buffer<Token & { from: _Rest }, Rest, Ctx>
+					: Buffer<Token, Rest, Ctx>
+				: never
 		: never
+
+type ReadSpecialToken<Read, _Rest extends string, Ctx extends AnyParserContext> = Read extends [
+	infer Token extends TokenStreamHead,
+	infer Rest extends string,
+	...infer Tag extends DialectConstruct[],
+]
+	? Token extends DbtyperErrorShape
+		? // #117: this is the one place every parser's token read goes through, so a lexer error (1001-1004, 1008,
+			// 1009) reaches ApplyStatements from any position (WHERE, DDL, INSERT, ...) without per-parser handling;
+			// parsers that hit the truncated end-of-text give their own error, which ApplyStatements drops in favour
+			// of the lexer error. After a lexer error the rest of the text is dropped and the token is end-of-text,
+			// which carries the error; a lexer error is recorded like a dialect error: the root cause
+			TokenBuffer<TokenEot, "", _Rest, Ctx, Ctx["recorded"] extends DbtyperErrorShape ? Ctx["recorded"] : Token>
+		: TokenBuffer<
+				Token,
+				Rest,
+				_Rest,
+				Ctx,
+				Ctx["recorded"] extends DbtyperErrorShape
+					? Ctx["recorded"]
+					: TokenDialectError<Token, Tag, Rest, Ctx["syntax"]>
+			>
+	: never
 
 /** The stream at `Token`; `From`: the text it was read from; `Rec`: the first other-dialect or lexer error so far. */
 type TokenBuffer<
 	Token extends TokenStreamHead,
 	Rest extends string,
 	From extends string,
-	Syntax extends string,
-	Counters extends AnyParserCounters,
+	Ctx extends AnyParserContext,
 	Rec extends DbtyperErrorShape | null,
-> = Token extends QuestionKey
-	? "question-params" extends Syntax
-		? Buffer<
-				WithSource<TokenIndexedParam<`${Inc<Counters["index"]>}`>, From, Syntax>,
-				Rest,
-				Syntax,
-				ParserCounters<Inc<Counters["index"]>, Counters["probes"]>,
-				Rec
-			>
-		: Buffer<WithSource<Token, From, Syntax>, Rest, Syntax, Counters, Rec>
-	: Buffer<WithSource<WithDialectError<Token, Rec>, From, Syntax>, Rest, Syntax, Counters, Rec>
+> =
+	LexerFact<Ctx["syntax"], "keepWritten"> extends true
+		? Token extends QuestionKey
+			? "question-params" extends Ctx["syntax"]
+				? Buffer<
+						TokenIndexedParam<`${Inc<Ctx["index"]>}`> & { from: From },
+						Rest,
+						ParserContext<Ctx["syntax"], Inc<Ctx["index"]>, Ctx["probes"], Rec>
+					>
+				: Buffer<Token & { from: From }, Rest, WithRecorded<Ctx, Rec>>
+			: Buffer<WithDialectError<Token, Rec> & { from: From }, Rest, WithRecorded<Ctx, Rec>>
+		: Token extends QuestionKey
+			? "question-params" extends Ctx["syntax"]
+				? Buffer<
+						TokenIndexedParam<`${Inc<Ctx["index"]>}`>,
+						Rest,
+						ParserContext<Ctx["syntax"], Inc<Ctx["index"]>, Ctx["probes"], Rec>
+					>
+				: Buffer<Token, Rest, WithRecorded<Ctx, Rec>>
+			: Buffer<WithDialectError<Token, Rec>, Rest, WithRecorded<Ctx, Rec>>
 
-/** SQLite chains only: the token remembers the text it was read from (see {@link SourceSpan}). */
-type WithSource<Token, From extends string, Syntax extends string> =
-	LexerFact<Syntax, "keepWritten"> extends true ? Token & { from: From } : Token
+/** `Ctx` with the recorded error `Rec` (the same context when nothing new is recorded). */
+type WithRecorded<Ctx extends AnyParserContext, Rec extends DbtyperErrorShape | null> = [Rec] extends [Ctx["recorded"]]
+	? Ctx
+	: ParserContext<Ctx["syntax"], Ctx["index"], Ctx["probes"], Rec>
 
 /**
  * The end-of-text token carries the first other-dialect error met in the text (DSEL-5, DSEL-6), so that
@@ -258,23 +291,13 @@ type NextWord<Rest extends string, Syntax extends string> =
 		? [Token extends { kind: "ident" | "key"; value: infer W extends string } ? W : "", Rest2]
 		: ["", ""]
 
-type Buffer<
-	Token extends TokenStreamHead,
-	Rest extends string,
-	Syntax extends string,
-	Counters extends AnyParserCounters,
-	DialectError extends DbtyperErrorShape | null,
-> = {
+type Buffer<Token extends TokenStreamHead, Rest extends string, Ctx extends AnyParserContext> = {
 	[tokenKey]: Token
 	[restKey]: Rest
-	[syntaxKey]: Syntax
-	[countersKey]: Counters
-	[dialectErrorKey]: DialectError
+	[contextKey]: Ctx
 }
 
 // it's denied to export one of these symbols and use them outside of this module in any directional or indirectional way:
 declare const tokenKey: unique symbol
 declare const restKey: unique symbol
-declare const syntaxKey: unique symbol
-declare const countersKey: unique symbol
-declare const dialectErrorKey: unique symbol
+declare const contextKey: unique symbol

@@ -1,4 +1,5 @@
 import type { FormatError, Errors } from "../dbtyper-error.ts"
+import type { IsOneEdit } from "./name-suggest.ts"
 
 /**
  * Statement keywords (STMT-18, STMT-19, SQLT-23, PGT-21). A statement whose first word is one of
@@ -43,35 +44,6 @@ type FirstNear<Word extends string, Candidates extends readonly string[]> = Cand
 		? Head
 		: FirstNear<Word, Tail>
 	: never
-
-/** One substitution, insertion, deletion or swap of two neighbours turns `A` into `B` (`A` itself does not count). */
-type IsOneEdit<A extends string, B extends string> = A extends `${infer a}${infer ar}`
-	? B extends `${infer b}${infer br}`
-		? a extends b
-			? IsOneEdit<ar, br>
-			: ar extends br
-				? true // substitution
-				: ar extends B
-					? true // A has an extra letter
-					: A extends br
-						? true // B has an extra letter
-						: ar extends `${b}${infer ar2}`
-							? br extends `${a}${infer br2}`
-								? ar2 extends br2
-									? true // swapped neighbours
-									: false
-								: false
-							: false
-		: A extends `${string}${infer Rest}`
-			? Rest extends ""
-				? true
-				: false
-			: false
-	: B extends `${string}${infer Rest}`
-		? Rest extends ""
-			? true
-			: false
-		: false
 
 /**
  * Second words of `CREATE` / `ALTER` / `DROP` (#158). The parsed ones are dispatched by parse-sql-statement.ts (keep
@@ -172,3 +144,23 @@ export type UnknownFormError<Verb extends StatementVerb, Word extends string, Sk
 					[Uppercase<Verb>, Word, Uppercase<Verb>, Uppercase<Close>]
 				>
 		: never
+
+/** Words that start a skipped statement of both dialects (STMT-18; second words of CREATE/ALTER/DROP: `skippedForms`). */
+export type CommonSkippedStatementKeywords = readonly [
+	"grant",
+	"revoke",
+	"truncate",
+	"set",
+	"reset",
+	"show",
+	"vacuum",
+	"analyze",
+	"explain",
+	"begin",
+	"commit",
+	"rollback",
+	"savepoint",
+	"release",
+	"reindex",
+	"values",
+]

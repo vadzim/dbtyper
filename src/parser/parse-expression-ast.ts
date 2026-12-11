@@ -303,7 +303,9 @@ export type ScalarExprAst =
 /**
  * The content of an OVER clause or of a `WINDOW w AS (…)` definition (FN-11, FN-30, FN-31). `ref`: the named window
  * it starts from (`OVER w` is `bare`, `OVER (w …)` is not); `partition_by` empty = none; `frame`: the offset
- * expressions of a frame clause (`ROWS 2 PRECEDING` → `[2]`; a frame changes no type), `null` = no frame.
+ * expressions of a frame clause (`ROWS 2 PRECEDING` → `[2]`), `null` = no frame. `empty_frame` (#320): the frame may
+ * hold no row, as it may not reach the current row (a start bound `FOLLOWING`, an end bound `PRECEDING`) or it
+ * excludes it (`EXCLUDE CURRENT ROW` / `GROUP`); `first_value` / `last_value` are then nullable.
  */
 export type WindowSpecAst = {
 	ref: string | null
@@ -311,6 +313,7 @@ export type WindowSpecAst = {
 	partition_by: readonly ScalarExprAst[]
 	order_by: readonly { expr: ScalarExprAst; direction: "asc" | "desc" | null }[]
 	frame: readonly ScalarExprAst[] | null
+	empty_frame?: boolean
 }
 
 /** Lowercase joined SQL type name for cast resolution (e.g. `["double","precision"]` → `"double precision"`). */

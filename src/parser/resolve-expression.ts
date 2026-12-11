@@ -14,6 +14,8 @@ import type {
 } from "./parse-expression.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { ResolveCastAst } from "./resolve-cast.ts"
+import type { ZeroDivisorResult } from "./zero-divisor.ts"
+import type { FrameNullable } from "./window-frame-nullability.ts"
 import type { ResolveCaseSearched, ResolveCaseSimple } from "./resolve-expression-case.ts"
 import type {
 	ResolveAnyAllSomeOp,
@@ -120,7 +122,7 @@ type ExpressionResolvers<
 		? ResolveScalarExprAstPair<L, R, Db, Scope, Params>
 		: never
 	mod: Ast extends { kind: "mod"; left: infer L extends ScalarExprAst; right: infer R extends ScalarExprAst }
-		? ResolveScalarExprAstPair<L, R, Db, Scope, Params>
+		? ZeroDivisorResult<Ast, ResolveScalarExprAstPair<L, R, Db, Scope, Params>>
 		: never
 	function_call: Ast extends {
 		kind: "function_call"
@@ -143,7 +145,13 @@ type ExpressionResolvers<
 		args: infer FArgs extends readonly (ScalarExprAst | { kind: "star" })[]
 		over: infer Over
 	}
-		? ResolveWindowFunction<FnName, FArgs, Db, Scope, Params> extends infer R
+		? FrameNullable<
+				ResolveWindowFunction<FnName, FArgs, Db, Scope, Params>,
+				FnName,
+				FArgs["length"],
+				Over,
+				Db
+			> extends infer R
 			? R extends DbtyperErrorShape
 				? R
 				: WindowSpecResolveError<Over, Db, Scope, Params> extends infer E extends DbtyperErrorShape
@@ -190,7 +198,7 @@ type ExpressionResolvers<
 		left: infer L extends ScalarExprAst
 		right: infer R extends ScalarExprAst
 	}
-		? ResolveScalarExprAstPair<L, R, Db, Scope, Params, "mul">
+		? ZeroDivisorResult<Ast, ResolveScalarExprAstPair<L, R, Db, Scope, Params, "mul">>
 		: never
 	add: Ast extends {
 		kind: "add"
