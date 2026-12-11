@@ -7,6 +7,7 @@ import type {
 	JsqlDbReplaceColumnDefault,
 	JsqlDbGetColumnType,
 } from "../core/jsql-utils.ts"
+import type { JsqlDbWidenViews } from "../core/jsql-view-lineage.ts"
 import type { ParseDefaultValue } from "./parse-column-default.ts"
 import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenIdent, AsIdent } from "../lexer/sql-lexer.ts"
@@ -150,7 +151,11 @@ type ParseAlterColumnDropNotNullChain<
 				? Tk2 extends TokenKey<"null">
 					? ParseAlterActions<
 							SkipToken<Rd1>,
-							JsqlDbReplaceColumnNullability<Db, Sch, Tab, Col, "nullable">,
+							// SCHEMA-17, #315: the views that read the column get NULL too
+							JsqlDbWidenViews<
+								JsqlDbReplaceColumnNullability<Db, Sch, Tab, Col, "nullable">,
+								`${Sch}.${Tab}.${Col}`
+							>,
 							Sch,
 							Tab
 						>

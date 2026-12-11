@@ -97,17 +97,21 @@ export type JsqlCreateRowidTable<
 } & ([Alias] extends [never] ? {} : { rowid_alias: Alias }) &
 	({} extends Spelled ? {} : { spelled: Spelled })
 
-/** A view; `UserTypes`: the domain and composite types it reads, keyed by themselves (TYPE-18, #207). */
+/**
+ * A view; `UserTypes`: the domain and composite types it reads, keyed by themselves (TYPE-18, #207); `Lineage`: what
+ * each column reads (SCHEMA-17, #315, src/core/jsql-view-lineage.ts).
+ */
 export type JsqlCreateView<
 	Columns extends Record<string, SqlTypeShape>,
 	Order extends readonly string[] = readonly string[],
 	Spelled = {},
 	UserTypes = {},
+	Lineage = {},
 > = {} extends UserTypes
 	? {} extends Spelled
-		? { kind: "view"; columns: Columns; order: Order }
-		: { kind: "view"; columns: Columns; order: Order; spelled: Spelled }
-	: { kind: "view"; columns: Columns; order: Order; user_types: UserTypes }
+		? { kind: "view"; columns: Columns; order: Order; lineage: Lineage }
+		: { kind: "view"; columns: Columns; order: Order; spelled: Spelled; lineage: Lineage }
+	: { kind: "view"; columns: Columns; order: Order; user_types: UserTypes; lineage: Lineage }
 
 /** The result key of column `Key` of `Data`: its declared spelling in SQLite (SQLT-28, #151), else the key. */
 export type JsqlColumnResultKey<Data, Key extends string> = Data extends { spelled: infer S }
