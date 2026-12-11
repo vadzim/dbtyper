@@ -229,7 +229,7 @@ class DBMigrations {
 	database() {
 		const migrations = this.#getMigrations()
 		const database = new DataBaseImpl(migrations, this.#defaultSchema, this.#driver, this.jsonTypes)
-		addSyncMethods(database, this.#driver, this.jsonTypes) // SQLT-83
+		addSyncMethods(database, this.#driver) // SQLT-83
 		return database
 	}
 }
