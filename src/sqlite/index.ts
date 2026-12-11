@@ -13,3 +13,5 @@ export {
 	type NodeSqliteLike,
 } from "./sqlite-sql-driver.ts"
 export type { SqliteDriverConfig as SqliteDriver, SqliteDriverOptions, SqliteTypeMap } from "./sqlite-type-map.ts"
+// #312: the config of a driver made with options; a declaration emit of `export const db = …` must name it
+export type { SqliteOptionsConfig } from "./sqlite-type-map.ts"
