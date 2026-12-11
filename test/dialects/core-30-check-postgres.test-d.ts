@@ -46,8 +46,9 @@ expectType<typeof _view>(toBe<{ total: string }[]>())
 const _derived = await db.query(`select d.m from (select max(id) as m from posts group by user_id) d`)
 expectType<typeof _derived>(toBe<{ m: number }[]>())
 
-// CORE-30: an aggregate that is NULL only on no rows is non-null under GROUP BY whatever the argument
+// CORE-30: an aggregate that is NULL only on no rows is non-null under GROUP BY whatever the argument;
+// its elements are as nullable as the argument (PGT-27, #325)
 const _arr = await db.query(`select user_id, array_agg(title) as t from posts group by user_id`)
-expectType<typeof _arr>(toBe<{ user_id: number; t: readonly string[] }[]>())
+expectType<typeof _arr>(toBe<{ user_id: number; t: readonly (string | null)[] }[]>())
 const _arrAll = await db.query(`select array_agg(title) as t from posts`)
-expectType<typeof _arrAll>(toBe<{ t: readonly string[] | null }[]>())
+expectType<typeof _arrAll>(toBe<{ t: readonly (string | null)[] | null }[]>())

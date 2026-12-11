@@ -81,14 +81,18 @@ describe("CORE-30 (property): a non-null aggregate column holds no NULL (SQLite)
 			assertNoNull(view, viewKeys, "view")
 
 			// the Check's `json_group_object(title, id)` with a NULL label is a run-time error in SQLite, so the label is coalesced
-			for (const groupBy of ["", " group by user_id"]) {
-				const json = await db.query(
-					`select json_group_array(title) as j, json_group_object(coalesce(title, 'x'), id) as o from posts${groupBy}`,
-				)
-				const jsonKeys = ["j", "o"] as const
-				expectType<NonNullKeys<(typeof json)[number]>>(toBe<(typeof jsonKeys)[number]>())
-				assertNoNull(json, jsonKeys, `json${groupBy}`)
-			}
+			// two literal queries, not a template with a hole: RUN-51 (#327) leaves `${string}` SQL unparsed
+			const jsonAll = await db.query(
+				`select json_group_array(title) as j, json_group_object(coalesce(title, 'x'), id) as o from posts`,
+			)
+			const jsonGrouped = await db.query(
+				`select json_group_array(title) as j, json_group_object(coalesce(title, 'x'), id) as o from posts group by user_id`,
+			)
+			const jsonKeys = ["j", "o"] as const
+			expectType<NonNullKeys<(typeof jsonAll)[number]>>(toBe<(typeof jsonKeys)[number]>())
+			expectType<NonNullKeys<(typeof jsonGrouped)[number]>>(toBe<(typeof jsonKeys)[number]>())
+			assertNoNull(jsonAll, jsonKeys, "json")
+			assertNoNull(jsonGrouped, jsonKeys, "json group by user_id")
 
 			const sqlt81 = await db.query(
 				`select user_id, sum(id) as s, avg(id) as a, min(id) as lo, max(id) as hi, group_concat(id) as g, string_agg(id, ',') as t from posts group by user_id`,
