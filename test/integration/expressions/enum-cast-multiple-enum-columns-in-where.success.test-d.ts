@@ -28,7 +28,7 @@ expectType<typeof _result>(
 			name: string
 			id: number
 			task_status: "active" | "inactive" | "pending"
-			task_priority: ("low" | "medium" | "high") | null
+			task_priority: "low" | "medium" | "high" // CORE-32
 		}[]
 	>(),
 )

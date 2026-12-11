@@ -70,6 +70,11 @@ export interface AstCustomOp<Op, L, R> {
 export interface AstLeaf<K> {
 	kind: K
 }
+/** CORE-27: the right side of PostgreSQL `IS [NOT] TRUE | FALSE | UNKNOWN` (`sql_null` for UNKNOWN); `truth` for 5002 / 5003. */
+export interface AstTruth<K, Not> {
+	kind: K
+	truth: Not
+}
 export interface AstString<V> {
 	kind: "string"
 	value: V

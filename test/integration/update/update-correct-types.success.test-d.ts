@@ -13,7 +13,7 @@ const _result = await _db.query(`update users set age = 30, active = false where
 expectType<typeof _result>(
 	toBe<
 		Array<{
-			id: string | null
+			id: string // CORE-32
 			age: number | null
 			active: boolean | null
 		}>

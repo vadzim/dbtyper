@@ -34,7 +34,7 @@ import type {
 import type { LookupParam, LookupPositionalParam, ResolveIdentChainValue } from "./resolve-expression-ident.ts"
 import type { CollectParamProbes } from "../core/param-probe.ts"
 import type { ApplyOperandNullability, LeafOperandResult, ParamProbeAt } from "./resolve-expression-params.ts"
-import type { NullTestedParam, ResolveNullTest } from "./resolve-expression-dynamic.ts"
+import type { NullTestedParam, ResolveNullTest, TruthTestError } from "./resolve-expression-dynamic.ts"
 import type { ResolveFunctionCall, ResolveWindowFunction, WindowSpecResolveError } from "./resolve-function.ts"
 import type {
 	MergeBoolBinary,
@@ -251,12 +251,14 @@ type ExpressionResolvers<
 						? RiV
 						: LiV extends SqlTypeShape
 							? RiV extends SqlTypeShape
-								? // CORE-6, SQLT-33: a parameter operand of a null-safe comparison also accepts `null`
-									NullTestedParam<Li, LiV, Params> extends infer NL
-									? [NL] extends [SqlBoolean]
-										? NullTestedParam<Ri, RiV, Params>
-										: CollectParamProbes<NL, NullTestedParam<Ri, RiV, Params>>
-									: never
+								? TruthTestError<Ri, LiV["type"]> extends infer TE extends DbtyperErrorShape
+									? TE
+									: // CORE-6, SQLT-33: a parameter operand of a null-safe comparison also accepts `null`
+										NullTestedParam<Li, LiV, Params> extends infer NL
+										? [NL] extends [SqlBoolean]
+											? NullTestedParam<Ri, RiV, Params>
+											: CollectParamProbes<NL, NullTestedParam<Ri, RiV, Params>>
+										: never
 								: never
 							: never
 					: never

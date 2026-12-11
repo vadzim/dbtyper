@@ -15,7 +15,7 @@ const _result = await _db.query(
 expectType<typeof _result>(
 	toBe<
 		Array<{
-			id: string | null
+			id: string // CORE-32
 			name: string | null
 			email: string | null
 		}>

@@ -14,4 +14,4 @@ const _result = await _db.query(
 	`select users.name, orders.total from users full outer join orders on users.id = orders.user_id where orders.total > 100;`,
 )
 
-expectType<typeof _result>(toBe<{ name: string | null; total: number | null }[]>())
+expectType<typeof _result>(toBe<{ name: string | null; total: number }[]>()) // CORE-32

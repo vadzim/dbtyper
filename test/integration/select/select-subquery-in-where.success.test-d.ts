@@ -14,7 +14,7 @@ const _result = await _db.query(`select * from users where id in (select user_id
 expectType<typeof _result>(
 	toBe<
 		Array<{
-			id: string | null
+			id: string // CORE-32
 			name: string | null
 		}>
 	>(),

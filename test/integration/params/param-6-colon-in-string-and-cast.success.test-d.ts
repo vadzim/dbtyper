@@ -7,4 +7,4 @@ const db = sqlMigrations({ driver: mockDriver }).apply(`create table users (id t
 
 const _result = await db.query(`select * from users where id = ':x' and age = :a::integer;`, { a: 1 })
 
-expectType<typeof _result>(toBe<Array<{ id: string; age: number | null }>>())
+expectType<typeof _result>(toBe<Array<{ id: string; age: number }>>()) // CORE-32

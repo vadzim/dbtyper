@@ -1,8 +1,10 @@
 import type { CmpOrRowCmp, IsCmpOrRow, NullTestOf } from "./parse-expression-row.ts"
 import type {
+	AstBinary,
 	AstExists,
 	AstMatch,
 	AstQuantified,
+	AstTruth,
 	AstUnary,
 	ExprParseEnv,
 	ScalarCmpOp,
@@ -30,15 +32,35 @@ type ParseAfterIsUntyped<Tokens extends ParserMonad, L extends ScalarExprAst, En
 		? SkipToken<Tokens> extends infer R5 extends ParserMonad
 			? PeekToken<R5> extends TokenKey<"null">
 				? [SkipToken<R5>, NullTestOf<"is_not_null", L, Env>, Env]
-				: IsValueAllowed<PeekToken<R5>, Env> extends true
-					? ParseIsValueOperand<R5, L, Env>
-					: SkipFailedExpressionWithEnv<R5, FormatError<Errors["EXPECTED_NULL_AFTER_IS_NOT"], []>, Env>
+				: TruthLeaf<PeekToken<R5>, Env, "is not"> extends infer T extends ScalarExprAst
+					? [SkipToken<R5>, AstBinary<"is_cmp", L, T>, Env]
+					: IsValueAllowed<PeekToken<R5>, Env> extends true
+						? ParseIsValueOperand<R5, L, Env>
+						: SkipFailedExpressionWithEnv<R5, FormatError<Errors["EXPECTED_NULL_AFTER_IS_NOT"], []>, Env>
 			: never
 		: PeekToken<Tokens> extends TokenKey<"null">
 			? [SkipToken<Tokens>, NullTestOf<"is_null", L, Env>, Env]
-			: IsValueAllowed<PeekToken<Tokens>, Env> extends true
-				? ParseIsValueOperand<Tokens, L, Env>
-				: SkipFailedExpressionWithEnv<Tokens, FormatError<Errors["EXPECTED_NULL_AFTER_IS"], []>, Env>
+			: TruthLeaf<PeekToken<Tokens>, Env, "is"> extends infer T extends ScalarExprAst
+				? [SkipToken<Tokens>, AstBinary<"is_cmp", L, T>, Env]
+				: IsValueAllowed<PeekToken<Tokens>, Env> extends true
+					? ParseIsValueOperand<Tokens, L, Env>
+					: SkipFailedExpressionWithEnv<Tokens, FormatError<Errors["EXPECTED_NULL_AFTER_IS"], []>, Env>
+
+/**
+ * CORE-27: `IS [NOT] TRUE | FALSE | UNKNOWN` where the dialect fact `isOperand` is "truth" (PostgreSQL): a null-safe
+ * test, read as `is_cmp` against the literal (`UNKNOWN` as NULL); `Not` keeps 5002 / 5003 for a non-boolean operand.
+ * `null` (no AST) for any other token or dialect.
+ */
+type TruthLeaf<T, Env extends ExprParseEnv, Not extends "is" | "is not"> =
+	DialectFact<Env["db"], "isOperand"> extends "truth"
+		? T extends TokenKey<"true">
+			? AstTruth<"true", Not>
+			: T extends TokenKey<"false">
+				? AstTruth<"false", Not>
+				: T extends TokenIdent<"unknown"> | TokenKey<"unknown">
+					? AstTruth<"sql_null", Not>
+					: null
+		: null
 
 /** `IS [NOT] DISTINCT FROM` is standard SQL (CORE-2, both dialects); a bare value after `IS [NOT]` is the `isOperand` dialect fact. */
 type IsValueAllowed<Next, Env extends ExprParseEnv> =
