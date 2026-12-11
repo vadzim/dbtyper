@@ -25,6 +25,8 @@ Last update: 2026-12-11.
 
 - Owner answered the product-shaping list P1–P10 on 2026-12-11 (spec 7f097c6): all A / «ok as now» except P6 CORE-Q4 = B (non-null narrowing from comparisons, LIKE, IN, BETWEEN in top-level AND of WHERE/HAVING/INNER JOIN ON). The spec session will merge PRs #44 #33 #41 #31 #32 #11 #10 (and #30 after P6); each arrives as `spec pushed` → sync → issues, and the matching held branches land. #35 still waits for him.
 
+- P6 CORE-32 narrowing (spec PR #30 406fdcc): tests first on feat/not-null-narrowing 056b5763 (35 pass, 31 pending), implementer running; held until the spec session says `spec pushed` for the 8 merges (#30 #31 #32 #33 #41 #44 #11 #10), which wait for the owner's confirmation in its console.
+
 ## Waiting on the owner (Vadzim)
 1. Promote rc-a 8b5537e: he must type "promote rc-a" in the code lead's console himself; a relayed yes is not enough. Then: rc-a → base → dev → main by the exact green SHA, merge main back into dev, report to xata.
 2. Before an npm publish: the LICENSE holder's name (#127 item 4; package.json says ISC) and a version bump (npm has 0.0.4). CHANGELOG.md has an Unreleased draft.
@@ -32,19 +34,19 @@ Last update: 2026-12-11.
 4. #127: item 2 (track B: keep as a tag and stop), item 6 (old agent/editor folders: delete or keep).
 5. Product questions are on dbtyper-spec issue #2 (owned by the spec session).
 
-## Held branches (built, gated green, merged with track A on 2026-12-02; merge only after the owner approves the spec PR)
+## Held branches (built, gated green, refreshed with track A 5a8c76ac on 2026-12-11 by #342 — refresh again after each batch of main-track merges; merge only after the owner approves the spec PR)
 | Issue | Branch | Spec PR | Design branch @ SHA (2026-12-10) |
 |---|---|---|---|
-| #237 Check LIM-3 (500 steps) | feat/lim3-check | #8 | design/limits bca2770 |
-| #256 correlated subqueries + LATERAL (+ PGT-53/54 LATERAL functions, jsonb_each; 6266f1d0; with #334 part b on feat/correlated-subqueries-334 49c99089 — deliver that one) | feat/correlated-subqueries | #16 | design/correlated-subqueries e80547b |
-| #222 untyped migration step | feat/untyped-migration | #32 | design/untyped-migration 776ba34 |
-| #224 user functions (option C) | feat/user-functions | #33 | design/user-functions 712ff69 |
-| migration import prototype | feat/converter-proto | #35 | design/migration-converter 594c4ef |
-| #259 corpus gaps | feat/corpus-gaps | #37 | design/corpus-gaps de3b500 |
-| #280 VS Code highlighting + docs/editors.md | feat/vscode-highlight | #38 (EDIT-1..10) | design/editor 9a522f8 |
-| #269 aggregate nullability | feat/aggregate-nullability | #39 | design/aggregate-nullability 7d88470 |
-| #272 typed JSON (stacked on #269) | feat/typed-json | #41 | design/typed-json 46bf659 |
-| #295 query-corpus gaps | feat/query-corpus-gaps | #42 | design/query-corpus-gaps 2ebd906 |
+| #237 Check LIM-3 (500 steps) | feat/lim3-check @ 83e9b74c | #8 | design/limits bca2770 |
+| #256 correlated subqueries + LATERAL (+ PGT-53/54 LATERAL functions, jsonb_each; #334 part b) | feat/correlated-subqueries-334 @ fea0e874 (deliver this, not feat/correlated-subqueries) | #16 | design/correlated-subqueries e80547b |
+| #222 untyped migration step | feat/untyped-migration @ 0a226d3e | #32 | design/untyped-migration 776ba34 |
+| #224 user functions (option C) | feat/user-functions @ 62c276d1 | #33 | design/user-functions 712ff69 |
+| migration import prototype | feat/converter-proto @ 454df998 | #35 | design/migration-converter 594c4ef |
+| #259 corpus gaps | feat/corpus-gaps @ 4e95f23c | #37 | design/corpus-gaps de3b500 |
+| #280 VS Code highlighting + docs/editors.md | feat/vscode-highlight @ edaa7899 | #38 (EDIT-1..10) | design/editor 9a522f8 |
+| #269 aggregate nullability | feat/aggregate-nullability @ a80fdb4f | #39 | design/aggregate-nullability 7d88470 |
+| #272 typed JSON (stacked on #269) | feat/typed-json @ e81e6ff6 | #41 | design/typed-json 46bf659 |
+| #295 query-corpus gaps | feat/query-corpus-gaps @ 5dda05b4 | #42 | design/query-corpus-gaps 2ebd906 |
 Pairwise conflicts between them: `lead/held-conflicts.md`. Error codes they take: `lead/reserved-codes.txt`, mirrored in spec RESERVED.md (METHOD v0.9 §6.8): new codes are requested from the spec session, which adds them there first.
 
 ## Owner rules (dated; quotes are his words, relayed by xata where marked)
