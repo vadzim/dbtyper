@@ -26,3 +26,6 @@ expectType<typeof _nullable>(
 // SQLT-49: the others still follow their arguments
 const _others = await db.query(`select json(nick) as j, json_set(nick, '$.a', 1) as s from t`)
 expectType<typeof _others>(toBe<{ j: string | null; s: string | null }[]>())
+// #306, SQLT-49: json_quote is never null either (`json_quote(null)` is the text `null`)
+const _quote = await db.query(`select json_quote(nick) as q, json_quote(null) as q2, json_quote(name) as q3 from t`)
+expectType<typeof _quote>(toBe<{ q: string; q2: string; q3: string }[]>())

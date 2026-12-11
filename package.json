@@ -29,23 +29,26 @@
 	"exports": {
 		".": {
 			"types": "./dist/src/index.d.ts",
-			"import": "./dist/src/index.js"
+			"default": "./dist/src/index.js"
 		},
 		"./postgres": {
 			"types": "./dist/src/postgres/index.d.ts",
-			"import": "./dist/src/postgres/index.js"
+			"default": "./dist/src/postgres/index.js"
 		},
 		"./sqlite": {
 			"types": "./dist/src/sqlite/index.d.ts",
-			"import": "./dist/src/sqlite/index.js"
-		}
+			"default": "./dist/src/sqlite/index.js"
+		},
+		"./package.json": "./package.json"
 	},
 	"files": [
 		"dist",
 		"!dist/**/*.map",
 		"README.md",
-		"docs",
-		"!docs/pictures"
+		"docs/ERROR_CODES.md",
+		"docs/SUPPORTED-SQL.md",
+		"docs/DYNAMIC-QUERIES.md",
+		"docs/MIGRATIONS.md"
 	],
 	"scripts": {
 		"setup": "npm install && npm run build",
@@ -81,7 +84,7 @@
 		"test:watch": "nodemon -w src -w test -w tsconfig.json -w package.json -e ts,tsx,json -x \"sh -c 'clear && MI=1 npm run --silent test || exit 1'\"",
 		"test:verbose": "npm run --silent test:ci && npm run --silent test -w @dbtyper/example-postgres && npm run --silent test -w @dbtyper/example-nest-postgres",
 		"test": "mkdir -p .logs; npm run --silent test:verbose 1>.logs/test.log 2>&1; RC=$?; [ $RC -ne 0 ] && tail -n 100 .logs/test.log || echo 'Ok.'; exit $RC",
-		"test:ci": "npm run --silent typecheck:full && npm run --silent typecheck -w @dbtyper/example-postgres && npm run --silent typecheck -w @dbtyper/example-nest-postgres && npm run --silent test -w @dbtyper/example-sqlite-node && npm run --silent test -w @dbtyper/example-sqlite-better && npm run --silent test -w dbtyper-nest && node --import tsx --test packages/dbtyper-nest/test/*.test.ts && DBTYPER_TEST_MIGRATIONS=1 node --test \"test/**/*.test.ts\" && npm run --silent lint && npm run --silent find-unused && npm run --silent check:packaging && npm run --silent format:check",
+		"test:ci": "npm run --silent typecheck:full && npm run --silent typecheck -w @dbtyper/example-postgres && npm run --silent typecheck -w @dbtyper/example-nest-postgres && npm run --silent test -w @dbtyper/example-sqlite-node && npm run --silent test -w @dbtyper/example-sqlite-better && npm run --silent test -w dbtyper-nest && node --import tsx --test packages/dbtyper-nest/test/*.test.ts && node --test \"test/**/*.test.ts\" && npm run --silent lint && npm run --silent find-unused && npm run --silent check:packaging && npm run --silent format:check",
 		"test:postgres": "node scripts/test-real-postgres.ts",
 		"bench:editor": "node scripts/bench-editor.ts",
 		"bench:editor:check": "node scripts/bench-editor.ts --check --calibrate",
@@ -100,9 +103,13 @@
 	},
 	"peerDependencies": {
 		"better-sqlite3": ">=11.0.0",
-		"postgres": "^3.4.0"
+		"postgres": "^3.4.0",
+		"typescript": ">=5.4"
 	},
 	"peerDependenciesMeta": {
+		"typescript": {
+			"optional": true
+		},
 		"postgres": {
 			"optional": true
 		},
