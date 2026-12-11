@@ -15,7 +15,12 @@ expectType<typeof _patch>(toBe<Array<{ j: string | null }>>())
 // @ts-expect-error a JSON text is a string
 await db.query(`select json_patch(email, :patch) as j from users`, { patch: 1 })
 expectType<GetQueryError<typeof db, `select json_patch(email, :patch) as j from users`, { patch: number }>>(
-	toBe<DbtyperError<2509, "Incompatible value type for parameter :patch">>(),
+	toBe<
+		DbtyperError<
+			2509,
+			"Incompatible value type for parameter :patch (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
+		>
+	>(),
 )
 const _extract = await db.query(`select json_extract(:doc, :path) as v`, { doc: "[1]", path: "$[0]" })
 expectType<typeof _extract>(toBe<Array<{ v: number | string | Uint8Array | null }>>())
@@ -25,7 +30,8 @@ const _many = await db.query(
 	`select json_remove(email, :p1, :p2) as r, json_type(email, :p3) as t, json_array_length(:d, :p4) as n, json_valid(:x) as ok from users`,
 	{ p1: "a", p2: "b", p3: "c", d: "[]", p4: "$", x: "{}" },
 )
-expectType<typeof _many>(toBe<Array<{ r: string | null; t: string | null; n: number; ok: number }>>())
+// SQLT-49 (#319): json_array_length with a path is nullable
+expectType<typeof _many>(toBe<Array<{ r: string | null; t: string | null; n: number | null; ok: number }>>())
 // @ts-expect-error every one is a string
 await db.query(`select json_remove(email, :p1, :p2) as r from users`, { p1: "a", p2: 2 })
 // @ts-expect-error
@@ -50,12 +56,26 @@ await db.query(`update users set email = json_set(email, '$.a', :v, :p, :w) wher
 await db.query(`update users set email = json_set(email, '$.a', :v) where id = 1`, { v: new Uint8Array(1) })
 expectType<
 	GetQueryError<typeof db, `update users set email = json_set(email, '$.a', :v) where id = 1`, { v: Uint8Array }>
->(toBe<DbtyperError<2509, "Incompatible value type for parameter :v">>())
+>(
+	toBe<
+		DbtyperError<
+			2509,
+			"Incompatible value type for parameter :v (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
+		>
+	>(),
+)
 // @ts-expect-error a boolean is no JSON value
 await db.query(`update users set email = json_insert(email, '$.a', :v) where id = 1`, { v: true })
 expectType<
 	GetQueryError<typeof db, `update users set email = json_insert(email, '$.a', :v) where id = 1`, { v: boolean }>
->(toBe<DbtyperError<2509, "Incompatible value type for parameter :v">>())
+>(
+	toBe<
+		DbtyperError<
+			2509,
+			"Incompatible value type for parameter :v (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
+		>
+	>(),
+)
 // @ts-expect-error
 await db.query(`update users set email = json_replace(email, '$.a', :v) where id = 1`, { v: new Uint8Array(1) })
 

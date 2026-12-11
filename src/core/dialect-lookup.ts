@@ -36,16 +36,27 @@ export type SingleStatementFlag = "single-statement"
 
 export type ParserSyntax = LexerFeatures | DialectFlags | SingleStatementFlag
 
-/** The parser syntax of a driver config: its lexer features plus its dialect flag (DSEL-1, DSEL-3). */
+/**
+ * The parser syntax of a driver config: its lexer features plus its dialect flag (DSEL-1, DSEL-3).
+ *
+ * The union is built inside a tuple and handed out through `infer`, so it carries no alias. A union that is the body of
+ * an alias is tagged with the alias and its arguments, and the tag is part of the union's identity: the same flags of
+ * two configs were two types, and every parse they keyed (one per config) was a cache miss. A `query` call that fails
+ * makes a new config per overload pass (its `{ … }` parameter values are a new object type each time), so an erroring
+ * query was parsed three times (#340).
+ */
 export type ParserSyntaxOf<
 	Config extends { syntax: LexerFeatures; dialect: DialectName; singleStatement?: true | undefined },
-> =
+> = [
 	| Exclude<
 			Config["syntax"],
 			Dialects[Config["dialect"]]["lexer"]["questionParams"] extends true ? never : "question-params"
 	  >
 	| DialectFlag<Config["dialect"]>
-	| (Config extends { singleStatement: true } ? SingleStatementFlag : never)
+	| (Config extends { singleStatement: true } ? SingleStatementFlag : never),
+] extends [infer Syntax extends ParserSyntax]
+	? Syntax
+	: never
 
 /** The dialect(s) `Syntax` names: one name, a union of both, or `never` for none. */
 type SyntaxDialect<Syntax extends string> =

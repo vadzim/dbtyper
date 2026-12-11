@@ -75,6 +75,8 @@ export type JsqlDataShape<Kind extends "table" | "view" = "table" | "view"> = {
 	indexes?: unknown
 	/** The columns of a domain or composite type: name -> `schema.type` (TYPE-18, #179); absent when none. */
 	user_types?: unknown
+	/** A view: what each column reads, `schema.table.column` or `?` (SCHEMA-17, #315, src/core/jsql-view-lineage.ts). */
+	lineage?: unknown
 }
 
 export type JsqlColumnFactsEntry = {

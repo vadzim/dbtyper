@@ -45,6 +45,9 @@ export const queryShapes = {
 		`db.query("insert into posts (id, user_id, title) values ($1, $2, $3) returning id as i${i}, body", [${i}, 1, "t${i}"])`,
 	"select, no parameters": (i: number) =>
 		`db.query("select id, name as n${i}, email from users where id = 7 and id > ${i}")`,
+	// #340: what the editor checks while a name is half typed; an erroring call was parsed once per overload pass
+	"select, unknown column, named parameter": (i: number) =>
+		`// @ts-expect-error\n\tdb.query("select id, namex as n${i}, email from users where id = :id and id > ${i}", { id: ${i} })`,
 } as const
 
 export type QueryShape = keyof typeof queryShapes

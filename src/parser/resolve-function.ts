@@ -11,6 +11,7 @@ import type {
 } from "./function-catalog.ts"
 import type { CatalogArityError } from "./function-catalog-arity.ts"
 import type { JsonLiteralArgs } from "../core/json-shape-union.ts"
+import type { ArgTypeCheck } from "./function-catalog-argtypes.ts"
 import type { CatalogRowResult } from "./function-catalog-result.ts"
 import type { EnumPeerCheck } from "./parse-enum-checks.ts"
 import type { EmptyExpressionParams, ExpressionParamsShape, ScalarExprAst } from "./parse-expression.ts"
@@ -140,20 +141,28 @@ type ResolveCatalogRowCall<
 									? SqlUnknown
 									: EnumPeerCheck<Db, L, ArgsRes, Args> extends infer Peer extends DbtyperErrorShape
 										? Peer
-										: Windowed extends false
-											? Row extends WindowOrJsonRow // one test for both (JSON-16: no cost for other rows)
-												? IsWindowOnlyRow<Row> extends true
-													? FormatError<
-															Errors["WINDOW_FUNCTION_REQUIRES_OVER_CLAUSE"],
-															[Name]
-														>
-													: CallResult<C, Row, ArgsRes, Grouped, Db, Name, Args>
-												: CatalogRowResult<C, Row, ArgsRes, Grouped>
-											: IsWindowCapableRow<Row> extends true
-												? Row extends readonly [string, string, "json-aggregate", ...unknown[]]
-													? CallResult<C, Row, ArgsRes, false, Db, Name, Args> // JSON-5 with OVER
-													: CatalogRowResult<C, Row, ArgsRes>
-												: UnknownFunction<Db, C, Name, L>
+										: ArgTypeCheck<C, L, ArgsRes, Args> extends infer Typed extends
+													DbtyperErrorShape
+											? Typed
+											: Windowed extends false
+												? Row extends WindowOrJsonRow // one test for both (JSON-16: no cost for other rows)
+													? IsWindowOnlyRow<Row> extends true
+														? FormatError<
+																Errors["WINDOW_FUNCTION_REQUIRES_OVER_CLAUSE"],
+																[Name]
+															>
+														: CallResult<C, Row, ArgsRes, Grouped, Db, Name, Args>
+													: CatalogRowResult<C, Row, ArgsRes, Grouped>
+												: IsWindowCapableRow<Row> extends true
+													? Row extends readonly [
+															string,
+															string,
+															"json-aggregate",
+															...unknown[],
+														]
+														? CallResult<C, Row, ArgsRes, false, Db, Name, Args> // JSON-5 with OVER
+														: CatalogRowResult<C, Row, ArgsRes>
+													: UnknownFunction<Db, C, Name, L>
 							: never
 						: never
 					: never

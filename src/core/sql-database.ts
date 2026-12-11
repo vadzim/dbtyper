@@ -7,12 +7,14 @@ import type { MigrationExport } from "./sql-migrations.ts"
 import type { DriverConfig, DriverConfigDraft, ParamsDriverConfig, SqlDriver } from "./sql-driver.ts"
 import type {
 	CheckSqlValid,
+	ParsedSql,
 	RequireLiteralSql,
 	CheckSqlValidForStream,
 	QueryParams,
 	QueryReturnType,
 	SqlSelectRowObject,
 } from "./sql-query-types.ts"
+import type { SyncMethodsOf } from "./sql-database-sync.ts"
 
 /** Configuration for {@link sqlMigrations}: logical schema name (default `public`) plus the runtime {@link SqlDriver}. */
 /**
@@ -20,7 +22,7 @@ import type {
  * TypeScript keeps a literal value as written (`{ sort: "name" }`, not `{ sort: string }`): PARAM-24 types a CASE sort
  * key as a union of literals. Objects and arrays (JSON, `Date`, PostgreSQL arrays) are inferred as before.
  */
-type ParamPrimitive = string | number | bigint | boolean | null | undefined
+export type ParamPrimitive = string | number | bigint | boolean | null | undefined
 
 export type SqlDatabaseConfig<Driver extends SqlDriver<DriverConfigDraft> = SqlDriver<DriverConfig>> = {
 	defaultSchema?: string
@@ -67,7 +69,12 @@ export type RequireSqliteDefaultSchema<D, DS extends string> =
 			: {}
 		: {}
 
-export type DataBase<Db extends JsqlDatabaseShape, Config extends DriverConfig> = {
+/** The database of a chain: `query` / `stream` always, `querySync` / `streamSync` with a synchronous driver (SQLT-83). */
+export type DataBase<Db extends JsqlDatabaseShape, Config extends DriverConfig> = DataBaseAsync<Db, Config> &
+	SyncMethodsOf<Db, Config>
+
+/** The part of {@link DataBase} every database has; exported so a declaration emit can name it (#312). */
+export type DataBaseAsync<Db extends JsqlDatabaseShape, Config extends DriverConfig> = {
 	__db(): { [K in keyof Db]: Db[K] }
 	__config(): { [K in keyof Config]: Config[K] }
 
@@ -80,11 +87,11 @@ export type DataBase<Db extends JsqlDatabaseShape, Config extends DriverConfig> 
 	 */
 	query<Stmt extends string>(
 		statement: Stmt extends NoInfer<
-			CheckSqlValid<ParamsDriverConfig<Config, null>, Db, Stmt, EmptyExpressionParams>
+			CheckSqlValid<ParamsDriverConfig<Config, null>, Db, ParsedSql<Stmt>, EmptyExpressionParams>
 		>
 			? RequireLiteralSql<Stmt> // RUN-51
-			: NoInfer<CheckSqlValid<ParamsDriverConfig<Config, null>, Db, Stmt, EmptyExpressionParams>>,
-	): Promise<QueryReturnType<ParamsDriverConfig<Config, null>, Db, Stmt, EmptyExpressionParams>>
+			: NoInfer<CheckSqlValid<ParamsDriverConfig<Config, null>, Db, ParsedSql<Stmt>, EmptyExpressionParams>>,
+	): Promise<QueryReturnType<ParamsDriverConfig<Config, null>, Db, ParsedSql<Stmt>, EmptyExpressionParams>>
 
 	query<
 		Stmt extends string,
@@ -95,8 +102,8 @@ export type DataBase<Db extends JsqlDatabaseShape, Config extends DriverConfig> 
 			CheckSqlValid<
 				ParamsDriverConfig<Config, ParamsValues>,
 				Db,
-				Stmt,
-				QueryParams<Config, Db, Stmt, ParamsValues>
+				ParsedSql<Stmt>,
+				QueryParams<Config, Db, ParsedSql<Stmt>, ParamsValues>
 			>
 		>
 			? RequireLiteralSql<Stmt> // RUN-51
@@ -104,13 +111,18 @@ export type DataBase<Db extends JsqlDatabaseShape, Config extends DriverConfig> 
 					CheckSqlValid<
 						ParamsDriverConfig<Config, ParamsValues>,
 						Db,
-						Stmt,
-						QueryParams<Config, Db, Stmt, ParamsValues>
+						ParsedSql<Stmt>,
+						QueryParams<Config, Db, ParsedSql<Stmt>, ParamsValues>
 					>
 				>,
 		params: ParamsValues,
 	): Promise<
-		QueryReturnType<ParamsDriverConfig<Config, ParamsValues>, Db, Stmt, QueryParams<Config, Db, Stmt, ParamsValues>>
+		QueryReturnType<
+			ParamsDriverConfig<Config, ParamsValues>,
+			Db,
+			ParsedSql<Stmt>,
+			QueryParams<Config, Db, ParsedSql<Stmt>, ParamsValues>
+		>
 	>
 
 	queryUntyped(statement: string, params?: Record<string, unknown>): Promise<Array<any>>
@@ -120,11 +132,15 @@ export type DataBase<Db extends JsqlDatabaseShape, Config extends DriverConfig> 
 	 */
 	stream<Stmt extends string>(
 		statement: Stmt extends NoInfer<
-			CheckSqlValidForStream<ParamsDriverConfig<Config, null>, Db, Stmt, EmptyExpressionParams>
+			CheckSqlValidForStream<ParamsDriverConfig<Config, null>, Db, ParsedSql<Stmt>, EmptyExpressionParams>
 		>
 			? RequireLiteralSql<Stmt> // RUN-51
-			: NoInfer<CheckSqlValidForStream<ParamsDriverConfig<Config, null>, Db, Stmt, EmptyExpressionParams>>,
-	): Promise<AsyncIterable<SqlSelectRowObject<ParamsDriverConfig<Config, null>, Db, Stmt, EmptyExpressionParams>>>
+			: NoInfer<
+					CheckSqlValidForStream<ParamsDriverConfig<Config, null>, Db, ParsedSql<Stmt>, EmptyExpressionParams>
+				>,
+	): Promise<
+		AsyncIterable<SqlSelectRowObject<ParamsDriverConfig<Config, null>, Db, ParsedSql<Stmt>, EmptyExpressionParams>>
+	>
 
 	stream<
 		Stmt extends string,
@@ -135,8 +151,8 @@ export type DataBase<Db extends JsqlDatabaseShape, Config extends DriverConfig> 
 			CheckSqlValidForStream<
 				ParamsDriverConfig<Config, ParamsValues>,
 				Db,
-				Stmt,
-				QueryParams<Config, Db, Stmt, ParamsValues>
+				ParsedSql<Stmt>,
+				QueryParams<Config, Db, ParsedSql<Stmt>, ParamsValues>
 			>
 		>
 			? RequireLiteralSql<Stmt> // RUN-51
@@ -144,8 +160,8 @@ export type DataBase<Db extends JsqlDatabaseShape, Config extends DriverConfig> 
 					CheckSqlValidForStream<
 						ParamsDriverConfig<Config, ParamsValues>,
 						Db,
-						Stmt,
-						QueryParams<Config, Db, Stmt, ParamsValues>
+						ParsedSql<Stmt>,
+						QueryParams<Config, Db, ParsedSql<Stmt>, ParamsValues>
 					>
 				>,
 		params: ParamsValues,
@@ -154,8 +170,8 @@ export type DataBase<Db extends JsqlDatabaseShape, Config extends DriverConfig> 
 			SqlSelectRowObject<
 				ParamsDriverConfig<Config, ParamsValues>,
 				Db,
-				Stmt,
-				QueryParams<Config, Db, Stmt, ParamsValues>
+				ParsedSql<Stmt>,
+				QueryParams<Config, Db, ParsedSql<Stmt>, ParamsValues>
 			>
 		>
 	>
@@ -174,4 +190,4 @@ export type { DriverConfig, SqlDriver, SqlDriverParams } from "./sql-driver.ts"
 export { migration, sqlMigrations } from "./sql-migrations.ts"
 export { jsonType, parseJsonText, type JsonText } from "./json-types.ts"
 export type { JsonValue } from "./json-value.ts"
-export type { GetApplyError, GetQueryError, GetStreamError } from "./sql-query-types.ts"
+export type { CheckedSql, GetApplyError, GetQueryError, GetStreamError, QueryRow } from "./sql-query-types.ts"
