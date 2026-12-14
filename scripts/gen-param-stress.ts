@@ -6,7 +6,7 @@
 import fs from "node:fs/promises"
 import path from "node:path"
 
-const root = path.join(path.dirname(new URL(import.meta.url).pathname), "..")
+const root = path.join(import.meta.dirname, "..")
 
 function gen(N: number, dialect: string): string {
 	const range = (f: (i: number) => string) => Array.from({ length: N }, (_, i: number) => f(i))

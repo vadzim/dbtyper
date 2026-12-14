@@ -9,7 +9,6 @@
 		// Environment Settings
 		// See also https://aka.ms/tsconfig/module
 		"module": "nodenext",
-		"target": "es2025",
 		"lib": ["esnext"],
 		"types": ["node"],
 		"allowImportingTsExtensions": true,

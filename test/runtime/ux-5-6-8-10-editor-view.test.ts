@@ -2,6 +2,7 @@
 // The snippets are compiled in memory with the TypeScript API and the repo's tsconfig: no code generator, no plugin.
 import assert from "node:assert/strict"
 import { readFile } from "node:fs/promises"
+import { join } from "node:path"
 import { describe, it } from "node:test"
 
 import { compileSnippets, header } from "../test-utils/compile-snippets.ts"
@@ -53,11 +54,11 @@ describe("UX-5 plain tsc, no setup", () => {
 		assert.equal(types.ok, "{ id: number; name: string; }[]")
 	})
 	it("UX-5: the package needs no generator, plugin or build step before type-checking", async () => {
-		const pkg = JSON.parse(await readFile(new URL("../../package.json", import.meta.url), "utf8")) as {
+		const pkg = JSON.parse(await readFile(join(import.meta.dirname, "..", "..", "package.json"), "utf8")) as {
 			scripts: Record<string, string>
 			dependencies?: Record<string, string>
 		}
-		const tsconfig = await readFile(new URL("../../tsconfig.json", import.meta.url), "utf8")
+		const tsconfig = await readFile(join(import.meta.dirname, "..", "..", "tsconfig.json"), "utf8")
 		assert.doesNotMatch(tsconfig, /"plugins"/)
 		assert.equal(pkg.scripts.typecheck, "tsc --noEmit -p tsconfig.json")
 		assert.equal(pkg.dependencies?.typescript, undefined)
