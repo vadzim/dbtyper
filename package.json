@@ -89,7 +89,7 @@
 		"bench:query": "node scripts/bench-per-query.ts",
 		"format": "prettier --write .",
 		"format:check": "prettier --check .",
-		"lint": "eslint 'src/**/*.ts' 'test/**/*.ts'",
+		"lint": "eslint 'src/**/*.ts' 'test/**/*.ts' 'scripts/**/*.ts' '.automation/**/*.ts' 'examples/*/**/*.ts' 'packages/*/**/*.ts'",
 		"find-unused": "node scripts/find-unused-exports.ts",
 		"gen-error-codes": "node scripts/gen-error-codes.ts",
 		"monadcheck": "check-monad './src/**/*.ts' --monad ./src/lexer/parser-monad.ts ParserMonad:CreateParserMonad:PeekToken:SkipToken --snippet-lines 6:4 --max-show-errors 5 --off conditional.monadRelatedNeverNotAllowed",

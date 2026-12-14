@@ -3,7 +3,7 @@
 // ON CONFLICT DO UPDATE SET, UPDATE SET and IN lists, for both
 // dialects, named and positional. Each pins the result type and rejects a wrong value for the last parameter
 // (the file has success and error cases, so its name says neither; the error code of each rejection is pinned through GetQueryError).
-import fs from "node:fs"
+import fs from "node:fs/promises"
 import path from "node:path"
 
 const root = path.join(path.dirname(new URL(import.meta.url).pathname), "..")
@@ -158,5 +158,5 @@ await _db.query(inlSql, ${pos(true)})
 for (const N of [150])
 	for (const d of ["pg", "sqlite"]) {
 		const name = `params-${N}-parameters-${d === "pg" ? "postgres" : "sqlite"}.test-d.ts`
-		fs.writeFileSync(path.join(root, "test/stress", name), gen(N, d))
+		await fs.writeFile(path.join(root, "test/stress", name), gen(N, d))
 	}

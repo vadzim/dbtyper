@@ -1,13 +1,13 @@
 import assert from "node:assert/strict"
-import { readFileSync } from "node:fs"
+import { readFile } from "node:fs/promises"
 import { describe, it } from "node:test"
 
-const pkg = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as {
+const pkg = JSON.parse(await readFile(new URL("../../package.json", import.meta.url), "utf8")) as {
 	peerDependencies: Record<string, string>
 	devDependencies: Record<string, string>
 }
 const installed = JSON.parse(
-	readFileSync(new URL("../../node_modules/postgres/package.json", import.meta.url), "utf8"),
+	await readFile(new URL("../../node_modules/postgres/package.json", import.meta.url), "utf8"),
 ) as {
 	name: string
 	version: string

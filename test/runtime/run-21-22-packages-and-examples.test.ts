@@ -2,7 +2,7 @@
 // The install with Nest 10.x and 11.x and the docker run of RUN-22 are not run here (they need a registry / Docker):
 // the peer ranges are asserted instead of the install, and the database parts live in the examples' integration tests.
 import assert from "node:assert/strict"
-import { readdirSync, readFileSync } from "node:fs"
+import { readdir, readFile } from "node:fs/promises"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { describe, it } from "node:test"
@@ -10,11 +10,20 @@ import { describe, it } from "node:test"
 import { compileSnippets } from "../test-utils/compile-snippets.ts"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
-const read = (p: string) => readFileSync(path.join(root, p), "utf8")
-const json = (p: string) => JSON.parse(read(p)) as Record<string, any>
+const read = (p: string) => readFile(path.join(root, p), "utf8")
+const json = async (p: string) => JSON.parse(await read(p)) as Record<string, any>
+const nestPkg = await json("packages/dbtyper-nest/package.json")
+const migrationFiles = Object.fromEntries(
+	await Promise.all(
+		["typed-postgres", "nest-postgres"].map(async name => {
+			const all = await readdir(path.join(root, `examples/${name}`, "migrations"))
+			return [name, all.filter(f => /\.do\..+\.js$/.test(f)).sort()] as const
+		}),
+	),
+) as Record<string, string[]>
 
 describe("RUN-21 packages/dbtyper-nest", () => {
-	const pkg = json("packages/dbtyper-nest/package.json")
+	const pkg = nestPkg
 	it('RUN-21: "type": "module" and peerDependencies on @nestjs/common, @nestjs/core and dbtyper', () => {
 		assert.equal(pkg.type, "module")
 		assert.deepEqual(Object.keys(pkg.peerDependencies).sort(), ["@nestjs/common", "@nestjs/core", "dbtyper"])
@@ -44,27 +53,25 @@ export const x = [DbtyperModule, InjectDbtyper]\n`,
 describe("RUN-22 Postgres examples", () => {
 	for (const name of ["typed-postgres", "nest-postgres"]) {
 		const dir = `examples/${name}`
-		const files = readdirSync(path.join(root, dir, "migrations"))
-			.filter(f => /\.do\..+\.js$/.test(f))
-			.sort()
-		it(`RUN-22 ${name}: postgrator reads migrations/*.do.*.js`, () => {
+		const files = migrationFiles[name]!
+		it(`RUN-22 ${name}: postgrator reads migrations/*.do.*.js`, async () => {
 			assert.ok(files.length > 0)
-			assert.match(read(`${dir}/scripts/migrate.ts`), /migrations\/\*\.do\.\*\.js/)
+			assert.match(await read(`${dir}/scripts/migrate.ts`), /migrations\/\*\.do\.\*\.js/)
 		})
-		it(`RUN-22 ${name}: .apply(...) receives the SQL of every migration file, in file order`, () => {
+		it(`RUN-22 ${name}: .apply(...) receives the SQL of every migration file, in file order`, async () => {
 			const applied = [
-				...read(`${dir}/src/example-schema.ts`).matchAll(
+				...(await read(`${dir}/src/example-schema.ts`)).matchAll(
 					/import\("\.\.\/migrations\/([^"]+)"\)\)\.generateSql\(\)/g,
 				),
 			].map(m => m[1])
 			assert.deepEqual(applied, files)
 		})
-		it(`RUN-22 ${name}: the example has a docker test that selects email from auth.users`, () => {
-			assert.match(read(`${dir}/test/integration.test.ts`), /select email[^"`]*from auth\.users/)
+		it(`RUN-22 ${name}: the example has a docker test that selects email from auth.users`, async () => {
+			assert.match(await read(`${dir}/test/integration.test.ts`), /select email[^"`]*from auth\.users/)
 		})
 	}
-	it("RUN-22 / TEST-7: test:ci type-checks both examples and does not run their database tests", () => {
-		const ci = json("package.json").scripts["test:ci"] as string
+	it("RUN-22 / TEST-7: test:ci type-checks both examples and does not run their database tests", async () => {
+		const ci = (await json("package.json")).scripts["test:ci"] as string
 		assert.match(ci, /typecheck -w @dbtyper\/example-postgres/)
 		assert.match(ci, /typecheck -w @dbtyper\/example-nest-postgres/)
 		assert.doesNotMatch(ci, /test -w @dbtyper\/example-(nest-)?postgres/)
