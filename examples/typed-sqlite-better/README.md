@@ -8,7 +8,7 @@ npm test        # build dbtyper if needed, typecheck, node --test, prettier chec
 npm run demo    # insert, then stream rows
 ```
 
-Needs Node 22+; better-sqlite3 ships prebuilt binaries for common platforms (a compiler is needed elsewhere).
+Needs Node 26 or newer; better-sqlite3 ships prebuilt binaries for common platforms (a compiler is needed elsewhere).
 
 ## Layout
 

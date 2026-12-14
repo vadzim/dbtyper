@@ -154,22 +154,19 @@ describe("usesNumberedParams (SQLT-30, #65)", () => {
 })
 
 describe("SQLT-1: version floor", () => {
-	test("SQLT-1: package.json declares Node >= 22.13 and a better-sqlite3 >= 11 peer range", async () => {
+	test("SQLT-1: package.json declares Node >= 26 and a better-sqlite3 >= 11 peer range", async () => {
 		const { readFile } = await import("node:fs/promises")
 		const pkg = JSON.parse(await readFile(new URL("../../package.json", import.meta.url), "utf8")) as {
 			engines?: { node?: string }
 			peerDependencies?: Record<string, string>
 		}
-		assert.equal(pkg.engines?.node, ">=22.13")
+		assert.equal(pkg.engines?.node, ">=26")
 		assert.equal(pkg.peerDependencies?.["better-sqlite3"], ">=11.0.0")
 	})
 
 	test("SQLT-1: node:sqlite (the Node floor) is available at the running Node version", () => {
-		const [major = 0, minor = 0] = process.versions.node.split(".").map(Number)
-		assert.ok(
-			major > 22 || (major === 22 && minor >= 13),
-			`Node ${process.versions.node} is below the SQLT-1 floor`,
-		)
+		const [major = 0] = process.versions.node.split(".").map(Number)
+		assert.ok(major >= 26, `Node ${process.versions.node} is below the SQLT-1 floor`)
 		assert.equal(typeof DatabaseSync, "function")
 	})
 })
