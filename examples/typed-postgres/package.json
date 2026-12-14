@@ -20,5 +20,8 @@
 		"db:migrate": "node scripts/migrate.ts",
 		"app": "node src/app.ts",
 		"demo": "node src/demo.ts"
+	},
+	"engines": {
+		"node": ">=26"
 	}
 }

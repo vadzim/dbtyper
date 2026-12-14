@@ -51,5 +51,8 @@
 		"typecheck": "tsc --noEmit -p tsconfig.json",
 		"format:check": "prettier --check .",
 		"test": "npm run typecheck && npm run format:check"
+	},
+	"engines": {
+		"node": ">=26"
 	}
 }
