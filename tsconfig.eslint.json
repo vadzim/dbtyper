@@ -1,0 +1,6 @@
+{
+	// The program type-aware lint (#347) reads for the root files; examples and packages use their own tsconfig.
+	"extends": "./tsconfig.json",
+	"include": ["src/**/*.ts", "test/**/*.ts", "scripts/**/*.ts", ".automation/**/*.ts"],
+	"exclude": ["dist", "node_modules", "test/stress/**"]
+}

@@ -4,6 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
+import * as z from "zod"
 
 import { createExampleApp } from "../src/sample-app.ts"
 
@@ -25,7 +26,7 @@ test("RUN-25: insert returning with ? parameters, nullable and JSON columns", as
 	const [user] = await app.query("select id, name, email, profile from users where id = :id", { id: 1 })
 	assertType<Equal<typeof user, { id: number; name: string; email: string | null; profile: string } | undefined>>()
 	assert.equal(user?.email, null)
-	assert.deepEqual(JSON.parse(user?.profile ?? ""), { theme: "dark" })
+	assert.deepEqual(z.strictObject({ theme: z.string() }).parse(JSON.parse(user?.profile ?? "")), { theme: "dark" })
 	sqlite.close()
 })
 

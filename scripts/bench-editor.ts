@@ -20,6 +20,7 @@ import { join, relative } from "node:path"
 import { pathToFileURL } from "node:url"
 import { performance } from "node:perf_hooks"
 import { parseArgs } from "node:util"
+import * as z from "zod"
 import {
 	REPORT_COMPLETION_AFTER,
 	REPORT_HOVER_WORD,
@@ -30,7 +31,7 @@ import { BUDGET, REFERENCE_MS, budgetFailures, calibrate, scaleFor } from "./ben
 import { lspSession, tsserverSession, type EditorSession, type Position } from "./bench-editor-clients.ts"
 
 const root = join(import.meta.dirname, "..")
-const { values: opts } = parseArgs({
+const { values } = parseArgs({
 	options: {
 		runs: { type: "string", default: "5" },
 		only: { type: "string" },
@@ -44,8 +45,22 @@ const { values: opts } = parseArgs({
 		"ts6-rss-mb": { type: "string" },
 	},
 })
+const opts = z
+	.object({
+		runs: z.coerce.number().int().positive(),
+		only: z.string().optional(),
+		"no-ts6": z.boolean(),
+		"no-lsp": z.boolean(),
+		"no-dts": z.boolean(),
+		check: z.boolean(),
+		completion: z.boolean(),
+		calibrate: z.boolean(),
+		scale: z.coerce.number().positive(),
+		"ts6-rss-mb": z.coerce.number().positive().optional(),
+	})
+	.parse(values)
 const CHECK = opts.check
-const RUNS = Number(opts.runs)
+const RUNS = opts.runs
 const TS6_TSC = join(root, "node_modules/typescript/bin/tsc")
 const TS6_TSSERVER = join(root, "node_modules/typescript/lib/tsserver.js")
 // The native binary itself (not the node wrapper of node_modules/.bin/tsc), so its memory is what /proc shows.
@@ -242,7 +257,7 @@ console.log(
 )
 printTable(projects.map(p => p.name))
 if (CHECK) {
-	let scale = Number(opts.scale)
+	let scale = opts.scale
 	if (opts.calibrate) {
 		const reference = await calibrate(TS7_EXE, join(root, ".logs/bench-editor-reference"))
 		scale = scaleFor(reference)
@@ -256,7 +271,7 @@ if (CHECK) {
 	if (opts.completion)
 		limits.push(`SQL completion warm <= ${Math.round(BUDGET.sqlCompletionMs * scale)} ms, after an edit as hover`)
 	console.log(`\nbudget (LIM-20): ${limits.join(", ")}, peak RSS <= ${BUDGET.peakRssMb} MB`)
-	const rssLimits: Record<string, number> = opts["ts6-rss-mb"] ? { "tsserver 6": Number(opts["ts6-rss-mb"]) } : {}
+	const rssLimits: Record<string, number> = opts["ts6-rss-mb"] ? { "tsserver 6": opts["ts6-rss-mb"] } : {}
 	const failures = budgetFailures(
 		rows,
 		projects.map(p => p.name),

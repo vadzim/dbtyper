@@ -3,19 +3,26 @@ import { execSync } from "node:child_process"
 import path from "node:path"
 import { describe, it } from "node:test"
 import postgres from "postgres"
+import * as z from "zod"
 
 import { createExampleApp } from "../src/sample-app.ts"
 
 const exampleRoot = path.resolve(import.meta.dirname, "..")
 
 // DBTYPER_PG_URL: an already running PostgreSQL (CI service container): then docker compose is not used.
-const externalUrl = process.env.DBTYPER_PG_URL
-const databaseUrl =
-	externalUrl ?? process.env.DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:54333/dbtyper_example"
+const env = z
+	.object({
+		DBTYPER_PG_URL: z.string().optional(),
+		DATABASE_URL: z.string().optional(),
+		CI: z.string().optional(),
+		RUN_TYPED_PG_INTEGRATION: z.string().optional(),
+	})
+	.parse(process.env)
+const externalUrl = env.DBTYPER_PG_URL
+const databaseUrl = externalUrl ?? env.DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:54333/dbtyper_example"
 
 /** Run when CI is set or explicitly opted in (requires Docker, or DBTYPER_PG_URL for a running PostgreSQL). */
-const runIntegration =
-	externalUrl !== undefined || process.env.CI === "true" || process.env.RUN_TYPED_PG_INTEGRATION === "1"
+const runIntegration = externalUrl !== undefined || env.CI === "true" || env.RUN_TYPED_PG_INTEGRATION === "1"
 
 function compose(args: string, stdio: "inherit" | "pipe") {
 	if (externalUrl !== undefined) return

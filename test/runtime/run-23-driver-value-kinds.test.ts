@@ -11,6 +11,7 @@ import { sqlMigrations } from "../../src/core/sql-database.ts"
 import { postgresSqlDriver } from "../../src/postgres/index.ts"
 import { betterSqlite3Driver, nodeSqliteDriver } from "../../src/sqlite/index.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
+import { testEnv } from "../test-utils/test-env.ts"
 
 const BetterSqlite3 = BetterSqlite3Value as unknown as new (path: string) => {
 	prepare(sql: string): unknown
@@ -62,7 +63,7 @@ describe("RUN-23 SQLite: { bigint: true } types id as bigint at runtime too", ()
 	})
 })
 
-const url = process.env.DBTYPER_PG_URL
+const url = testEnv.DBTYPER_PG_URL
 describe("RUN-23 PostgreSQL (real)", { skip: url === undefined }, () => {
 	const sql = postgres(url ?? "postgres://skipped@127.0.0.1:1/skipped", { max: 1, onnotice: () => {} })
 	const schema = `create table run23_v (a bigint not null, b integer not null, c text not null, d timestamptz not null);`

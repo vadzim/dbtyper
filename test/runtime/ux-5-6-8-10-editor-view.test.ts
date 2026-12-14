@@ -4,6 +4,7 @@ import assert from "node:assert/strict"
 import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { describe, it } from "node:test"
+import * as z from "zod"
 
 import { compileSnippets, header } from "../test-utils/compile-snippets.ts"
 
@@ -54,10 +55,12 @@ describe("UX-5 plain tsc, no setup", () => {
 		assert.equal(types.ok, "{ id: number; name: string; }[]")
 	})
 	it("UX-5: the package needs no generator, plugin or build step before type-checking", async () => {
-		const pkg = JSON.parse(await readFile(join(import.meta.dirname, "..", "..", "package.json"), "utf8")) as {
-			scripts: Record<string, string>
-			dependencies?: Record<string, string>
-		}
+		const pkg = z
+			.object({
+				scripts: z.record(z.string(), z.string()),
+				dependencies: z.record(z.string(), z.string()).optional(),
+			})
+			.parse(JSON.parse(await readFile(join(import.meta.dirname, "..", "..", "package.json"), "utf8")))
 		const tsconfig = await readFile(join(import.meta.dirname, "..", "..", "tsconfig.json"), "utf8")
 		assert.doesNotMatch(tsconfig, /"plugins"/)
 		assert.equal(pkg.scripts.typecheck, "tsc --noEmit -p tsconfig.json")

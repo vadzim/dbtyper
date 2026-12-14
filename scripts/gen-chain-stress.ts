@@ -7,6 +7,7 @@
 // the schema, so a chain that lost its types (raw TS2589 in the middle) fails the test.
 import fs from "node:fs/promises"
 import path from "node:path"
+import * as z from "zod"
 
 const root = path.join(import.meta.dirname, "..")
 const TABLES = 60
@@ -381,9 +382,13 @@ function genRepeated(dialect: keyof typeof REPEATED): string {
 	return out.join("\n") + "\n"
 }
 
-if (process.argv[2]) {
+const cli = z
+	.union([z.tuple([]), z.tuple([z.coerce.number().int().positive(), z.string().min(1)])])
+	.parse(process.argv.slice(2))
+if (cli.length === 2) {
 	// a chain of another length, for measurements: node scripts/gen-chain-stress.ts 50 /tmp/chain-50.ts
-	await fs.writeFile(process.argv[3]!, gen(Number(process.argv[2])))
+	const [length, file] = cli
+	await fs.writeFile(file, gen(length))
 } else {
 	const files = {
 		"chain-200-applies-60-tables.test-d.ts": gen(200),

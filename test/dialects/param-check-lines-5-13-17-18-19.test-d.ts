@@ -4,7 +4,7 @@ import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.t
 import { postgresSqlDriver } from "../../src/postgres/index.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import { mockDriver, sqliteDriver } from "../test-utils/test-databases.ts"
-import { expectType, toBe } from "../test-utils/type-test-utils.ts"
+import { expectType, toBe, type IsAny } from "../test-utils/type-test-utils.ts"
 
 const schema = `create table users (id text not null, age integer not null, active boolean not null default true);`
 type Row = { id: string; age: number; active: boolean }
@@ -37,7 +37,7 @@ expectType<GetQueryError<typeof db, typeof p13pg, ["a"]>>(
 
 // PARAM-17: queryUntyped takes any SQL and a named-parameter object, resolves to any[]
 const _u1 = await db.queryUntyped("select * from users where id = :id", { id: "a" })
-expectType<typeof _u1>(toBe<any[]>())
+expectType<typeof _u1 extends Array<infer R> ? IsAny<R> : false>(toBe<true>())
 // the SQL is not checked: an unknown name compiles
 const _u2 = db.queryUntyped("select * from users where id = :nope", { id: "a" })
 _u2.catch(() => {})
