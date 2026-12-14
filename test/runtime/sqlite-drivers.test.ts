@@ -1,6 +1,5 @@
 // SQLT-1…SQLT-5, SQLT-54, DSEL-2: both SQLite drivers run against a real in-process SQLite; no Docker.
 import assert from "node:assert/strict"
-import { createRequire } from "node:module"
 import { DatabaseSync } from "node:sqlite"
 import { describe, test } from "node:test"
 
@@ -10,8 +9,7 @@ import { usesNumberedParams } from "../../src/sqlite/sqlite-sql-driver.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
 import BetterSqlite3Database from "better-sqlite3"
 
-const require = createRequire(import.meta.url)
-const BetterSqlite3 = require("better-sqlite3") as new (path: string) => {
+const BetterSqlite3 = BetterSqlite3Database as unknown as new (path: string) => {
 	prepare(sql: string): unknown
 	exec(sql: string): void
 }

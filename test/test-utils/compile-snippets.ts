@@ -2,10 +2,9 @@
 // `tsc --noEmit` would, and reports diagnostics with their exact range and the printed type of chosen variables.
 // Used by the Checks that are about what the user sees in the editor (UX-5, UX-6, UX-8, UX-10).
 import path from "node:path"
-import { fileURLToPath } from "node:url"
 import ts from "typescript"
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
+const root = path.resolve(import.meta.dirname, "../..")
 
 export type SnippetDiagnostic = { line: number; start: number; length: number; text: string; message: string }
 export type SnippetResult = { diagnostics: SnippetDiagnostic[]; types: Record<string, string> }

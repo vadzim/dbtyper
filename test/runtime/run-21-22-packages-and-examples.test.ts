@@ -4,12 +4,11 @@
 import assert from "node:assert/strict"
 import { readdir, readFile } from "node:fs/promises"
 import path from "node:path"
-import { fileURLToPath } from "node:url"
 import { describe, it } from "node:test"
 
 import { compileSnippets } from "../test-utils/compile-snippets.ts"
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
+const root = path.resolve(import.meta.dirname, "../..")
 const read = (p: string) => readFile(path.join(root, p), "utf8")
 const json = async (p: string) => JSON.parse(await read(p)) as Record<string, any>
 const nestPkg = await json("packages/dbtyper-nest/package.json")

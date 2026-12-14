@@ -1,13 +1,12 @@
 import assert from "node:assert/strict"
 import { execSync, spawn } from "node:child_process"
 import path from "node:path"
-import { fileURLToPath } from "node:url"
 import { describe, it } from "node:test"
 import postgres from "postgres"
 
 import { createExampleApp } from "../src/sample-app.ts"
 
-const exampleRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
+const exampleRoot = path.resolve(import.meta.dirname, "..")
 
 // DBTYPER_PG_URL: an already running PostgreSQL (CI service container): then docker compose is not used.
 const externalUrl = process.env.DBTYPER_PG_URL
