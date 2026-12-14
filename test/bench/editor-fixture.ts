@@ -5,7 +5,7 @@
 //   <out>/<dialect>/crud.ts                        twenty everyday queries
 //   <out>/<dialect>/tsconfig.json                  extends the repository's tsconfig.json
 // The fixture is generated (seeded), not committed; `npm run bench:editor` writes it to .logs/bench-editor.
-import { mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { mkdir, rm, writeFile } from "node:fs/promises"
 import { join, relative } from "node:path"
 import { fixtureDialects, fixtureMigrations, type FixtureDialect } from "./editor-fixture-model.ts"
 import { bigQuery, crudQueries } from "./editor-fixture-queries.ts"
@@ -24,29 +24,33 @@ export const REPORT_COMPLETION_AFTER = "reportRows[0]?."
 export type FixtureProject = { name: string; dir: string; reportFile: string; migrations: number }
 
 /** Writes the fixture of every dialect under `outDir`; `repoRoot` is where `src/` and tsconfig.json are. */
-export function writeEditorFixture(outDir: string, repoRoot: string): FixtureProject[] {
-	rmSync(outDir, { recursive: true, force: true })
-	return fixtureDialects.map(d => writeProject(join(outDir, d.name), repoRoot, d))
+export async function writeEditorFixture(outDir: string, repoRoot: string): Promise<FixtureProject[]> {
+	await rm(outDir, { recursive: true, force: true })
+	return Promise.all(fixtureDialects.map(d => writeProject(join(outDir, d.name), repoRoot, d)))
 }
 
-function writeProject(dir: string, repoRoot: string, d: FixtureDialect): FixtureProject {
-	mkdirSync(join(dir, "migrations"), { recursive: true })
+async function writeProject(dir: string, repoRoot: string, d: FixtureDialect): Promise<FixtureProject> {
+	await mkdir(join(dir, "migrations"), { recursive: true })
 	const rel = (from: string, to: string) => {
 		const r = relative(from, join(repoRoot, to))
 		return r.startsWith(".") ? r : `./${r}`
 	}
 	const migrations = fixtureMigrations(d)
 	const names = migrations.map((_, i) => `m${String(i + 1).padStart(3, "0")}`)
+	const writes: Promise<void>[] = []
 	migrations.forEach((sql, i) => {
 		const body = sql.replaceAll("`", "\\`").replaceAll("\n", "\n\t")
-		writeFileSync(
-			join(dir, "migrations", `${names[i]}.ts`),
-			`import { migration } from "${rel(join(dir, "migrations"), "src/index.ts")}"\n\n` +
-				`export const sql = migration(\`\n\t${body}\n\`)\n`,
+		writes.push(
+			writeFile(
+				join(dir, "migrations", `${names[i]}.ts`),
+				`import { migration } from "${rel(join(dir, "migrations"), "src/index.ts")}"\n\n` +
+					`export const sql = migration(\`\n\t${body}\n\`)\n`,
+			),
 		)
 	})
+	await Promise.all(writes)
 	const driver = DRIVERS[d.name]
-	writeFileSync(
+	await writeFile(
 		join(dir, "schema.ts"),
 		`import { sqlMigrations, type SqlDriver } from "${rel(dir, "src/index.ts")}"\n` +
 			`import type { ${driver.type} } from "${rel(dir, driver.module)}"\n` +
@@ -56,7 +60,7 @@ function writeProject(dir: string, repoRoot: string, d: FixtureDialect): Fixture
 			names.map(n => `\t.apply(${n})\n`).join("") +
 			`\t.database()\n`,
 	)
-	writeFileSync(
+	await writeFile(
 		join(dir, "report.ts"),
 		`import { db } from "./schema.ts"\n\n` +
 			`export async function salesReport(since: string) {\n` +
@@ -69,8 +73,8 @@ function writeProject(dir: string, repoRoot: string, d: FixtureDialect): Fixture
 				`export const q${i + 1} = () => db.query(\`${q.sql}\`${q.params === undefined ? "" : `, ${q.params}`})\n`,
 		)
 		.join("")
-	writeFileSync(join(dir, "crud.ts"), `import { db } from "./schema.ts"\n\n${crud}`)
-	writeFileSync(
+	await writeFile(join(dir, "crud.ts"), `import { db } from "./schema.ts"\n\n${crud}`)
+	await writeFile(
 		join(dir, "tsconfig.json"),
 		JSON.stringify({ extends: rel(dir, "tsconfig.json"), include: ["**/*.ts"], exclude: [] }, null, "\t") + "\n",
 	)

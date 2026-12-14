@@ -12,8 +12,7 @@
 
 import { spawn, execFile } from "node:child_process"
 import { promisify } from "node:util"
-import { mkdir, writeFile, unlink } from "node:fs/promises"
-import { existsSync } from "node:fs"
+import { access, mkdir, writeFile, unlink } from "node:fs/promises"
 import { join, dirname } from "node:path"
 import { fileURLToPath } from "node:url"
 import { PassThrough } from "node:stream"
@@ -110,7 +109,10 @@ async function ensureProcessingDir(): Promise<string> {
 async function isProcessing(issueNumber: number): Promise<boolean> {
 	const processingDir = await ensureProcessingDir()
 	const lockFile = join(processingDir, `issue-${issueNumber}.lock`)
-	return existsSync(lockFile)
+	return access(lockFile).then(
+		() => true,
+		() => false,
+	)
 }
 
 async function createLock(issueNumber: number): Promise<void> {

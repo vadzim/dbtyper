@@ -1,7 +1,7 @@
 // Generates docs/ERROR_CODES.md from the error registry src/dbtyper-error.ts (EREG-1).
 // Run: npm run gen-error-codes (writes the file) or node scripts/gen-error-codes.ts --check (exit 1 when stale).
 // test/infra/error-codes-doc.test.ts runs the same check in CI.
-import { readFileSync, writeFileSync } from "node:fs"
+import { readFile, writeFile } from "node:fs/promises"
 import { format, resolveConfig } from "prettier"
 
 const REGISTRY = new URL("../src/dbtyper-error.ts", import.meta.url)
@@ -80,15 +80,15 @@ async function generateErrorCodes(registryText: string): Promise<string> {
 }
 
 export async function errorCodesDocIsCurrent(): Promise<boolean> {
-	return readFileSync(DOC, "utf-8") === (await generateErrorCodes(readFileSync(REGISTRY, "utf-8")))
+	return (await readFile(DOC, "utf-8")) === (await generateErrorCodes(await readFile(REGISTRY, "utf-8")))
 }
 
 if (process.argv[1] === new URL(import.meta.url).pathname) {
-	const generated = await generateErrorCodes(readFileSync(REGISTRY, "utf-8"))
+	const generated = await generateErrorCodes(await readFile(REGISTRY, "utf-8"))
 	if (process.argv.includes("--check")) {
-		if (readFileSync(DOC, "utf-8") !== generated) {
+		if ((await readFile(DOC, "utf-8")) !== generated) {
 			console.error("docs/ERROR_CODES.md is out of date: run `npm run gen-error-codes`")
 			process.exit(1)
 		}
-	} else writeFileSync(DOC, generated)
+	} else await writeFile(DOC, generated)
 }

@@ -2,13 +2,13 @@
 // Entry points of the package (index.ts files) are not reported. Exports that are already unused are
 // listed in scripts/unused-exports-baseline.json: that list may only shrink, and a stale entry fails
 // the run (delete an entry when you delete or use the export). Run: npm run find-unused
-import { readFileSync } from "node:fs"
+import { readFile } from "node:fs/promises"
 import { relative } from "node:path"
 import { analyzeTsConfig } from "ts-unused-exports"
 
 const ENTRY_POINTS = new Set(["src/index.ts", "src/postgres/index.ts", "src/sqlite/index.ts"])
 const baseline: Record<string, string[]> = JSON.parse(
-	readFileSync(new URL("./unused-exports-baseline.json", import.meta.url), "utf-8"),
+	await readFile(new URL("./unused-exports-baseline.json", import.meta.url), "utf-8"),
 )
 
 const analysis = analyzeTsConfig("tsconfig.unused.json")

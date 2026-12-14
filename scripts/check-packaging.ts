@@ -2,7 +2,7 @@
 // shipped), no screenshots, only the docs README links, `default` (not `import`) conditions, and every file the `exports` map names is in the tarball.
 // Run: npm run check:packaging
 import { execFileSync } from "node:child_process"
-import { readFileSync } from "node:fs"
+import { readFile } from "node:fs/promises"
 
 const [pack] = JSON.parse(
 	execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], {
@@ -18,7 +18,7 @@ for (const path of shipped) {
 	if (/\.(png|jpe?g|gif)$/i.test(path)) problems.push(`image shipped: ${path}`)
 }
 
-const manifest = JSON.parse(readFileSync("package.json", "utf-8")) as {
+const manifest = JSON.parse(await readFile("package.json", "utf-8")) as {
 	exports: Record<string, string | Record<string, string>>
 }
 const docsShipped = [...shipped].filter(path => path.startsWith("docs/")).sort()

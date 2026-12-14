@@ -1,6 +1,6 @@
 // RUN-25: migrate a real SQLite (node:sqlite), run typed query and stream, check the rows.
 import assert from "node:assert/strict"
-import { mkdtempSync, rmSync } from "node:fs"
+import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
@@ -49,7 +49,7 @@ test("RUN-25: :name and @name parameters, rowid, update returning", async () => 
 })
 
 test("RUN-25: stream over a temp-file database that migrates once", async () => {
-	const dir = mkdtempSync(join(tmpdir(), "dbtyper-sqlite-"))
+	const dir = await mkdtemp(join(tmpdir(), "dbtyper-sqlite-"))
 	try {
 		const file = join(dir, "app.db")
 		const first = await createExampleApp(file)
@@ -67,6 +67,6 @@ test("RUN-25: stream over a temp-file database that migrates once", async () => 
 		assert.deepEqual(names, ["a", "b", "c"])
 		second.sqlite.close()
 	} finally {
-		rmSync(dir, { recursive: true, force: true })
+		await rm(dir, { recursive: true, force: true })
 	}
 })

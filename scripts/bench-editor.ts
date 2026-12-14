@@ -15,7 +15,7 @@
 //    #279), the hover limit after an edit.
 //    --scale N multiplies the time limits; --ts6-rss-mb N raises the tsserver 6 memory limit; --calibrate derives N from a fixed reference workload.
 import { spawnSync } from "node:child_process"
-import { copyFileSync, mkdirSync, readFileSync, rmSync } from "node:fs"
+import { copyFile, mkdir, readFile, rm } from "node:fs/promises"
 import { join, relative } from "node:path"
 import { pathToFileURL } from "node:url"
 import { performance } from "node:perf_hooks"
@@ -105,8 +105,13 @@ async function timed<T>(f: () => Promise<T>): Promise<[number, T]> {
 type RequestKind = "hover" | "completion" | "sql completion"
 
 /** Cold, warm and after-edit latency of one request kind through one server kind. */
-async function latency(project: FixtureProject, label: string, make: () => EditorSession, kind: RequestKind) {
-	const text = readFileSync(project.reportFile, "utf8")
+async function latency(
+	project: FixtureProject,
+	label: string,
+	make: () => EditorSession | Promise<EditorSession>,
+	kind: RequestKind,
+) {
+	const text = await readFile(project.reportFile, "utf8")
 	const hoverAt = positionOf(text, `const ${REPORT_HOVER_WORD}`, "const ".length + 1)
 	const completeAt = positionOf(text, REPORT_COMPLETION_AFTER, REPORT_COMPLETION_AFTER.length)
 	const editAt = positionOf(text, "limit 50", "limit 5".length)
@@ -116,7 +121,7 @@ async function latency(project: FixtureProject, label: string, make: () => Edito
 	const memory: number[] = []
 	let sample = ""
 	for (let run = 0; run < RUNS; run++) {
-		const session = make()
+		const session = await make()
 		try {
 			await session.start()
 			const ask = async () => {
@@ -141,7 +146,7 @@ async function latency(project: FixtureProject, label: string, make: () => Edito
 				return ask()
 			})
 			edited.push(e, e2)
-			const peak = session.peakMemoryMb()
+			const peak = await session.peakMemoryMb()
 			if (peak !== undefined) memory.push(peak)
 		} finally {
 			await session.close()
@@ -173,11 +178,11 @@ function printTable(columns: string[]) {
  * Optimisation 1 of #219, measured: the same project with the schema as a declaration file. `tsc --declaration`
  * prints the type of `db` (the result of the 200 applies) as a type literal, so the editor never runs the chain.
  */
-function snapshotVariant(project: FixtureProject): FixtureProject {
+async function snapshotVariant(project: FixtureProject): Promise<FixtureProject> {
 	const out = join(root, ".logs/bench-editor-dts-emit")
 	const dir = `${project.dir}-dts`
-	rmSync(out, { recursive: true, force: true })
-	rmSync(dir, { recursive: true, force: true })
+	await rm(out, { recursive: true, force: true })
+	await rm(dir, { recursive: true, force: true })
 	const emit = spawnSync(
 		TS7_EXE,
 		[
@@ -195,17 +200,23 @@ function snapshotVariant(project: FixtureProject): FixtureProject {
 		{ encoding: "utf8" },
 	)
 	if (emit.status !== 0) throw new Error(`bench:editor: declaration emit failed:\n${emit.stdout}${emit.stderr}`)
-	mkdirSync(dir, { recursive: true })
+	await mkdir(dir, { recursive: true })
 	// The emitted file sits at the same depth below the repository, so its relative imports of src/ still resolve.
-	copyFileSync(join(out, relative(root, project.dir), "schema.d.ts"), join(dir, "schema.d.ts"))
-	for (const file of ["report.ts", "crud.ts", "tsconfig.json"]) copyFileSync(join(project.dir, file), join(dir, file))
-	rmSync(out, { recursive: true, force: true })
+	await copyFile(join(out, relative(root, project.dir), "schema.d.ts"), join(dir, "schema.d.ts"))
+	for (const file of ["report.ts", "crud.ts", "tsconfig.json"])
+		await copyFile(join(project.dir, file), join(dir, file))
+	await rm(out, { recursive: true, force: true })
 	return { ...project, name: `${project.name}, schema .d.ts`, dir, reportFile: join(dir, "report.ts") }
 }
 
-const projects = writeEditorFixture(join(root, ".logs/bench-editor"), root)
-	.filter(p => opts.only === undefined || p.name === opts.only)
-	.flatMap(p => (opts["no-dts"] || CHECK ? [p] : [p, snapshotVariant(p)]))
+const fixtures = (await writeEditorFixture(join(root, ".logs/bench-editor"), root)).filter(
+	p => opts.only === undefined || p.name === opts.only,
+)
+const projects: FixtureProject[] = []
+for (const p of fixtures) {
+	projects.push(p)
+	if (!(opts["no-dts"] || CHECK)) projects.push(await snapshotVariant(p))
+}
 for (const project of projects) {
 	console.error(`bench:editor: ${project.name}: ${project.migrations} migrations in ${project.dir}`)
 	compilerDiagnostics(project, "tsc 7", TS7_EXE, [])
@@ -233,7 +244,7 @@ printTable(projects.map(p => p.name))
 if (CHECK) {
 	let scale = Number(opts.scale)
 	if (opts.calibrate) {
-		const reference = calibrate(TS7_EXE, join(root, ".logs/bench-editor-reference"))
+		const reference = await calibrate(TS7_EXE, join(root, ".logs/bench-editor-reference"))
 		scale = scaleFor(reference)
 		console.log(
 			`\ncalibration: reference workload ${Math.round(reference)} ms (reference machine ${REFERENCE_MS} ms), time limits x${scale.toFixed(2)}`,

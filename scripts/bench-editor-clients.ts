@@ -3,7 +3,7 @@
 // the native preview). Both answer the same three calls: open a file, hover a position, complete a position, and
 // edit the file (insert or delete one character), each timed by the caller.
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process"
-import { readFileSync } from "node:fs"
+import { readFile } from "node:fs/promises"
 import { pathToFileURL } from "node:url"
 
 /** A position as a 0-based line and character. */
@@ -20,7 +20,7 @@ export interface EditorSession {
 	/** Inserts `text` at `at` (empty `text` with `deleteOne`: deletes the character at `at`). */
 	edit(at: Position, text: string, deleteOne: boolean): Promise<void>
 	/** Peak resident memory of the server process in MB (Linux /proc), or undefined. */
-	peakMemoryMb(): number | undefined
+	peakMemoryMb(): Promise<number | undefined>
 	close(): Promise<void>
 }
 
@@ -43,9 +43,9 @@ function framedReader(proc: ChildProcessWithoutNullStreams, onMessage: (message:
 	})
 }
 
-function peakMemory(proc: ChildProcessWithoutNullStreams): number | undefined {
+async function peakMemory(proc: ChildProcessWithoutNullStreams): Promise<number | undefined> {
 	try {
-		const status = readFileSync(`/proc/${proc.pid}/status`, "utf8")
+		const status = await readFile(`/proc/${proc.pid}/status`, "utf8")
 		const kb = /VmHWM:\s+(\d+) kB/.exec(status)?.[1]
 		return kb === undefined ? undefined : Math.round(Number(kb) / 1024)
 	} catch {
@@ -140,11 +140,11 @@ export function tsserverSession(tsserverJs: string, file: string, projectRoot: s
 }
 
 /** TypeScript 7 language server (`tsc --lsp --stdio`), JSON-RPC with `Content-Length` frames both ways. */
-export function lspSession(tscExe: string, file: string, projectRoot: string): EditorSession {
+export async function lspSession(tscExe: string, file: string, projectRoot: string): Promise<EditorSession> {
 	const proc = spawn(tscExe, ["--lsp", "--stdio"], { stdio: "pipe" })
 	const uri = pathToFileURL(file).href
 	let version = 1
-	let text = readFileSync(file, "utf8")
+	let text = await readFile(file, "utf8")
 	const p = pending()
 	const send = (message: object) => {
 		const body = JSON.stringify({ jsonrpc: "2.0", ...message })
