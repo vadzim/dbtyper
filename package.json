@@ -97,7 +97,7 @@
 		"monitor": "node .automation/monitor-github-labels.ts"
 	},
 	"engines": {
-		"node": ">=22.13"
+		"node": ">=26"
 	},
 	"peerDependencies": {
 		"better-sqlite3": ">=11.0.0",

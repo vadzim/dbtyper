@@ -31,5 +31,8 @@
 		"app:cli": "tsx src/app-cli.ts",
 		"start": "tsx src/main.ts",
 		"start:dev": "tsx watch src/main.ts"
+	},
+	"engines": {
+		"node": ">=26"
 	}
 }

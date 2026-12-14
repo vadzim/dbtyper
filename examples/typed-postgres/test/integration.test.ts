@@ -50,13 +50,13 @@ describe(
 			compose("up -d", "inherit")
 			await waitForPostgresAcceptingConnections()
 
-			execSync("npx tsx scripts/migrate.ts", {
+			execSync("node scripts/migrate.ts", {
 				cwd: exampleRoot,
 				stdio: "inherit",
 				env: { ...process.env, DATABASE_URL: databaseUrl },
 			})
 
-			const appStdout = execSync("npx tsx src/app.ts", {
+			const appStdout = execSync("node src/app.ts", {
 				cwd: exampleRoot,
 				encoding: "utf8",
 				env: { ...process.env, DATABASE_URL: databaseUrl },
