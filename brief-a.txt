@@ -21,7 +21,7 @@ Rules
 - Dialect facts are data rows in src/core/dialect.ts / dialect-types.ts / dialect-constructs.ts; no dialect-name comparisons (DLCT-4).
 - Before a design choice, search the web first (HN, Reddit, GitHub issues of similar tools such as kysely, sqlc, pgtyped, slonik, drizzle) for real users' pains and existing solutions; cite links in DECISIONS.md.
 - Source files under 400 lines. Cite spec IDs literally in tests.
-- TS code imports node:fs/promises only (never fs, node:fs, fs/promises); no eslint-disable comments (noInlineConfig). Truly sync-only fs need → report to the lead, never suppress (owner 2026-12-14, #344). Old Node APIs are banned too (#345): global crypto/fetch/URL/TextEncoder/structuredClone, */promises modules, import.meta.dirname, no require/createRequire.
+- TS code imports node:fs/promises only (never fs, node:fs, fs/promises); no eslint-disable comments (noInlineConfig). Truly sync-only fs need → report to the lead, never suppress (owner 2026-12-14, #344). Old Node APIs are banned too (#345): global crypto/fetch/URL/TextEncoder/structuredClone, */promises modules, import.meta.dirname, no require/createRequire. Use the whole standard (lib esnext); a feature Node 26 lacks → targeted core-js polyfill (core-js/actual/<feature>), never a hand-written helper.
 - Every GitHub text you write (comments, issues) starts with "dbtyper lead:".
 - If gh fails on auth (owner not logged into GNOME after a reboot), keep working; git push over SSH works; retry gh later.
 - Heavy commands (tsc, full tests, npm ci) one per call via `~/work/dbtyper/heavy <cmd>`; never hold the lock across a loop; probes capped at 120 s.
