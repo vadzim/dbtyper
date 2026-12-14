@@ -5,14 +5,14 @@ import "reflect-metadata"
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 
-import { Module } from "@nestjs/common"
+import { Module, type ModuleMetadata } from "@nestjs/common"
 import { NestFactory } from "@nestjs/core"
 
 import { DbtyperModule, InjectDbtyper } from "../src/dbtyper.module.ts"
 
 const fakeDb = (name: string) => ({ name, query: async () => [], stream: async () => (async function* () {})() })
 
-async function boot(...imports: any[]) {
+async function boot(...imports: NonNullable<ModuleMetadata["imports"]>) {
 	@Module({ imports })
 	class Root {}
 	return await NestFactory.createApplicationContext(Root, { logger: false })

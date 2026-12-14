@@ -11,6 +11,7 @@ import postgres from "postgres"
 import { sqlMigrations } from "../../src/core/sql-database.ts"
 import { postgresSqlDriver } from "../../src/postgres/index.ts"
 import { betterSqlite3Driver, nodeSqliteDriver } from "../../src/sqlite/index.ts"
+import { testEnv } from "../test-utils/test-env.ts"
 
 const schema = `create table people (id text not null, age integer not null);
 create table posts (id integer not null, title text not null, author text);
@@ -91,7 +92,7 @@ for (const [name, open] of [
 	})
 }
 
-const url = process.env.DBTYPER_PG_URL
+const url = testEnv.DBTYPER_PG_URL
 describe("#221 PostgreSQL (real)", { skip: url === undefined }, () => {
 	const sql = postgres(url ?? "postgres://skipped@127.0.0.1:1/skipped", { max: 1, onnotice: () => {} })
 	const prefix = `drop schema if exists dq221 cascade; create schema dq221; set search_path to dq221;`

@@ -3,9 +3,10 @@
 	"private": true,
 	"type": "module",
 	"dependencies": {
+		"dbtyper": "file:../..",
 		"postgrator": "^8.0.0",
 		"postgres": "^3.4.5",
-		"dbtyper": "file:../.."
+		"zod": "^4.6.7"
 	},
 	"devDependencies": {
 		"prettier": "^3.8.1"

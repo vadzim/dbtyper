@@ -62,13 +62,13 @@ describe("untyped escape hatch (RUN-13, PARAM-17)", () => {
 	it("RUN-13: queryUntyped passes any string and params to driver.query", async () => {
 		const { calls, db } = setup()
 		const sql = `select * from users tablesample system (10);`
-		const rows: any[] = await db.queryUntyped(sql, { x: 1 })
+		const rows: unknown[] = await db.queryUntyped(sql, { x: 1 })
 		assert.deepEqual(rows, [{ a: 1 }])
 		assert.deepEqual(calls, [{ kind: "query", sql, params: { x: 1 } }])
 	})
 	it("RUN-13: streamUntyped passes any string and params to driver.stream", async () => {
 		const { calls, db } = setup()
-		const rows: any[] = await Array.fromAsync(await db.streamUntyped(`not even sql :x`, { x: 1 }))
+		const rows: unknown[] = await Array.fromAsync(await db.streamUntyped(`not even sql :x`, { x: 1 }))
 		assert.deepEqual(rows, [{ a: 1 }, { a: 2 }])
 		assert.deepEqual(calls, [{ kind: "stream", sql: `not even sql :x`, params: { x: 1 } }])
 	})

@@ -363,7 +363,9 @@ export type ResolveExpressionAST<
 	Db extends JsqlDatabaseShape,
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape = EmptyExpressionParams,
-> = Ast extends { kind: infer K extends keyof ExpressionResolvers<any, any, any, any> }
+> = Ast extends {
+	kind: infer K extends keyof ExpressionResolvers<unknown, JsqlDatabaseShape, ScopeMap, ExpressionParamsShape>
+}
 	? [K] extends [LeafAstKind]
 		? LeafOperandResult<ExpressionResolvers<Ast, Db, Scope, Params>[K], Db>
 		: ParamProbeAt<Ast, Db, Scope, Params> extends infer Probed

@@ -5,11 +5,12 @@
 import { readFile } from "node:fs/promises"
 import { join, relative } from "node:path"
 import { analyzeTsConfig } from "ts-unused-exports"
+import * as z from "zod"
 
 const ENTRY_POINTS = new Set(["src/index.ts", "src/postgres/index.ts", "src/sqlite/index.ts"])
-const baseline: Record<string, string[]> = JSON.parse(
-	await readFile(join(import.meta.dirname, "unused-exports-baseline.json"), "utf-8"),
-)
+const baseline = z
+	.record(z.string(), z.array(z.string()))
+	.parse(JSON.parse(await readFile(join(import.meta.dirname, "unused-exports-baseline.json"), "utf-8")))
 
 const analysis = analyzeTsConfig("tsconfig.unused.json")
 const unused = new Map<string, string[]>()

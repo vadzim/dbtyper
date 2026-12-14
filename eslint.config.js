@@ -13,9 +13,7 @@ export default [
 		files: ["src/**/*.ts", "test/**/*.ts"],
 		languageOptions: {
 			parser: tsparser,
-			// No `project`: the only rule below is syntactic (scope analysis), it needs no type information, and
-			// type-aware parsing would build the whole TypeScript program (very slow on the type-level code).
-			// Add `project` back when a rule that needs types is enabled.
+			// The type information comes from the type-aware block below (#347); this rule is syntactic.
 			parserOptions: {
 				ecmaVersion: 2022,
 				sourceType: "module",
@@ -232,6 +230,66 @@ export default [
 		},
 	},
 	{
-		ignores: ["dist/", "node_modules/", "**/*.js"],
+		// No `any` (owner rule, #347): type-aware rules over every linted TS file. Each file is read by the program of
+		// the tsconfig that owns it; the root files by tsconfig.eslint.json (src, test, scripts, .automation).
+		files: ["**/*.ts"],
+		languageOptions: {
+			parser: tsparser,
+			parserOptions: {
+				project: [
+					"./tsconfig.eslint.json",
+					"./examples/*/tsconfig.json",
+					"./examples/typed-sqlite-node/tsconfig.declaration*.json",
+					"./packages/*/tsconfig.json",
+				],
+				tsconfigRootDir: import.meta.dirname,
+			},
+		},
+		plugins: { "@typescript-eslint": tseslint },
+		rules: {
+			"@typescript-eslint/no-explicit-any": "error",
+			"@typescript-eslint/no-unsafe-assignment": "error",
+			"@typescript-eslint/no-unsafe-member-access": "error",
+			"@typescript-eslint/no-unsafe-call": "error",
+			"@typescript-eslint/no-unsafe-return": "error",
+			"@typescript-eslint/no-unsafe-argument": "error",
+			// No eval in our code (owner rule, #347): the core no-implied-eval is replaced by the type-aware one.
+			"no-eval": "error",
+			"no-new-func": "error",
+			"no-implied-eval": "off",
+			"@typescript-eslint/no-implied-eval": "error",
+		},
+	},
+	{
+		// Exception (#347): test/stress holds type-assertion files of thousands of generated lines (no run-time values
+		// to check). A program over them does not fit in memory: tsc itself checks them in two halves (#215,
+		// tsconfig.test-stress-*.json) and type-aware lint over the whole tree aborted (heap out of memory after
+		// 119 s). They are linted without type information: the syntactic rules (no-explicit-any, no-eval,
+		// no-new-func) stay on, the rules that need types are off.
+		files: ["test/stress/**/*.ts"],
+		languageOptions: { parserOptions: { project: null } },
+		rules: {
+			"@typescript-eslint/no-unsafe-assignment": "off",
+			"@typescript-eslint/no-unsafe-member-access": "off",
+			"@typescript-eslint/no-unsafe-call": "off",
+			"@typescript-eslint/no-unsafe-return": "off",
+			"@typescript-eslint/no-unsafe-argument": "off",
+			"@typescript-eslint/no-implied-eval": "off",
+		},
+	},
+	{
+		// Exception (#347): the spec says `queryUntyped` / `streamUntyped` return `any` rows (DRV-3, the escape hatch of
+		// the glossary), so their declarations name `any`. No other `any` is in the file.
+		files: ["src/core/sql-database.ts"],
+		rules: { "@typescript-eslint/no-explicit-any": "off" },
+	},
+	{
+		// Exception (#347): this file tests that expectType / toBe reject `any` at any depth, so it has to write one.
+		files: ["test/framework/type-test-utils.test.ts"],
+		rules: { "@typescript-eslint/no-explicit-any": "off" },
+	},
+	{
+		// .logs/: generated output (the declaration files the typed-sqlite-node typecheck emits, #312).
+		ignores: ["dist/", "node_modules/", "**/.logs/", "**/*.js"],
 	},
 ]
