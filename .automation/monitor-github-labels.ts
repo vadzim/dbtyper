@@ -13,15 +13,11 @@
 import { spawn, execFile } from "node:child_process"
 import { promisify } from "node:util"
 import { access, mkdir, writeFile, unlink } from "node:fs/promises"
-import { join, dirname } from "node:path"
-import { fileURLToPath } from "node:url"
+import { join } from "node:path"
 import { PassThrough } from "node:stream"
 import { setTimeout } from "node:timers/promises"
 
 const execFileAsync = promisify(execFile)
-
-const __filename = fileURLToPath(import.meta.url)
-const __dirname = dirname(__filename)
 
 // ============================================================================
 // Types
@@ -101,7 +97,7 @@ async function fetchApprovedIssues(approvalLabel: string): Promise<Issue[]> {
 // ============================================================================
 
 async function ensureProcessingDir(): Promise<string> {
-	const processingDir = join(__dirname, ".processing")
+	const processingDir = join(import.meta.dirname, ".processing")
 	await mkdir(processingDir, { recursive: true })
 	return processingDir
 }
@@ -292,7 +288,7 @@ async function startWorker(issueNumber: number, stream: ReturnType<typeof create
 
 	await createLock(issueNumber)
 
-	const scriptPath = join(__dirname, "auto-implement-issue.sh")
+	const scriptPath = join(import.meta.dirname, "auto-implement-issue.sh")
 	const proc = spawn("bash", [scriptPath, issueNumber.toString()], {
 		detached: true,
 		stdio: ["ignore", "pipe", "inherit"],
