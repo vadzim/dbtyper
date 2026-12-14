@@ -2,10 +2,11 @@
 // Run: npm run gen-error-codes (writes the file) or node scripts/gen-error-codes.ts --check (exit 1 when stale).
 // test/infra/error-codes-doc.test.ts runs the same check in CI.
 import { readFile, writeFile } from "node:fs/promises"
+import { join } from "node:path"
 import { format, resolveConfig } from "prettier"
 
-const REGISTRY = new URL("../src/dbtyper-error.ts", import.meta.url)
-const DOC = new URL("../docs/ERROR_CODES.md", import.meta.url)
+const REGISTRY = join(import.meta.dirname, "..", "src", "dbtyper-error.ts")
+const DOC = join(import.meta.dirname, "..", "docs", "ERROR_CODES.md")
 
 type Entry = { id: string; code: number; msg: string[] }
 
@@ -75,15 +76,14 @@ async function generateErrorCodes(registryText: string): Promise<string> {
 	out.push("", "## Retired codes", "", "| Code | Former name |", "| ---- | ----------- |")
 	for (const e of obsolete) out.push(`| ${e.code} | \`${e.id.replace(/^OBSOLETE_\d+_?/, "") || e.id}\` |`)
 	out.push("")
-	const file = new URL(import.meta.url).pathname
-	return format(out.join("\n"), { ...(await resolveConfig(file)), parser: "markdown" })
+	return format(out.join("\n"), { ...(await resolveConfig(import.meta.filename)), parser: "markdown" })
 }
 
 export async function errorCodesDocIsCurrent(): Promise<boolean> {
 	return (await readFile(DOC, "utf-8")) === (await generateErrorCodes(await readFile(REGISTRY, "utf-8")))
 }
 
-if (process.argv[1] === new URL(import.meta.url).pathname) {
+if (import.meta.main) {
 	const generated = await generateErrorCodes(await readFile(REGISTRY, "utf-8"))
 	if (process.argv.includes("--check")) {
 		if ((await readFile(DOC, "utf-8")) !== generated) {

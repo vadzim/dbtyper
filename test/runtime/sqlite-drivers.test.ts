@@ -1,6 +1,7 @@
 // SQLT-1…SQLT-5, SQLT-54, DSEL-2: both SQLite drivers run against a real in-process SQLite; no Docker.
 import assert from "node:assert/strict"
 import { DatabaseSync } from "node:sqlite"
+import { join } from "node:path"
 import { describe, test } from "node:test"
 
 import { sqlMigrations, type SqlDriver } from "../../src/core/sql-database.ts"
@@ -109,7 +110,7 @@ for (const [name, make] of drivers) {
 test("DSEL-2: dbtyper/sqlite entry does not import the postgres package", async () => {
 	const { readFile } = await import("node:fs/promises")
 	for (const f of ["index.ts", "sqlite-sql-driver.ts", "sqlite-type-map.ts"]) {
-		const src = await readFile(new URL(`../../src/sqlite/${f}`, import.meta.url), "utf8")
+		const src = await readFile(join(import.meta.dirname, "..", "..", "src", "sqlite", f), "utf8")
 		assert.doesNotMatch(src, /from "postgres"|postgres\//)
 	}
 })
@@ -156,7 +157,7 @@ describe("usesNumberedParams (SQLT-30, #65)", () => {
 describe("SQLT-1: version floor", () => {
 	test("SQLT-1: package.json declares Node >= 26 and a better-sqlite3 >= 11 peer range", async () => {
 		const { readFile } = await import("node:fs/promises")
-		const pkg = JSON.parse(await readFile(new URL("../../package.json", import.meta.url), "utf8")) as {
+		const pkg = JSON.parse(await readFile(join(import.meta.dirname, "..", "..", "package.json"), "utf8")) as {
 			engines?: { node?: string }
 			peerDependencies?: Record<string, string>
 		}

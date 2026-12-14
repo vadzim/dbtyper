@@ -202,6 +202,17 @@ export default [
 					message: "use import.meta.dirname / import.meta.filename (owner rule)",
 				},
 				{
+					selector:
+						"NewExpression[callee.name='URL'] > MemberExpression[object.type='MetaProperty'][property.name='url']",
+					message:
+						"no hand-rolled path from import.meta.url: use path.join(import.meta.dirname, …) / import.meta.filename (owner rule)",
+				},
+				{
+					selector:
+						"MemberExpression[computed=true][property.value=1][object.object.name='process'][object.property.name='argv']",
+					message: "main-module check: use import.meta.main (owner rule)",
+				},
+				{
 					// `import c from "node:crypto"; c.randomUUID()` would dodge the named-import ban; banning
 					// `crypto.randomUUID` as a property would also hit the global. So: named imports only.
 					selector:
