@@ -133,32 +133,19 @@ export default [
 						message: "use the global fetch (owner rule)",
 					})),
 				),
-				...[
-					"TextEncoder",
-					"TextDecoder",
-					"inherits",
-					"isArray",
-					"isBoolean",
-					"isBuffer",
-					"isDate",
-					"isError",
-				].map(property => ({
+				...["TextEncoder", "TextDecoder"].map(property => ({
 					object: "util",
 					property,
-					message: "deprecated or replaced by a global (owner rule)",
+					message: "use the global TextEncoder/TextDecoder (owner rule)",
 				})),
-				...["isFunction", "isNull", "isNullOrUndefined", "isNumber", "isObject", "isPrimitive"].map(
-					property => ({
+				...["inherits", "isArray", "isBoolean", "isBuffer", "isDate", "isError", "isFunction", "isNull"]
+					.concat(["isNullOrUndefined", "isNumber", "isObject", "isPrimitive", "isRegExp", "isString"])
+					.concat(["isSymbol", "isUndefined"])
+					.map(property => ({
 						object: "util",
 						property,
-						message: "deprecated (owner rule)",
-					}),
-				),
-				...["isRegExp", "isString", "isSymbol", "isUndefined"].map(property => ({
-					object: "util",
-					property,
-					message: "deprecated (owner rule)",
-				})),
+						message: "deprecated: use `class extends`, typeof or Array.isArray (owner rule)",
+					})),
 				...["pipeline", "finished"].map(property => ({
 					object: "stream",
 					property,
@@ -196,6 +183,14 @@ export default [
 				{
 					selector: "CallExpression[callee.name='fileURLToPath'][arguments.0.object.type='MetaProperty']",
 					message: "use import.meta.dirname / import.meta.filename (owner rule)",
+				},
+				{
+					// `import c from "node:crypto"; c.randomUUID()` would dodge the named-import ban; banning
+					// `crypto.randomUUID` as a property would also hit the global. So: named imports only.
+					selector:
+						"ImportDeclaration[source.value=/^(node:)?crypto$/] > :matches(ImportDefaultSpecifier, ImportNamespaceSpecifier)",
+					message:
+						"import named helpers from node:crypto (createHash…); randomUUID etc. come from the global `crypto` (owner rule)",
 				},
 				{
 					selector: "NewExpression[callee.name='Buffer']",
