@@ -19,3 +19,13 @@ d871fa7f0f3b90eb1e3bd3351fabd866a7124ce2 vs feat/correlated-subqueries: src/core
 
 
 (2026-12-11: main-track-vs-branch lines removed: resolved by the #342 refresh; the pair list above was not re-checked after it.)
+
+## 2026-12-15 refresh onto main-track 1fcf0ed9 (#344-#348 rules)
+
+- not-null-narrowing: DECISIONS.md top entry (main-track's #348 first, then CORE-32; newest first).
+- untyped-migration: examples/typed-postgres/test/integration.test.ts header: keep the branch's `Equal` / `assertType` helpers, take main-track's `path.resolve(import.meta.dirname, "..")`. Lint-era fixes: scripts/gen-untyped-stress.mjs (node:fs/promises writeFile, import.meta.dirname; same output), schema-33-38 test-d `readFile` from node:fs/promises.
+- user-functions: merged clean. Lint-era fixes: fn-36-46 runtime test `import BetterSqlite3 from "better-sqlite3"` (no createRequire) and a `const value: unknown = Reflect.get(...)` in the RUN-50 Proxy (no-unsafe-return); fn-36-47 reads `testEnv.DBTYPER_PG_URL` (test-env.ts, Zod) instead of process.env.
+- aggregate-nullability: merged clean. Lint-era fix: core-30-grouped-aggregates-sqlite.test.ts static better-sqlite3 import.
+- typed-json: merged clean with main-track, then the refreshed aggregate-nullability merged in (no conflict). Lint-era fix: json-15-sqlite-json-text.test.ts static better-sqlite3 import.
+- Pattern for later branches: every `createRequire(import.meta.url)` + `require("better-sqlite3") as new (...)` becomes `import BetterSqlite3 from "better-sqlite3"`; every `process.env.DBTYPER_PG_URL` in a test becomes `testEnv.DBTYPER_PG_URL`.
+- typed-json NOT pushed: merged result (local 8df9d05b in wt/rf-typed-json) passes everything except `npm run lint`, which dies with a JS heap OOM at Node's default ~4.1 GB limit; with `--max-old-space-size=8192` it passes, 0 errors, peak RSS 6.1 GB, vs main-track's own lint at ~4.1 GB peak RSS (already near the limit). Needs a lead decision: raise the lint heap, split the type-aware lint, or cut the cost of the typed-json types.
