@@ -24,19 +24,31 @@ export type SchemaPlaceholderError<Db extends JsqlDatabaseShape, Text extends st
 		: Db["defaultSchema"] extends P
 			? PlaceholderError
 			: Text extends `${string}"${P}"${string}`
-				? WalkBatches<Walk<CreateParserMonad<Text, Syntax>, P, "name">, P>
+				? WalkBatches<CreateParserMonad<Text, Syntax>, P, "name"> extends [
+						infer _Rest extends ParserMonad,
+						infer E,
+					]
+					? E
+					: null
 				: null
 	: null
 
 /** Where the next name stands: a plain name, the name after `SCHEMA [IF [NOT] EXISTS]`, a `search_path` list. */
 type Position = "name" | "schema" | "path"
 
-/** A walk cut short after a batch of tokens: the stream and the position to go on from. */
-type More<M extends ParserMonad, S extends Position> = { more: [M, S] }
-
-/** At most 20 batches of 500 tokens; one tail-recursive walk ends at TypeScript's 1,000-step limit. */
-type WalkBatches<R, P extends string, N extends unknown[] = []> =
-	R extends More<infer M, infer S> ? (N["length"] extends 20 ? null : WalkBatches<Walk<M, P, S>, P, [...N, 0]>) : R
+/**
+ * At most 20 batches of 500 tokens (one tail-recursive walk ends at TypeScript's 1,000-step limit). A walk returns the
+ * stream where it stopped and a {@link Position} when it was cut short (go on from there), else the error or `null`
+ * (the end of the text, or a lexer error the parser reports).
+ */
+type WalkBatches<M extends ParserMonad, P extends string, S extends Position, N extends unknown[] = []> =
+	Walk<M, P, S> extends [infer Rest extends ParserMonad, infer Outcome]
+		? Outcome extends Position
+			? N["length"] extends 20
+				? [Rest, null]
+				: WalkBatches<Rest, P, Outcome, [...N, 0]>
+			: [Rest, Outcome]
+		: never
 
 type Walk<
 	M extends ParserMonad,
@@ -44,16 +56,18 @@ type Walk<
 	S extends Position,
 	Steps extends unknown[] = [],
 > = Steps["length"] extends 500
-	? More<M, S>
+	? [M, S]
 	: PeekToken<M> extends infer T
 		? T extends TokenIdent<P>
 			? S extends "name"
-				? PeekToken<SkipToken<M>> extends TokenKey<".">
-					? Walk<SkipToken<M>, P, "name", [...Steps, 0]>
-					: PlaceholderError
+				? SkipToken<M> extends infer Next extends ParserMonad
+					? PeekToken<Next> extends TokenKey<".">
+						? Walk<Next, P, "name", [...Steps, 0]>
+						: [Next, PlaceholderError]
+					: never
 				: Walk<SkipToken<M>, P, S extends "path" ? "path" : "name", [...Steps, 0]>
 			: T extends DbtyperErrorShape | { kind: "eot" }
-				? null // a lexer error or the end: the parser reports what is wrong
+				? [M, null] // a lexer error or the end: the parser reports what is wrong
 				: Walk<SkipToken<M>, P, NextPosition<T, S>, [...Steps, 0]>
 		: never
 
