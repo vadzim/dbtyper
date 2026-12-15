@@ -16,7 +16,7 @@ const db = sqlMigrations({ driver: sqliteMockDriver })
 
 // STMT-3 (#253): the CRDT message table of Actual Budget
 const _crdt = await db.query(`select row, column from messages_crdt where row = 'a' and column like 'b%'`)
-expectType<typeof _crdt>(toBe<Array<{ row: string | null; column: string }>>())
+expectType<typeof _crdt>(toBe<Array<{ row: string; column: string }>>()) // CORE-32
 const _w = await db.query(
 	`select rows, window, over, offset, do, like, end from w where end > 0 order by offset limit 1 offset 2`,
 )
@@ -29,7 +29,7 @@ expectType<typeof _w>(
 			offset: number | null
 			do: number | null
 			like: string | null
-			end: number | null
+			end: number // CORE-32
 		}>
 	>(),
 )
