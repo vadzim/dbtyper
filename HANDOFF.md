@@ -83,6 +83,8 @@ Pairwise conflicts between them: `lead/held-conflicts.md`. Error codes they take
 
 - 2026-12-15 (xata): never use `session send`, `session new/close` or tmux send-keys into another session (only xata may). Talk to other sessions with SendMessage by session name.
 
+- 2026-12-15 (xata, owner Q1 public history): commits in main stay as they are (main is public and frozen, never rewritten). Branches not in main (main-track, work branches) may be rewritten before they reach main, e.g. into a clean replacement line. Clean only real personal data (family or personal details, secrets, private ids), not cosmetics; home paths are tolerable and get fixed only when the branch is rewritten anyway. Before any branch goes into main: scan it for real personal data and rewrite its history if needed.
+
 ## Delivery and gates (agents)
 - Agents follow `lead/brief-a.txt`: start from a fresh origin/sqlite-pg/main-track, full gate (`npm run build`, then `npm run test:ci` through heavy), --no-ff merge, re-gate if main-track moved, close their issue after the push, remove worktrees, stop their shells.
 - New error codes: check src/dbtyper-error.ts on main-track, every origin/feat/* registry and `lead/reserved-codes.txt`; append yours.
