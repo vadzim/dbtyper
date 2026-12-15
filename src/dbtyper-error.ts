@@ -94,6 +94,7 @@ type ErrorDescription = {
  * - 5300-5399: Type-Data/FETCH-LIMIT Errors
  * - 5400-5499: Type-Data/Misc Errors
  * - 6000-6099: Migration/Untyped step Errors
+ * - 6100-6199: Runtime/Database object Errors
  *
  * Guidelines for adding new error codes:
  * 1. Choose appropriate code range based on error category
@@ -876,6 +877,11 @@ const errors = {
 	UNKNOWN_TABLE_IN_SCHEMA_DID_YOU_MEAN: {
 		code: 2222,
 		msg: ["Unknown table ", " in ", "; did you mean ", "?"],
+	},
+	// RUN-58: the PostgreSQL schema placeholder names something other than a schema
+	SCHEMA_PLACEHOLDER_NAMES_ONLY_A_SCHEMA: {
+		code: 2223,
+		msg: ['"$schema" is the schema placeholder and may only name a schema'],
 	},
 	OBSOLETE_2201_UNKNOWN_TABLE_UPDATE: {
 		code: 2201,
@@ -2083,6 +2089,16 @@ const errors = {
 	UNTYPED_EFFECT_EMPTY: {
 		code: 6002,
 		msg: ["The effect of an untyped migration has no statements; leave it out if the migration changes no schema"],
+	},
+
+	// Runtime/Database object Errors: thrown by the database object at run time (src/core/runtime-schema.ts)
+	INVALID_SCHEMA_NAME_FOR_WITH_SCHEMA: {
+		code: 6100,
+		msg: ["Invalid schema name for withSchema: ", ""],
+	},
+	SCHEMA_PLACEHOLDER_WITHOUT_WITH_SCHEMA: {
+		code: 6101,
+		msg: ['The SQL uses the schema placeholder "$schema"; call withSchema(name) first'],
 	},
 
 	// Internal error. Usage: FormatError<Errors["INTERNAL_ERROR"], [42]>

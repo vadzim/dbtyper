@@ -139,6 +139,22 @@ Both SQLite drivers are synchronous, so a SQLite database also has `querySync` a
 
 See [Supported SQL](./docs/SUPPORTED-SQL.md) and [Architecture](./ARCHITECTURE.md).
 
+### Schema chosen at run time (PostgreSQL)
+
+A library whose user picks the schema writes the quoted placeholder `"$schema"` where the schema goes. It is typed as an ordinary schema, and `db.withSchema(name)` replaces it with the quoted name before the driver gets the SQL:
+
+```typescript
+const db = sqlMigrations({ driver })
+	.apply(`create schema if not exists "$schema"; create table "$schema".checkpoints (id integer not null)`)
+	.database()
+
+const tenant = db.withSchema(tenantName) // any string; `db` itself is unchanged
+for (const m of tenant.migrations) await sql.unsafe(m.source) // sources with "tenant_a" in place of "$schema"
+const rows = await tenant.query(`select id from "$schema".checkpoints`) // sends: select id from "tenant_a".checkpoints
+```
+
+Strings, comments and other quoted names are left alone. On `db` (no `withSchema`) such a query rejects with `dbtyper:6101`; an empty name, one over 63 bytes or one with U+0000 throws `dbtyper:6100`; `"$schema"` naming a table, column, alias or anything but a schema is compile error `dbtyper:2223`. SQLite has no `withSchema`.
+
 ### Driver behaviour
 
 - Parameters the SQL does not use are dropped by the drivers before the statement is sent (extra parameters compile, as the engines would reject them at run time).

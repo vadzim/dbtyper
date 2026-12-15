@@ -14,6 +14,8 @@ import type {
 } from "./sql-driver.ts"
 import type { SqlFunctionDeclarations, WithFunctionMap } from "./sql-functions.ts"
 import { isStatementWithoutRows, STREAM_REQUIRES_ROWS_MESSAGE } from "./stream-requires-rows.ts"
+import { quoteSchemaName, replaceSchemaPlaceholder } from "./runtime-schema.ts"
+import { POSTGRES_SCAN_RULES } from "./sql-text-scanner.ts"
 import type { CheckSqlValid, RequireLiteralSql } from "./sql-query-types.ts"
 import type { CheckEffect, EffectSchema } from "./sql-migrations-effect.ts"
 import type {
@@ -250,24 +252,48 @@ class DBMigrations {
 
 	database() {
 		const migrations = this.#getMigrations()
-		const database = new DataBaseImpl(migrations, this.#defaultSchema, this.#driver)
-		addSyncMethods(database, this.#driver) // SQLT-83
-		return database
+		return new DataBaseImpl(migrations, this.#defaultSchema, this.#driver)
 	}
 }
 
 class DataBaseImpl {
-	constructor(migrations: readonly MigrationExport[], defaultSchema: string, dbInterface: SqlDriver<DriverConfig>) {
-		this.migrations = migrations
+	/**
+	 * `written`: the migrations as written (with the placeholder); `schema`: the quoted name of `withSchema` (RUN-53),
+	 * `null` on a database not from `withSchema`. `migrations` are `written` with the name in place (RUN-55).
+	 */
+	constructor(
+		written: readonly MigrationExport[],
+		defaultSchema: string,
+		dbInterface: SqlDriver<DriverConfig>,
+		schema: string | null = null,
+	) {
+		this.#written = written
 		this.defaultSchema = defaultSchema
 		this.dbInterface = dbInterface
+		this.#schema = schema
+		this.migrations = schema === null ? written : written.map(m => ({ ...m, source: this.#sent(m.source) }))
+		addSyncMethods(this, dbInterface, statement => this.#sent(statement)) // SQLT-83
 	}
 
-	query(statement: string, params?: Record<string, unknown>): Promise<Array<unknown>> {
-		return this.dbInterface.query(statement, params)
+	#written: readonly MigrationExport[]
+	#schema: string | null
+
+	/** RUN-54, RUN-57: the SQL as the driver gets it (UX-9: unchanged unless it has the schema placeholder). */
+	#sent(statement: string): string {
+		return replaceSchemaPlaceholder(statement, this.dbInterface.scanRules ?? POSTGRES_SCAN_RULES, this.#schema)
 	}
 
-	async stream(statement: string, params?: Record<string, unknown>): Promise<AsyncIterable<unknown>> {
+	/** RUN-53, RUN-55, RUN-56: a new database on the schema `name`; `this` is unchanged, a second call replaces the name. */
+	withSchema(name: string): DataBaseImpl {
+		return new DataBaseImpl(this.#written, this.defaultSchema, this.dbInterface, quoteSchemaName(name))
+	}
+
+	async query(statement: string, params?: Record<string, unknown>): Promise<Array<unknown>> {
+		return await this.dbInterface.query(this.#sent(statement), params)
+	}
+
+	async stream(original: string, params?: Record<string, unknown>): Promise<AsyncIterable<unknown>> {
+		const statement = this.#sent(original)
 		const db = this.dbInterface
 
 		if (db.stream !== undefined) {

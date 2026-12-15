@@ -6,7 +6,7 @@
  */
 
 /** Which kinds of non-code text a dialect has (one row per dialect, like the lexer facts in src/core/dialect.ts). */
-type SqlScanRules = {
+export type SqlScanRules = {
 	/** Characters that open a quoted name closed by the same character, doubled to escape (`"x"`, SQLite also `` `x` ``). */
 	readonly quotedNames: string
 	/** `[x]` quoted names (SQLite). */
@@ -17,6 +17,8 @@ type SqlScanRules = {
 	readonly dollarBodies: boolean
 	/** `E'…'` strings: a backslash escapes the next character, so `E'it\'s'` is one string (PostgreSQL). */
 	readonly escapeStrings: boolean
+	/** The quoted name that stands for the schema chosen at run time (`"$schema"`, PostgreSQL, RUN-52), or `null`. */
+	readonly schemaPlaceholder: string | null
 }
 
 export const POSTGRES_SCAN_RULES: SqlScanRules = {
@@ -25,6 +27,7 @@ export const POSTGRES_SCAN_RULES: SqlScanRules = {
 	nestedBlockComments: true,
 	dollarBodies: true,
 	escapeStrings: true,
+	schemaPlaceholder: '"$schema"',
 }
 
 export const SQLITE_SCAN_RULES: SqlScanRules = {
@@ -33,6 +36,7 @@ export const SQLITE_SCAN_RULES: SqlScanRules = {
 	nestedBlockComments: false,
 	dollarBodies: false,
 	escapeStrings: false,
+	schemaPlaceholder: null,
 }
 
 /** A dollar tag has no length limit: `$` + optional identifier + `$`. */

@@ -6,6 +6,7 @@ import type {
 } from "../lexer/sql-lexer.ts"
 import type { DialectName, IsSingle } from "./dialect.ts"
 import type { LastOf } from "./type-utils.ts"
+import type { SqlScanRules } from "./sql-text-scanner.ts"
 
 /**
  * Positional PostgreSQL parameters (`$1`, `$2`, …), or a `:name` map — interpreted by drivers such as
@@ -72,6 +73,8 @@ export type SqlDriver<Config extends DriverConfigDraft> = {
 	readonly __config?: Config
 	/** The schema a chain starts with when `sqlMigrations` gets no `defaultSchema` (SQLT-25: SQLite `main`; absent: `public`). */
 	readonly defaultSchema?: string
+	/** The lexical rules of the driver's SQL text (src/core/sql-text-scanner.ts; RUN-54); absent: PostgreSQL's. */
+	readonly scanRules?: SqlScanRules
 	query(sql: string, params?: SqlDriverParams): Promise<Array<unknown>>
 	stream?(sql: string, params?: SqlDriverParams): Promise<AsyncIterable<unknown>>
 	/** SQLT-83: runs the statement at once and returns its rows (`[]` for a statement without rows). */
@@ -129,6 +132,7 @@ export type RequireDriverDialect<D> =
 export function createDriver<Config extends DriverConfigDraft>(
 	methods: {
 		readonly defaultSchema?: string
+		readonly scanRules?: SqlScanRules
 		query(sql: string, params?: SqlDriverParams): Promise<Array<unknown>>
 		stream?(sql: string, params?: SqlDriverParams): Promise<AsyncIterable<unknown>>
 	} & SyncDriverMethods<Config>,

@@ -161,6 +161,7 @@ function adapt<Stmt extends StatementLike, Big extends boolean, Single extends b
 	// SQLT-5: both drivers are synchronous underneath; query returns a promise, stream an async iterable.
 	return createDriver<SqliteDriverConfig<Big, Single>>({
 		defaultSchema: "main",
+		scanRules: SQLITE_SCAN_RULES, // RUN-59: no schema placeholder
 		async query(text, params) {
 			return querySync(text, params)
 		},
