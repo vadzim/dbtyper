@@ -1,7 +1,6 @@
 // FN-36, FN-46, RUN-50 (verification/functions.md, runtime.md; spec branch design/user-functions ab9a0c3): a declared
 // function at run time on both SQLite drivers, and the `functions` map is never read.
 import assert from "node:assert/strict"
-import { createRequire } from "node:module"
 import { DatabaseSync } from "node:sqlite"
 import { describe, test } from "node:test"
 
@@ -10,10 +9,7 @@ import type { PostgresDriver } from "../../src/postgres/index.ts"
 import { betterSqlite3Driver, nodeSqliteDriver } from "../../src/sqlite/index.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
 import { functions } from "./functions/functions-module.ts"
-import type BetterSqlite3Database from "better-sqlite3"
-
-const require = createRequire(import.meta.url)
-const BetterSqlite3 = require("better-sqlite3") as new (path: string) => BetterSqlite3Database.Database
+import BetterSqlite3 from "better-sqlite3"
 
 const users = `create table users (id integer not null, name text not null, email text)`
 const slug = (s: string) => s.toLowerCase().replaceAll(" ", "-")
@@ -93,7 +89,8 @@ describe("RUN-50: the functions map is types only", () => {
 		const spy = new Proxy({ slugify: { args: ["text"], returns: "text" } } as const, {
 			get(target, key, receiver) {
 				reads.push(key)
-				return Reflect.get(target, key, receiver)
+				const value: unknown = Reflect.get(target, key, receiver)
+				return value
 			},
 			ownKeys(target) {
 				reads.push("ownKeys")

@@ -4,12 +4,14 @@
 // Run: DBTYPER_PG_URL=postgres://postgres:postgres@127.0.0.1:5432/postgres npm run test:postgres
 import { spawnSync } from "node:child_process"
 import postgres from "postgres"
+import * as z from "zod"
 
-const serverUrl = process.env.DBTYPER_PG_URL
-if (serverUrl === undefined || serverUrl === "") {
+const env = z.object({ DBTYPER_PG_URL: z.string().min(1) }).safeParse(process.env)
+if (!env.success) {
 	console.error("Set DBTYPER_PG_URL, e.g. postgres://postgres:postgres@127.0.0.1:5432/postgres")
 	process.exit(1)
 }
+const serverUrl = env.data.DBTYPER_PG_URL
 
 const suites = [
 	{ database: "dbtyper_pgt35", args: ["--test", "test/runtime/pgt-35-checks-real-postgres.test.ts"] },

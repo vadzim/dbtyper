@@ -4,6 +4,10 @@
 		"noEmit": false,
 		"allowJs": true,
 		"outDir": "./dist",
+		// The shipped code runs on Node >= 22.13 (V8 12.4), so the compiler may only see what that Node has: the ES2024
+		// lib (Object.groupBy, Map.groupBy, Promise.withResolvers) and no newer. The dev config keeps lib esnext (#348).
+		"target": "es2024",
+		"lib": ["es2024"],
 		"rootDir": ".",
 		"rewriteRelativeImportExtensions": true,
 		// The maps would point at src/ and test/, which the package does not ship.

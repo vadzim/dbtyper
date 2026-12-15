@@ -8,7 +8,7 @@ npm test        # build dbtyper if needed, typecheck, node --test, prettier chec
 npm run demo    # insert, then stream rows
 ```
 
-Needs Node 22.13+ (`node:sqlite`; it prints an experimental warning on some versions).
+Needs Node 26 or newer (`node:sqlite`).
 
 ## Layout
 

@@ -1,7 +1,7 @@
 // SQLT-1…SQLT-5, SQLT-54, DSEL-2: both SQLite drivers run against a real in-process SQLite; no Docker.
 import assert from "node:assert/strict"
-import { createRequire } from "node:module"
 import { DatabaseSync } from "node:sqlite"
+import { join } from "node:path"
 import { describe, test } from "node:test"
 
 import { sqlMigrations, type SqlDriver } from "../../src/core/sql-database.ts"
@@ -9,12 +9,18 @@ import { betterSqlite3Driver, nodeSqliteDriver } from "../../src/sqlite/index.ts
 import { usesNumberedParams } from "../../src/sqlite/sqlite-sql-driver.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
 import BetterSqlite3Database from "better-sqlite3"
+import * as z from "zod"
 
-const require = createRequire(import.meta.url)
-const BetterSqlite3 = require("better-sqlite3") as new (path: string) => {
+const BetterSqlite3 = BetterSqlite3Database as unknown as new (path: string) => {
 	prepare(sql: string): unknown
 	exec(sql: string): void
 }
+
+/** Rows a real driver returns are external values: read through a schema (#347). */
+const Rows = z.array(z.record(z.string(), z.unknown()))
+const NameRows = z.array(z.object({ name: z.string() }))
+const IdRows = z.array(z.object({ id: z.union([z.number(), z.bigint()]) }))
+const EmailRows = z.array(z.object({ email: z.string().nullable() }))
 
 const schema = `create table users (id integer primary key, name text not null, email text, score real, avatar blob);
 insert into users (id, name, email, score, avatar) values (1, 'ann', null, 1.5, x'0a1b'), (2, 'bob', 'b@x', 2, null)`
@@ -56,36 +62,43 @@ for (const [name, make] of drivers) {
 		})
 
 		test("SQLT-4, SQLT-54: bigint mode types every INTEGER as bigint, REAL stays number", async () => {
-			const [row] = (await make(true).query("select id, score, name from users where id = 1")) as Array<
-				Record<string, unknown>
-			>
+			const [row] = Rows.parse(await make(true).query("select id, score, name from users where id = 1"))
 			assert.equal(row?.id, 1n)
 			assert.equal(typeof row?.score, "number")
 			assert.equal(row?.name, "ann")
 		})
 
 		test("SQLT-4: bigint mode keeps values beyond 2^53", async () => {
-			const [row] = (await make(true).query("select 9007199254740993 as big")) as Array<Record<string, unknown>>
+			const [row] = Rows.parse(await make(true).query("select 9007199254740993 as big"))
 			assert.equal(row?.big, 9007199254740993n)
 		})
 
 		test("SQLT-30, SQLT-32: positional ?, ?NNN and named :n/@n/$n parameters bind; bigint and Uint8Array bind", async () => {
 			const d = make(false)
-			assert.equal(((await d.query("select name from users where id = ?", [2])) as any[])[0].name, "bob")
+			assert.equal(NameRows.parse(await d.query("select name from users where id = ?", [2]))[0]?.name, "bob")
 			assert.equal(
-				((await d.query("select name from users where id = ?1 or score > ?2 order by id", [1, 1.8])) as any[])
+				Rows.parse(await d.query("select name from users where id = ?1 or score > ?2 order by id", [1, 1.8]))
 					.length,
 				2,
 			)
-			assert.equal(((await d.query("select name from users where id = @id", { id: 1 })) as any[])[0].name, "ann")
-			assert.equal(((await d.query("select name from users where id = :id", { id: 2n })) as any[])[0].name, "bob")
-			assert.equal(((await d.query("select name from users where id = $id", { id: 1 })) as any[])[0].name, "ann")
 			assert.equal(
-				((await d.query("select id from users where avatar = ?", [new Uint8Array([0x0a, 0x1b])])) as any[])[0]
-					.id,
+				NameRows.parse(await d.query("select name from users where id = @id", { id: 1 }))[0]?.name,
+				"ann",
+			)
+			assert.equal(
+				NameRows.parse(await d.query("select name from users where id = :id", { id: 2n }))[0]?.name,
+				"bob",
+			)
+			assert.equal(
+				NameRows.parse(await d.query("select name from users where id = $id", { id: 1 }))[0]?.name,
+				"ann",
+			)
+			assert.equal(
+				IdRows.parse(await d.query("select id from users where avatar = ?", [new Uint8Array([0x0a, 0x1b])]))[0]
+					?.id,
 				1,
 			)
-			assert.equal(((await d.query("select id from users where email is ?", [null])) as any[])[0].id, 1)
+			assert.equal(IdRows.parse(await d.query("select id from users where email is ?", [null]))[0]?.id, 1)
 		})
 
 		test("SQLT-5: query returns a promise of rows (also for non-row statements), stream an async iterable", async () => {
@@ -93,7 +106,7 @@ for (const [name, make] of drivers) {
 			const p = d.query("select id from users order by id")
 			assert.ok(p instanceof Promise)
 			assert.deepEqual(await d.query("update users set email = :e where id = :id", { e: "z", id: 1 }), [])
-			assert.equal(((await d.query("select email from users where id = 1")) as any[])[0].email, "z")
+			assert.equal(EmailRows.parse(await d.query("select email from users where id = 1"))[0]?.email, "z")
 			const seen: unknown[] = []
 			const it = await d.stream!("select id, name from users order by id")
 			assert.equal(typeof it[Symbol.asyncIterator], "function")
@@ -101,9 +114,9 @@ for (const [name, make] of drivers) {
 				seen.push(row)
 			}
 			assert.equal(seen.length, 2)
-			assert.equal((seen[1] as any).name, "bob")
+			assert.equal(NameRows.parse(seen)[1]?.name, "bob")
 			const returning = await d.query("insert into users (name) values (?) returning id", ["cy"])
-			assert.equal((returning as any[])[0].id, 3)
+			assert.equal(IdRows.parse(returning)[0]?.id, 3)
 		})
 	})
 }
@@ -111,7 +124,7 @@ for (const [name, make] of drivers) {
 test("DSEL-2: dbtyper/sqlite entry does not import the postgres package", async () => {
 	const { readFile } = await import("node:fs/promises")
 	for (const f of ["index.ts", "sqlite-sql-driver.ts", "sqlite-type-map.ts"]) {
-		const src = await readFile(new URL(`../../src/sqlite/${f}`, import.meta.url), "utf8")
+		const src = await readFile(join(import.meta.dirname, "..", "..", "src", "sqlite", f), "utf8")
 		assert.doesNotMatch(src, /from "postgres"|postgres\//)
 	}
 })
@@ -158,10 +171,12 @@ describe("usesNumberedParams (SQLT-30, #65)", () => {
 describe("SQLT-1: version floor", () => {
 	test("SQLT-1: package.json declares Node >= 22.13 and a better-sqlite3 >= 11 peer range", async () => {
 		const { readFile } = await import("node:fs/promises")
-		const pkg = JSON.parse(await readFile(new URL("../../package.json", import.meta.url), "utf8")) as {
-			engines?: { node?: string }
-			peerDependencies?: Record<string, string>
-		}
+		const pkg = z
+			.object({
+				engines: z.object({ node: z.string().optional() }).optional(),
+				peerDependencies: z.record(z.string(), z.string()).optional(),
+			})
+			.parse(JSON.parse(await readFile(join(import.meta.dirname, "..", "..", "package.json"), "utf8")))
 		assert.equal(pkg.engines?.node, ">=22.13")
 		assert.equal(pkg.peerDependencies?.["better-sqlite3"], ">=11.0.0")
 	})
