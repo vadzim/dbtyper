@@ -7,7 +7,7 @@ Last update: 2026-12-11.
 ## First steps for a fresh session
 1. Read this file, then `~/work/dbtyper/STATUS.md`, then `lead/brief-a.txt` (the agent brief template).
 2. Load the skills `project-lead` and `spec-driven`.
-3. Bus: delivery is by push (set once with `bus push claude dbtyper`, persisted; xata, owner request 2026-12-07). Events arrive as peer messages; do NOT run `bus listen` / Monitor. Check with `bus push --list`.
+3. Bus lines arrive by push (persisted; check bus push --list).
 4. Crons: none are needed while idle. When background agents run, create the watchdog
    `4,19,34,49 * * * *` with the prompt: `Watchdog: check running background agents (<names>), act on finished/stuck work, update ~/work/dbtyper/STATUS.md "Running right now"; silent one-line if no change. Delete this cron when nothing runs.`
    Delete it when nothing runs.
