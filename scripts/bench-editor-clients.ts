@@ -31,7 +31,7 @@ const TsserverMessage = z.object({
 	request_seq: z.number().optional(),
 	success: z.boolean().optional(),
 	message: z.string().optional(),
-	body: z.unknown(),
+	body: z.unknown().optional(),
 })
 const TsserverQuickInfo = z.object({ displayString: z.string() }).optional()
 const TsserverCompletions = z.object({ entries: z.array(z.object({ name: z.string() })) }).optional()
@@ -44,8 +44,8 @@ const LspMessage = z.object({
 		.object({ items: z.array(z.unknown()).optional() })
 		.loose()
 		.optional(),
-	result: z.unknown(),
-	error: z.unknown(),
+	result: z.unknown().optional(),
+	error: z.unknown().optional(),
 })
 const LspHover = z
 	.object({ contents: z.union([z.string(), z.object({ value: z.string() }), z.array(z.unknown())]).optional() })
