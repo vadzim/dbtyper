@@ -130,6 +130,14 @@ function numberedArgs(args: unknown[]): unknown[] {
 	return [Object.fromEntries(args.map((value, i) => [String(i + 1), value]))]
 }
 
+/** The engine's own "a transaction is open" flag: better-sqlite3 `inTransaction`, node:sqlite `isTransaction`. */
+function inTransactionOf(handle: object): () => boolean | undefined {
+	return () => {
+		const flag: unknown = Reflect.get(handle, "inTransaction") ?? Reflect.get(handle, "isTransaction")
+		return typeof flag === "boolean" ? flag : undefined
+	}
+}
+
 function adapt<Stmt extends StatementLike, Big extends boolean, Single extends boolean>(
 	/** The engine's connection object: transactions take turns on it (RUN-36). */
 	handle: object,
@@ -164,7 +172,7 @@ function adapt<Stmt extends StatementLike, Big extends boolean, Single extends b
 	}
 	// SQLT-5: both drivers are synchronous underneath; query returns a promise, stream an async iterable. RUN-35, RUN-36:
 	// the transactions and the turn of the one connection (sqlite-transaction.ts).
-	const methods = sqliteMethods(handle, {
+	const methods = sqliteMethods(handle, inTransactionOf(handle), {
 		querySync,
 		streamSync: (text, params) => readerOf(text, params)(),
 		async stream(text, params): Promise<AsyncIterable<unknown>> {

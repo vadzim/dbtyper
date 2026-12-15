@@ -13,7 +13,7 @@ import type { DriverConfig, DriverTransactionOptions, SqlDriver } from "./sql-dr
 import { driverStream } from "./stream-requires-rows.ts"
 
 const TX_ENDED_MESSAGE = "dbtyper: the transaction has already ended"
-const TX_INSIDE_MESSAGE =
+export const TX_INSIDE_MESSAGE =
 	"dbtyper: the database was used inside its own transaction; use the transaction object instead"
 const TX_UNSUPPORTED_MESSAGE = "dbtyper: this driver does not support transactions"
 
@@ -89,11 +89,14 @@ const currentScope = new AsyncLocalStorage<TxScope>()
 
 /**
  * RUN-37: true when the current async context is inside the callback of a transaction that `owner` (a database's
- * driver, or an outer scope) opened and whose `fn` has not settled.
+ * driver, or an outer scope) opened, and that callback or one nested in it (where the context is) has not settled.
+ * A timer from a settled callback is outside; a nested callback still running after its outer one settled is inside.
  */
 function isUsedInside(owner: TxScope | Driver): boolean {
+	let live = false
 	for (let scope = currentScope.getStore(); scope !== undefined;) {
-		if (scope.owner === owner && !scope.settled) return true
+		live ||= !scope.settled
+		if (scope.owner === owner && live) return true
 		scope = scope.owner instanceof TxScope ? scope.owner : undefined
 	}
 	return false
