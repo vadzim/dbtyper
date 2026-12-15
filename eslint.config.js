@@ -286,12 +286,6 @@ export default [
 		},
 	},
 	{
-		// Exception (#347): the spec says `queryUntyped` / `streamUntyped` return `any` rows (DRV-3, the escape hatch of
-		// the glossary), so their declarations name `any`. No other `any` is in the file.
-		files: ["src/core/sql-database.ts"],
-		rules: { "@typescript-eslint/no-explicit-any": "off" },
-	},
-	{
 		// Exception (#347): this file tests that expectType / toBe reject `any` at any depth, so it has to write one.
 		files: ["test/framework/type-test-utils.test.ts"],
 		rules: { "@typescript-eslint/no-explicit-any": "off" },

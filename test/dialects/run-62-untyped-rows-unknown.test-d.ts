@@ -11,7 +11,7 @@ expectType<typeof rows>(toBe<Record<string, unknown>[]>())
 // a member is `unknown`: using it as a number is a compile error, a cast compiles
 // @ts-expect-error RUN-62: 'rows[0].id' is of type 'unknown'
 rows[0].id.toFixed()
-;(rows[0].id as number).toFixed()
+;(rows[0]?.id as number).toFixed()
 
 for await (const _r of await db.streamUntyped("select 1 as a")) {
 	expectType<typeof _r>(toBe<Record<string, unknown>>())
