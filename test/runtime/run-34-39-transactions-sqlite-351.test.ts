@@ -91,7 +91,32 @@ for (const [driverName, open] of drivers) {
 			const rows = await q
 			await t
 			assert.deepEqual(order, ["commit", "query"])
-			assert.deepEqual(rows, [{ n: 1 }])
+			assert.deepEqual(
+				rows.map(r => ({ ...r })),
+				[{ n: 1 }],
+			)
+			close()
+		})
+		it("RUN-36: db.querySync / db.streamSync outside an open transaction throw and run nothing; after it ends they work", async () => {
+			const { db, close } = await fresh(open)
+			const t = db.transaction(async tx => {
+				await tx.query(ins("a"))
+				await setTimeout(50)
+			})
+			await setTimeout(10)
+			const cannotWait = (e: unknown) =>
+				e instanceof Error && /cannot wait for the open transaction/.test(e.message)
+			assert.throws(() => db.querySync("select count(*) as n from users;"), cannotWait)
+			assert.throws(() => [...db.streamSync("select count(*) as n from users;")], cannotWait)
+			await t
+			assert.deepEqual(
+				db.querySync("select count(*) as n from users;").map(r => ({ ...r })),
+				[{ n: 1 }],
+			)
+			assert.deepEqual(
+				[...db.streamSync("select count(*) as n from users;")].map(r => ({ ...r })),
+				[{ n: 1 }],
+			)
 			close()
 		})
 		it("RUN-36: another db.transaction started outside waits for the first one to end", async () => {
@@ -146,7 +171,10 @@ for (const [driverName, open] of drivers) {
 		it("RUN-37: after the failed call the connection is free (nothing was left waiting)", async () => {
 			const { db, close } = await fresh(open)
 			await db.transaction(async () => db.query("select 1 as x;")).catch(() => {})
-			assert.deepEqual(await db.query("select 1 as x;"), [{ x: 1 }])
+			assert.deepEqual(
+				(await db.query("select 1 as x;")).map(r => ({ ...r })),
+				[{ x: 1 }],
+			)
 			close()
 		})
 

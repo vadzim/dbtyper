@@ -42,9 +42,15 @@ for (const [driverName, open] of drivers) {
 			async function add(q: Queryable<typeof db>) {
 				return q.query("insert into users (name) values ('a') returning id;")
 			}
-			assert.deepEqual(await add(db), [{ id: 1 }])
+			assert.deepEqual(
+				(await add(db)).map(r => ({ ...r })),
+				[{ id: 1 }],
+			)
 			const viaTx = await db.transaction(tx => add(tx))
-			assert.deepEqual(viaTx, [{ id: 2 }])
+			assert.deepEqual(
+				viaTx.map(r => ({ ...r })),
+				[{ id: 2 }],
+			)
 			let saved: Transaction<typeof db> | undefined
 			await db.transaction(async tx => {
 				saved = tx
@@ -151,8 +157,14 @@ for (const [driverName, open] of drivers) {
 			const { db, close } = await fresh(open)
 			await db.transaction(async tx => {
 				const [r1, r2] = await Promise.all([tx.query("select 1 as a;"), tx.query("select 2 as b;")])
-				assert.deepEqual(r1, [{ a: 1 }])
-				assert.deepEqual(r2, [{ b: 2 }])
+				assert.deepEqual(
+					r1.map(r => ({ ...r })),
+					[{ a: 1 }],
+				)
+				assert.deepEqual(
+					r2.map(r => ({ ...r })),
+					[{ b: 2 }],
+				)
 				await Promise.all([tx.query(ins("1")), tx.query(ins("2")), tx.query(ins("3"))])
 				assert.deepEqual(await names(tx), ["1", "2", "3"])
 			})

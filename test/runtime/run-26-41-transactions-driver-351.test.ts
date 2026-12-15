@@ -144,6 +144,16 @@ describe("RUN-40 a createDriver driver with transaction", () => {
 		assert.equal(seenOptions[1], undefined)
 		assert.deepEqual(log, ["begin", "savepoint", "tx:select 1 as x;", "release", "commit"])
 	})
+	it("RUN-40: db.transaction(fn) passes options undefined to the driver; db.transaction(options, fn) passes that same object", async () => {
+		const plain = spy()
+		await plain.db.transaction(async () => {})
+		assert.equal(plain.seenOptions.length, 1)
+		assert.equal(plain.seenOptions[0], undefined)
+		const withOptions = spy()
+		const options = { isolation: "serializable" } as const
+		await withOptions.db.transaction(options, async () => {})
+		assert.equal(withOptions.seenOptions[0], options)
+	})
 	it("RUN-40: a driver without transaction: db.transaction rejects with 'does not support transactions', fn not called", async () => {
 		const { log, db } = spy({ withTransaction: false })
 		let called = false

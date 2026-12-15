@@ -153,7 +153,7 @@ describe("RUN-26…RUN-41 against a real PostgreSQL", { skip: url === undefined 
 		assert.deepEqual(order, ["query", "commit"])
 		assert.deepEqual(
 			rows.map(r => ({ ...r })),
-			[{ n: 0 }],
+			[{ n: "0" }],
 		)
 	})
 

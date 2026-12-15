@@ -58,7 +58,10 @@ describe("RUN-41 transactions in a Nest service", () => {
 		const app = await boot()
 		const service = app.get(UsersService)
 		assert.equal(await service.signUp(["ann", "bob"]), 2)
-		assert.deepEqual(await service.names(), [{ name: "ann" }, { name: "bob" }])
+		assert.deepEqual(
+			(await service.names()).map(r => ({ ...r })),
+			[{ name: "ann" }, { name: "bob" }],
+		)
 		await app.close()
 	})
 	it("RUN-41: a handler that throws inside the transaction leaves no row, and the error reaches the caller", async () => {
@@ -67,7 +70,10 @@ describe("RUN-41 transactions in a Nest service", () => {
 		const service = app.get(UsersService)
 		const e = new Error("handler failed")
 		await assert.rejects(service.signUp(["ann"], e), err => err === e)
-		assert.deepEqual(await service.names(), [])
+		assert.deepEqual(
+			(await service.names()).map(r => ({ ...r })),
+			[],
+		)
 		await app.close()
 	})
 	it("RUN-41: dbtyper-nest exports no transaction decorator, interceptor or provider", () => {
