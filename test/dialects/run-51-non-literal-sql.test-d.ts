@@ -1,9 +1,9 @@
-// RUN-51: SQL that is a plain `string` is a compile error naming queryUntyped; queryUntyped takes it (RUN-13).
+// RUN-51: SQL that is a plain `string` is a compile error naming queryUntyped; queryUntyped takes it (RUN-62).
 import { sqlMigrations } from "../../src/core/sql-database.ts"
 import { postgresSqlDriver } from "../../src/postgres/index.ts"
 import { betterSqlite3Driver } from "../../src/sqlite/index.ts"
 import type { RequireLiteralSql } from "../../src/core/sql-query-types.ts"
-import { expectType, toBe, type IsAny } from "../test-utils/type-test-utils.ts"
+import { expectType, toBe } from "../test-utils/type-test-utils.ts"
 
 const pg = sqlMigrations({ driver: postgresSqlDriver({ sql: undefined as never }) })
 	.apply(`create table t (id integer not null);`)
@@ -36,6 +36,6 @@ await lite.query("select 1" as string)
 sqlMigrations({ driver: postgresSqlDriver({ sql: undefined as never }) }).apply(s)
 
 const _rows = await pg.queryUntyped(s)
-expectType<typeof _rows extends Array<infer R> ? IsAny<R> : false>(toBe<true>())
+expectType<typeof _rows>(toBe<Record<string, unknown>[]>())
 const _rows2 = await lite.queryUntyped(s)
-expectType<typeof _rows2 extends Array<infer R> ? IsAny<R> : false>(toBe<true>())
+expectType<typeof _rows2>(toBe<Record<string, unknown>[]>())
