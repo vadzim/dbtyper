@@ -1,25 +1,31 @@
 import assert from "node:assert/strict"
 import { execSync } from "node:child_process"
 import path from "node:path"
-import { fileURLToPath } from "node:url"
 import { describe, it } from "node:test"
 import postgres from "postgres"
+import * as z from "zod"
 
 import { createExampleApp } from "../src/sample-app.ts"
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
 function assertType<_T extends true>() {}
 
-const exampleRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
+const exampleRoot = path.resolve(import.meta.dirname, "..")
 
 // DBTYPER_PG_URL: an already running PostgreSQL (CI service container): then docker compose is not used.
-const externalUrl = process.env.DBTYPER_PG_URL
-const databaseUrl =
-	externalUrl ?? process.env.DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:54333/dbtyper_example"
+const env = z
+	.object({
+		DBTYPER_PG_URL: z.string().optional(),
+		DATABASE_URL: z.string().optional(),
+		CI: z.string().optional(),
+		RUN_TYPED_PG_INTEGRATION: z.string().optional(),
+	})
+	.parse(process.env)
+const externalUrl = env.DBTYPER_PG_URL
+const databaseUrl = externalUrl ?? env.DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:54333/dbtyper_example"
 
 /** Run when CI is set or explicitly opted in (requires Docker, or DBTYPER_PG_URL for a running PostgreSQL). */
-const runIntegration =
-	externalUrl !== undefined || process.env.CI === "true" || process.env.RUN_TYPED_PG_INTEGRATION === "1"
+const runIntegration = externalUrl !== undefined || env.CI === "true" || env.RUN_TYPED_PG_INTEGRATION === "1"
 
 function compose(args: string, stdio: "inherit" | "pipe") {
 	if (externalUrl !== undefined) return
@@ -54,13 +60,13 @@ describe(
 			compose("up -d", "inherit")
 			await waitForPostgresAcceptingConnections()
 
-			execSync("npx tsx scripts/migrate.ts", {
+			execSync("node scripts/migrate.ts", {
 				cwd: exampleRoot,
 				stdio: "inherit",
 				env: { ...process.env, DATABASE_URL: databaseUrl },
 			})
 
-			const appStdout = execSync("npx tsx src/app.ts", {
+			const appStdout = execSync("node src/app.ts", {
 				cwd: exampleRoot,
 				encoding: "utf8",
 				env: { ...process.env, DATABASE_URL: databaseUrl },

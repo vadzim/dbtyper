@@ -9,7 +9,7 @@ Same data path as [typed-postgres](../typed-postgres/README.md) (Docker Postgres
 ## Prerequisites
 
 - Docker Compose v2
-- Node 22+ recommended
+- Node 26 or newer (the example is tooling; the library itself needs Node >= 22.13)
 
 ## Env
 

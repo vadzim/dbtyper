@@ -2071,14 +2071,13 @@ type JoinWithArgs<Msg extends readonly string[], Args extends (string | number |
 			: `${First}${JoinWithArgs<Rest, []>}`
 	: ""
 
-const duplicateCodes = Map.groupBy(Object.entries(errors), ([, e]) => e.code)
-	.entries()
+// Array.from, not iterator helpers: the shipped lib is ES2024 (tsconfig.build.json, #348).
+const duplicateCodes = Array.from(Map.groupBy(Object.entries(errors), ([, e]) => e.code))
 	.map(
 		([code, entries]) =>
 			entries.length > 1 && `Error codes ${entries.map(([id]) => id).join(", ")} have the same id "${code}"`,
 	)
 	.filter(Boolean)
-	.toArray()
 	.join("; ")
 
 if (duplicateCodes) {

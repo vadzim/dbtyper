@@ -2,12 +2,11 @@
 // query uses, and `INSERT … VALUES` / `INSERT … SELECT *` without a column list go by the CREATE TABLE order.
 // The type side of the same cases: test/full/schema-shape-175-batch1.test-d.ts.
 import assert from "node:assert/strict"
-import { createRequire } from "node:module"
+import BetterSqlite3Value from "better-sqlite3"
 import { DatabaseSync } from "node:sqlite"
 import { describe, test } from "node:test"
 
-const require = createRequire(import.meta.url)
-const BetterSqlite3 = require("better-sqlite3") as new (path: string) => {
+const BetterSqlite3 = BetterSqlite3Value as unknown as new (path: string) => {
 	prepare(sql: string): { all(): unknown[] }
 	exec(sql: string): void
 }

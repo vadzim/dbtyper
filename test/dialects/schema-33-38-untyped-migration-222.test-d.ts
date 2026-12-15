@@ -1,6 +1,6 @@
 // SCHEMA-33, SCHEMA-34, SCHEMA-35, SCHEMA-36, SCHEMA-37, SCHEMA-38, SCHEMA-26, UX-6 (#222): the untyped migration step
 // `.applyUntyped(sql, { effect, name })` and the types-only `.declare(effect)`, both dialects.
-import { readFileSync } from "node:fs"
+import { readFile } from "node:fs/promises"
 import { sqlMigrations, type GetApplyError, type GetEffectError } from "../../src/core/sql-database.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import { mockDriver, sqliteDriver } from "../test-utils/test-databases.ts"
@@ -32,7 +32,7 @@ const trigger = "create trigger tr after insert on t begin select raise(ignore);
 // Check SCHEMA-33: `sql` of type `string` (read at runtime) compiles
 declare const f: string
 declare const ddl: string
-lite.apply("create table t (id integer not null);").applyUntyped(readFileSync(f, "utf8"))
+lite.apply("create table t (id integer not null);").applyUntyped(await readFile(f, "utf8"))
 // Check SCHEMA-33: without `effect`, `select * from t` keeps its type
 {
 	const before = lite.apply("create table t (id integer not null, name text);")

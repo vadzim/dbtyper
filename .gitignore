@@ -37,3 +37,4 @@ report.*.json
 
 .done-check/
 done-check-runs/
+.node22/

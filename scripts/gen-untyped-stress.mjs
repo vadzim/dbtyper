@@ -1,10 +1,10 @@
 // node scripts/gen-untyped-stress.mjs -> test/stress/schema-33-untyped-step-300-chain.test-d.ts (#222, SCHEMA-33):
 // a PostgreSQL chain of 300 steps, one of them `.applyUntyped(sql)` with a 5,000-line `sql` literal dbtyper does not
 // parse; the untyped SQL costs no type-level parsing, so the chain checks as fast as without it.
-import fs from "node:fs"
+import { writeFile } from "node:fs/promises"
 import path from "node:path"
 
-const root = path.join(path.dirname(new URL(import.meta.url).pathname), "..")
+const root = path.join(import.meta.dirname, "..")
 const STEPS = 300
 const LINES = 5000
 const TABLES = 30
@@ -46,4 +46,4 @@ const db = chain.database()
 const _rows = await db.query("select id, ${lastCol} from t${lastTable}")
 expectType<typeof _rows>(toBe<{ id: number; ${lastCol}: number | null }[]>())
 `
-fs.writeFileSync(path.join(root, "test/stress/schema-33-untyped-step-300-chain.test-d.ts"), out)
+await writeFile(path.join(root, "test/stress/schema-33-untyped-step-300-chain.test-d.ts"), out)

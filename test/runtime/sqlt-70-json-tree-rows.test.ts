@@ -1,17 +1,15 @@
 // Check SQLT-70 against both real SQLite drivers: the rows of `json_tree` fit the types of SQLT-69 (number mode) and
 // are bigint in big-integer mode. The type side: test/sqlite/sqlt-69-72-json-each.test-d.ts.
 import assert from "node:assert/strict"
-import { createRequire } from "node:module"
 import { DatabaseSync } from "node:sqlite"
 import { describe, test } from "node:test"
 
 import { sqlMigrations } from "../../src/core/sql-database.ts"
 import { betterSqlite3Driver, nodeSqliteDriver } from "../../src/sqlite/index.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
-import type BetterSqlite3Database from "better-sqlite3"
+import BetterSqlite3Database from "better-sqlite3"
 
-const require = createRequire(import.meta.url)
-const BetterSqlite3 = require("better-sqlite3") as new (path: string) => BetterSqlite3Database.Database
+const BetterSqlite3 = BetterSqlite3Database as unknown as new (path: string) => BetterSqlite3Database.Database
 
 type JsonType = "null" | "true" | "false" | "integer" | "real" | "text" | "array" | "object"
 
