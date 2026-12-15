@@ -5,7 +5,7 @@
 // limits by a calibration factor (`--scale N`, or `--calibrate`: see below), never the memory limit; `--ts6-rss-mb N` raises the memory limit of tsserver 6 alone (its V8 heap grows with the
 // machine: 1.3-1.4 GB on the laptop, 1.7-2.1 GB on the CI runner), documented in DECISIONS.md.
 import { spawnSync } from "node:child_process"
-import { mkdirSync, writeFileSync } from "node:fs"
+import { mkdir, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { performance } from "node:perf_hooks"
 
@@ -45,10 +45,10 @@ function referenceProgram(): string {
 }
 
 /** Median wall time in ms of the reference workload with the TypeScript 7 executable (3 runs). */
-export function calibrate(tsExe: string, dir: string): number {
-	mkdirSync(dir, { recursive: true })
-	writeFileSync(join(dir, "reference.ts"), referenceProgram())
-	writeFileSync(
+export async function calibrate(tsExe: string, dir: string): Promise<number> {
+	await mkdir(dir, { recursive: true })
+	await writeFile(join(dir, "reference.ts"), referenceProgram())
+	await writeFile(
 		join(dir, "tsconfig.json"),
 		JSON.stringify({
 			compilerOptions: { strict: true, noEmit: true, target: "es2022", types: [] },

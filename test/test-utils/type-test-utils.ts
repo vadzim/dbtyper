@@ -39,8 +39,8 @@ export function toBe<X>(): HasNeverOrAnyDeep<X> extends true ? InvalidToBeType<X
 	return undefined as never
 }
 
-/** `unknown` must not count as `any` (`[0] extends [1 & unknown]` is wrongly true). */
-type IsAny<T> = 0 extends 1 & T ? true : false
+/** `unknown` must not count as `any` (`[0] extends [1 & unknown]` is wrongly true). Exported to check `any` rows (DRV-3). */
+export type IsAny<T> = 0 extends 1 & T ? true : false
 type IsNeverOrAny<T> = [T] extends [never] ? true : IsAny<T>
 
 type HasNeverOrAnyDeep<T> =

@@ -3,8 +3,9 @@
 // the native preview). Both answer the same three calls: open a file, hover a position, complete a position, and
 // edit the file (insert or delete one character), each timed by the caller.
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process"
-import { readFileSync } from "node:fs"
+import { readFile } from "node:fs/promises"
 import { pathToFileURL } from "node:url"
+import * as z from "zod"
 
 /** A position as a 0-based line and character. */
 export type Position = { line: number; character: number }
@@ -20,12 +21,41 @@ export interface EditorSession {
 	/** Inserts `text` at `at` (empty `text` with `deleteOne`: deletes the character at `at`). */
 	edit(at: Position, text: string, deleteOne: boolean): Promise<void>
 	/** Peak resident memory of the server process in MB (Linux /proc), or undefined. */
-	peakMemoryMb(): number | undefined
+	peakMemoryMb(): Promise<number | undefined>
 	close(): Promise<void>
 }
 
+/** A tsserver message: responses carry the request's sequence number (events do not). */
+const TsserverMessage = z.object({
+	type: z.string(),
+	request_seq: z.number().optional(),
+	success: z.boolean().optional(),
+	message: z.string().optional(),
+	body: z.unknown().optional(),
+})
+const TsserverQuickInfo = z.object({ displayString: z.string() }).optional()
+const TsserverCompletions = z.object({ entries: z.array(z.object({ name: z.string() })) }).optional()
+
+/** A JSON-RPC message of the language server: a request to the client (method and id), a response or a notification. */
+const LspMessage = z.object({
+	id: z.union([z.number(), z.string()]).optional(),
+	method: z.string().optional(),
+	params: z
+		.object({ items: z.array(z.unknown()).optional() })
+		.loose()
+		.optional(),
+	result: z.unknown().optional(),
+	error: z.unknown().optional(),
+})
+const LspHover = z
+	.object({ contents: z.union([z.string(), z.object({ value: z.string() }), z.array(z.unknown())]).optional() })
+	.nullable()
+	.optional()
+const LspCompletionItems = z.array(z.object({ label: z.string() }))
+const LspCompletion = z.union([LspCompletionItems, z.object({ items: LspCompletionItems }), z.null(), z.undefined()])
+
 /** Reads `Content-Length`-framed JSON messages from a stream (both protocols frame their output this way). */
-function framedReader(proc: ChildProcessWithoutNullStreams, onMessage: (message: any) => void) {
+function framedReader(proc: ChildProcessWithoutNullStreams, onMessage: (message: unknown) => void) {
 	let buffer = Buffer.alloc(0)
 	proc.stdout.on("data", (chunk: Buffer) => {
 		buffer = Buffer.concat([buffer, chunk])
@@ -38,14 +68,15 @@ function framedReader(proc: ChildProcessWithoutNullStreams, onMessage: (message:
 			if (buffer.length < headerEnd + 4 + length) return
 			const body = buffer.subarray(headerEnd + 4, headerEnd + 4 + length).toString()
 			buffer = buffer.subarray(headerEnd + 4 + length)
-			onMessage(JSON.parse(body))
+			const message: unknown = JSON.parse(body)
+			onMessage(message)
 		}
 	})
 }
 
-function peakMemory(proc: ChildProcessWithoutNullStreams): number | undefined {
+async function peakMemory(proc: ChildProcessWithoutNullStreams): Promise<number | undefined> {
 	try {
-		const status = readFileSync(`/proc/${proc.pid}/status`, "utf8")
+		const status = await readFile(`/proc/${proc.pid}/status`, "utf8")
 		const kb = /VmHWM:\s+(\d+) kB/.exec(status)?.[1]
 		return kb === undefined ? undefined : Math.round(Number(kb) / 1024)
 	} catch {
@@ -55,11 +86,11 @@ function peakMemory(proc: ChildProcessWithoutNullStreams): number | undefined {
 
 /** A request/response map keyed by sequence number. */
 function pending() {
-	const waiting = new Map<number, { resolve: (v: any) => void; reject: (e: Error) => void }>()
+	const waiting = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>()
 	let seq = 0
 	return {
 		next: () => ++seq,
-		wait: (id: number) => new Promise<any>((resolve, reject) => waiting.set(id, { resolve, reject })),
+		wait: (id: number) => new Promise<unknown>((resolve, reject) => waiting.set(id, { resolve, reject })),
 		settle(id: number, error: unknown, value: unknown) {
 			const w = waiting.get(id)
 			if (!w) return
@@ -78,8 +109,10 @@ export function tsserverSession(tsserverJs: string, file: string, projectRoot: s
 		{ stdio: "pipe" },
 	)
 	const p = pending()
-	framedReader(proc, m => {
-		if (m.type === "response") p.settle(m.request_seq, m.success ? undefined : m.message, m.body)
+	framedReader(proc, raw => {
+		const m = TsserverMessage.parse(raw)
+		if (m.type === "response" && m.request_seq !== undefined)
+			p.settle(m.request_seq, m.success ? undefined : m.message, m.body)
 	})
 	const request = (command: string, args: unknown) => {
 		const seq = p.next()
@@ -103,15 +136,17 @@ export function tsserverSession(tsserverJs: string, file: string, projectRoot: s
 			)
 		},
 		async hover(at) {
-			const body = await request("quickinfo", loc(at))
-			return String(body?.displayString ?? "")
+			const body = TsserverQuickInfo.parse(await request("quickinfo", loc(at)))
+			return body?.displayString ?? ""
 		},
 		async completion(at, invoked) {
-			const body = await request(
-				"completionInfo",
-				invoked ? { ...loc(at), triggerKind: 1 } : { ...loc(at), triggerKind: 2, triggerCharacter: "." },
+			const body = TsserverCompletions.parse(
+				await request(
+					"completionInfo",
+					invoked ? { ...loc(at), triggerKind: 1 } : { ...loc(at), triggerKind: 2, triggerCharacter: "." },
+				),
 			)
-			return (body?.entries ?? []).map((e: { name: string }) => e.name)
+			return (body?.entries ?? []).map(e => e.name)
 		},
 		async edit(at, text, deleteOne) {
 			const end = deleteOne
@@ -140,23 +175,24 @@ export function tsserverSession(tsserverJs: string, file: string, projectRoot: s
 }
 
 /** TypeScript 7 language server (`tsc --lsp --stdio`), JSON-RPC with `Content-Length` frames both ways. */
-export function lspSession(tscExe: string, file: string, projectRoot: string): EditorSession {
+export async function lspSession(tscExe: string, file: string, projectRoot: string): Promise<EditorSession> {
 	const proc = spawn(tscExe, ["--lsp", "--stdio"], { stdio: "pipe" })
 	const uri = pathToFileURL(file).href
 	let version = 1
-	let text = readFileSync(file, "utf8")
+	let text = await readFile(file, "utf8")
 	const p = pending()
 	const send = (message: object) => {
 		const body = JSON.stringify({ jsonrpc: "2.0", ...message })
 		proc.stdin.write(`Content-Length: ${Buffer.byteLength(body)}\r\n\r\n${body}`)
 	}
-	framedReader(proc, m => {
+	framedReader(proc, raw => {
+		const m = LspMessage.parse(raw)
 		if (m.method !== undefined && m.id !== undefined)
 			send({
 				id: m.id,
 				result: m.method === "workspace/configuration" ? (m.params?.items ?? []).map(() => null) : null,
 			})
-		else if (m.id !== undefined) p.settle(m.id, m.error, m.result)
+		else if (typeof m.id === "number") p.settle(m.id, m.error, m.result)
 	})
 	const request = (method: string, params: unknown) => {
 		const id = p.next()
@@ -184,18 +220,21 @@ export function lspSession(tscExe: string, file: string, projectRoot: string): E
 			})
 		},
 		async hover(position) {
-			const result = await request("textDocument/hover", { textDocument: { uri }, position })
+			const result = LspHover.parse(await request("textDocument/hover", { textDocument: { uri }, position }))
 			const contents = result?.contents
-			return typeof contents === "string" ? contents : String(contents?.value ?? "")
+			if (typeof contents === "string") return contents
+			return contents === undefined || Array.isArray(contents) ? "" : contents.value
 		},
 		async completion(position, invoked) {
-			const result = await request("textDocument/completion", {
-				textDocument: { uri },
-				position,
-				context: invoked ? { triggerKind: 1 } : { triggerKind: 2, triggerCharacter: "." },
-			})
+			const result = LspCompletion.parse(
+				await request("textDocument/completion", {
+					textDocument: { uri },
+					position,
+					context: invoked ? { triggerKind: 1 } : { triggerKind: 2, triggerCharacter: "." },
+				}),
+			)
 			const items = Array.isArray(result) ? result : (result?.items ?? [])
-			return items.map((i: { label: string }) => i.label)
+			return items.map(i => i.label)
 		},
 		async edit(at, insert, deleteOne) {
 			const start = offsetOf(at)

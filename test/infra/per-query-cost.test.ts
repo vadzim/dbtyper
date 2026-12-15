@@ -20,8 +20,8 @@ const budgets: Record<QueryShape, number> = {
 	"select, unknown column, named parameter": 9_100,
 }
 
-test("#231: per-query type-check cost stays within its budget", () => {
-	const cost = perQueryCost()
+test("#231: per-query type-check cost stays within its budget", async () => {
+	const cost = await perQueryCost()
 	for (const shape of Object.keys(budgets) as QueryShape[]) {
 		assert.ok(
 			cost[shape] <= budgets[shape],

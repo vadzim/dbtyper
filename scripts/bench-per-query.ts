@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { perQueryCost, type QueryShape } from "../test/bench/per-query-cost.ts"
 
 const ts6 = join(import.meta.dirname, "..", "node_modules/typescript/bin/tsc")
-const columns = { "tsc 7": perQueryCost(), "tsc 6": perQueryCost(ts6, []) }
+const columns = { "tsc 7": await perQueryCost(), "tsc 6": await perQueryCost(ts6, []) }
 console.log(`| Query shape | ${Object.keys(columns).join(" | ")} |`)
 console.log(
 	`|---|${Object.keys(columns)

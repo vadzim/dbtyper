@@ -2,6 +2,9 @@
 	"extends": "./tsconfig.json",
 	"compilerOptions": {
 		"noEmit": false,
+		// Runs on Node >= 22.13 (V8 12.4): ES2024 and no newer lib (#348). The dev config keeps esnext.
+		"target": "es2024",
+		"lib": ["es2024"],
 		"outDir": "./dist",
 		"rootDir": ".",
 		"declaration": true,
