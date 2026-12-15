@@ -7,7 +7,7 @@ Last update: 2026-12-11.
 ## First steps for a fresh session
 1. Read this file, then `~/work/dbtyper/STATUS.md`, then `lead/brief-a.txt` (the agent brief template).
 2. Load the skills `project-lead` and `spec-driven`.
-3. Bus lines arrive by push (persisted; check bus push --list).
+3. The bus sends messages to Claude sessions under the name "bus".
 4. Crons: none are needed while idle. When background agents run, create the watchdog
    `4,19,34,49 * * * *` with the prompt: `Watchdog: check running background agents (<names>), act on finished/stuck work, update ~/work/dbtyper/STATUS.md "Running right now"; silent one-line if no change. Delete this cron when nothing runs.`
    Delete it when nothing runs.
@@ -85,4 +85,4 @@ Pairwise conflicts between them: `lead/held-conflicts.md`. Error codes they take
 - Editor timing: compare only by interleaved A/B runs; instantiations with `--singleThreaded` (#278).
 
 ## Peers
-- xata: coordinator, relays the owner. dbtyper-spec: spec session (SPEC-Qs, design PRs). The bus pushes repo and spec events into this session (`bus push claude dbtyper`).
+- xata: coordinator, relays the owner. dbtyper-spec: spec session (SPEC-Qs, design PRs). The bus sends messages to Claude sessions under the name "bus".
