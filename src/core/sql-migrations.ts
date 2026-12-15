@@ -311,12 +311,15 @@ class DataBaseImpl {
 		})()
 	}
 
-	queryUntyped(statement: string, params?: Record<string, unknown>): Promise<Array<unknown>> {
-		return this.query(statement, params)
+	queryUntyped(statement: string, params?: Record<string, unknown>): Promise<Array<Record<string, unknown>>> {
+		return this.query(statement, params) as Promise<Array<Record<string, unknown>>> // driver rows are row objects
 	}
 
-	async streamUntyped(statement: string, params?: Record<string, unknown>): Promise<AsyncIterable<unknown>> {
-		return await this.stream(statement, params)
+	async streamUntyped(
+		statement: string,
+		params?: Record<string, unknown>,
+	): Promise<AsyncIterable<Record<string, unknown>>> {
+		return (await this.stream(statement, params)) as AsyncIterable<Record<string, unknown>>
 	}
 
 	migrations: readonly MigrationExport[]
