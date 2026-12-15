@@ -22,6 +22,7 @@ import type { SkipFailedStatement } from "./skip-statement.ts"
 import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expression.ts"
 import type { Inc } from "../core/type-utils.ts"
 import type { ParseStatementOrEffect } from "./effect-statement.ts"
+import type { SchemaPlaceholderError } from "./schema-placeholder.ts"
 import type {
 	DdlMarker,
 	AsDdlResult,
@@ -55,7 +56,12 @@ export type ApplyStatements<
 		? [
 				NewDB,
 				// DSEL-5, DSEL-6: other-dialect syntax the lexer met is the root cause; it wins over parser errors.
-				PeekToken<Rest> extends TokenEotWithDialectError<infer DialectError> ? DialectError : Error,
+				PeekToken<Rest> extends TokenEotWithDialectError<infer DialectError>
+					? DialectError
+					: // RUN-58: the schema placeholder naming anything but a schema comes before resolution errors
+						SchemaPlaceholderError<Db, Text, Syntax> extends infer P extends DbtyperErrorShape
+						? P
+						: Error,
 				Result extends { returning: unknown }
 					? [keyof Result["returning"]] extends [never]
 						? Result extends { ddl: true }

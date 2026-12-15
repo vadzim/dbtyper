@@ -14,6 +14,8 @@ import type {
 } from "./sql-driver.ts"
 import type { SqlFunctionDeclarations, WithFunctionMap } from "./sql-functions.ts"
 import { isStatementWithoutRows, STREAM_REQUIRES_ROWS_MESSAGE } from "./stream-requires-rows.ts"
+import { quoteSchemaName, replaceSchemaPlaceholder } from "./runtime-schema.ts"
+import { POSTGRES_SCAN_RULES } from "./sql-text-scanner.ts"
 import type { CheckSqlValid, RequireLiteralSql } from "./sql-query-types.ts"
 import type { CheckEffect, EffectSchema } from "./sql-migrations-effect.ts"
 import type {
@@ -257,17 +259,43 @@ class DBMigrations {
 }
 
 class DataBaseImpl {
-	constructor(migrations: readonly MigrationExport[], defaultSchema: string, dbInterface: SqlDriver<DriverConfig>) {
+	/** RUN-53: `schema` is the quoted name of `withSchema`, `null` on a database not from `withSchema`. */
+	constructor(
+		migrations: readonly MigrationExport[],
+		defaultSchema: string,
+		dbInterface: SqlDriver<DriverConfig>,
+		schema: string | null = null,
+	) {
 		this.migrations = migrations
 		this.defaultSchema = defaultSchema
 		this.dbInterface = dbInterface
+		this.#schema = schema
 	}
 
-	query(statement: string, params?: Record<string, unknown>): Promise<Array<unknown>> {
-		return this.dbInterface.query(statement, params)
+	#schema: string | null
+
+	/** RUN-54, RUN-57: the SQL as the driver gets it (UX-9: unchanged unless it has the schema placeholder). */
+	#sent(statement: string): string {
+		return replaceSchemaPlaceholder(statement, this.dbInterface.scanRules ?? POSTGRES_SCAN_RULES, this.#schema)
 	}
 
-	async stream(statement: string, params?: Record<string, unknown>): Promise<AsyncIterable<unknown>> {
+	/** RUN-53, RUN-55, RUN-56: a new database on the schema `name`; `this` is unchanged, a second call replaces the name. */
+	withSchema(name: string): DataBaseImpl {
+		const schema = quoteSchemaName(name)
+		const rules = this.dbInterface.scanRules ?? POSTGRES_SCAN_RULES
+		const migrations = this.migrations.map(m => ({
+			...m,
+			source: replaceSchemaPlaceholder(m.source, rules, schema),
+		}))
+		return new DataBaseImpl(migrations, this.defaultSchema, this.dbInterface, schema)
+	}
+
+	async query(statement: string, params?: Record<string, unknown>): Promise<Array<unknown>> {
+		return await this.dbInterface.query(this.#sent(statement), params)
+	}
+
+	async stream(original: string, params?: Record<string, unknown>): Promise<AsyncIterable<unknown>> {
+		const statement = this.#sent(original)
 		const db = this.dbInterface
 
 		if (db.stream !== undefined) {

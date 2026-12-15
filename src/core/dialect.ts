@@ -266,6 +266,7 @@ export type Dialects = {
 		dmlInCte: true
 		viewIfNotExists: false
 		trackedIndexes: false
+		schemaPlaceholder: "$schema" // RUN-52…RUN-59: the quoted name that stands for the schema of `withSchema` (none: never)
 		excludedUnqualified: "ambiguous"
 		zeroDivisor: "error" // #319: what `x / 0` and `x % 0` give ("null" = NULL, typed nullable, zero-divisor.ts)
 		skippedStatements: readonly [...CommonSkippedStatementKeywords, ...PostgresOnlyStatementKeywords, "end"]
@@ -355,6 +356,7 @@ export type Dialects = {
 		dmlInCte: false
 		viewIfNotExists: true
 		trackedIndexes: true
+		schemaPlaceholder: never
 		excludedUnqualified: "target"
 		zeroDivisor: "null" // SQLT-35
 		skippedStatements: readonly [...CommonSkippedStatementKeywords, "pragma", "end"]

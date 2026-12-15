@@ -81,6 +81,7 @@ function createConnectedPostgresDriver(
 ): SqlDriver<PostgresDriverConfig> {
 	return createDriver<PostgresDriverConfig>({
 		defaultSchema: "public",
+		scanRules: POSTGRES_SCAN_RULES,
 		async query(text: string, params?: SqlDriverParams) {
 			const { text: sqlText, values } = pgQueryArgs(text, params)
 			if (values.length > 0) {

@@ -80,7 +80,18 @@ export type RequireValidFunctionMap<D, F> =
 
 /** The database of a chain: `query` / `stream` always, `querySync` / `streamSync` with a synchronous driver (SQLT-83). */
 export type DataBase<Db extends JsqlDatabaseShape, Config extends DriverConfig> = DataBaseAsync<Db, Config> &
-	SyncMethodsOf<Db, Config>
+	SyncMethodsOf<Db, Config> &
+	WithSchemaOf<Db, Config>
+
+/**
+ * RUN-53, RUN-59: `withSchema` exists where the dialect has a schema placeholder (PostgreSQL): a database of the same
+ * type whose SQL addresses the schema `name` (src/core/runtime-schema.ts); without one (SQLite) there is no such property.
+ */
+export type WithSchemaOf<Db extends JsqlDatabaseShape, Config extends DriverConfig> = [
+	Dialects[Config["dialect"]]["schemaPlaceholder"],
+] extends [never]
+	? {}
+	: { withSchema(name: string): DataBase<Db, Config> }
 
 /** The part of {@link DataBase} every database has; exported so a declaration emit can name it (#312). */
 export type DataBaseAsync<Db extends JsqlDatabaseShape, Config extends DriverConfig> = {
