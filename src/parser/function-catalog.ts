@@ -1,5 +1,5 @@
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
-import type { FunctionCatalogFacts } from "../core/dialect.ts"
+import type { FunctionCatalogFacts } from "../core/dialect-statement-facts.ts"
 import type { Dec } from "../core/type-utils.ts"
 import type { DeclaredRowByCount, IsDeclaredFunction } from "./declared-functions.ts"
 

@@ -24,3 +24,10 @@ expectType<Code<GetApplyError<typeof base, `create view "$schema" as select 1 as
 
 // RUN-58: a placeholder in a string or a comment is no token
 expectType<GetQueryError<typeof _db, `select '"$schema"' as s, id from "$schema".t -- "$schema"`>>(toBe<null>())
+
+// #355: every name of a DROP SCHEMA list is a schema position: not 2223 (the DROP SCHEMA parser itself takes one name, so
+// the list is the separate 1105 until it parses lists); a name that follows no comma is still 2223
+expectType<Code<GetApplyError<typeof base, `drop schema x, "$schema"`>>>(toBe<1105>())
+expectType<Code<GetApplyError<typeof base, `drop schema if exists "$schema", x, "$schema" cascade`>>>(toBe<1105>())
+expectType<Code<GetApplyError<typeof base, `drop schema x; create table "$schema" (id integer)`>>>(toBe<2223>())
+expectType<Code<GetApplyError<typeof base, `drop schema x cascade, "$schema"`>>>(toBe<2223>())

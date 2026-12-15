@@ -1,4 +1,4 @@
-import type { FunctionCatalogFacts } from "../core/dialect.ts"
+import type { FunctionCatalogFacts } from "../core/dialect-statement-facts.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { Errors, FormatError } from "../dbtyper-error.ts"
 
