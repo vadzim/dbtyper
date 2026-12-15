@@ -79,6 +79,8 @@ Pairwise conflicts between them: `lead/held-conflicts.md`. Error codes they take
 - Every GitHub text starts with "dbtyper lead:".
 - Signal Desktop proof (#148): local clone only, nothing published, AGPL kept; its SQL never goes into the dbtyper repo.
 
+- 2026-12-15 (xata): the spec repo IS the architecture; every spec .md is binding. Design decisions go into the spec through the spec flow; code ARCHITECTURE.md is only a module map that points to the spec. Pending: dbtyper-spec moves the decisions from main-track 31325310 ARCHITECTURE.md (dialect seam, catalogs, run time, code rules); after "spec pushed", trim ARCHITECTURE.md to the map.
+
 ## Delivery and gates (agents)
 - Agents follow `lead/brief-a.txt`: start from a fresh origin/sqlite-pg/main-track, full gate (`npm run build`, then `npm run test:ci` through heavy), --no-ff merge, re-gate if main-track moved, close their issue after the push, remove worktrees, stop their shells.
 - New error codes: check src/dbtyper-error.ts on main-track, every origin/feat/* registry and `lead/reserved-codes.txt`; append yours.
