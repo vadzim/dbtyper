@@ -155,6 +155,18 @@ const rows = await tenant.query(`select id from "$schema".checkpoints`) // sends
 
 Strings, comments and other quoted names are left alone. On `db` (no `withSchema`) such a query rejects with `dbtyper:6101`; an empty name, one over 63 bytes or one with U+0000 throws `dbtyper:6100`; `"$schema"` naming a table, column, alias or anything but a schema is compile error `dbtyper:2223`. SQLite has no `withSchema`.
 
+### Transactions
+
+```typescript
+const id = await db.transaction(async tx => {
+	const [user] = await tx.query("insert into users (name) values (:name) returning id;", { name })
+	await tx.transaction(t2 => t2.query("update users set name = upper(name);")).catch(() => {}) // a savepoint
+	return user?.id
+})
+```
+
+`fn` gets `tx`, typed as `db` (`Transaction<typeof db>`; a function taking `Queryable<typeof db>` runs on both). The transaction commits when `fn` resolves and rolls back when it throws, and `transaction` rejects with that same error; throwing is the way to roll back. `tx.transaction(fn)` is a savepoint that rolls back alone. Options: PostgreSQL `{ isolation?: "read committed" | "repeatable read" | "serializable", readOnly?: boolean }`, SQLite `{ mode?: "deferred" | "immediate" | "exclusive" }`. Inside `fn`, use `tx`: a call on `db` there rejects, and so does a call on a `tx` whose `fn` has settled. On PostgreSQL each transaction gets a connection of its own; on SQLite a call on `db` from outside waits until the open transaction ends (`querySync` / `streamSync` throw instead). A `createDriver` driver may give `transaction(options, fn)`; without it `db.transaction` rejects.
+
 ### Driver behaviour
 
 - Parameters the SQL does not use are dropped by the drivers before the statement is sent (extra parameters compile, as the engines would reject them at run time).

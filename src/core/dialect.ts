@@ -57,6 +57,7 @@ import type {
 import type { PostgresTypeMap } from "../postgres/postgres-type-map.ts"
 import type { SqliteSystemTables } from "./dialect-system-tables.ts"
 import type { PostgresOnlyStatementKeywords } from "./dialect-statement-facts.ts"
+import type { PostgresTransactionOptions, SqliteTransactionOptions } from "./transaction-options.ts"
 
 /** The engines dbtyper types SQL for (DSEL-1). */
 export type DialectName = keyof Dialects
@@ -149,6 +150,7 @@ export type DialectName = keyof Dialects
  * `atTimeZone`: `at time zone` and `at local` are one key token each (#250); without it `at` is always a word, and
  * `at time zone` tags it with the other-dialect construct `pg-at-time-zone` (#281: `select at local from e` is the
  * column `at` with the alias `local` there);
+ * `transactionOptions`: the `options` of `db.transaction` (RUN-33 PostgreSQL, RUN-34 SQLite; src/core/transaction-options.ts).
  * `nameKeywords`: keywords of the lexer that are also unquoted names in this dialect, beyond the words PostgreSQL does
  * not reserve (SQLite's fallback keywords, #253); `reservedNames`: words this dialect does not take as unquoted names
  * though PostgreSQL does (SQLite: `syntax error`, #253). The token carries the mark ({@link NameMark}); `AsIdent` reads it.
@@ -221,6 +223,7 @@ export type Dialects = {
 		dmlInCte: true
 		viewIfNotExists: false
 		trackedIndexes: false
+		transactionOptions: PostgresTransactionOptions
 		schemaPlaceholder: "$schema" // RUN-52…RUN-59: the quoted name that stands for the schema of `withSchema` (none: never)
 		excludedUnqualified: "ambiguous"
 		zeroDivisor: "error" // #319: what `x / 0` and `x % 0` give ("null" = NULL, typed nullable, zero-divisor.ts)
@@ -311,6 +314,7 @@ export type Dialects = {
 		dmlInCte: false
 		viewIfNotExists: true
 		trackedIndexes: true
+		transactionOptions: SqliteTransactionOptions
 		schemaPlaceholder: never
 		excludedUnqualified: "target"
 		zeroDivisor: "null" // SQLT-35

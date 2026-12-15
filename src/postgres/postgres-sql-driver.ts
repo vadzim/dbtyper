@@ -1,6 +1,11 @@
 import type postgres from "postgres"
 
-import { createDriver, type SqlDriver, type SqlDriverParams } from "../core/sql-database.ts"
+import {
+	createDriver,
+	type DriverTransactionOptions,
+	type SqlDriver,
+	type SqlDriverParams,
+} from "../core/sql-database.ts"
 import { STREAM_REQUIRES_ROWS_MESSAGE } from "../core/stream-requires-rows.ts"
 import { POSTGRES_SCAN_RULES, skipNonCode } from "../core/sql-text-scanner.ts"
 import { bindColonNamedParamsForPg } from "./bind-colon-named-params-for-pg.ts"
@@ -75,11 +80,52 @@ function lastResultRows(rows: readonly unknown[]): readonly unknown[] {
 	return rows.length > 0 && Array.isArray(last) ? last : rows
 }
 
+/** RUN-33: the words each option adds to `BEGIN` (an omitted field keeps the server's default). */
+const ISOLATION_WORDS: Readonly<Record<string, string>> = {
+	"read committed": "isolation level read committed",
+	"repeatable read": "isolation level repeatable read",
+	serializable: "isolation level serializable",
+}
+
+/** RUN-33: `options` of `db.transaction` as the text postgres.js puts after `begin`. */
+function beginOptions(options: DriverTransactionOptions): string {
+	const isolation = options?.["isolation"]
+	const readOnly = options?.["readOnly"]
+	const words = isolation === undefined ? "" : typeof isolation === "string" ? ISOLATION_WORDS[isolation] : undefined
+	if (words === undefined) throw new TypeError(`dbtyper: unknown isolation level ${JSON.stringify(isolation)}`)
+	if (readOnly !== undefined && typeof readOnly !== "boolean")
+		throw new TypeError("dbtyper: readOnly must be a boolean")
+	return `${words}${readOnly === undefined ? "" : readOnly ? " read only" : " read write"}`.trim()
+}
+
+/** The client, a transaction of it (`sql.begin`) or a savepoint (`savepoint`): the queries go the same way (RUN-40). */
+type PostgresClient = Pick<ReturnType<typeof postgres>, "unsafe">
+
 function createConnectedPostgresDriver(
-	sql: ReturnType<typeof postgres>,
+	sql: PostgresClient,
 	pageSize: number,
+	/** RUN-40: `sql.begin` on the client; `savepoint` in a transaction. */
+	transaction: (
+		options: DriverTransactionOptions,
+		fn: (tx: postgres.TransactionSql) => Promise<unknown>,
+	) => Promise<unknown>,
 ): SqlDriver<PostgresDriverConfig> {
+	const inTransaction = (tx: postgres.TransactionSql) =>
+		createConnectedPostgresDriver(tx, pageSize, (_options, fn) => tx.savepoint(fn))
 	return createDriver<PostgresDriverConfig>({
+		// RUN-40: postgres.js reserves one connection for the transaction (RUN-36) and settles as `fn` does; the
+		// result goes back through dbtyper (src/core/transaction.ts), so postgres.js never unwraps an array of it.
+		async transaction<R>(
+			options: DriverTransactionOptions,
+			fn: (txDriver: SqlDriver<PostgresDriverConfig>) => Promise<R>,
+		) {
+			let result: { value: R } | undefined
+			await transaction(options, async tx => {
+				result = { value: await fn(inTransaction(tx)) }
+			})
+			if (result === undefined) throw new Error("dbtyper: postgres.js ended the transaction without its callback")
+			return result.value
+		},
 		defaultSchema: "public",
 		scanRules: POSTGRES_SCAN_RULES,
 		async query(text: string, params?: SqlDriverParams) {
@@ -130,5 +176,6 @@ export function postgresSqlDriver(
 	config: PostgresSqlDriverConfig,
 ): SqlDriver<PostgresDriverConfig> | SqlDriver<PostgresDriverConfig<true>> {
 	const pageSize = config.pageSize ?? 50
-	return createConnectedPostgresDriver(config.sql, pageSize)
+	const sql = config.sql
+	return createConnectedPostgresDriver(sql, pageSize, (options, fn) => sql.begin(beginOptions(options), fn))
 }

@@ -2,6 +2,7 @@ import { createDriver, type SqlDriver, type SqlDriverParams } from "../core/sql-
 import { STREAM_REQUIRES_ROWS_MESSAGE } from "../core/stream-requires-rows.ts"
 import { SQLITE_SCAN_RULES, skipNonCode } from "../core/sql-text-scanner.ts"
 import type { SqliteDriverConfig, SqliteDriverOptions } from "./sqlite-type-map.ts"
+import { sqliteMethods, type SqliteMethods } from "./sqlite-transaction.ts"
 
 /** The part of a `better-sqlite3` / `node:sqlite` statement the adapters use (structural: no import of either package). */
 type StatementLike = {
@@ -129,7 +130,17 @@ function numberedArgs(args: unknown[]): unknown[] {
 	return [Object.fromEntries(args.map((value, i) => [String(i + 1), value]))]
 }
 
+/** The engine's own "a transaction is open" flag: better-sqlite3 `inTransaction`, node:sqlite `isTransaction`. */
+function inTransactionOf(handle: object): () => boolean | undefined {
+	return () => {
+		const flag: unknown = Reflect.get(handle, "inTransaction") ?? Reflect.get(handle, "isTransaction")
+		return typeof flag === "boolean" ? flag : undefined
+	}
+}
+
 function adapt<Stmt extends StatementLike, Big extends boolean, Single extends boolean>(
+	/** The engine's connection object: transactions take turns on it (RUN-36). */
+	handle: object,
 	prepare: (sql: string) => Stmt,
 	reads: (stmt: Stmt) => boolean,
 	run: (stmt: Stmt, args: unknown[]) => void,
@@ -150,30 +161,38 @@ function adapt<Stmt extends StatementLike, Big extends boolean, Single extends b
 		}
 		return stmt.all(...values)
 	}
-	const streamSync = (text: string, params?: SqlDriverParams): Iterable<unknown> => {
+	/** RUN-12 at once; the statement is read only when the rows are (RUN-39: a stream never read holds nothing open). */
+	const readerOf = (text: string, params: SqlDriverParams | undefined) => {
 		const stmt = prepare(text)
 		const values = args(text, params)
 		if (!reads(stmt)) {
 			throw new Error(STREAM_REQUIRES_ROWS_MESSAGE)
 		}
-		return stmt.iterate(...values)
+		return () => stmt.iterate(...values)
 	}
-	// SQLT-5: both drivers are synchronous underneath; query returns a promise, stream an async iterable.
-	return createDriver<SqliteDriverConfig<Big, Single>>({
-		defaultSchema: "main",
-		scanRules: SQLITE_SCAN_RULES, // RUN-59: no schema placeholder
-		async query(text, params) {
-			return querySync(text, params)
-		},
+	// SQLT-5: both drivers are synchronous underneath; query returns a promise, stream an async iterable. RUN-35, RUN-36:
+	// the transactions and the turn of the one connection (sqlite-transaction.ts).
+	const methods = sqliteMethods(handle, inTransactionOf(handle), {
+		querySync,
+		streamSync: (text, params) => readerOf(text, params)(),
 		async stream(text, params): Promise<AsyncIterable<unknown>> {
-			const rows = streamSync(text, params)
+			const rows = readerOf(text, params)
 			return (async function* () {
-				yield* rows
+				yield* rows()
 			})()
 		},
-		querySync,
-		streamSync,
 	})
+	const driverOf = (on: SqliteMethods): SqlDriver<SqliteDriverConfig<Big, Single>> =>
+		createDriver<SqliteDriverConfig<Big, Single>>({
+			defaultSchema: "main",
+			scanRules: SQLITE_SCAN_RULES, // RUN-59: no schema placeholder
+			query: on.query,
+			stream: on.stream,
+			querySync: on.querySync,
+			streamSync: on.streamSync,
+			transaction: (options, fn) => on.transaction(options, txMethods => fn(driverOf(txMethods))),
+		})
+	return driverOf(methods)
 }
 
 /**
@@ -195,6 +214,7 @@ export function betterSqlite3Driver(
 ): SqlDriver<SqliteDriverConfig<boolean, true>> {
 	const bigint = options.bigint === true
 	return adapt<BetterStatement, boolean, true>(
+		db,
 		sql => {
 			const stmt = db.prepare(sql) as BetterStatement
 			if (stmt.reader) {
@@ -227,6 +247,7 @@ export function nodeSqliteDriver(
 ): SqlDriver<SqliteDriverConfig<boolean, true>> {
 	const bigint = options.bigint === true
 	return adapt<NodeStatement, boolean, true>(
+		db,
 		sql => {
 			const stmt = db.prepare(sql) as NodeStatement
 			stmt.setReadBigInts(bigint)
