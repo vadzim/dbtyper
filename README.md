@@ -62,12 +62,12 @@ npm i better-sqlite3 @types/better-sqlite3  # or the SQLite driver (>=11); node:
 Both drivers are optional peer dependencies: install the one you use. `better-sqlite3` is a native module; npm 11 holds back install scripts, so if it fails to load run `npm install-scripts approve better-sqlite3`.
 
 - **Node.js** 22.13 or newer (`engines`: `node:sqlite` is available without a flag from 22.13); the package is ESM-only. Developing dbtyper itself needs Node 26 (see [SETUP.md](./SETUP.md)).
-- **TypeScript** 5.4 or newer: the SQLite snippet below type-checks on 5.4, 5.9, 6.0 and 7.0 (tried on a fresh project against the packed build). CI type-checks the tests with TypeScript 7 and with 6.0.2, the oldest version `package.json` pins (job `oldest-typescript`). TypeScript 7 is the faster one ([Editor speed](#editor-speed)).
-- Use `"strict": true` and `"module": "nodenext"` in `tsconfig.json`.
+- **TypeScript** 5.4 or newer: the SQLite snippet below type-checks on 5.4, 5.9, 6.0 and 7.0 (tried on a fresh project against the packed build). CI type-checks the tests with TypeScript 7 and with 6.0.2, the oldest version [`package.json`](package.json) pins (job `oldest-typescript`). TypeScript 7 is the faster one ([Editor speed](#editor-speed)).
+- Use `"strict": true` and `"module": "nodenext"` in [`tsconfig.json`](tsconfig.json).
 
 ### What `.apply()` does
 
-`.apply(sql)` only adds the migration to the **type** of the schema. It never touches a database: no `CREATE TABLE` is run. Running the migrations is your job (a migration runner, or `exec` of the same SQL, as in the SQLite snippet below); the examples keep one list of migration modules that feeds both the type chain and the runner ([typed-postgres](./examples/typed-postgres/README.md), `examples/typed-sqlite-better/src/migrate.ts`). If you apply a migration to the type but do not run it, the queries compile and fail at run time (`no such table: users`).
+`.apply(sql)` only adds the migration to the **type** of the schema. It never touches a database: no `CREATE TABLE` is run. Running the migrations is your job (a migration runner, or `exec` of the same SQL, as in the SQLite snippet below); the examples keep one list of migration modules that feeds both the type chain and the runner ([typed-postgres](./examples/typed-postgres/README.md), [`examples/typed-sqlite-better/src/migrate.ts`](examples/typed-sqlite-better/src/migrate.ts)). If you apply a migration to the type but do not run it, the queries compile and fail at run time (`no such table: users`).
 
 ## Setup
 

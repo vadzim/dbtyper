@@ -16,7 +16,7 @@ Tests are organized into separate files, one test per file:
 - ✅ **Passing: 31 tests** (40%)
 - ⏭️ **Skipped: 47 tests** (60%)
 
-Skipped tests use `.test.skip.ts` extension and are excluded from TypeScript compilation via `tsconfig.json`.
+Skipped tests use `.test.skip.ts` extension and are excluded from TypeScript compilation via [`tsconfig.json`](../../tsconfig.json).
 
 ## Passing Tests (31)
 

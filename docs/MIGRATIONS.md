@@ -39,4 +39,4 @@ export const generateSql = () => migration(`create virtual table post_search usi
 export const effect = () => migration(`create table post_search (title text, body text);`)
 ```
 
-Complete examples: `examples/typed-sqlite-node/migrations/003.do.post_search.js` (FTS5) and `examples/typed-postgres/migrations/005.do.events.js` (a partitioned table).
+Complete examples: [`examples/typed-sqlite-node/migrations/003.do.post_search.js`](../examples/typed-sqlite-node/migrations/003.do.post_search.js) (FTS5) and [`examples/typed-postgres/migrations/005.do.events.js`](../examples/typed-postgres/migrations/005.do.events.js) (a partitioned table).

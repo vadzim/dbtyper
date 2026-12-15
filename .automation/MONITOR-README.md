@@ -277,7 +277,7 @@ monitor-github-labels.ts
 
 - Check lock files: `ls .automation/.processing/`
 - Check logs: `cat .automation/logs/issue-*.log`
-- Verify `auto-implement-issue.sh` is executable
+- Verify [`auto-implement-issue.sh`](auto-implement-issue.sh) is executable
 - Check worktree creation: `git worktree list`
 
 ### Webhook mode not working

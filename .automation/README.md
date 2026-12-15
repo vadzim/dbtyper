@@ -40,11 +40,11 @@ See [MONITOR-README.md](./MONITOR-README.md) for monitoring details.
 
 ## Scripts
 
-### `monitor-github-labels.ts`
+### [`monitor-github-labels.ts`](monitor-github-labels.ts)
 
 TypeScript-based monitoring with polling or webhook modes. See [MONITOR-README.md](./MONITOR-README.md).
 
-### `auto-implement-issue.sh`
+### [`auto-implement-issue.sh`](auto-implement-issue.sh)
 
 Main orchestrator that implements a feature from a GitHub issue.
 
@@ -56,15 +56,15 @@ Main orchestrator that implements a feature from a GitHub issue.
 4. Runs test suite (must pass)
 5. Creates pull request
 
-### `create-issue-worktree.sh`
+### [`create-issue-worktree.sh`](create-issue-worktree.sh)
 
 Creates isolated worktree at `.worktrees/issue-{number}-{slug}/` with branch `feature/issue-{number}-{slug}`.
 
-### `cleanup-issue-worktree.sh`
+### [`cleanup-issue-worktree.sh`](cleanup-issue-worktree.sh)
 
 Removes worktree and feature branch after PR is merged.
 
-### `create-issue-pr.sh`
+### [`create-issue-pr.sh`](create-issue-pr.sh)
 
 Creates pull request with title "Implement #{number}: {title}" and links to original issue.
 
@@ -153,12 +153,12 @@ find .processing/ -name "*.lock" -mtime +1 -delete
 
 ## Files
 
-- `monitor-github-labels.ts` - TypeScript monitoring system
-- `auto-implement-issue.sh` - Main implementation orchestrator
-- `create-issue-worktree.sh` - Worktree creation
-- `cleanup-issue-worktree.sh` - Worktree cleanup
-- `create-issue-pr.sh` - PR creation
-- `agent-prompt-template.md` - AI agent instructions
+- [`monitor-github-labels.ts`](monitor-github-labels.ts) - TypeScript monitoring system
+- [`auto-implement-issue.sh`](auto-implement-issue.sh) - Main implementation orchestrator
+- [`create-issue-worktree.sh`](create-issue-worktree.sh) - Worktree creation
+- [`cleanup-issue-worktree.sh`](cleanup-issue-worktree.sh) - Worktree cleanup
+- [`create-issue-pr.sh`](create-issue-pr.sh) - PR creation
+- [`agent-prompt-template.md`](agent-prompt-template.md) - AI agent instructions
 - `config.example.json` - Configuration template
 - `logs/` - Implementation logs
 - `.processing/` - Lock files
