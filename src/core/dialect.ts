@@ -45,7 +45,6 @@ import type {
 } from "../parser/sqlite-functions.ts"
 import type {
 	CommonSkippedStatementKeywords,
-	PostgresOnlyStatementKeywords,
 	PostgresSkippedForms,
 	SqliteSkippedForms,
 } from "../parser/statement-keywords.ts"
@@ -57,23 +56,8 @@ import type {
 } from "./dialect-types.ts"
 import type { PostgresTypeMap } from "../postgres/postgres-type-map.ts"
 import type { SqliteSystemTables } from "./dialect-system-tables.ts"
+import type { PostgresOnlyStatementKeywords } from "./dialect-statement-facts.ts"
 import type { PostgresTransactionOptions, SqliteTransactionOptions } from "./transaction-options.ts"
-
-/** The function data of a dialect (the `functionCatalog` fact of {@link Dialects}). */
-export type FunctionCatalogFacts = {
-	rows: object
-	tables: object
-	hints: object
-	anyType: string
-	unlikeTypes: "first" | "any"
-	sum: { else: string }
-	numericOrder: readonly string[]
-	/** The chain's declared functions as catalog rows, lower-case name -> one row per overload (FN-36, FunctionCatalogOf). */
-	declared?: object
-	namedParams: object
-	fromFunctions: object
-	argTypes: object
-}
 
 /** The engines dbtyper types SQL for (DSEL-1). */
 export type DialectName = keyof Dialects
@@ -115,7 +99,7 @@ export type DialectName = keyof Dialects
  * `dropReferencedColumn`: what dropping a column another table's FOREIGN KEY references does (or a table, SCHEMA-32, #210) ("cascade" = an error
  * without CASCADE, which drops the constraint, PostgreSQL, #207; "keep" = nothing, SQLite).
  * `systemTables`: the built-in read-only tables a FROM may name ({@link SqliteSystemTables}, #255); `{}` = none.
- * Function facts (SQLT-44…SQLT-52, #76; #175): `functionCatalog` is the dialect's function data ({@link FunctionCatalogFacts}):
+ * Function facts (SQLT-44…SQLT-52, #76; #175): `functionCatalog` is the dialect's function data ((`FunctionCatalogFacts` of dialect-statement-facts.ts)):
  * `rows` the table of functions (`PostgresFunctions`, `SqliteFunctions`; grammar and resolver helpers in
  * function-catalog.ts), `tables` the columns of each table-valued function (a row of kind "table", a FROM item only:
  * SQLite's `json_each` / `json_tree`, SQLT-69…SQLT-72), `hints` the table of names the OTHER dialect has and this one lacks, with a replacement ("" for

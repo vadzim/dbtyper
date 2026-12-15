@@ -3,7 +3,8 @@
  * the placeholder may only name a schema, since `withSchema` replaces it at run time (RUN-54) and a table, column, type,
  * function, CTE or alias of that name would silently change name or miss the schema. A placeholder token is a schema
  * name when a `.` follows it (`"$schema".t`, `"$schema".t.c`, `"$schema".f()`), or after `SCHEMA [IF [NOT] EXISTS]`
- * (`CREATE` / `DROP` / `ALTER SCHEMA`, `SET SCHEMA`, `GRANT … ON SCHEMA`) or in a `search_path` list; any other one is
+ * (`CREATE` / `DROP` / `ALTER SCHEMA`, `SET SCHEMA`, `GRANT … ON SCHEMA`; a comma after that name starts the next one, as in
+ * `DROP SCHEMA a, "$schema"`) or in a `search_path` list; any other one is
  * error 2223. Text without the placeholder (nearly every statement) costs one template match: the token walk runs only
  * when the text has it. A `defaultSchema` that is the placeholder is the same error (every unqualified name would use it).
  */
@@ -33,8 +34,11 @@ export type SchemaPlaceholderError<Db extends JsqlDatabaseShape, Text extends st
 				: null
 	: null
 
-/** Where the next name stands: a plain name, the name after `SCHEMA [IF [NOT] EXISTS]`, a `search_path` list. */
-type Position = "name" | "schema" | "path"
+/**
+ * Where the next name stands: a plain name, the name after `SCHEMA [IF [NOT] EXISTS]`, the token after such a name
+ * (a `,` makes the next one a schema name again, `DROP SCHEMA a, b`), a `search_path` list.
+ */
+type Position = "name" | "schema" | "after" | "path"
 
 /**
  * At most 20 batches of 500 tokens (one tail-recursive walk ends at TypeScript's 1,000-step limit). A walk returns the
@@ -59,13 +63,18 @@ type Walk<
 	? [M, S]
 	: PeekToken<M> extends infer T
 		? T extends TokenIdent<P>
-			? S extends "name"
+			? S extends "name" | "after"
 				? SkipToken<M> extends infer Next extends ParserMonad
 					? PeekToken<Next> extends TokenKey<".">
 						? Walk<Next, P, "name", [...Steps, 0]>
 						: [Next, PlaceholderError]
 					: never
-				: Walk<SkipToken<M>, P, S extends "path" ? "path" : "name", [...Steps, 0]>
+				: Walk<
+						SkipToken<M>,
+						P,
+						S extends "path" ? "path" : S extends "schema" ? "after" : "name",
+						[...Steps, 0]
+					>
 			: T extends DbtyperErrorShape | { kind: "eot" }
 				? [M, null] // a lexer error or the end: the parser reports what is wrong
 				: Walk<SkipToken<M>, P, NextPosition<T, S>, [...Steps, 0]>
@@ -79,10 +88,14 @@ type NextPosition<T, S extends Position> = T extends { value: infer V }
 			: S extends "schema"
 				? V extends "if" | "not" | "exists"
 					? "schema"
-					: "name"
-				: S extends "path"
-					? V extends ";"
-						? "name"
-						: "path"
-					: "name"
+					: "after"
+				: S extends "after"
+					? V extends ","
+						? "schema"
+						: "name"
+					: S extends "path"
+						? V extends ";"
+							? "name"
+							: "path"
+						: "name"
 	: "name"

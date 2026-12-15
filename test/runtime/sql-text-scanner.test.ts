@@ -55,6 +55,16 @@ describe("shared SQL text scanner (PARAM-15, #146 batch 4; lexer rules at run ti
 		assert.equal(code.includes(sql.lastIndexOf("?")), true)
 		assert.equal(code.includes(sql.indexOf("?")), false)
 	})
+	it("a $ inside an identifier (a$b$) does not open a dollar body; a real $tag$ body still hides its text", () => {
+		const ident = `select a$b$, ? from t$x$y where ?`
+		assert.equal(codeIndexes(ident, POSTGRES_SCAN_RULES).filter(i => ident[i] === "?").length, 2)
+		const body = `select a$b$, $t$ ? $t$, ?`
+		assert.deepEqual(
+			codeIndexes(body, POSTGRES_SCAN_RULES).filter(i => body[i] === "?"),
+			[body.lastIndexOf("?")],
+		)
+		assert.equal(skipNonCode(`é$b$ x $b$`, 1, POSTGRES_SCAN_RULES), 1)
+	})
 	it("PostgreSQL block comments nest, SQLite ones end at the first close", () => {
 		const sql = "/* a /* b */ ? */ ?"
 		assert.equal(codeIndexes(sql, POSTGRES_SCAN_RULES).includes(sql.indexOf("?")), false)

@@ -1,5 +1,5 @@
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
-import type { FunctionCatalogFacts } from "../core/dialect.ts"
+import type { FunctionCatalogFacts } from "../core/dialect-statement-facts.ts"
 import type { Nullable, SqlArray, SqlTypeShape, NonNull } from "../core/sql-type-shape.ts"
 import type { OperatorResult } from "./function-catalog-operators.ts"
 
