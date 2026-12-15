@@ -35,12 +35,12 @@ function failing<H extends Raw>(handle: H): H {
 			const value: unknown = Reflect.get(target, key, target)
 			if (typeof value !== "function") return value
 			if ((key === "exec" || key === "prepare") && typeof key === "string") {
-				return (sql: unknown, ...rest: unknown[]) => {
+				return (sql: unknown, ...rest: unknown[]): unknown => {
 					if (bad(sql)) throw new Error("rollback failed")
-					return value.call(target, sql, ...rest)
+					return value.call(target, sql, ...rest) as unknown
 				}
 			}
-			return value.bind(target)
+			return value.bind(target) as unknown
 		},
 	})
 }

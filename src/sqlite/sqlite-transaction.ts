@@ -54,7 +54,7 @@ class ConnectionTurn {
 const turns = new WeakMap<object, ConnectionTurn>()
 
 /** The synchronous work of a SQLite driver on its connection (src/sqlite/sqlite-sql-driver.ts). */
-export type SqliteWork = {
+type SqliteWork = {
 	querySync(sql: string, params?: SqlDriverParams): unknown[]
 	streamSync(sql: string, params?: SqlDriverParams): Iterable<unknown>
 	stream(sql: string, params?: SqlDriverParams): Promise<AsyncIterable<unknown>>

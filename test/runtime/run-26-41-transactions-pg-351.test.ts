@@ -21,7 +21,7 @@ const db = sqlMigrations({ driver: postgresSqlDriver({ sql }) })
 const ins = <I extends number, V extends number = 0>(id: I, v?: V) =>
 	`insert into tx351_items (id, v) values (${id}, ${v ?? 0});` as const
 const ids = async (q: Queryable<typeof db>) => (await q.query("select id from tx351_items order by id;")).map(r => r.id)
-const sqlState = (err: unknown) => (err instanceof Error ? Reflect.get(err, "code") : undefined)
+const sqlState = (err: unknown): unknown => (err instanceof Error ? (Reflect.get(err, "code") as unknown) : undefined)
 
 describe("RUN-26…RUN-41 against a real PostgreSQL", { skip: url === undefined }, () => {
 	before(async () => {

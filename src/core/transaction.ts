@@ -12,10 +12,10 @@ import { AsyncLocalStorage } from "node:async_hooks"
 import type { DriverConfig, DriverTransactionOptions, SqlDriver } from "./sql-driver.ts"
 import { driverStream } from "./stream-requires-rows.ts"
 
-export const TX_ENDED_MESSAGE = "dbtyper: the transaction has already ended"
-export const TX_INSIDE_MESSAGE =
+const TX_ENDED_MESSAGE = "dbtyper: the transaction has already ended"
+const TX_INSIDE_MESSAGE =
 	"dbtyper: the database was used inside its own transaction; use the transaction object instead"
-export const TX_UNSUPPORTED_MESSAGE = "dbtyper: this driver does not support transactions"
+const TX_UNSUPPORTED_MESSAGE = "dbtyper: this driver does not support transactions"
 
 type Driver = SqlDriver<DriverConfig>
 type Params = Record<string, unknown> | undefined
