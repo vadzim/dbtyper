@@ -58,8 +58,7 @@ export default [
 						...both("url").map(name => ({
 							name,
 							importNames: ["parse", "format", "resolve"],
-							message:
-								"use `new URL()`; fileURLToPath/pathToFileURL only to turn a path into a URL",
+							message: "use `new URL()`; fileURLToPath/pathToFileURL only to turn a path into a URL",
 						})),
 						...both("querystring").map(name => ({ name, message: "use URLSearchParams" })),
 						...[...both("http"), ...both("https")].map(name => ({
@@ -128,8 +127,7 @@ export default [
 						...both("module").map(name => ({
 							name,
 							importNames: ["createRequire"],
-							message:
-								"this is ESM: use import and import.meta.dirname / import.meta.filename",
+							message: "this is ESM: use import and import.meta.dirname / import.meta.filename",
 						})),
 					],
 				},
