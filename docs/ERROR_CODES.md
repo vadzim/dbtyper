@@ -2,7 +2,7 @@
 
 <!-- Generated from src/dbtyper-error.ts by scripts/gen-error-codes.ts (npm run gen-error-codes). Do not edit by hand. -->
 
-dbtyper has **362 active error codes** and 72 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
+dbtyper has **371 active error codes** and 72 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
 
 A code is never reused. A removed error stays in the registry as `OBSOLETE_<code>_<name>` (see the end of this page), because codes are used in online help.
 
@@ -35,7 +35,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 3300-3399 | Semantic/Constraint           |            9 |
 | 3400-3499 | Semantic/SELECT               |           18 |
 | 3500-3599 | Semantic/Statement            |           11 |
-| 3600-3699 | Semantic/Function             |           24 |
+| 3600-3699 | Semantic/Function             |           33 |
 | 3700-3799 | DDL/CREATE SCHEMA             |            3 |
 | 3800-3899 | DDL/DROP SCHEMA               |            2 |
 | 3900-3999 | DDL/CREATE VIEW               |            9 |
@@ -449,6 +449,15 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 3618 | `STAR_IS_ONLY_ALLOWED_AS_COUNT_STAR_ARGUMENT` | \`\*\` is only allowed as COUNT(\*) argument                                                           |
 | 3619 | `UNKNOWN_FUNCTION`                            | Unknown function: …                                                                                    |
 | 3620 | `WINDOW_FUNCTION_REQUIRES_OVER_CLAUSE`        | Window function \`…\` needs an OVER clause                                                             |
+| 3621 | `DECLARED_FUNCTION_ARGUMENT_COUNT`            | Function … takes …, got …                                                                              |
+| 3622 | `DECLARED_FUNCTION_ARGUMENT_TYPE`             | Argument … of … must be …, got …                                                                       |
+| 3623 | `TABLE_FUNCTION_OUTSIDE_FROM`                 | … returns a table; use it in FROM                                                                      |
+| 3624 | `DECLARED_FUNCTION_IS_BUILT_IN`               | … is a built-in … function; a declaration cannot replace it                                            |
+| 3625 | `UNKNOWN_TYPE_IN_FUNCTION_DECLARATION`        | Unknown type … in the declaration of …                                                                 |
+| 3626 | `DECLARED_OVERLOADS_DIFFER`                   | Overloads of … must have the same kind and result form                                                 |
+| 3627 | `SIGNATURE_IS_NOT_TYPED`                      | Signature of … is not typed (…); declare … in the functions map                                        |
+| 3628 | `FUNCTION_ALREADY_EXISTS`                     | Function … already exists                                                                              |
+| 3629 | `FUNCTION_DOES_NOT_EXIST`                     | Function …                                                                                             |
 | 3640 | `UNKNOWN_NAMED_ARGUMENT`                      | \`…\` is no parameter name dbtyper knows for …(); pass the argument by position                        |
 | 3647 | `FUNCTION_TAKES_2_OR_3_ARGUMENTS`             | … takes 2 or 3 arguments                                                                               |
 | 3650 | `ROUND_TRUNC_NEEDS_NUMERIC`                   | round(x, n) and trunc(x, n) exist only for numeric; cast the first argument, e.g. round(x::numeric, 2) |

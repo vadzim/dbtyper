@@ -54,6 +54,7 @@ import type {
 	SqliteNameKeywords,
 	SqliteNumericOrder,
 } from "./dialect-types.ts"
+import type { PostgresTypeMap } from "../postgres/postgres-type-map.ts"
 import type { SqliteSystemTables } from "./dialect-system-tables.ts"
 
 /** The function data of a dialect (the `functionCatalog` fact of {@link Dialects}). */
@@ -65,6 +66,8 @@ export type FunctionCatalogFacts = {
 	unlikeTypes: "first" | "any"
 	sum: { else: string }
 	numericOrder: readonly string[]
+	/** The chain's declared functions as catalog rows, lower-case name -> one row per overload (FN-36, FunctionCatalogOf). */
+	declared?: object
 	namedParams: object
 	fromFunctions: object
 	argTypes: object
@@ -149,6 +152,9 @@ export type DialectName = keyof Dialects
  * (`else` for the types not listed), `numericOrder` the dialect's {@link Dialects} fact of that name, `namedParams` the
  * parameter names a function takes in named notation (`name => value`, #251; a function not listed takes none),
  * `fromFunctions` the one-column set-returning FROM functions with their column's name (PostgresFromFunctions, #286), `argTypes` the type name the first argument of a function must have (PostgresArgTypes, #334; a function not listed takes any).
+ * Declared functions (FN-36…FN-53): `functionTypeNames` the type names a declaration may use ("any": every name has an
+ * affinity, SQLT-6); `createFunction`: `CREATE`/`DROP`/`ALTER FUNCTION` declare, remove and rename functions (else
+ * `CREATE FUNCTION` is the other-dialect error with a hint, FN-53).
  * Operator and DML facts (SQLT-30…SQLT-43, #73): `operatorRows`: the operators whose result is not that of the shared
  * expression parser, as function rows over `[left, right]` (`SqliteOperators`, `PostgresOperators`, #281); `jsonKeyParams`: the type of an untyped parameter as the key of a JSON operator, and the left types it applies to (PGT-24, #335); `globRegexp`: the `GLOB` and `REGEXP`
  * operators exist (`REGEXP` is always error 1917 until users can declare functions, SQLT-34, FN-Q1); `isOperand`: what may follow `IS [NOT]`
@@ -166,7 +172,7 @@ export type DialectName = keyof Dialects
  * second words of `CREATE` / `ALTER` / `DROP` statements stepped over unchecked (the parsed ones are in statement-keywords.ts;
  * any other second word is an error, #158); `otherDialectForms`: the first words and the CREATE / ALTER / DROP second words
  * that only the OTHER dialect (`owner`) has: the other-dialect error (DSEL-7: a wrong engine is not a typo), see
- * {@link OtherDialectFormError}.
+ * {@link OtherDialectFormError}; `hints`: the hint such an error adds, per phrase (FN-53).
  * Number and date facts (#67, #153): `numericOrder`: the numeric types, widest first: arithmetic on two different ones
  * and the common type of function arguments give the one that comes first (PostgreSQL's numeric hierarchy; SQLT-35: REAL,
  * then NUMERIC, then INTEGER); `numberLiterals`: the type of a number literal with a fraction or an exponent (`fraction`),
@@ -237,6 +243,8 @@ export type Dialects = {
 			fromFunctions: PostgresFromFunctions
 			argTypes: PostgresArgTypes
 		}
+		functionTypeNames: keyof PostgresTypeMap
+		createFunction: true
 		operatorRows: PostgresOperators
 		jsonKeyParams: PostgresJsonKeyParams
 		globRegexp: false
@@ -268,6 +276,7 @@ export type Dialects = {
 			create: never
 			alter: never
 			drop: never
+			hints: {}
 		}
 		lexer: {
 			bracketIdents: false
@@ -323,6 +332,8 @@ export type Dialects = {
 			fromFunctions: {}
 			argTypes: {}
 		}
+		functionTypeNames: "any"
+		createFunction: false
 		operatorRows: SqliteOperators
 		jsonKeyParams: SqliteJsonKeyParams
 		globRegexp: true
@@ -354,6 +365,7 @@ export type Dialects = {
 			create: Exclude<PostgresSkippedForms["create"][number], SqliteSkippedForms["create"][number]>
 			alter: PostgresSkippedForms["alter"][number]
 			drop: Exclude<PostgresSkippedForms["drop"][number], SqliteSkippedForms["drop"][number]>
+			hints: { "CREATE FUNCTION": "Declare it in the functions map" } // FN-53
 		}
 		lexer: {
 			bracketIdents: true
@@ -377,6 +389,7 @@ export type Dialects = {
 export type {
 	ComparisonClassesOf,
 	DbDialectOnlyError,
+	DbDialectSyntax,
 	DialectFact,
 	DialectOnlyError,
 	EffectOnlyFlag,

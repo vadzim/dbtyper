@@ -25,3 +25,5 @@ export type { JsqlColumnFactsOf } from "./core/jsql-add-column.ts"
 
 // RUN-61, ERR-Q5: the error type `GetQueryError` yields, to read a code and message.
 export type { DbtyperError } from "./dbtyper-error.ts"
+
+export type { SqlFunctionDeclarations } from "./core/sql-functions.ts"

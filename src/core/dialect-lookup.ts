@@ -11,6 +11,9 @@ type DialectFlag<D extends DialectName> = `dialect:${D}`
 
 type DialectFlags = DialectFlag<DialectName>
 
+/** The lexer `Syntax` flag of a database state's dialect: to read a text (a declared type name, FN-37) as the chain does. */
+export type DbDialectSyntax<Db> = DialectFlag<DialectOf<Db>>
+
 /** The dialect a lexer `Syntax` names; without a dialect flag (low-level tests) the lexer reads PostgreSQL. */
 type LexerDialectOf<Syntax extends string> = [Extract<Syntax, DialectFlags>] extends [never]
 	? DefaultDialect
@@ -94,7 +97,13 @@ export type DialectFact<Db, Fact extends keyof Dialects[DialectName]> = Dialects
  */
 export type OtherDialectFormError<Db, Phrase extends string> = FormatErrorOf<
 	Dialects[DialectFact<Db, "otherDialectForms">["owner"]]["onlyError"],
-	[Phrase, DialectFact<Db, "title">, ""]
+	[
+		Phrase,
+		DialectFact<Db, "title">,
+		Phrase extends keyof DialectFact<Db, "otherDialectForms">["hints"]
+			? FormatHint<DialectFact<Db, "otherDialectForms">["hints"][Phrase] & string, "">
+			: "",
+	]
 >
 
 /** `true` for exactly one member, `false` for `never` or a union. */
