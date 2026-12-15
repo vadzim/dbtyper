@@ -1,12 +1,11 @@
 // EXPR-33 (#268) against both real SQLite drivers: row comparisons `(a, b) op (c, d)` run (SQLite row values, 3.15+) and give 0/1/null,
 // as the type side (test/sqlite/expr-33-row-comparison.test-d.ts) types them.
 import assert from "node:assert/strict"
-import { createRequire } from "node:module"
+import BetterSqlite3Value from "better-sqlite3"
 import { DatabaseSync } from "node:sqlite"
 import { describe, test } from "node:test"
 
-const require = createRequire(import.meta.url)
-const BetterSqlite3 = require("better-sqlite3") as new (path: string) => Db
+const BetterSqlite3 = BetterSqlite3Value as unknown as new (path: string) => Db
 
 type Db = { exec(sql: string): void; prepare(sql: string): { all(...p: unknown[]): unknown[] } }
 
