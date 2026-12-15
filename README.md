@@ -137,7 +137,7 @@ const rows = await db.query(`select id, email from users`)
 
 Both SQLite drivers are synchronous, so a SQLite database also has `querySync` and `streamSync`: the same checks, types and parameters as `query` and `stream`, without promises (`const rows = db.querySync("select id from users")`, `for (const row of db.streamSync(…))`). A PostgreSQL database has neither; a `createDriver` driver gets them by declaring `synchronous: true` in its config and passing `querySync` (and optionally `streamSync`).
 
-See [Supported SQL](./docs/SUPPORTED-SQL.md) and [Architecture](./ARCHITECTURE.md).
+See [Supported SQL](./docs/SUPPORTED-SQL.md).
 
 ### Schema chosen at run time (PostgreSQL)
 
@@ -185,7 +185,6 @@ Editor speed (LIM-20): on a project with 40 tables, 200 migration files, a 30-li
 
 ## More
 
-- [Architecture and the dialect seam](./ARCHITECTURE.md)
 - [Plain Postgres example](./examples/typed-postgres/README.md)
 - [NestJS example](./examples/nest-postgres/README.md)
 
