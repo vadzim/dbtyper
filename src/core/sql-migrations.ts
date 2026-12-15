@@ -12,13 +12,16 @@ import type {
 	RequireDriverDialect,
 	SqlDriver,
 } from "./sql-driver.ts"
+import type { SqlFunctionDeclarations, WithFunctionMap } from "./sql-functions.ts"
 import { isStatementWithoutRows, STREAM_REQUIRES_ROWS_MESSAGE } from "./stream-requires-rows.ts"
 import type { CheckSqlValid, RequireLiteralSql } from "./sql-query-types.ts"
+import type { CheckEffect, EffectSchema } from "./sql-migrations-effect.ts"
 import type {
 	DataBase,
 	DefaultSchemaOf,
 	InitialDatabase,
 	RequireSqliteDefaultSchema,
+	RequireValidFunctionMap,
 	SqlDatabaseConfig,
 } from "./sql-database.ts"
 
@@ -44,6 +47,25 @@ export interface SqlMigrations<Db extends JsqlDatabaseShape, Config extends Driv
 		>[0],
 		Config
 	>
+	/**
+	 * SCHEMA-33, RUN-42: an untyped migration step: `statement` (any string) is never parsed and goes to the runner
+	 * unchanged (RUN-43); the schema changes only by `effect`, DDL in the chain's dialect that is parsed and never run
+	 * (SCHEMA-34, SCHEMA-35); without `effect` it stays as it is.
+	 */
+	applyUntyped<Effect extends string = never>(
+		statement: string,
+		options?: {
+			effect?: Effect extends CheckEffect<Config, Db, Effect> ? Effect : CheckEffect<Config, Db, Effect>
+			name?: string
+		},
+	): SqlMigrations<EffectSchema<Config, Db, Effect>, Config>
+	/**
+	 * SCHEMA-36, RUN-42: a types-only step: `effect` changes the schema as in `applyUntyped`, and no SQL is recorded
+	 * or run; a chain that starts with one starts from a declared current schema (adopting from a dump).
+	 */
+	declare<Effect extends string>(
+		effect: Effect extends CheckEffect<Config, Db, Effect> ? Effect : CheckEffect<Config, Db, Effect>,
+	): SqlMigrations<EffectSchema<Config, Db, Effect>, Config>
 	database(): DataBase<FlattenedJsqlDatabase<Db>, Config>
 	getDefaultSchema(): string
 }
@@ -51,7 +73,12 @@ export interface SqlMigrations<Db extends JsqlDatabaseShape, Config extends Driv
 export function sqlMigrations<
 	D extends SqlDriver<DriverConfigDraft>,
 	const DS extends string = DefaultSchemaOf<GetDriverConfig<D>>,
->(config: SqlDatabaseConfig<D> & { defaultSchema?: DS } & RequireDriverDialect<D> & RequireSqliteDefaultSchema<D, DS>) {
+	const F extends SqlFunctionDeclarations = {},
+>(
+	config: SqlDatabaseConfig<D> & { defaultSchema?: DS; functions?: F } & RequireDriverDialect<D> &
+		RequireSqliteDefaultSchema<D, DS> &
+		RequireValidFunctionMap<D, F>,
+) {
 	// SQLT-25: the type level rejects it; a caller that got past it fails here instead of running on a schema SQLite lacks
 	if (
 		config.driver.defaultSchema === "main" &&
@@ -63,9 +90,10 @@ export function sqlMigrations<
 	}
 	// The driver names the schema its engine starts with (SQLite `main`, PostgreSQL `public`); the type level says the same.
 	const defaultSchema = config.defaultSchema ?? config.driver.defaultSchema ?? "public"
+	// RUN-50: the map is types only; it is never read at runtime
 	const migrations = new DBMigrations(defaultSchema, null, config.driver as SqlDriver<DriverConfig>)
 	const result = migrations as unknown as SqlMigrations<
-		FlattenedJsqlDatabase<InitialDatabase<GetDriverConfig<D>, DS>>,
+		FlattenedJsqlDatabase<InitialDatabase<GetDriverConfig<D>, DS> & WithFunctionMap<F>>,
 		GetDriverConfig<D>
 	>
 	return result
@@ -164,7 +192,10 @@ type FlattenedJsqlDatabase<Db extends JsqlDatabaseShape> = {
 					: never
 			}
 		: never
-} & (Db extends { dialect: infer D } ? { dialect: D } : {})
+} & (Db extends { dialect: infer D } ? { dialect: D } : {}) &
+	// FN-36, FN-47: the declared functions (the map, and those CREATE FUNCTION declared)
+	(Db extends { functionMap: infer M } ? { functionMap: M } : {}) &
+	(Db extends { functions: infer Fns } ? { functions: Fns } : {})
 
 // use SqlStatementsRecovering instead of SqlStatements to run checks and find errors on syntactically correct sqls, like absent tables
 
@@ -190,6 +221,16 @@ class DBMigrations {
 			{ last: { source: statement, path: name }, prev: this.#migrations },
 			this.#driver,
 		)
+	}
+
+	// RUN-43: the SQL goes to the runner unchanged; the effect is types only and is never listed or run.
+	applyUntyped(statement: string, options: { name?: string } = {}): DBMigrations {
+		return this.apply(statement, options.name)
+	}
+
+	// SCHEMA-36: types only; no entry in `migrations`.
+	declare(_effect: string): DBMigrations {
+		return new DBMigrations(this.#defaultSchema, this.#migrations, this.#driver)
 	}
 
 	getDefaultSchema(): string {

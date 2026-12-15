@@ -44,7 +44,7 @@ export type ParseFromTableRef<
 					? ParseParenFromItem<R1, Db, Scope, Params>
 					: CommaListError<R1>
 				: AsIdent<Tok> extends TokenIdent<infer A extends string>
-					? A extends FromFunctionName<Db> | TableFunctionName<Db>
+					? Lowercase<A> extends FromFunctionName<Db> | TableFunctionName<Db>
 						? PeekToken<R1> extends TokenKey<"(">
 							? ParseFromFunction<R1, A, Db, Scope, Params>
 							: Items extends "any"

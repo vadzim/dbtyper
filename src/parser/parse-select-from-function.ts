@@ -1,5 +1,6 @@
 import type { AstCall, AstFromCall, ExprEnvOf } from "./parse-expression-ast.ts"
 import type { DialectFact } from "../core/dialect.ts"
+import type { DeclaredSetofName, FunctionCatalogOf } from "./declared-functions.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { PeekToken, SkipToken, ParserMonad } from "../lexer/parser-monad.ts"
 import type { AsIdent, TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
@@ -15,10 +16,11 @@ import type { SqlTypeShape, NonNull } from "../core/sql-type-shape.ts"
 import type { FromItemEndToken } from "./parse-select-from.ts"
 
 /** PGT-32, PGT-45: the one-column set-returning functions that may be a FROM item (`fromFunctions` of the catalog). */
-export type FromFunctionName<Db> = keyof DialectFact<Db, "functionCatalog">["fromFunctions"] & string
+export type FromFunctionName<Db> = (keyof DialectFact<Db, "functionCatalog">["fromFunctions"] | DeclaredSetofName<Db>) &
+	string
 
 /** SQLT-69: the table-valued functions of the chain's dialect (`tables` of its function catalog). */
-export type TableFunctionName<Db> = keyof DialectFact<Db, "functionCatalog">["tables"] & string
+export type TableFunctionName<Db> = keyof FunctionCatalogOf<Db>["tables"] & string
 
 /** #286: the name a FROM function gives its column itself (`value`), or `null` (named after the alias or function). */
 type OwnColumnName<Db, Name extends string> = Name extends keyof DialectFact<Db, "functionCatalog">["fromFunctions"]
@@ -64,15 +66,15 @@ export type ParseFromFunction<
 			? [R, Args, ParserRefErrorThirdSentinel]
 			: Args extends readonly (ScalarExprAst | { kind: "star" })[]
 				? ResolveExpressionAST<
-						Name extends TableFunctionName<Db> ? AstFromCall<Name, Args> : AstCall<Name, Args>,
+						Lowercase<Name> extends TableFunctionName<Db> ? AstFromCall<Name, Args> : AstCall<Name, Args>,
 						Db,
 						Scope,
 						Params
 					> extends infer V
 					? V extends DbtyperErrorShape
 						? [R, WithErrorClause<V, "FROM">, ParserRefErrorThirdSentinel]
-						: Name extends TableFunctionName<Db>
-							? ParseTableFunctionAlias<R, Db, Name, Scope>
+						: Lowercase<Name> extends TableFunctionName<Db>
+							? ParseTableFunctionAlias<R, Db, Name, Lowercase<Name>, Scope>
 							: V extends SqlTypeShape
 								? ParseFromFunctionAlias<
 										R,
@@ -118,12 +120,13 @@ type ParseFromFunctionAlias<
 type ParseTableFunctionAlias<
 	Tokens extends ParserMonad,
 	Db extends JsqlDatabaseShape,
-	Name extends TableFunctionName<Db>,
+	Name extends string,
+	L extends TableFunctionName<Db>,
 	Scope extends ScopeMap,
 > =
 	ParseAlias<Tokens, Db, FunctionAliasRow> extends [infer R extends ParserMonad, infer E, infer Alias]
 		? E extends null
-			? DialectFact<Db, "functionCatalog">["tables"][Name] extends infer Cols extends Record<string, SqlTypeShape>
+			? FunctionCatalogOf<Db>["tables"][L] extends infer Cols extends Record<string, SqlTypeShape>
 				? [
 						R,
 						null,

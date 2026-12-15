@@ -10,4 +10,4 @@ const _db = sqlMigrations({ driver: sqliteMockDriver })
 // ✅ SUCCESS: DSEL-1 the dialect follows the driver; DSEL-11 shared SQL keeps its meaning
 const _result = await _db.query(`select id, cast(id as text) as t, name from users where name = :n`, { n: "a" })
 
-expectType<typeof _result>(toBe<Array<{ id: number; t: string; name: string | null }>>())
+expectType<typeof _result>(toBe<Array<{ id: number; t: string; name: string }>>()) // CORE-32

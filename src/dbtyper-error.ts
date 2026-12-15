@@ -93,6 +93,7 @@ type ErrorDescription = {
  * - 5200-5299: Type-Data/DEFAULT Value Errors
  * - 5300-5399: Type-Data/FETCH-LIMIT Errors
  * - 5400-5499: Type-Data/Misc Errors
+ * - 6000-6099: Migration/Untyped step Errors
  *
  * Guidelines for adding new error codes:
  * 1. Choose appropriate code range based on error category
@@ -1541,6 +1542,46 @@ const errors = {
 		code: 3620,
 		msg: ["Window function `", "` needs an OVER clause"],
 	},
+	// FN-38, FN-40: argument count and types of a declared function (`functions` of sqlMigrations, FN-36)
+	DECLARED_FUNCTION_ARGUMENT_COUNT: {
+		code: 3621,
+		msg: ["Function ", " takes ", ", got ", ""],
+	},
+	DECLARED_FUNCTION_ARGUMENT_TYPE: {
+		code: 3622,
+		msg: ["Argument ", " of ", " must be ", ", got ", ""],
+	},
+	// FN-42
+	TABLE_FUNCTION_OUTSIDE_FROM: {
+		code: 3623,
+		msg: ["", " returns a table; use it in FROM"],
+	},
+	// FN-44
+	DECLARED_FUNCTION_IS_BUILT_IN: {
+		code: 3624,
+		msg: ["", " is a built-in ", " function; a declaration cannot replace it"],
+	},
+	UNKNOWN_TYPE_IN_FUNCTION_DECLARATION: {
+		code: 3625,
+		msg: ["Unknown type ", " in the declaration of ", ""],
+	},
+	DECLARED_OVERLOADS_DIFFER: {
+		code: 3626,
+		msg: ["Overloads of ", " must have the same kind and result form"],
+	},
+	// FN-51, FN-52: CREATE / DROP / ALTER FUNCTION on PostgreSQL
+	SIGNATURE_IS_NOT_TYPED: {
+		code: 3627,
+		msg: ["Signature of ", " is not typed (", "); declare ", " in the functions map"],
+	},
+	FUNCTION_ALREADY_EXISTS: {
+		code: 3628,
+		msg: ["Function ", " already exists"],
+	},
+	FUNCTION_DOES_NOT_EXIST: {
+		code: 3629,
+		msg: ["Function ", ""],
+	},
 	// 3621…3629 are taken by the user-functions branch (#224)
 	UNKNOWN_NAMED_ARGUMENT: {
 		code: 3640,
@@ -2023,6 +2064,25 @@ const errors = {
 	EXPECTED_TO_IN_RENAME_CONSTRAINT: {
 		code: 5410,
 		msg: ["Expected TO in RENAME CONSTRAINT"],
+	},
+
+	// Migration/Untyped step Errors (SCHEMA-35)
+	UNTYPED_EFFECT_DATA_STATEMENT: {
+		code: 6000,
+		msg: [
+			"The effect of an untyped migration states schema changes only; ",
+			" is not one. Put data changes in the migration's SQL",
+		],
+	},
+	UNTYPED_EFFECT_NOT_LITERAL: {
+		code: 6001,
+		msg: [
+			"The effect of an untyped migration must be a string literal or migration(...), so that dbtyper can read it",
+		],
+	},
+	UNTYPED_EFFECT_EMPTY: {
+		code: 6002,
+		msg: ["The effect of an untyped migration has no statements; leave it out if the migration changes no schema"],
 	},
 
 	// Internal error. Usage: FormatError<Errors["INTERNAL_ERROR"], [42]>
