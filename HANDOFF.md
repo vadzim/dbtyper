@@ -87,6 +87,8 @@ Pairwise conflicts between them: `lead/held-conflicts.md`. Error codes they take
 
 - 2026-12-15: spec clean-up (#51, 73d02ed) left only architecture in the spec repo; spec DECISIONS/HANDOFF/RESERVED are gone. Error-code reservations: ask dbtyper-spec (its lead notes). 77 IDs deleted, none renumbered; code still cites a few answered Q-ids (SQLT-Q23, RUN-Q20, ERR-Q5, STMT-Q3, FN-Q1) next to the live IDs: harmless, drop when those lines are touched.
 
+- 2026-12-15: architector review (arch-review/tasks/dbtyper.md) done on LOCAL arch/cleanup 8390d4c8 (wt/arch-cleanup, gate green): notes deleted, 4 design docs moved to spec (RTC-6, TEST-19, TYPE-19), SUPPORTED-SQL/ERROR_CODES fixed, owner attributions removed, public self-contained ARCHITECTURE.md. Waits for owner go to push and merge into main-track. CLAUDE.local.md (local spec pointer) not created: needs owner OK.
+
 ## Delivery and gates (agents)
 - Agents follow `lead/brief-a.txt`: start from a fresh origin/sqlite-pg/main-track, full gate (`npm run build`, then `npm run test:ci` through heavy), --no-ff merge, re-gate if main-track moved, close their issue after the push, remove worktrees, stop their shells.
 - New error codes: check src/dbtyper-error.ts on main-track, every origin/feat/* registry and `lead/reserved-codes.txt`; append yours.
