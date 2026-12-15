@@ -87,7 +87,7 @@ export type DataBase<Db extends JsqlDatabaseShape, Config extends DriverConfig> 
  * RUN-53, RUN-59: `withSchema` exists where the dialect has a schema placeholder (PostgreSQL): a database of the same
  * type whose SQL addresses the schema `name` (src/core/runtime-schema.ts); without one (SQLite) there is no such property.
  */
-export type WithSchemaOf<Db extends JsqlDatabaseShape, Config extends DriverConfig> = [
+type WithSchemaOf<Db extends JsqlDatabaseShape, Config extends DriverConfig> = [
 	Dialects[Config["dialect"]]["schemaPlaceholder"],
 ] extends [never]
 	? {}
