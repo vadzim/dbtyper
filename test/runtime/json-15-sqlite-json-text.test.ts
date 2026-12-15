@@ -3,17 +3,13 @@
 // on the same query and the parsed value deep-equals the expected one. The type side:
 // test/dialects/json-13-14-sqlite-json-text-277.test-d.ts.
 import assert from "node:assert/strict"
-import { createRequire } from "node:module"
 import { DatabaseSync } from "node:sqlite"
 import { describe, test } from "node:test"
 
 import { jsonType, parseJsonText, sqlMigrations, type JsonText } from "../../src/core/sql-database.ts"
 import { betterSqlite3Driver, nodeSqliteDriver } from "../../src/sqlite/index.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
-import type BetterSqlite3Database from "better-sqlite3"
-
-const require = createRequire(import.meta.url)
-const BetterSqlite3 = require("better-sqlite3") as new (path: string) => BetterSqlite3Database.Database
+import BetterSqlite3 from "better-sqlite3"
 
 const schema = `create table t (id integer primary key, nick text, score real, pic blob);
 create table d (id integer primary key, doc json not null);
