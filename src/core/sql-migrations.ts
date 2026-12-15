@@ -13,7 +13,8 @@ import type {
 	SqlDriver,
 } from "./sql-driver.ts"
 import type { SqlFunctionDeclarations, WithFunctionMap } from "./sql-functions.ts"
-import { isStatementWithoutRows, STREAM_REQUIRES_ROWS_MESSAGE } from "./stream-requires-rows.ts"
+import { driverStream } from "./stream-requires-rows.ts"
+import { assertNotInside, databaseTransaction, type TransactionImpl } from "./transaction.ts"
 import { quoteSchemaName, replaceSchemaPlaceholder } from "./runtime-schema.ts"
 import { POSTGRES_SCAN_RULES } from "./sql-text-scanner.ts"
 import type { CheckSqlValid, RequireLiteralSql } from "./sql-query-types.ts"
@@ -272,7 +273,10 @@ class DataBaseImpl {
 		this.dbInterface = dbInterface
 		this.#schema = schema
 		this.migrations = schema === null ? written : written.map(m => ({ ...m, source: this.#sent(m.source) }))
-		addSyncMethods(this, dbInterface, statement => this.#sent(statement)) // SQLT-83
+		addSyncMethods(this, dbInterface, statement => {
+			assertNotInside(dbInterface) // RUN-37: a sync call throws
+			return this.#sent(statement)
+		}) // SQLT-83
 	}
 
 	#written: readonly MigrationExport[]
@@ -289,26 +293,18 @@ class DataBaseImpl {
 	}
 
 	async query(statement: string, params?: Record<string, unknown>): Promise<Array<unknown>> {
+		assertNotInside(this.dbInterface) // RUN-37
 		return await this.dbInterface.query(this.#sent(statement), params)
 	}
 
-	async stream(original: string, params?: Record<string, unknown>): Promise<AsyncIterable<unknown>> {
-		const statement = this.#sent(original)
-		const db = this.dbInterface
+	async stream(statement: string, params?: Record<string, unknown>): Promise<AsyncIterable<unknown>> {
+		assertNotInside(this.dbInterface) // RUN-37
+		return await driverStream(this.dbInterface, this.#sent(statement), params)
+	}
 
-		if (db.stream !== undefined) {
-			return await db.stream(statement, params)
-		}
-
-		const rows = await db.query(statement, params)
-
-		if (!Array.isArray(rows) || (rows.length === 0 && isStatementWithoutRows(statement))) {
-			throw new Error(STREAM_REQUIRES_ROWS_MESSAGE)
-		}
-
-		return (async function* () {
-			yield* rows
-		})()
+	/** RUN-26, RUN-33, RUN-34, RUN-40: src/core/transaction.ts; `tx` replaces the placeholder as this database (RUN-27). */
+	transaction(optionsOrFn: unknown, fn?: (tx: TransactionImpl) => unknown): Promise<unknown> {
+		return databaseTransaction(this.dbInterface, statement => this.#sent(statement), optionsOrFn, fn)
 	}
 
 	queryUntyped(statement: string, params?: Record<string, unknown>): Promise<Array<Record<string, unknown>>> {

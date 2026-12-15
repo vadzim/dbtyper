@@ -16,6 +16,7 @@ import type {
 	SqlSelectRowObject,
 } from "./sql-query-types.ts"
 import type { SyncMethodsOf } from "./sql-database-sync.ts"
+import type { TransactionOptionsOf } from "./transaction-options.ts"
 
 /** Configuration for {@link sqlMigrations}: logical schema name (default `public`) plus the runtime {@link SqlDriver}. */
 /**
@@ -93,8 +94,26 @@ type WithSchemaOf<Db extends JsqlDatabaseShape, Config extends DriverConfig> = [
 	? {}
 	: { withSchema(name: string): DataBase<Db, Config> }
 
-/** The part of {@link DataBase} every database has; exported so a declaration emit can name it (#312). */
-export type DataBaseAsync<Db extends JsqlDatabaseShape, Config extends DriverConfig> = {
+/**
+ * The part of {@link DataBase} every database has; exported so a declaration emit can name it (#312). RUN-26, RUN-33,
+ * RUN-34: `transaction(options, fn)` with the options of the chain's dialect; `transaction(fn)` comes from
+ * {@link TransactionOf}, which a database also is (RUN-28).
+ */
+export type DataBaseAsync<Db extends JsqlDatabaseShape, Config extends DriverConfig> = TransactionOf<Db, Config> & {
+	transaction<R>(
+		options: TransactionOptionsOf<Config>,
+		fn: (tx: TransactionOf<Db, Config>) => R | PromiseLike<R>,
+	): Promise<R>
+	migrations: readonly MigrationExport[]
+	defaultSchema: string
+}
+
+/**
+ * RUN-27: the `tx` of `db.transaction(fn)`: `query`, `stream`, `queryUntyped`, `streamUntyped` typed exactly as on the
+ * database, and `transaction(fn)`, a nested transaction (a savepoint) without options (RUN-31). Every database is one
+ * too, so code taking it runs inside or outside a transaction (RUN-28: `Queryable`, `Transaction` of src/index.ts).
+ */
+export type TransactionOf<Db extends JsqlDatabaseShape, Config extends DriverConfig> = {
 	__db(): { [K in keyof Db]: Db[K] }
 	__config(): { [K in keyof Config]: Config[K] }
 
@@ -198,13 +217,19 @@ export type DataBaseAsync<Db extends JsqlDatabaseShape, Config extends DriverCon
 
 	streamUntyped(statement: string, params?: Record<string, unknown>): Promise<AsyncIterable<Record<string, unknown>>>
 
-	migrations: readonly MigrationExport[]
-	defaultSchema: string
+	/** RUN-26, RUN-31: `fn(tx)` in a transaction (on a `tx`: in a savepoint); resolves to what `fn` resolves to. */
+	transaction<R>(fn: (tx: TransactionOf<Db, Config>) => R | PromiseLike<R>): Promise<R>
 }
+
+/** RUN-28: the type of the `tx` of `db.transaction` (`Transaction<typeof db>`). */
+export type Transaction<D> = D extends DataBase<infer Db, infer Config> ? TransactionOf<Db, Config> : never
+
+/** RUN-28: what both `db` and each of its transactions satisfy (`Queryable<typeof db>`). */
+export type Queryable<D> = Transaction<D>
 
 // Public entry of the database API; the parts live in sql-driver.ts, sql-migrations.ts and sql-query-types.ts.
 export { createDriver } from "./sql-driver.ts"
-export type { DriverConfig, SqlDriver, SqlDriverParams } from "./sql-driver.ts"
+export type { DriverConfig, DriverTransactionOptions, SqlDriver, SqlDriverParams } from "./sql-driver.ts"
 export { migration, sqlMigrations } from "./sql-migrations.ts"
 export type { CheckedSql, GetApplyError, GetQueryError, GetStreamError, QueryRow } from "./sql-query-types.ts"
 export type { GetEffectError } from "./sql-migrations-effect.ts"

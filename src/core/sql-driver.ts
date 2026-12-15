@@ -15,6 +15,12 @@ import type { SqlScanRules } from "./sql-text-scanner.ts"
 export type SqlDriverParams = readonly unknown[] | Record<string, unknown>
 
 /**
+ * The `options` a driver's `transaction` gets: exactly what the user passed to `db.transaction` (RUN-33, RUN-34),
+ * `undefined` when none (RUN-40), and always `undefined` for a savepoint.
+ */
+export type DriverTransactionOptions = Readonly<Record<string, unknown>> | undefined
+
+/**
  * Type-level description of a driver. `dialect` decides how every migration and query of a chain is parsed
  * (DSEL-1, DSEL-3; src/core/dialect.ts); `syntax` lists the lexer features the driver binds (parameter styles,
  * dollar strings); `scalarTypes` maps SQL type names to TypeScript types.
@@ -81,6 +87,12 @@ export type SqlDriver<Config extends DriverConfigDraft> = {
 	querySync?(sql: string, params?: SqlDriverParams): Array<unknown>
 	/** SQLT-83: row-by-row iteration without promises; without it `streamSync` iterates the rows of `querySync`. */
 	streamSync?(sql: string, params?: SqlDriverParams): Iterable<unknown>
+	/**
+	 * RUN-40: runs `fn(txDriver)` in a transaction of the client: commits when `fn` resolves, rolls back when it rejects,
+	 * and settles as `fn` did (or with the error of BEGIN / COMMIT). `txDriver` is bound to that transaction; its own
+	 * `transaction(undefined, fn)` makes a savepoint. Without it `db.transaction` rejects (RUN-Q9).
+	 */
+	transaction?<R>(options: DriverTransactionOptions, fn: (txDriver: SqlDriver<Config>) => Promise<R>): Promise<R>
 }
 
 /** The sync methods a driver whose config says `synchronous: true` must have (SQLT-83). */
@@ -128,6 +140,7 @@ export type RequireDriverDialect<D> =
  * Wraps query/stream functions as a {@link SqlDriver}. `Config` declares the driver's `dialect`
  * (`"postgres"` or `"sqlite"`, DSEL-8), its lexer `syntax` features and its `scalarTypes` map. A config with
  * `synchronous: true` also needs `querySync` (and may give `streamSync`): the database then has them (SQLT-83).
+ * A driver that gives `transaction` makes `db.transaction` work (RUN-40).
  */
 export function createDriver<Config extends DriverConfigDraft>(
 	methods: {
@@ -135,6 +148,7 @@ export function createDriver<Config extends DriverConfigDraft>(
 		readonly scanRules?: SqlScanRules
 		query(sql: string, params?: SqlDriverParams): Promise<Array<unknown>>
 		stream?(sql: string, params?: SqlDriverParams): Promise<AsyncIterable<unknown>>
+		transaction?<R>(options: DriverTransactionOptions, fn: (txDriver: SqlDriver<Config>) => Promise<R>): Promise<R>
 	} & SyncDriverMethods<Config>,
 ) {
 	return methods as SqlDriver<Config>

@@ -164,3 +164,33 @@ export type CommonSkippedStatementKeywords = readonly [
 	"reindex",
 	"values",
 ]
+
+/** Words that start a skipped statement of PostgreSQL only (STMT-18); in a SQLite chain they are the 1900 error (DSEL-7). */
+export type PostgresOnlyStatementKeywords = readonly [
+	"comment",
+	"copy",
+	"lock",
+	"do",
+	"call",
+	"cluster",
+	"refresh",
+	"notify",
+	"listen",
+	"unlisten",
+	"table",
+	"start",
+	"abort",
+	"prepare",
+	"execute",
+	"deallocate",
+	"declare",
+	"fetch",
+	"move",
+	"close",
+	"discard",
+	"merge",
+	"load",
+	"checkpoint",
+	"security",
+	"import",
+]
