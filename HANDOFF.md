@@ -87,7 +87,9 @@ Pairwise conflicts between them: `lead/held-conflicts.md`. Error codes they take
 
 - 2026-12-15: spec clean-up (#51, 73d02ed) left only architecture in the spec repo; spec DECISIONS/HANDOFF/RESERVED are gone. Error-code reservations: ask dbtyper-spec (its lead notes). 77 IDs deleted, none renumbered; code still cites a few answered Q-ids (SQLT-Q23, RUN-Q20, ERR-Q5, STMT-Q3, FN-Q1) next to the live IDs: harmless, drop when those lines are touched.
 
-- 2026-12-15: architector review (arch-review/tasks/dbtyper.md) done on LOCAL arch/cleanup 6bd6fea9 (wt/arch-cleanup, gate green): notes and DECISIONS.md deleted (rules in spec 426ee59; briefs now say no DECISIONS.md), 4 design docs moved to spec (RTC-6, TEST-19, TYPE-19), SUPPORTED-SQL/ERROR_CODES fixed, owner attributions removed, public self-contained ARCHITECTURE.md. Waits for owner go to push and merge into main-track. CLAUDE.local.md (local spec pointer) not created: needs owner OK.
+- 2026-12-15: architector review (arch-review/tasks/dbtyper.md) done on LOCAL arch/cleanup eeffb3c9 (wt/arch-cleanup, gate green): notes and DECISIONS.md deleted (rules in spec 426ee59; briefs now say no DECISIONS.md), 4 design docs moved to spec (RTC-6, TEST-19, TYPE-19), SUPPORTED-SQL/ERROR_CODES fixed, owner attributions removed, public self-contained ARCHITECTURE.md. Waits for owner go to push and merge into main-track. CLAUDE.local.md (local spec pointer) not created: needs owner OK.
+
+- 2026-12-15: dbtyper-spec now merges design PRs itself (owner queue A), order #26, #19, #22, #24, #39, #37, then #8/#38. On each "spec pushed" for one: deliver its held branch (refresh onto main-track first). Cites of their IDs in code stay until they merge (architector criterion 12).
 
 ## Delivery and gates (agents)
 - Agents follow `lead/brief-a.txt`: start from a fresh origin/sqlite-pg/main-track, full gate (`npm run build`, then `npm run test:ci` through heavy), --no-ff merge, re-gate if main-track moved, close their issue after the push, remove worktrees, stop their shells.
