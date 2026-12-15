@@ -379,6 +379,7 @@ export type {
 	DbDialectOnlyError,
 	DialectFact,
 	DialectOnlyError,
+	EffectOnlyFlag,
 	IsSingle,
 	LexerFact,
 	NameMarkWords,
