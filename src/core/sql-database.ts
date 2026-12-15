@@ -134,7 +134,7 @@ export type DataBaseAsync<Db extends JsqlDatabaseShape, Config extends DriverCon
 		>
 	>
 
-	queryUntyped(statement: string, params?: Record<string, unknown>): Promise<Array<any>>
+	queryUntyped(statement: string, params?: Record<string, unknown>): Promise<Array<Record<string, unknown>>>
 
 	/**
 	 * Row-by-row iteration. Requires SELECT or RETURNING statements.
@@ -185,7 +185,7 @@ export type DataBaseAsync<Db extends JsqlDatabaseShape, Config extends DriverCon
 		>
 	>
 
-	streamUntyped(statement: string, params?: Record<string, unknown>): Promise<AsyncIterable<any>>
+	streamUntyped(statement: string, params?: Record<string, unknown>): Promise<AsyncIterable<Record<string, unknown>>>
 
 	migrations: readonly MigrationExport[]
 	defaultSchema: string

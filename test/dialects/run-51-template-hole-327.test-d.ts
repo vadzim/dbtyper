@@ -10,7 +10,7 @@ import {
 import { postgresSqlDriver } from "../../src/postgres/index.ts"
 import { betterSqlite3Driver } from "../../src/sqlite/index.ts"
 import type { ParsedSql, RequireLiteralSql } from "../../src/core/sql-query-types.ts"
-import { expectType, toBe, type IsAny } from "../test-utils/type-test-utils.ts"
+import { expectType, toBe } from "../test-utils/type-test-utils.ts"
 
 type E2120 =
 	"error [dbtyper:2120]: SQL must be a string literal to be type-checked; for SQL built at run time use queryUntyped or streamUntyped"
@@ -128,9 +128,9 @@ expectType<typeof _p1>(toBe<{ id: number; note: string | null }[]>())
 const _p7 = await db.query(`select id, x from ${ab}.t`)
 expectType<typeof _p7>(toBe<({ id: number; x: number | null } | { id: number; x: string })[]>())
 
-// RUN-13: queryUntyped takes SQL with a hole
+// RUN-62: queryUntyped takes SQL with a hole
 const _u = await db.queryUntyped(`select id from ${schemaStr}.checkpoints`)
-expectType<typeof _u extends Array<infer R> ? IsAny<R> : false>(toBe<true>())
+expectType<typeof _u>(toBe<Record<string, unknown>[]>())
 
 // RUN-51 Checks (spec design PR #44), literally
 {

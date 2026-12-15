@@ -161,7 +161,7 @@ Editor speed (LIM-20): on a project with 40 tables, 200 migration files, a 30-li
 - [Plain Postgres example](./examples/typed-postgres/README.md)
 - [NestJS example](./examples/nest-postgres/README.md)
 
-`queryUntyped` and `streamUntyped` are available for gradual adoption and SQL features the parser does not support yet.
+`queryUntyped` and `streamUntyped` are available for gradual adoption and SQL features the parser does not support yet. Their rows are `Record<string, unknown>` (RUN-62): narrow or cast a column before use, for example `row.id as number`.
 
 Not production ready yet. It is still alpha. The types shown in the PostgreSQL examples are the alpha's as-built types: they are
 checked against a real PostgreSQL through the `postgres` driver (PGT-35), and the few places where the alpha does not type a
