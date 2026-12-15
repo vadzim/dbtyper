@@ -1,6 +1,14 @@
 {
-	// The program type-aware lint (#347) reads for the root files; examples and packages use their own tsconfig.
+	// The program type-aware lint (#347) reads for the root files, runtime code only (the type-only files are linted without types, see eslint.config.js, #353); examples and packages use their own tsconfig.
 	"extends": "./tsconfig.json",
 	"include": ["src/**/*.ts", "test/**/*.ts", "scripts/**/*.ts", ".automation/**/*.ts"],
-	"exclude": ["dist", "node_modules", "test/stress/**"]
+	"exclude": [
+		"dist",
+		"node_modules",
+		"test/stress/**",
+		"**/*.test-d.ts",
+		"**/*.test-d.skip.ts",
+		"test/test-utils/query-param-types.ts",
+		"test/test-utils/sql-type-helpers.ts"
+	]
 }
