@@ -2,8 +2,6 @@
 
 NestJS integration for [dbtyper](../../README.md): registers a compiled logical database by id and exposes a matching injection decorator.
 
-See [DESIGN.md](./DESIGN.md) for boundaries and lifecycle.
-
 ## Install
 
 Node >= 22.13 (`engines`). Developing this package needs Node 26.
