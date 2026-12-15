@@ -1,4 +1,5 @@
-import type { FunctionCatalogFacts, OtherDialectTitle } from "../core/dialect.ts"
+import type { OtherDialectTitle } from "../core/dialect.ts"
+import type { FunctionCatalogFacts } from "../core/dialect-statement-facts.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { SqlTypeShape, SqlUnknown } from "../core/sql-type-shape.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"

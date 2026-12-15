@@ -64,10 +64,13 @@ describe("RUN-54 the placeholder is replaced before the driver", () => {
 	})
 	it("RUN-54: strings and comments are left alone", async () => {
 		const { calls, db } = spy()
-		await db
-			.withSchema("t")
-			.query(`select '"$schema"' as s, id from "$schema".checkpoints -- "$schema"` as string as typeof S)
+		await db.withSchema("t").query(`select '"$schema"' as s, id from "$schema".checkpoints -- "$schema"`)
 		assert.deepEqual(sqlOf(calls), [`select '"$schema"' as s, id from "t".checkpoints -- "$schema"`])
+	})
+	it('RUN-54 (#355): "$schema" after an identifier that contains $ is still replaced', async () => {
+		const { calls, db } = spy()
+		await db.withSchema("t").queryUntyped(`select a$b$ as x, id from "$schema".checkpoints where note = 'q'`)
+		assert.deepEqual(sqlOf(calls), [`select a$b$ as x, id from "t".checkpoints where note = 'q'`])
 	})
 	it("RUN-54: stream, queryUntyped and streamUntyped replace it too", async () => {
 		const { calls, db } = spy()
