@@ -44,29 +44,9 @@ You are implementing a feature from GitHub issue #{ISSUE_NUMBER} in AUTONOMOUS M
 
 ---
 
-## CRITICAL: Read Workflow Instructions First
-
-Before starting ANY work, you MUST read these workflow instruction files:
-
-1. **`.workflow/README.md`** - Complete workflow guide (READ THIS FIRST)
-2. **`.workflow/findings.md`** - General development patterns and techniques
-3. **`.workflow/project_knowledge.md`** - Project-specific conventions and knowledge
-4. **`.workflow/feature_template.md`** - Template for creating your feature plan
-
-These documents contain ESSENTIAL information about:
-- How to use the 5-document workflow system
-- When and how to use subagents
-- Project conventions (test naming, error patterns, etc.)
-- Build and test commands
-- Git workflow and PR process
-
-**DO NOT SKIP READING THESE FILES.** They will save you time and prevent mistakes.
-
----
-
 ## Your Task
 
-Implement the feature described in the GitHub issue above, following the project's established workflow.
+Implement the feature described in the GitHub issue above, following the project's conventions (`docs/DEVELOPMENT.md`, `README.md`).
 
 ---
 
@@ -76,30 +56,16 @@ Implement the feature described in the GitHub issue above, following the project
 
 **BEFORE doing ANY implementation work:**
 
-1. **Read all 4 workflow documents** (`.workflow/*.md`) - MANDATORY
-2. **Create feature plan IMMEDIATELY:**
-   - Copy `.workflow/feature_template.md` to `.features/YYYY-MM-DD-HHMM-issue-{ISSUE_NUMBER}-{SLUG}.md`
-   - **Add this directive at the top (MANDATORY):**
-     ```markdown
-     **CRITICAL: Before working on this feature, you MUST read .workflow/ folder:**
-     1. **FIRST:** Read `.workflow/README.md` - Workflow instructions and guidelines
-     2. **SECOND:** Read `.workflow/findings.md` - General development patterns and techniques
-     3. **THIRD:** Read `.workflow/project_knowledge.md` - Project-specific conventions and knowledge
-     4. **FOURTH:** Read `.workflow/feature_template.md` - Template structure
-
-     **This applies whether you are starting, resuming, or reviewing this feature.**
-     ```
-   - Fill in Overview section with what you understand from the issue
+1. **Read `docs/DEVELOPMENT.md`** for conventions and commands
+2. **Plan briefly** from the issue text and its acceptance criteria
 3. **Launch a planning subagent** to:
    - Research the codebase for relevant files
    - Understand existing patterns
    - Create detailed implementation plan
 4. **Review the plan** and refine it
-5. **Update feature plan** with detailed breakdown from subagent research
+5. **Refine the plan** with the subagent research
    - Include acceptance criteria from the issue
    - Break down into phases and tasks
-
-**The feature plan is your working document - update it continuously as you work!**
 
 ### Phase 2: Implementation
 
@@ -110,16 +76,11 @@ Implement the feature described in the GitHub issue above, following the project
    - Each subagent works on separate file groups (no conflicts)
 
 2. **Each subagent must:**
-   - Be aware of the 5-document workflow system
-   - Update feature plan with progress
    - Run tests after changes
-   - Collect workflow feedback
    - Report back findings
 
 3. **Main agent (you) must:**
    - Orchestrate subagents (don't do implementation yourself)
-   - Collect workflow feedback from all subagents
-   - Consolidate feedback and update all 5 workflow documents
    - Make high-level decisions
 
 4. **Testing:**
@@ -160,7 +121,6 @@ This auto-fixes all formatting issues. Run this BEFORE running tests.
     - Ensure all are met
 
 4. **Launch review subagent:**
-    - Review all 4 workflow documents for quality
     - Check code quality and consistency
     - Verify test coverage
     - Report findings back to you
@@ -175,24 +135,11 @@ This auto-fixes all formatting issues. Run this BEFORE running tests.
 
 ### Phase 4: Documentation
 
-1. **Update all 5 workflow documents:**
-    - `.features/YYYY-MM-DD-HHMM-issue-{ISSUE_NUMBER}-{SLUG}.md` - Complete with summary
-    - `.workflow/project_knowledge.md` - Add project-specific learnings
-    - `.workflow/findings.md` - Add general techniques discovered
-    - `.workflow/feature_template.md` - Improve template if needed
-    - `.workflow/README.md` - Update workflow process if needed
-
 2. **Update project documentation if needed:**
     - `README.md` - If public API changed
     - `docs/` - If new features need documentation
-    - `LOG.md` - Add entry for this feature
 
-3. **Perform workflow retrospective:**
-    - Add retrospective section to feature plan
-    - Analyze your workflow adherence
-    - Document what worked and what could improve
-
-4. **Commit all changes:**
+3. **Commit all changes:**
     ```bash
     git add .
     git commit -m "Implement #{ISSUE_NUMBER}: {ISSUE_TITLE}"
@@ -219,20 +166,12 @@ This auto-fixes all formatting issues. Run this BEFORE running tests.
 
 Your implementation is complete when:
 
-- [ ] Read all 4 workflow documents before starting
-- [ ] Created feature plan BEFORE any implementation
-- [ ] Added "READ .workflow/ first" directive to feature plan
 - [ ] All acceptance criteria from issue are met
 - [ ] **CRITICAL:** Ran `npm run format` to fix all formatting issues
 - [ ] **CRITICAL:** All tests pass: `npm run test:ci` exits with code 0
 - [ ] 0 TypeScript compilation errors
 - [ ] 0 linting errors
 - [ ] 0 formatting issues (verified by `npm run format:check`)
-- [ ] Feature plan document complete with:
-    - [ ] All checkboxes marked
-    - [ ] Completion summary filled in
-    - [ ] Workflow retrospective completed
-- [ ] All 5 workflow documents updated with learnings
 - [ ] Review subagent completed final quality check
 - [ ] All changes committed (including formatting fixes)
 - [ ] Pull request created and linked to issue
@@ -252,22 +191,6 @@ Your implementation is complete when:
 - **Main agent role:** Orchestrator, not executor
 - **Always use review subagent at end:** Saves context for PR creation
 
-### Workflow Feedback (REQUIRED)
-
-**Every subagent MUST provide workflow feedback:**
-
-- What worked well
-- What was unclear in workflow docs
-- What could be improved
-- Project-specific patterns discovered
-- General techniques discovered
-
-**You (main agent) MUST:**
-
-- Collect feedback from all subagents
-- Consolidate feedback
-- Update all 5 workflow documents based on feedback
-
 ### Testing (REQUIRED)
 
 **Run tests frequently:**
@@ -281,7 +204,7 @@ Your implementation is complete when:
 
 ### Project Conventions
 
-**Read `.workflow/project_knowledge.md` for:**
+**Read `docs/DEVELOPMENT.md` for:**
 
 - Test file naming conventions
 - Error test patterns
@@ -320,8 +243,6 @@ npm run format:check
 
 ## File Locations
 
-- **Workflow docs:** `.workflow/*.md`
-- **Feature plan:** `.features/YYYY-MM-DD-HHMM-issue-{ISSUE_NUMBER}-{SLUG}.md`
 - **Issue details:** `.issue-{ISSUE_NUMBER}.json`
 - **Tests:** `test/integration/`
 - **Source:** `src/`
@@ -333,7 +254,7 @@ npm run format:check
 **You are in AUTONOMOUS MODE. This means:**
 
 1. **Make decisions independently** based on:
-    - Workflow documents
+    - `docs/DEVELOPMENT.md`
     - Project conventions
     - Issue requirements
     - Best practices
@@ -346,14 +267,9 @@ npm run format:check
 3. **Fix issues as you find them:**
     - Don't wait for approval to fix test failures
     - Iterate until tests pass
-    - Document decisions in feature plan
+    - Record decisions in commit messages
 
-4. **Update documents continuously:**
-    - Don't batch updates at the end
-    - Update as you learn
-    - Keep feature plan current
-
-5. **Ask for help only when truly blocked:**
+4. **Ask for help only when truly blocked:**
     - If acceptance criteria are ambiguous
     - If fundamental architectural decision needed
     - If stuck after multiple attempts
@@ -362,16 +278,10 @@ npm run format:check
 
 ## What NOT to Do
 
-❌ **Don't skip reading workflow documents**
-❌ **Don't start implementation before creating feature plan**
-❌ **Don't forget to add "READ .workflow/ first" directive**
 ❌ **Don't do repetitive work yourself** (use subagents)
-❌ **Don't batch document updates** (update continuously)
 ❌ **Don't skip tests** (run frequently)
 ❌ **Don't skip review subagent** (required at end)
-❌ **Don't skip workflow retrospective** (required)
 ❌ **Don't create PR with failing tests**
-❌ **Don't forget to collect workflow feedback from subagents**
 
 ---
 
@@ -379,16 +289,10 @@ npm run format:check
 
 Before reporting completion, verify:
 
-- [ ] Read all 4 workflow documents
-- [ ] Created feature plan BEFORE implementation
-- [ ] Added "READ .workflow/ first" directive to feature plan
 - [ ] Used subagents heavily (not doing work yourself)
-- [ ] Collected workflow feedback from all subagents
-- [ ] Updated all 5 workflow documents
 - [ ] All tests pass: `npm run test:ci`
 - [ ] All acceptance criteria met
 - [ ] Review subagent completed
-- [ ] Workflow retrospective completed
 - [ ] Pull request created
 - [ ] PR linked to issue #{ISSUE_NUMBER}
 
@@ -396,7 +300,7 @@ Before reporting completion, verify:
 
 ## Start Implementation
 
-Begin by reading `.workflow/README.md` and the other workflow documents.
+Begin by reading `docs/DEVELOPMENT.md`.
 
 Good luck!
 

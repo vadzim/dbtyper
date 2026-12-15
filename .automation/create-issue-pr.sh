@@ -33,15 +33,6 @@ fi
 echo "Pushing branch to remote..."
 git push -u origin "$CURRENT_BRANCH"
 
-# Get feature plan file
-FEATURE_PLAN=$(ls .features/*-issue-${ISSUE_NUMBER}-*.md 2>/dev/null | head -n 1)
-
-# Extract summary from feature plan if exists
-if [ -f "$FEATURE_PLAN" ]; then
-  echo "Found feature plan: $FEATURE_PLAN"
-  # TODO: Extract summary, changes, test results from feature plan
-fi
-
 # Get list of modified files
 MODIFIED_FILES=$(git diff --name-only main..."$CURRENT_BRANCH" | head -n 20)
 
@@ -70,11 +61,6 @@ $(git log --oneline main.."$CURRENT_BRANCH" | sed 's/^/- /')
 ## Files Modified
 
 $(echo "$MODIFIED_FILES" | sed 's/^/- `/' | sed 's/$/`/')
-
-## Workflow Documents Updated
-
-- Feature plan: \`$FEATURE_PLAN\`
-- Workflow documents updated per 5-document system
 
 ---
 

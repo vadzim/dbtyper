@@ -303,4 +303,3 @@ monitor-github-labels.ts
 - `.automation/auto-implement-issue.sh` - Main implementation orchestrator
 - `.automation/monitor-approved-issues.sh` - Original bash monitoring script
 - `.automation/config.example.json` - Configuration template
-- `.workflow/automated-issue-implementation.md` - Workflow documentation

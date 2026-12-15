@@ -230,9 +230,8 @@ if [ $TIMEOUT_TRIGGERED -eq 1 ]; then
 1. Analyze what was accomplished in the worktree at: $WORKTREE_PATH
 2. Review git log to see what commits were made
 3. Check git status to see what's uncommitted
-4. Review the feature plan if it exists in .features/
-5. Determine why it took so long (complexity, stuck in loop, etc.)
-6. Write a summary comment to issue #${ISSUE_NUMBER} explaining:
+4. Determine why it took so long (complexity, stuck in loop, etc.)
+5. Write a summary comment to issue #${ISSUE_NUMBER} explaining:
    - What was accomplished
    - What remains to be done
    - Why the timeout occurred
@@ -301,13 +300,6 @@ fi
 
 # Verify implementation completed successfully
 log "Verifying implementation..."
-
-# Check if feature plan was created
-FEATURE_PLAN=$(ls "$WORKTREE_PATH/.features/"*-issue-${ISSUE_NUMBER}-*.md 2>/dev/null | head -n 1)
-if [ -z "$FEATURE_PLAN" ]; then
-  log "Warning: Feature plan not found in .features/"
-  log "Implementation may be incomplete"
-fi
 
 # Check if there are uncommitted changes
 cd "$WORKTREE_PATH"
