@@ -2,5 +2,5 @@
 # Root of the CODE repo. The code lead writes it after each sync, in a docs commit merged to dev at once;
 # a new project's skeleton issue creates it (METHOD §7.2). What is built = the closed issues, not this file.
 # dbtyper: "dev" here = sqlite-pg/base (shared base of the two competing tracks).
-spec: https://github.com/vadzim/dbtyper-spec
+spec: dbtyper-spec
 planned: ec59043
