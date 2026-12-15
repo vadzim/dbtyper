@@ -70,8 +70,9 @@ expectType<Both<`select t.label from tags t join posts p on p.id = t.post_id and
 expectType<Both<`select post_id from tags t1 join tags t2 using (post_id)`>>(
 	toBe<[{ post_id: number }[], { post_id: number }[]]>(),
 )
+// CORE-32 (spec 44bd669): `<>` between two columns of an inner join's ON narrows both (was CORE-25's `=` only)
 expectType<Both<`select u.email from users u join posts p on p.title <> u.email`>>(
-	toBe<[{ email: string | null }[], { email: string | null }[]]>(),
+	toBe<[{ email: string }[], { email: string }[]]>(),
 )
 expectType<Both<`select u.email from users u join posts p on p.title is not distinct from u.email`>>(
 	toBe<[{ email: string | null }[], { email: string | null }[]]>(),
@@ -107,8 +108,9 @@ expectType<
 expectType<Both<`select email from users where email is not null or id = 1`>>(
 	toBe<[{ email: string | null }[], { email: string | null }[]]>(),
 )
+// CORE-32 (spec 44bd669): `NOT (c IS NULL)` narrows `c` like `c IS NOT NULL`
 expectType<Both<`select email from users where not (email is null)`>>(
-	toBe<[{ email: string | null }[], { email: string | null }[]]>(),
+	toBe<[{ email: string }[], { email: string }[]]>(),
 )
 expectType<Both<`select email from users where lower(email) is not null`>>(
 	toBe<[{ email: string | null }[], { email: string | null }[]]>(),
