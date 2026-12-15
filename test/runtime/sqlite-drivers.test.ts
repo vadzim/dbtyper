@@ -183,7 +183,10 @@ describe("SQLT-1: version floor", () => {
 
 	test("SQLT-1: node:sqlite (the Node floor) is available at the running Node version", () => {
 		const [major = 0, minor = 0] = process.versions.node.split(".").map(Number)
-		assert.ok(major > 22 || (major === 22 && minor >= 13), `Node ${process.versions.node} is below the SQLT-1 floor`)
+		assert.ok(
+			major > 22 || (major === 22 && minor >= 13),
+			`Node ${process.versions.node} is below the SQLT-1 floor`,
+		)
 		assert.equal(typeof DatabaseSync, "function")
 	})
 })
