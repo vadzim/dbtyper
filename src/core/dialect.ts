@@ -2,7 +2,7 @@
  * Dialect seam: which SQL engine a migration chain speaks, and which syntax belongs to one engine only.
  * Spec DSEL-1, DSEL-3, DSEL-5, DSEL-6, DSEL-7, DSEL-11; #51 (track A).
  *
- * Decision (#51, also in DECISIONS.md):
+ * Decision (#51):
  * - The dialect is a field of the driver's type-level config (`DriverConfig["dialect"]`), never a separate setting
  *   (DSEL-1, DSEL-8). It reaches the type-level parser as one extra flag in the lexer's `Syntax` string union
  *   (`dialect:postgres` / `dialect:sqlite`, see {@link ParserSyntaxOf}), so no parser signature changes: every parser

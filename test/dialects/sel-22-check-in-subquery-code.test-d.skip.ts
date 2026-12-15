@@ -1,5 +1,5 @@
 // Integration Test (SKIPPED, SPEC-Q SEL-22): the Check says an IN-subquery type mismatch is dbtyper:2504,
-// the code (and DECISIONS, review-175-batch2) gives 2505 "Incompatible types in IN subquery"; 2504 is the IN list.
+// the code gives 2505 "Incompatible types in IN subquery"; 2504 is the IN list.
 import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
 import { mockDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"

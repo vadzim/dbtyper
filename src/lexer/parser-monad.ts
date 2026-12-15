@@ -125,7 +125,7 @@ type SpecialRead = readonly [SpecialToken, ...unknown[]] | readonly [unknown, un
  * inline (#338: an alias for this step cost one instantiation per token); {@link ReadSpecialToken} gives the same
  * stream for a {@link SpecialRead}, with more steps. In a SQLite chain the token remembers the text it was read from
  * (lexer fact `keepWritten`, see {@link SourceSpan}). The lexer stays in the check position: passed as an alias
- * argument it is also instantiated where the text is still generic (+5.3% on the #219 chain, DECISIONS 2026-12-10).
+ * argument it is also instantiated where the text is still generic (+5.3% on the #219 chain).
  */
 type ReadToken<_Rest extends string, Ctx extends AnyParserContext> =
 	ReadTokenFromString<_Rest, Ctx["syntax"]> extends infer Read

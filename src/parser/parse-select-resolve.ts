@@ -169,7 +169,7 @@ export type AddJoinReads<Res, Db, Scope extends ScopeMap> = Db extends { pending
 /**
  * The select-list accumulator is a union of `[name, type]` entries (a bare `*` adds one entry per column), turned into
  * the result record once at the end. Merging a record per item rebuilt the whole record each time, so a long list cost
- * quadratic time (#105, DECISIONS.md); a union only grows by its new member. A duplicate name (an error, CORE-11) would
+ * quadratic time (#105); a union only grows by its new member. A duplicate name (an error, CORE-11) would
  * give a union of types, but the duplicate check rejects the list before the record is used.
  */
 type SelectEntry = readonly [string, SqlTypeShape]

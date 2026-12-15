@@ -6,7 +6,7 @@ import { perQueryCost, type QueryShape } from "../bench/per-query-cost.ts"
  * #231: the instantiations one more query costs the compiler. The budgets are the values measured when the test was
  * written (2026-12-02, tsc 7.0.2) plus about 10%; before #231 the first three shapes cost 19.4k, 18.4k and 13.2k.
  * A change that goes over a budget made every query of every user slower to type-check: find out why
- * (`npm run bench:query`, DECISIONS.md "Per-query type cost") before raising the number.
+ * (`npm run bench:query`, #231) before raising the number.
  * #234 (one pass for parameters) brought the three shapes with parameters from 11.5k, 15.9k and 10.8k to 9.3k, 12.8k
  * and 9.1k; their budgets are those values plus about 10%.
  * #340: a select with an unknown column and a named parameter (what the editor checks while a name is typed) cost 14.6k,

@@ -182,7 +182,7 @@ type MarkLeftovers<Params, Mark extends "read" | "unused"> = {
 }
 
 /**
- * The retry loop (DECISIONS.md, "Parameter types from the expression parser"). Each round runs the whole
+ * The retry loop (#99). Each round runs the whole
  * `ApplyStatements` again and types every parameter the round found (#143: AND / OR chains, VALUES rows, SET lists
  * and IN lists come out in one round), so a WHERE / INSERT / UPDATE with N parameters is parsed a few times, not
  * N+1 times. The loop stops by itself (every round binds a probe or ends), the limit is the instantiation budget;
