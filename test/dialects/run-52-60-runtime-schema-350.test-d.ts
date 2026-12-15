@@ -33,16 +33,16 @@ const _r53b = await db.withSchema("a").withSchema("b").query(S)
 expectType<typeof _r53b>(toBe<{ id: number }[]>())
 
 // Check RUN-58: "$schema" may only name a schema
-const base = sqlMigrations({ driver: mockDriver })
-expectType<Code<GetApplyError<typeof base, `create table "$schema" (id integer)`>>>(toBe<2223>())
-expectType<Message<GetApplyError<typeof base, `create table "$schema" (id integer)`>>>(
+const _base = sqlMigrations({ driver: mockDriver })
+expectType<Code<GetApplyError<typeof _base, `create table "$schema" (id integer)`>>>(toBe<2223>())
+expectType<Message<GetApplyError<typeof _base, `create table "$schema" (id integer)`>>>(
 	toBe<`"$schema" is the schema placeholder and may only name a schema`>(),
 )
 expectType<Code<GetQueryError<typeof db, `select id as "$schema" from "$schema".checkpoints`>>>(toBe<2223>())
-expectType<Code<GetApplyError<typeof base, `create table "$schema".t ("$schema" integer)`>>>(toBe<2223>())
-const withDefault = sqlMigrations({ driver: mockDriver, defaultSchema: "$schema" })
-expectType<Code<GetApplyError<typeof withDefault, `create table t (id integer)`>>>(toBe<2223>())
-expectType<GetApplyError<typeof base, `create schema "$schema"; create table "$schema".t (id integer)`>>(toBe<null>())
+expectType<Code<GetApplyError<typeof _base, `create table "$schema".t ("$schema" integer)`>>>(toBe<2223>())
+const _withDefault = sqlMigrations({ driver: mockDriver, defaultSchema: "$schema" })
+expectType<Code<GetApplyError<typeof _withDefault, `create table t (id integer)`>>>(toBe<2223>())
+expectType<GetApplyError<typeof _base, `create schema "$schema"; create table "$schema".t (id integer)`>>(toBe<null>())
 
 // Check RUN-59: withSchema does not exist on a SQLite database
 declare const client: BetterSqlite3.Database

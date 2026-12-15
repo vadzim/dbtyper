@@ -41,8 +41,8 @@ describe("RUN-53 withSchema returns a new database", () => {
 	it("RUN-53: any string, same type", async () => {
 		const { db } = spy()
 		const tenant: string = "x"
-		const rows = await db.withSchema(tenant).query(S)
-		expectType<typeof rows>(toBe<{ id: number }[]>())
+		const _rows = await db.withSchema(tenant).query(S)
+		expectType<typeof _rows>(toBe<{ id: number }[]>())
 	})
 })
 

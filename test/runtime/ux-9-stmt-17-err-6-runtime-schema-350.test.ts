@@ -51,6 +51,35 @@ describe("UX-9, STMT-17: only the placeholder token changes", () => {
 	})
 })
 
+describe("RUN-53, RUN-55: a second withSchema replaces the name everywhere", () => {
+	it("RUN-55: withSchema(a).withSchema(b).migrations use b", () => {
+		const db = spy().base.apply(`create schema "$schema"; create table "$schema".users (id integer)`).database()
+		assert.deepEqual(
+			db
+				.withSchema("a")
+				.withSchema("b")
+				.migrations.map(m => m.source),
+			[`create schema "b"; create table "b".users (id integer)`],
+		)
+	})
+	it("RUN-53: a synchronous driver keeps querySync on a withSchema database, placeholder replaced", () => {
+		const calls: string[] = []
+		const driver = createDriver<PostgresDriver & { synchronous: true }>({
+			query: async () => [],
+			querySync: sql => {
+				calls.push(sql)
+				return []
+			},
+		})
+		const db = sqlMigrations({ driver })
+			.apply(`create schema "$schema"; create table "$schema".users (id integer)`)
+			.database()
+		db.withSchema("t").querySync(`select id from "$schema".users`)
+		assert.throws(() => db.querySync(`select id from "$schema".users`), /^Error: \[dbtyper:6101\]/)
+		assert.deepEqual(calls, [`select id from "t".users`])
+	})
+})
+
 describe("ERR-6: the runtime codes lie in the 6100 range", () => {
 	it('ERR-6: withSchema("") throws a message starting [dbtyper:6100]', () => {
 		const chain = spy().base.apply(`create table users (id integer)`)

@@ -252,26 +252,30 @@ class DBMigrations {
 
 	database() {
 		const migrations = this.#getMigrations()
-		const database = new DataBaseImpl(migrations, this.#defaultSchema, this.#driver)
-		addSyncMethods(database, this.#driver) // SQLT-83
-		return database
+		return new DataBaseImpl(migrations, this.#defaultSchema, this.#driver)
 	}
 }
 
 class DataBaseImpl {
-	/** RUN-53: `schema` is the quoted name of `withSchema`, `null` on a database not from `withSchema`. */
+	/**
+	 * `written`: the migrations as written (with the placeholder); `schema`: the quoted name of `withSchema` (RUN-53),
+	 * `null` on a database not from `withSchema`. `migrations` are `written` with the name in place (RUN-55).
+	 */
 	constructor(
-		migrations: readonly MigrationExport[],
+		written: readonly MigrationExport[],
 		defaultSchema: string,
 		dbInterface: SqlDriver<DriverConfig>,
 		schema: string | null = null,
 	) {
-		this.migrations = migrations
+		this.#written = written
 		this.defaultSchema = defaultSchema
 		this.dbInterface = dbInterface
 		this.#schema = schema
+		this.migrations = schema === null ? written : written.map(m => ({ ...m, source: this.#sent(m.source) }))
+		addSyncMethods(this, dbInterface, statement => this.#sent(statement)) // SQLT-83
 	}
 
+	#written: readonly MigrationExport[]
 	#schema: string | null
 
 	/** RUN-54, RUN-57: the SQL as the driver gets it (UX-9: unchanged unless it has the schema placeholder). */
@@ -281,13 +285,7 @@ class DataBaseImpl {
 
 	/** RUN-53, RUN-55, RUN-56: a new database on the schema `name`; `this` is unchanged, a second call replaces the name. */
 	withSchema(name: string): DataBaseImpl {
-		const schema = quoteSchemaName(name)
-		const rules = this.dbInterface.scanRules ?? POSTGRES_SCAN_RULES
-		const migrations = this.migrations.map(m => ({
-			...m,
-			source: replaceSchemaPlaceholder(m.source, rules, schema),
-		}))
-		return new DataBaseImpl(migrations, this.defaultSchema, this.dbInterface, schema)
+		return new DataBaseImpl(this.#written, this.defaultSchema, this.dbInterface, quoteSchemaName(name))
 	}
 
 	async query(statement: string, params?: Record<string, unknown>): Promise<Array<unknown>> {
