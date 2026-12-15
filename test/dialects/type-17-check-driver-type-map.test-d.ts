@@ -1,4 +1,4 @@
-// Integration Test: TYPE-17 Check (verification/types.md @ 2a941c8): the driver's scalarTypes map decides the TypeScript types.
+// Integration Test: TYPE-17 Check (verification/types.md): the driver's scalarTypes map decides the TypeScript types.
 import { createDriver, sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
 import type { LexerFeatures } from "../../src/lexer/sql-lexer.ts"
 import { postgresSqlDriver } from "../../src/postgres/index.ts"

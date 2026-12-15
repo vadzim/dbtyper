@@ -1,4 +1,4 @@
-// UX-5, UX-6, UX-8, UX-10 (verification/PRODUCT.md @ 2a941c8): what the user sees from the plain TypeScript compiler.
+// UX-5, UX-6, UX-8, UX-10 (verification/PRODUCT.md): what the user sees from the plain TypeScript compiler.
 // The snippets are compiled in memory with the TypeScript API and the repo's tsconfig: no code generator, no plugin.
 import assert from "node:assert/strict"
 import { readFile } from "node:fs/promises"

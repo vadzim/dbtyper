@@ -1,4 +1,4 @@
-// FN-36, FN-47 (verification/functions.md, spec branch design/user-functions ab9a0c3) against a real PostgreSQL: a
+// FN-36, FN-47 (verification/functions.md) against a real PostgreSQL: a
 // function created by a migration is typed from its CREATE FUNCTION, and one declared in the map is typed from the
 // map; both return the rows the function computes.
 // Opt-in: skipped unless DBTYPER_PG_URL is set (scripts/test-real-postgres.ts gives it a database of its own).

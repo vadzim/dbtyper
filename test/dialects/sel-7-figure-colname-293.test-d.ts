@@ -1,4 +1,4 @@
-// #293, Check SEL-7 (verification/select.md @ dbtyper-spec 370157e): an unaliased item is named as PostgreSQL's
+// #293, Check SEL-7 (verification/select.md): an unaliased item is named as PostgreSQL's
 // FigureColname names it: EXISTS -> exists, ARRAY -> array, a scalar subquery -> its column's name, CASE -> its ELSE
 // result's name or `case`; only an item named `?column?` needs an alias in a list of several items (3402).
 // SEL-Q11 A: a cast of an unnamed operand stays `?column?`. SQLite keys by the expression text (SQLT-28).

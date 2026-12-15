@@ -1,4 +1,4 @@
-// #195 (from the Signal Desktop proof #148; spec decisions on dbtyper-spec PR #19, for now A), SQLite only:
+// #195 (from the Signal Desktop proof #148; spec decisions, for now A), SQLite only:
 // 1. NUMERIC affinity (STRING, NUMBER, any unknown type name) compares with text and numbers and is assigned from and
 //    to both: comparisons, IN, LIKE, BETWEEN, CASE, INSERT … VALUES, INSERT … SELECT, UPDATE SET, DEFAULT.
 // 2. A single-quoted name in a column definition is the column name (`'order' INTEGER`).

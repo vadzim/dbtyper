@@ -1,5 +1,5 @@
-// #221: the dynamic-query idioms, Check PARAM-20 … PARAM-25 (verification/parameters.md @ dbtyper-spec 7f8c4be,
-// design/dynamic-queries), both dialects. Runtime halves: test/runtime/dynamic-queries-221.test.ts.
+// #221: the dynamic-query idioms, Check PARAM-20 … PARAM-25 (verification/parameters.md),
+// both dialects. Runtime halves: test/runtime/dynamic-queries-221.test.ts.
 import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import { postgresSqlDriver } from "../../src/postgres/index.ts"

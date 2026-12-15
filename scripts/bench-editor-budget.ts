@@ -16,7 +16,7 @@ export const BUDGET = {
 	hoverAfterEditMs: { "lsp 7": 2000, "tsserver 6": 5000 } as Record<string, number>,
 	peakRssMb: 1500,
 	/**
-	 * EDIT-12 (held spec PR #38), #279: a completion request inside a query string. Warm only: after an edit the
+	 * EDIT-12 (held), #279: a completion request inside a query string. Warm only: after an edit the
 	 * request first rebuilds the migration chain, as a hover does, so it gets the hover limit (SPEC-Q EDIT-12, took A).
 	 */
 	sqlCompletionMs: 150,
