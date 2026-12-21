@@ -8,6 +8,7 @@ import { createDriver, sqlMigrations } from "../../src/core/sql-database.ts"
 import { postgresSqlDriver, type PostgresDriver } from "../../src/postgres/index.ts"
 import { testEnv } from "../test-utils/test-env.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
+import { pgInferOptions } from "../test-utils/pg-client-options.ts"
 
 const ddl = `create schema if not exists "$schema"; create table "$schema".checkpoints (id integer not null, note text);`
 const S = `select id from "$schema".checkpoints` as const
@@ -154,7 +155,7 @@ describe("RUN-57 the placeholder without withSchema", () => {
 })
 
 const url = testEnv.DBTYPER_PG_URL
-const sql = postgres(url ?? "postgres://skipped@127.0.0.1:1/skipped", { max: 1, onnotice: () => {} })
+const sql = postgres(url ?? "postgres://skipped@127.0.0.1:1/skipped", { max: 1, onnotice: () => {}, ...pgInferOptions })
 
 describe("RUN-54, RUN-60 against a real PostgreSQL", { skip: url === undefined }, () => {
 	after(async () => {

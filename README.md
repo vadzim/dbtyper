@@ -55,7 +55,7 @@ tsc --noEmit
 
 ```sh
 npm i dbtyper
-npm i postgres                            # PostgreSQL driver (postgres.js, ^3.4.0)
+npm i postgres                            # PostgreSQL driver (postgres.js, ^3.4 || ^4; create a 4 client with `{ infer: true }`)
 npm i better-sqlite3 @types/better-sqlite3  # or the SQLite driver (>=11); node:sqlite needs no package
 ```
 
