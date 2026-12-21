@@ -29,7 +29,6 @@
 import type { Errors } from "../dbtyper-error.ts"
 import type {
 	PostgresFromFunctions,
-	PostgresArgTypes,
 	PostgresFunctions,
 	PostgresNamedParams,
 	PostgresJsonKeyParams,
@@ -115,7 +114,7 @@ export type DialectName = keyof Dialects
  * non-numeric types is ("first" = the first one, "any" = `anyType`), `sum` the result of `sum` per argument type
  * (`else` for the types not listed), `numericOrder` the dialect's {@link Dialects} fact of that name, `namedParams` the
  * parameter names a function takes in named notation (`name => value`, #251; a function not listed takes none),
- * `fromFunctions` the set-returning FROM functions with their column's name, or a table function's column order (PostgresFromFunctions, #286, PGT-53), `argTypes` the type name the first argument of a function must have (PostgresArgTypes, #334; a function not listed takes any).
+ * `fromFunctions` the set-returning FROM functions with their column's name, or a table function's column order (PostgresFromFunctions, #286, PGT-53). The argument types a function takes are the `args` column of its row (function-catalog-arg-types.ts, #302, #334).
  * Declared functions (FN-36…FN-53): `functionTypeNames` the type names a declaration may use ("any": every name has an
  * affinity, SQLT-6); `createFunction`: `CREATE`/`DROP`/`ALTER FUNCTION` declare, remove and rename functions (else
  * `CREATE FUNCTION` is the other-dialect error with a hint, FN-53).
@@ -213,7 +212,6 @@ export type Dialects = {
 			numericOrder: PostgresNumericOrder
 			namedParams: PostgresNamedParams
 			fromFunctions: PostgresFromFunctions
-			argTypes: PostgresArgTypes
 		}
 		functionTypeNames: keyof PostgresTypeMap
 		createFunction: true
@@ -311,7 +309,6 @@ export type Dialects = {
 			numericOrder: SqliteNumericOrder
 			namedParams: {}
 			fromFunctions: {}
-			argTypes: {}
 		}
 		functionTypeNames: "any"
 		createFunction: false

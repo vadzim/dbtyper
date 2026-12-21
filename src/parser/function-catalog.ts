@@ -26,7 +26,7 @@ import type { DeclaredRowByCount, IsDeclaredFunction } from "./declared-function
  * - `params`: the SQL type a parameter gets as argument N (CORE-6: a tuple of types by position, or `{ head; cycle }`:
  *   the `head` types, then the `cycle` types repeated, SQLT-75), `"peer"` (the type
  *   of another argument), or `null` (a parameter there is not typed).
- * - `args` (optional, #302): the kind of value argument N must be, a key of `ArgKinds` (function-catalog-arg-types.ts),
+ * - `args` (optional, #302, #334): the kind of value argument N must be, a key of `ArgKinds` (function-catalog-arg-types.ts),
  *   `null` for a position that is not checked; a row without it checks no argument type.
  *
  * This file holds the row lookup and row predicates; the argument-count rules are in function-catalog-arity.ts and the
