@@ -1,4 +1,4 @@
-import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
+import type { DbtyperErrorShape, ErrorPlaceFrom, FormatError, Errors } from "../dbtyper-error.ts"
 import type { DialectOnlyError, LexerFact, NameMarkWords } from "../core/dialect.ts"
 import type { DialectConstruct } from "../core/dialect-constructs.ts"
 import type {
@@ -86,13 +86,42 @@ type IdentCharsStep<
 
 /**
  * A token that is a one-dialect construct (src/core/dialect.ts). The parser monad turns the tag into the
- * other-dialect error when the chain's dialect lacks the construct; the token itself is read normally.
+ * other-dialect error when the chain's dialect lacks the construct; the token itself is read normally. `End`: the
+ * text after the whole construct when it is more than the token (`at time zone`), where the error's marker ends
+ * (ERR-18).
  */
-export type Tagged<R, Construct extends DialectConstruct> = R extends [infer Token, infer Rest]
+export type Tagged<R, Construct extends DialectConstruct, End extends string = never> = R extends [
+	infer Token,
+	infer Rest,
+]
 	? Token extends DbtyperErrorShape
 		? R
-		: [Token, Rest, Construct]
+		: [End] extends [never]
+			? [Token, Rest, Construct]
+			: [Token, Rest, Construct, End]
 	: R
+
+/**
+ * ERR-17: lexer error `E` placed at the start of the broken construct, the text `S` the token was read from: the
+ * marker spans its opening, the quote (`'`, `"`, `` ` ``, `[`), `E'`, the tag of a tagged string (`$$`, `$tag$`) or
+ * `/*`, else its first character (a malformed tag: its `$`). Built on the error path only.
+ */
+export type LexerErrorAt<E extends DbtyperErrorShape, S extends string, Nested extends boolean> =
+	SkipSpaces<S, Nested> extends infer From extends string ? E & ErrorPlaceFrom<From, AfterOpening<From>> : never
+
+type AfterOpening<S extends string> = S extends `${"e" | "E"}'${infer R}`
+	? R
+	: S extends `/*${infer R}`
+		? R
+		: S extends `$${infer R}`
+			? R extends `${infer Tag}$${infer R2}`
+				? ReadTokenChars<Tag> extends { rest: "" }
+					? R2
+					: R
+				: R
+			: S extends `${string}${infer R}`
+				? R
+				: S
 
 export type IsDialectForbidden<Syntax extends string, Construct extends DialectConstruct> =
 	DialectOnlyError<Syntax, Construct> extends null ? false : true
@@ -233,7 +262,7 @@ type ReadAtWord<Word extends string, Tail extends string, Syntax extends string,
 				? NextLowerWord<R1, Syntax> extends ["zone", infer R2 extends string]
 					? Token extends true
 						? [TokenKey<"at time zone">, R2]
-						: Tagged<ReadPlainWord<Word, Tail, Syntax, "at">, "pg-at-time-zone">
+						: Tagged<ReadPlainWord<Word, Tail, Syntax, "at">, "pg-at-time-zone", R2>
 					: ReadPlainWord<Word, Tail, Syntax, "at">
 				: ReadPlainWord<Word, Tail, Syntax, "at">
 		: ReadPlainWord<Word, Tail, Syntax, "at">

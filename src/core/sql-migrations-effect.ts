@@ -1,4 +1,4 @@
-import type { DbtyperError, Errors, FormatError } from "../dbtyper-error.ts"
+import type { DbtyperError, Errors, FormatError, WithoutPlace } from "../dbtyper-error.ts"
 import type { ApplyStatements } from "../parser/parse-sql-statement.ts"
 import type { EffectOnlyFlag, ParserSyntaxOf } from "./dialect.ts"
 import type { JsqlDatabaseShape } from "./jsql-shapes.ts"
@@ -43,6 +43,9 @@ export type EffectSchema<Config extends DriverConfig, Db extends JsqlDatabaseSha
 		? Db
 		: ApplyStatements<Db, Effect, null, EffectSyntax<Config>>[0]
 
-/** The error of an `effect` of `applyUntyped` or `declare` on chain `D`, or `null` (SCHEMA-35; the counterpart of `GetApplyError`). */
+/**
+ * The error of an `effect` of `applyUntyped` or `declare` on chain `D`, or `null` (SCHEMA-35; the counterpart of
+ * `GetApplyError`, also without the place: ERR-13).
+ */
 export type GetEffectError<D, Effect extends string> =
-	D extends SqlMigrations<infer Db, infer Config> ? EffectError<Config, Db, Effect> : never
+	D extends SqlMigrations<infer Db, infer Config> ? WithoutPlace<EffectError<Config, Db, Effect>> : never

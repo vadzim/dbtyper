@@ -16,7 +16,7 @@ import type { CallTail, ParseCallArgs } from "./parse-function-call.ts"
 import type { ParseOptionalOverClause } from "./parse-function-call-tail.ts"
 import type { CastGivesText, SqlCastTypeNorm } from "./resolve-cast.ts"
 import type { MaximalIdentChain } from "./resolve-expression.ts"
-import type { SkipBracketedUntil, SkipFailedExpressionWithEnv } from "./skip-statement.ts"
+import type { SkipBracketedUntil, SkipFailedExpressionWithEnv, UnbalancedParenAt } from "./skip-statement.ts"
 import type { ParsePgCastSuffixTail } from "./parse-expression-cast.ts"
 import type { ParseOrScalarUntyped } from "./parse-expression-bool.ts"
 import type {
@@ -286,7 +286,7 @@ type ParseIdentChainTail<
 	? PeekToken<Rm> extends TokenKey<"(">
 		? SkipBracketedUntil<SkipToken<Rm>, TokenKey<")">> extends [infer After extends ParserMonad, infer Rs]
 			? Rs extends DbtyperErrorShape
-				? SkipFailedExpressionWithEnv<After, FormatError<Errors["UNBALANCED_PARENTHESES"], []>, Env>
+				? SkipFailedExpressionWithEnv<After, UnbalancedParenAt<Rm>, Env>
 				: SkipFailedExpressionWithEnv<
 						SkipToken<After>,
 						FormatError<Errors["UNSUPPORTED_PARENTHESIZED_EXPRESSION"], []>,
@@ -298,7 +298,7 @@ type ParseIdentChainTail<
 		? PeekToken<Rm> extends TokenKey<"(">
 			? SkipBracketedUntil<SkipToken<Rm>, TokenKey<")">> extends [infer After extends ParserMonad, infer Rs]
 				? Rs extends DbtyperErrorShape
-					? SkipFailedExpressionWithEnv<After, FormatError<Errors["UNBALANCED_PARENTHESES"], []>, Env>
+					? SkipFailedExpressionWithEnv<After, UnbalancedParenAt<Rm>, Env>
 					: SkipFailedExpressionWithEnv<
 							SkipToken<After>,
 							FormatError<Errors["UNSUPPORTED_PARENTHESIZED_EXPRESSION"], []>,
