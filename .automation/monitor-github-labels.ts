@@ -12,43 +12,15 @@
 
 import { spawn, execFile } from "node:child_process"
 import { promisify } from "node:util"
-import { mkdir, writeFile, unlink } from "node:fs/promises"
-import { existsSync } from "node:fs"
-import { join, dirname } from "node:path"
-import { fileURLToPath } from "node:url"
+import { access, mkdir, writeFile, unlink } from "node:fs/promises"
+import { join } from "node:path"
 import { PassThrough } from "node:stream"
 import { setTimeout } from "node:timers/promises"
+import * as z from "zod"
+import { readOptions } from "./monitor-cli.ts"
+import { GitHubIssue, Message, WebhookPayload, WorkerComplete, type Issue } from "./monitor-messages.ts"
 
 const execFileAsync = promisify(execFile)
-
-const __filename = fileURLToPath(import.meta.url)
-const __dirname = dirname(__filename)
-
-// ============================================================================
-// Types
-// ============================================================================
-
-interface Issue {
-	number: number
-	title: string
-	labels: string[]
-}
-
-type Message =
-	| { type: "startup-scan"; issue: Issue }
-	| { type: "poll"; issue: Issue }
-	| { type: "webhook"; issue: Issue }
-	| { type: "worker-complete"; issueNumber: number; success: boolean }
-
-interface MonitorOptions {
-	mode: "polling" | "webhook"
-	maxConcurrent: number
-	pollInterval: number
-	smeeUrl?: string
-	smeePort: number
-	approvedLabel: string
-	inProgressLabel: string
-}
 
 // ============================================================================
 // Message Stream
@@ -59,7 +31,9 @@ function createMessageStream() {
 	return {
 		push: (message: Message) => stream.write(message),
 		close: () => stream.end(),
-		[Symbol.asyncIterator]: () => stream[Symbol.asyncIterator](),
+		async *[Symbol.asyncIterator](): AsyncGenerator<Message> {
+			for await (const message of stream) yield Message.parse(message)
+		},
 	}
 }
 
@@ -80,17 +54,7 @@ async function fetchApprovedIssues(approvalLabel: string): Promise<Issue[]> {
 			"number,title,labels",
 		])
 
-		const issues = JSON.parse(output) as Array<{
-			number: number
-			title: string
-			labels: Array<{ name: string }>
-		}>
-
-		return issues.map(issue => ({
-			number: issue.number,
-			title: issue.title,
-			labels: issue.labels.map(l => l.name),
-		}))
+		return z.array(GitHubIssue).parse(JSON.parse(output))
 	} catch (error) {
 		console.error("Error fetching approved issues:", error)
 		return []
@@ -102,7 +66,7 @@ async function fetchApprovedIssues(approvalLabel: string): Promise<Issue[]> {
 // ============================================================================
 
 async function ensureProcessingDir(): Promise<string> {
-	const processingDir = join(__dirname, ".processing")
+	const processingDir = join(import.meta.dirname, ".processing")
 	await mkdir(processingDir, { recursive: true })
 	return processingDir
 }
@@ -110,7 +74,10 @@ async function ensureProcessingDir(): Promise<string> {
 async function isProcessing(issueNumber: number): Promise<boolean> {
 	const processingDir = await ensureProcessingDir()
 	const lockFile = join(processingDir, `issue-${issueNumber}.lock`)
-	return existsSync(lockFile)
+	return access(lockFile).then(
+		() => true,
+		() => false,
+	)
 }
 
 async function createLock(issueNumber: number): Promise<void> {
@@ -197,7 +164,7 @@ async function startPoller(
 			await setTimeout(pollInterval * 1000, null, { signal })
 		} catch (error) {
 			// AbortError when signal is aborted - this is expected
-			if ((error as Error).name === "AbortError") {
+			if (Error.isError(error) && error.name === "AbortError") {
 				break
 			}
 			throw error
@@ -236,25 +203,17 @@ async function startWebhook(
 	const server = http.createServer(async (req, res) => {
 		if (req.method === "POST" && req.url === "/") {
 			let body = ""
-			req.on("data", chunk => {
+			req.on("data", (chunk: Buffer) => {
 				body += chunk.toString()
 			})
 
 			req.on("end", async () => {
 				try {
-					const payload = JSON.parse(body)
-					const { action, label, issue } = payload
+					const { action, label, issue } = WebhookPayload.parse(JSON.parse(body))
 
-					if (action === "labeled" && label?.name === approvalLabel) {
+					if (action === "labeled" && label?.name === approvalLabel && issue) {
 						console.log(`[Webhook] Issue approved: #${issue.number}`)
-
-						const issueData: Issue = {
-							number: issue.number,
-							title: issue.title,
-							labels: issue.labels.map((l: any) => l.name),
-						}
-
-						stream.push({ type: "webhook", issue: issueData })
+						stream.push({ type: "webhook", issue })
 					}
 
 					res.writeHead(200)
@@ -290,7 +249,7 @@ async function startWorker(issueNumber: number, stream: ReturnType<typeof create
 
 	await createLock(issueNumber)
 
-	const scriptPath = join(__dirname, "auto-implement-issue.sh")
+	const scriptPath = join(import.meta.dirname, "auto-implement-issue.sh")
 	const proc = spawn("bash", [scriptPath, issueNumber.toString()], {
 		detached: true,
 		stdio: ["ignore", "pipe", "inherit"],
@@ -306,17 +265,15 @@ async function startWorker(issueNumber: number, stream: ReturnType<typeof create
 		buffer = lines.pop() || ""
 
 		for (const line of lines) {
+			let json: unknown
 			try {
-				const msg = JSON.parse(line)
-				if (msg.type === "complete") {
-					stream.push({
-						type: "worker-complete",
-						issueNumber: msg.issueNumber,
-						success: msg.success,
-					})
-				}
+				json = JSON.parse(line)
 			} catch {
-				// Not JSON, ignore
+				continue // Not JSON, ignore
+			}
+			const msg = WorkerComplete.safeParse(json)
+			if (msg.success) {
+				stream.push({ type: "worker-complete", issueNumber: msg.data.issueNumber, success: msg.data.success })
 			}
 		}
 	})
@@ -391,136 +348,11 @@ async function mainLoop(stream: ReturnType<typeof createMessageStream>, maxConcu
 }
 
 // ============================================================================
-// CLI
-// ============================================================================
-
-async function parseArgs(): Promise<MonitorOptions> {
-	const args = process.argv.slice(2)
-	const options: MonitorOptions = {
-		mode: "polling",
-		maxConcurrent: 1,
-		pollInterval: 30,
-		smeePort: 7149,
-		approvedLabel: "approved",
-		inProgressLabel: "in-progress",
-	}
-
-	for (let i = 0; i < args.length; i++) {
-		const arg = args[i]
-
-		if (arg === "--mode" && i + 1 < args.length) {
-			const mode = args[++i]
-			if (mode !== "polling" && mode !== "webhook") {
-				console.error(`Error: Invalid mode "${mode}". Must be "polling" or "webhook"`)
-				process.exit(1)
-			}
-			options.mode = mode
-		} else if (arg === "--max-concurrent" && i + 1 < args.length) {
-			const value = args[++i]
-			if (value) {
-				options.maxConcurrent = parseInt(value, 10)
-				if (isNaN(options.maxConcurrent) || options.maxConcurrent < 1) {
-					console.error("Error: --max-concurrent must be a positive integer")
-					process.exit(1)
-				}
-			}
-		} else if (arg === "--poll-interval" && i + 1 < args.length) {
-			const value = args[++i]
-			if (value) {
-				options.pollInterval = parseInt(value, 10)
-				if (isNaN(options.pollInterval) || options.pollInterval < 1) {
-					console.error("Error: --poll-interval must be a positive integer")
-					process.exit(1)
-				}
-			}
-		} else if (arg === "--smee-url" && i + 1 < args.length) {
-			const value = args[++i]
-			if (value) {
-				options.smeeUrl = value
-			}
-		} else if (arg === "--smee-port" && i + 1 < args.length) {
-			const value = args[++i]
-			if (value) {
-				options.smeePort = parseInt(value, 10)
-				if (isNaN(options.smeePort) || options.smeePort < 1 || options.smeePort > 65535) {
-					console.error("Error: --smee-port must be a valid port number (1-65535)")
-					process.exit(1)
-				}
-			}
-		} else if (arg === "--approved" && i + 1 < args.length) {
-			const value = args[++i]
-			if (value) {
-				options.approvedLabel = value
-			}
-		} else if (arg === "--in-progress" && i + 1 < args.length) {
-			const value = args[++i]
-			if (value) {
-				options.inProgressLabel = value
-			}
-		} else if (arg === "--help" || arg === "-h") {
-			printHelp()
-			process.exit(0)
-		} else {
-			console.error(`Error: Unknown argument "${arg}"`)
-			printHelp()
-			process.exit(1)
-		}
-	}
-
-	// Validate webhook mode requires smee URL
-	if (options.mode === "webhook" && !options.smeeUrl) {
-		console.error("Error: --smee-url is required for webhook mode")
-		console.error("Either provide --smee-url or use polling mode (default)")
-		process.exit(1)
-	}
-
-	return options
-}
-
-function printHelp(): void {
-	console.log(`
-GitHub Label Monitor
-
-Usage:
-  npm run monitor [options]
-
-Options:
-  --mode <polling|webhook>     Monitoring mode (default: polling)
-  --max-concurrent <number>    Max parallel implementations (default: 1)
-  --poll-interval <seconds>    Polling interval in seconds (default: 30)
-  --smee-url <url>            Smee.io URL for webhook mode
-  --smee-port <port>          Port for webhook server (default: 7149)
-  --approved <label>          Approval label name (default: approved)
-  --in-progress <label>       In-progress label name (default: in-progress)
-  --help, -h                  Show this help message
-
-Examples:
-  # Polling mode (default)
-  npm run monitor
-
-  # Polling with 3 concurrent implementations
-  npm run monitor -- --max-concurrent 3
-
-  # Webhook mode (provide smee URL)
-  npm run monitor -- --mode webhook --smee-url https://smee.io/YOUR_CHANNEL
-
-  # Webhook mode with custom port
-  npm run monitor -- --mode webhook --smee-url https://smee.io/YOUR_CHANNEL --smee-port 8080
-
-  # Custom labels
-  npm run monitor -- --approved "auto-implement" --in-progress "implementing"
-
-Environment Variables:
-  GITHUB_TOKEN    GitHub personal access token (required)
-`)
-}
-
-// ============================================================================
 // Main
 // ============================================================================
 
 async function main(): Promise<void> {
-	const options = await parseArgs()
+	const options = readOptions()
 
 	// Create message stream
 	const stream = createMessageStream()

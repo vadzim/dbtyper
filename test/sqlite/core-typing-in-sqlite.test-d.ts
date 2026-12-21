@@ -1,4 +1,4 @@
-// CORE-3, CORE-4, CORE-7, CORE-9, CORE-12, CORE-13, CORE-17 with a SQLite driver (the PostgreSQL versions are in test/integration).
+// CORE-30, CORE-4, CORE-7, CORE-9, CORE-12, CORE-13, CORE-17 with a SQLite driver (the PostgreSQL versions are in test/integration).
 import { sqlMigrations, type GetApplyError, type GetQueryError } from "../../src/core/sql-database.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import { sqliteDriver, sqliteMockDriver } from "../test-utils/test-databases.ts"
@@ -12,7 +12,7 @@ const db = migrations
 	.apply(`create table c (id integer, z text not null);`)
 	.database()
 
-// CORE-3: count is non-null; sum, avg, min, max are nullable also over NOT NULL columns
+// CORE-30: count is non-null; without GROUP BY sum, avg, min, max are nullable also over NOT NULL columns
 const _count = await db.query(`select count(*) as c, count(email) as d from users;`)
 expectType<typeof _count>(toBe<{ c: number; d: number }[]>())
 const _agg = await db.query(`select sum(id) as s, min(id) as lo, max(id) as hi from users;`)

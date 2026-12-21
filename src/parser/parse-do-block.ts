@@ -4,7 +4,7 @@ import type { TokenEot, TokenKey, TokenString } from "../lexer/sql-lexer.ts"
 import type { Whitespace } from "../lexer/sql-lexer-chars.ts"
 import type { Errors, FormatError } from "../dbtyper-error.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
-import type { DbParserSyntax } from "../core/dialect.ts"
+import type { DbDialectSyntax } from "../core/dialect.ts"
 import type { ApplyDoBodyStatements } from "./parse-sql-statement.ts"
 import type { CreateParserMonad } from "../lexer/parser-monad.ts"
 import type { DdlMarker } from "./parse-sql-statement-other.ts"
@@ -87,7 +87,7 @@ type DoBlockEnd<Tokens extends ParserMonad, Db extends JsqlDatabaseShape, Inner 
 type DuplicateObjectCode = Errors["TYPE_ALREADY_EXISTS_USE_IF_NOT_EXISTS" | "ENUM_VALUE_ALREADY_EXISTS"]["code"]
 
 type ApplyDoBody<Rest extends ParserMonad, Db extends JsqlDatabaseShape, Inner extends string> =
-	ApplyDoBodyStatements<CreateParserMonad<Inner, DbParserSyntax<Db>>, Db> extends [
+	ApplyDoBodyStatements<CreateParserMonad<Inner, DbDialectSyntax<Db>>, Db> extends [
 		infer _BodyRest extends ParserMonad,
 		infer NewDb extends JsqlDatabaseShape,
 		infer Err,

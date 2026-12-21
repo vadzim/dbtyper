@@ -6,6 +6,8 @@ See [DESIGN.md](./DESIGN.md) for boundaries and lifecycle.
 
 ## Install
 
+Node >= 22.13 (`engines`). Developing this package needs Node 26.
+
 Peer dependencies: `@nestjs/common` and `@nestjs/core` ^10, ^11 or ^12, `dbtyper`, and **`postgres`** when using **`postgresSqlDriver`** from **`dbtyper/postgres`**.
 
 ```bash

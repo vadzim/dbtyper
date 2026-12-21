@@ -1,6 +1,7 @@
 import type { AffinityCommonType } from "../core/comparison-classes.ts"
 import type { ComparisonClassesOf, DialectFact } from "../core/dialect.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
+import type { MergeJsonArgs } from "../core/json-shape-union.ts"
 import type { Nullable, SqlNull, SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { EnumComparisonCheck, WithEnumCheck } from "./parse-enum-checks.ts"
@@ -70,15 +71,17 @@ type MergeCaseThenAccum<
 								: AffinityCommonType<Acc, Tv, Classes>,
 							AccAst,
 							Tv
-						> extends infer W extends SqlTypeShape
-						? WithEnumChecks<
-								EnumComparisonCheck<Db, Acc, AccAst, Tv, TvAst>,
-								Acc["nullable"] extends true
-									? Nullable<W>
-									: Tv["nullable"] extends true
+						> extends infer W0 extends SqlTypeShape
+						? MergeJsonArgs<W0, Acc, Tv> extends infer W extends SqlTypeShape // JSON-8
+							? WithEnumChecks<
+									EnumComparisonCheck<Db, Acc, AccAst, Tv, TvAst>,
+									Acc["nullable"] extends true
 										? Nullable<W>
-										: W
-							>
+										: Tv["nullable"] extends true
+											? Nullable<W>
+											: W
+								>
+							: never
 						: never
 					: FormatError<Errors["INCOMPATIBLE_TYPES_IN_CASE"], []>
 		: never

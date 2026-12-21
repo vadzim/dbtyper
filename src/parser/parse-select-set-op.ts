@@ -33,32 +33,35 @@ export type ParseSetOperationTail<
 	? Chained extends true
 		? ParseCompoundTrailing<Tokens, Db, Left, Params>
 		: [Tokens, Db, Left]
-	: ParseSetOperationRightArm<SkipToken<Tokens>, Db, Params, CteBase, OuterScope> extends [
+	: SkipToken<Tokens> extends infer R0 extends ParserMonad
+		? ParseSetOperationRightArm<R0, Db, Params, CteBase, OuterScope> extends [
 				infer R extends ParserMonad,
 				infer Right,
-		  ]
-		? Right extends DbtyperErrorShape
-			? [R, Db, Right]
-			: Right extends JsqlSelectStatementResult
-				? MergeSetOperation<
-						Left,
-						Right,
-						SetOperationKeyword<PeekToken<Tokens>>,
-						ComparisonClassesOf<Db>
-					> extends infer Merged
-					? Merged extends JsqlSelectStatementResult
-						? ParseSetOperationTail<
-								R,
-								Db,
-								Merged & ArmUserTypes<Left> & ArmUserTypes<Right>, // #210: a view reads the types of both arms
-								Params,
-								CteBase,
-								OuterScope,
-								true
-							>
-						: [R, Db, Merged]
+			]
+			? Right extends DbtyperErrorShape
+				? [R, Db, Right]
+				: Right extends JsqlSelectStatementResult
+					? MergeSetOperation<
+							Left,
+							Right,
+							SetOperationKeyword<PeekToken<Tokens>>,
+							ComparisonClassesOf<Db>,
+							PeekToken<R0> extends TokenKey<"all"> ? true : false
+						> extends infer Merged
+						? Merged extends JsqlSelectStatementResult
+							? ParseSetOperationTail<
+									R,
+									Db,
+									Merged & ArmUserTypes<Left> & ArmUserTypes<Right>, // #210: a view reads the types of both arms
+									Params,
+									CteBase,
+									OuterScope,
+									true
+								>
+							: [R, Db, Merged]
+						: never
 					: never
-				: never
+			: never
 		: never
 
 /** The `user_types` of a CREATE VIEW's select arms (#207), which a set operation's merged result keeps. */

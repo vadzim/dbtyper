@@ -93,7 +93,7 @@ type ParseOneRawSelectExprItem<
 												| { kind: "qualified_table_star" }
 												| { kind: "alias_table_star" }
 										? [M2, RawExprItem<Out>]
-										: // SQLT-28: the result key is the expression text as written
+										: // SQLT-67: the result key is the expression text as written
 											[M2, RawExprItemKey<Out, Text>]
 						: never
 					: never
@@ -137,5 +137,5 @@ type ParseOptionalAs<Tokens extends ParserMonad> =
 				: [SkipToken<Tokens>, AliasKey<PeekToken<Tokens>, N>]
 			: [Tokens, undefined]
 
-/** SQLT-28: a SQLite result key is the alias as written. */
+/** SQLT-67: a SQLite result key is the alias as written. */
 type AliasKey<Tok, N extends string> = Tok extends { written: infer W extends string } ? W : N

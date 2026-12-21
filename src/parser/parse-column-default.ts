@@ -8,6 +8,7 @@ import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
 import type { EnumAssignmentCheck, WithEnumCheck } from "./parse-enum-checks.ts"
 import type { DbDialectOnlyError, DialectFact } from "../core/dialect.ts"
+import type { ValueMismatchError } from "../core/dialect-types.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { EmptyExpressionParams, ParseExpressionAST, ScalarExprAst } from "./parse-expression.ts"
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
@@ -126,6 +127,14 @@ type DefaultSyntaxError<Ast, Err extends DbtyperErrorShape> = Err extends {
 		: Err
 	: Err
 
+/**
+ * A string literal (or SQLite's bare-name default, SQLT-19) whose text is no number (`'x'`, `standard`): SQLT-77's
+ * leniency is for text SQLite converts by affinity (`strftime('%s', 'now')`, `'1.5'`); a literal that can never
+ * convert stays CORE-16's error, as Checks CORE-16 and SQLT-19 have it (SPEC-Q SQLT-77, #259).
+ */
+type NonNumericTextLiteral<Ast> =
+	Ast extends AstString<infer S extends string> ? (S extends `${number}` ? false : true) : false
+
 /** `null` when the resolved DEFAULT expression fits the column, else the error. */
 type DefaultFits<V, Db, Type extends SqlTypeShape, Name extends string, Ast = never> = V extends {
 	__sql_parser_error_code__: Errors["UNKNOWN_FUNCTION"]["code"]
@@ -136,7 +145,11 @@ type DefaultFits<V, Db, Type extends SqlTypeShape, Name extends string, Ast = ne
 		: V extends SqlTypeShape
 			? V["type"] extends "null"
 				? null
-				: [V["type"], Type["type"]] extends ["text", DialectFact<Db, "textDefaultTypes">]
+				: [V["type"], Type["type"], NonNumericTextLiteral<Ast>] extends [
+							"text",
+							DialectFact<Db, "textDefaultTypes">,
+							false,
+					  ]
 					? null // SQLT-77: SQLite converts a text default by the column's affinity
 					: WithEnumCheck<
 								EnumAssignmentCheck<Db, Type, Ast>,
@@ -146,6 +159,7 @@ type DefaultFits<V, Db, Type extends SqlTypeShape, Name extends string, Ast = ne
 							? Fit
 							: Fit extends true
 								? null
-								: FormatError<Errors["INCOMPATIBLE_VALUE_TYPE_FOR_COLUMN"], [Name]>
+								: // CORE-16: the dialect's value-mismatch code, as for an INSERT value (DML-16, SQLT-43)
+									ValueMismatchError<Db, Name, Type["type"]>
 						: never
 			: never

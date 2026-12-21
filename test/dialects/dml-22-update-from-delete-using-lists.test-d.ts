@@ -4,6 +4,7 @@ import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.t
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import { mockDriver, sqliteMockDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
+import type { PgRows } from "../test-utils/narrowing-rows.ts"
 
 type Code<E> = E extends DbtyperError<infer C, string> ? C : E
 
@@ -60,4 +61,10 @@ expectType<
 >(toBe<DbtyperError<2307, "Unknown qualified column p.title">>())
 expectType<Code<GetQueryError<typeof lite, `delete from users using posts where posts.user_id = users.id;`>>>(
 	toBe<1900>(),
+)
+
+// CORE-29 on PostgreSQL: the WHERE that links a FROM item to the target narrows it in RETURNING (the SQLite half of
+// that Check is skipped, see core-29-update-from-returning-sqlite.test-d.skip.ts)
+expectType<PgRows<`update users set name = 'x' from posts where posts.title = users.email returning posts.title`>>(
+	toBe<{ title: string }[]>(),
 )

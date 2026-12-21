@@ -1,6 +1,15 @@
 import type { DialectCastRow, NoBooleanCastTypes } from "../core/dialect-types.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
-import type { NonNull, Nullable, SqlArray, SqlText, SqlType, SqlTypeShape, SqlUnknown } from "../core/sql-type-shape.ts"
+import type {
+	NonNull,
+	Nullable,
+	SqlArray,
+	SqlText,
+	SqlType,
+	SqlTypeOf,
+	SqlTypeShape,
+	SqlUnknown,
+} from "../core/sql-type-shape.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { ExpressionParamsShape, ScalarExprAst } from "./parse-expression.ts"
 import type { ScopeMap } from "./parser-scope.ts"
@@ -62,8 +71,17 @@ type CastOperandType<
 
 /** PGT-14: a string literal cast to an enum must be one of its labels; `Cast` otherwise. */
 type WithCastLabelCheck<Db, Cast, Ast> = Cast extends SqlTypeShape
-	? WithEnumCheck<EnumCastCheck<Db, Cast, Ast>, Cast>
+	? Cast["type"] extends "json" | "jsonb"
+		? JsonLiteralCast<Cast, Ast>
+		: WithEnumCheck<EnumCastCheck<Db, Cast, Ast>, Cast>
 	: Cast
+
+/** JSON-5: the literals `'[]'` and `'{}'` cast to json / jsonb are the empty array and object (`coalesce(json_agg(x), '[]'::jsonb)`). */
+type JsonLiteralCast<Cast extends SqlTypeShape, Ast> = Ast extends { kind: "string"; value: "[]" }
+	? SqlTypeOf<Cast["type"], { json: readonly [] }, Cast["nullable"]>
+	: Ast extends { kind: "string"; value: "{}" }
+		? SqlTypeOf<Cast["type"], { json: {} }, Cast["nullable"]>
+		: Cast
 
 /**
  * `CAST` / `::` result typing for SqlTypeShape: one rule over the type-name table of the chain's dialect (DLCT-5,
@@ -120,8 +138,15 @@ type ResolveCastFromShape<Db, Ev extends SqlTypeShape, N extends string> = Ev["t
 				? Ev["type"] extends NoBooleanCastTypes
 					? FormatError<Errors["CANNOT_CAST_INTEGER_TO_BOOLEAN"], [Ev["type"]]>
 					: SqlType<T>
-				: SqlType<T>
+				: Ev["arg"] extends { json: unknown }
+					? CastKeepsJson<Ev, T>
+					: SqlType<T>
 		: never
+
+/** JSON-2: `::json` / `::jsonb` of a value with a structural JSON type keeps it. */
+type CastKeepsJson<Ev extends SqlTypeShape, T extends string> = T extends "json" | "jsonb"
+	? SqlTypeOf<T, Ev["arg"], false>
+	: SqlType<T>
 
 /** True when a cast to the written type name gives text (a cast to a text type is a non-numeric head of `*`). */
 export type CastGivesText<Db, N extends string> = DialectCastRow<Db, N>[0] extends "text" ? true : false

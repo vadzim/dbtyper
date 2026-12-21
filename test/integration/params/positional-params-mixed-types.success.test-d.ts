@@ -13,9 +13,9 @@ const _result = await _db.query(`select * from users where id = $1 and age > $2 
 expectType<typeof _result>(
 	toBe<
 		Array<{
-			id: string | null
-			age: number | null
-			active: boolean | null
+			id: string // CORE-32
+			age: number // CORE-32
+			active: boolean // CORE-32
 		}>
 	>(),
 )

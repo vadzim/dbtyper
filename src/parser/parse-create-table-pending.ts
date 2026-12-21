@@ -123,7 +123,7 @@ export type ColumnNameToken<Tok, Db> =
 		: AsIdent<Tok>
 
 /**
- * SQLT-28, #151: the declared spelling of a column whose name token was written in another case (SQLite keeps it as
+ * SQLT-67, #151: the declared spelling of a column whose name token was written in another case (SQLite keeps it as
  * `written`, see the lexer) travels in the database state like `pendingConstraints`, and ends in the table's `spelled`.
  */
 export type WithColumnSpelling<Db extends JsqlDatabaseShape, Name extends string, Tok> = Tok extends {

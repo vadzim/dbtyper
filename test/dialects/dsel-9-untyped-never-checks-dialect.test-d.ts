@@ -11,8 +11,8 @@ const _liteStream = await lite.streamUntyped(`select $$x$$`)
 const _pgRows = await pg.queryUntyped(`insert or replace into users (id) values (1)`)
 const _pgStream = await pg.streamUntyped("select `name` from users")
 
-// The untyped methods return `any` rows (src/core/sql-database.ts), and expectType tells any from unknown.
-expectType<typeof _liteRows>(toBe<Array<any>>())
-expectType<typeof _liteStream>(toBe<AsyncIterable<any>>())
-expectType<typeof _pgRows>(toBe<Array<any>>())
-expectType<typeof _pgStream>(toBe<AsyncIterable<any>>())
+// The untyped methods return `Record<string, unknown>` rows (RUN-62), not `any`.
+expectType<typeof _liteRows>(toBe<Record<string, unknown>[]>())
+expectType<typeof _liteStream>(toBe<AsyncIterable<Record<string, unknown>>>())
+expectType<typeof _pgRows>(toBe<Record<string, unknown>[]>())
+expectType<typeof _pgStream>(toBe<AsyncIterable<Record<string, unknown>>>())

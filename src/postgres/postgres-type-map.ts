@@ -1,5 +1,6 @@
-/** What `json` and `jsonb` columns hold (PGT-11, PGT-Q1 option A). */
-export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue }
+import type { JsonValue } from "../core/json-value.ts"
+
+export type { JsonValue }
 
 /**
  * PostgreSQL scalar type names (normalized identifiers / joined type words) → the TypeScript types the `postgres`
@@ -41,7 +42,7 @@ export type PostgresTypeMap<Bigint extends boolean = false> = {
 	"time with time zone": string
 	"time without time zone": string
 	interval: string
-	// #249: a `void` result (pg_advisory_xact_lock) arrives as an empty string
+	// #249, FN-49: a `void` result (pg_advisory_xact_lock, a declared `RETURNS void`) arrives as an empty string
 	void: string
 	// PGT-9
 	bytea: Uint8Array

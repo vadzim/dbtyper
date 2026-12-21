@@ -2,7 +2,7 @@
 // PostgreSQL (real, TEST-6) runs when DBTYPER_PG_URL is set, e.g. DBTYPER_PG_URL=postgres://postgres:pg@127.0.0.1:55432/postgres
 // (#169, #153 are about NUMERIC in bigint mode and PostgreSQL numerics: not asserted here, the Check does not use them.)
 import assert from "node:assert/strict"
-import { createRequire } from "node:module"
+import BetterSqlite3Value from "better-sqlite3"
 import { DatabaseSync } from "node:sqlite"
 import { after, describe, it } from "node:test"
 import postgres from "postgres"
@@ -11,9 +11,9 @@ import { sqlMigrations } from "../../src/core/sql-database.ts"
 import { postgresSqlDriver } from "../../src/postgres/index.ts"
 import { betterSqlite3Driver, nodeSqliteDriver } from "../../src/sqlite/index.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
+import { testEnv } from "../test-utils/test-env.ts"
 
-const require = createRequire(import.meta.url)
-const BetterSqlite3 = require("better-sqlite3") as new (path: string) => {
+const BetterSqlite3 = BetterSqlite3Value as unknown as new (path: string) => {
 	prepare(sql: string): unknown
 	exec(sql: string): void
 }
@@ -63,7 +63,7 @@ describe("RUN-23 SQLite: { bigint: true } types id as bigint at runtime too", ()
 	})
 })
 
-const url = process.env.DBTYPER_PG_URL
+const url = testEnv.DBTYPER_PG_URL
 describe("RUN-23 PostgreSQL (real)", { skip: url === undefined }, () => {
 	const sql = postgres(url ?? "postgres://skipped@127.0.0.1:1/skipped", { max: 1, onnotice: () => {} })
 	const schema = `create table run23_v (a bigint not null, b integer not null, c text not null, d timestamptz not null);`

@@ -5,7 +5,7 @@ import type {
 	TokenWithRecordedProbes,
 	TokenEotWithDialectError,
 } from "../lexer/parser-monad.ts"
-import type { ParserSyntax, SingleStatementFlag } from "../core/dialect.ts"
+import type { EffectOnlyFlag, ParserSyntax, SingleStatementFlag } from "../core/dialect.ts"
 import type { TokenEot } from "../lexer/sql-lexer.ts"
 import type { TokenIdent } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
@@ -21,6 +21,8 @@ import type { ParseWithStatement } from "./parse-select-cte.ts"
 import type { SkipFailedStatement } from "./skip-statement.ts"
 import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expression.ts"
 import type { Inc } from "../core/type-utils.ts"
+import type { ParseStatementOrEffect } from "./effect-statement.ts"
+import type { SchemaPlaceholderError } from "./schema-placeholder.ts"
 import type {
 	DdlMarker,
 	AsDdlResult,
@@ -43,7 +45,8 @@ export type ApplyStatements<
 		Params extends null ? EmptyExpressionParams : Params,
 		null,
 		null,
-		[Extract<Syntax, SingleStatementFlag>] extends [never] ? false : true
+		[Extract<Syntax, SingleStatementFlag>] extends [never] ? false : true,
+		[Extract<Syntax, EffectOnlyFlag>] extends [never] ? false : true
 	> extends [
 		infer Rest extends ParserMonad,
 		infer NewDB extends JsqlDatabaseShape,
@@ -55,9 +58,12 @@ export type ApplyStatements<
 				// DSEL-5, DSEL-6: other-dialect syntax the lexer met is the root cause; it wins over parser errors.
 				PeekToken<Rest> extends TokenEotWithDialectError<infer DialectError>
 					? DialectError
-					: Error extends null
-						? null
-						: WithDoubleQuoteHint<Error, Text>,
+					: // RUN-58: the schema placeholder naming anything but a schema comes before resolution errors
+						SchemaPlaceholderError<Db, Text, Syntax> extends infer P extends DbtyperErrorShape
+						? P
+						: Error extends null
+							? null
+							: WithDoubleQuoteHint<Error, Text>,
 				Result extends { returning: unknown }
 					? [keyof Result["returning"]] extends [never]
 						? Result extends { ddl: true }
@@ -89,6 +95,7 @@ export type ApplyDoBodyStatements<Tokens extends ParserMonad, Db extends JsqlDat
 	EmptyExpressionParams,
 	null,
 	null,
+	false,
 	false
 >
 
@@ -105,6 +112,7 @@ type ApplyParsedStatements<
 	Error extends DbtyperErrorShape | null,
 	Result,
 	Single extends boolean,
+	Effect extends boolean,
 	BatchDepth extends number = 0,
 > =
 	PeekToken<Tokens> extends TokenEot
@@ -115,13 +123,13 @@ type ApplyParsedStatements<
 			BatchDepth extends StatementBatches
 			? // STMT-16: the script is too long to apply; say so instead of dropping the tail.
 				[Tokens, Db, ConcatErrors<Error, FormatError<Errors["TOO_MANY_STATEMENTS"], [MaxStatements]>>, Result]
-			: ApplyParsedStatementsInner<Tokens, Db, Params, Error, Result, Single> extends [
+			: ApplyParsedStatementsInner<Tokens, Db, Params, Error, Result, Single, Effect> extends [
 						infer Rest extends ParserMonad,
 						infer NewDb extends JsqlDatabaseShape,
 						infer NewError extends DbtyperErrorShape | null,
 						infer NewResult,
 				  ]
-				? ApplyParsedStatements<Rest, NewDb, Params, NewError, NewResult, Single, Inc<BatchDepth>>
+				? ApplyParsedStatements<Rest, NewDb, Params, NewError, NewResult, Single, Effect, Inc<BatchDepth>>
 				: never
 
 /** TLVL-4: statements per batch, and batches per script: a script may have `StatementsPerBatch * StatementBatches` (2500) statements. */
@@ -143,6 +151,7 @@ type ApplyParsedStatementsInner<
 	Error extends DbtyperErrorShape | null,
 	Result,
 	Single extends boolean,
+	Effect extends boolean,
 	Depth extends number = 0,
 > = Depth extends StatementsPerBatch
 	? [Tokens, Db, Error, Result]
@@ -150,8 +159,9 @@ type ApplyParsedStatementsInner<
 		? [Tokens, Db, Error, Result]
 		: PeekToken<Tokens> extends TokenKey<";">
 			? // STMT-8: an empty statement is ignored and does not replace the previous result
-				ApplyParsedStatementsInner<SkipToken<Tokens>, Db, Params, Error, Result, Single, Inc<Depth>>
-			: ParseSqlStatement<Tokens, Db, Params> extends [
+				ApplyParsedStatementsInner<SkipToken<Tokens>, Db, Params, Error, Result, Single, Effect, Inc<Depth>>
+			: // SCHEMA-35: the effect of an untyped step allows no row or data statement
+				ParseStatementOrEffect<Tokens, Db, Params, Effect> extends [
 						infer Rest extends ParserMonad,
 						infer NewDB extends JsqlDatabaseShape,
 						infer NewResult,
@@ -165,6 +175,7 @@ type ApplyParsedStatementsInner<
 							: ErrorWithSecondStatement<Single, Error, Result>,
 						NewResult extends DbtyperErrorShape ? null : NewResult,
 						Single,
+						Effect,
 						Inc<Depth>
 					>
 				: never

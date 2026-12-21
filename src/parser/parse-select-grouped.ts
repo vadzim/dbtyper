@@ -119,7 +119,7 @@ export type GroupedProjValidationOutcome<
 	Scope extends ScopeMap,
 > =
 	DialectFact<Db, "groupByRule"> extends false
-		? true // SQLT-28: SQLite allows bare columns next to an aggregate
+		? true // SQLT-67: SQLite allows bare columns next to an aggregate
 		: SelectItemsNeedGroupedProjRules<Db, Meta, Items> extends true
 			? GroupKeysWithPositionsResolved<Meta["group_key_asts"], Items> extends infer Keys extends
 					readonly ScalarExprAst[]
@@ -130,7 +130,7 @@ export type GroupedProjValidationOutcome<
 /**
  * SEL-27 (PostgreSQL): when every column of a FROM table's PRIMARY KEY is a GROUP BY key, each column of that table
  * is grouped too (it depends on the key). `Keys` gets one more key whose parts are every such column, qualified by
- * the alias and bare; a scope without such a table adds nothing.
+ * the alias and bare (and the whole row `u` / `u.*`, JSON-6); a scope without such a table adds nothing.
  */
 type WithPkGroupedColumns<Db, Scope extends ScopeMap, Keys extends readonly ScalarExprAst[]> =
 	PkGroupedAliases<Db, Scope, Keys> extends infer A extends keyof Scope & string
@@ -143,8 +143,10 @@ type WithPkGroupedColumns<Db, Scope extends ScopeMap, Keys extends readonly Scal
 						parts: A extends unknown
 							? | readonly [A, keyof Scope[A]["columns"] & string]
 								| readonly [keyof Scope[A]["columns"] & string]
+								| readonly [A] // JSON-6: the whole row `to_json(u)`
 							: never
 					},
+					{ kind: "alias_table_star"; alias: A }, // JSON-6: `to_json(u.*)`
 				]
 		: Keys
 

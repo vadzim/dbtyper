@@ -34,14 +34,14 @@ const _join = await db.query(
 expectType<typeof _join>(toBe<Array<{ id: number | string | null }>>())
 // IN list and IN subquery (v56, v58, v1410)
 const _in = await db.query(`select id from items where id in ('defaultWallpaperPreset', 'b', 3)`)
-expectType<typeof _in>(toBe<Array<{ id: number | string | null }>>())
+expectType<typeof _in>(toBe<Array<{ id: number | string }>>()) // CORE-32
 const _inSub = await db.query(`select id from items where id in (select type from messages)`)
-expectType<typeof _inSub>(toBe<Array<{ id: number | string | null }>>())
+expectType<typeof _inSub>(toBe<Array<{ id: number | string }>>()) // CORE-32
 // LIKE, BETWEEN, simple CASE
 const _like = await db.query(`select id from items where id like 'a%' and 'b' like id`)
-expectType<typeof _like>(toBe<Array<{ id: number | string | null }>>())
+expectType<typeof _like>(toBe<Array<{ id: number | string }>>()) // CORE-32
 const _between = await db.query(`select id from items where id between 'a' and 5`)
-expectType<typeof _between>(toBe<Array<{ id: number | string | null }>>())
+expectType<typeof _between>(toBe<Array<{ id: number | string }>>()) // CORE-32
 const _case = await db.query(`select case id when 'a' then 1 when 2 then 2 else 0 end as k from items`)
 expectType<typeof _case>(toBe<Array<{ k: number }>>())
 
@@ -91,9 +91,9 @@ const bareDefault = sqlMigrations({ driver: sqliteDriver })
 	.database()
 const _bare = await bareDefault.query(`select kind, source, mode from jobs`)
 expectType<typeof _bare>(toBe<Array<{ kind: string | null; source: string; mode: number | string }>>())
-// SQLT-77: a TEXT default on an INTEGER column is accepted (SQLite converts it by the column's affinity)
+// SQLT-19, CORE-16: a bare-name default is the text 'standard', no number, so not SQLT-77's converted text
 const _bareIntoInteger = `create table e (n integer default standard);` as const
-expectType<GetApplyError<typeof _empty, typeof _bareIntoInteger>>(toBe<null>())
+expectType<GetApplyError<typeof _empty, typeof _bareIntoInteger>>(toBe<DbtyperError<2510, "column `n` is INTEGER">>())
 const _qualifiedDefault = `create table e (n text default a.b);` as const
 expectType<GetApplyError<typeof _empty, typeof _qualifiedDefault>>(
 	toBe<

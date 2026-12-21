@@ -3,7 +3,7 @@
 // `tsc --extendedDiagnostics` on each and subtracts the cost of the schema alone. Used by `npm run bench:query`
 // (scripts/bench-per-query.ts) and by the budget test test/infra/per-query-cost.test.ts.
 import { spawnSync } from "node:child_process"
-import { mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { mkdir, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 
 const root = join(import.meta.dirname, "..", "..")
@@ -52,9 +52,9 @@ export const queryShapes = {
 
 export type QueryShape = keyof typeof queryShapes
 
-function instantiations(dir: string, file: string, tsc: string, tscArgs: readonly string[]): number {
+async function instantiations(dir: string, file: string, tsc: string, tscArgs: readonly string[]): Promise<number> {
 	const config = join(dir, `tsconfig.${file}.json`)
-	writeFileSync(config, JSON.stringify({ extends: "../../tsconfig.json", include: [`${file}.ts`] }))
+	await writeFile(config, JSON.stringify({ extends: "../../tsconfig.json", include: [`${file}.ts`] }))
 	const run = spawnSync(tsc, [...tscArgs, "--noEmit", "--extendedDiagnostics", "-p", config], { encoding: "utf8" })
 	const found = /^Instantiations:\s+(\d+)/m.exec(run.stdout)
 	if (run.status !== 0 || !found) {
@@ -67,24 +67,24 @@ function instantiations(dir: string, file: string, tsc: string, tscArgs: readonl
  * Instantiations per query for every shape, with the given compiler (default: the project's `tsc`, single-threaded so
  * that the count does not depend on how files are spread over checkers).
  */
-export function perQueryCost(
+export async function perQueryCost(
 	tsc: string = join(root, "node_modules/.bin/tsc"),
 	tscArgs: readonly string[] = ["--singleThreaded"],
-): Record<QueryShape, number> {
+): Promise<Record<QueryShape, number>> {
 	const dir = join(root, ".logs", "bench-query")
-	rmSync(dir, { recursive: true, force: true })
-	mkdirSync(dir, { recursive: true })
-	writeFileSync(join(dir, "schema.ts"), schema)
+	await rm(dir, { recursive: true, force: true })
+	await mkdir(dir, { recursive: true })
+	await writeFile(join(dir, "schema.ts"), schema)
 	const head = 'import { db } from "./schema.ts"\n'
-	writeFileSync(join(dir, "base.ts"), `${head}export const base = db\n`)
-	const base = instantiations(dir, "base", tsc, tscArgs)
+	await writeFile(join(dir, "base.ts"), `${head}export const base = db\n`)
+	const base = await instantiations(dir, "base", tsc, tscArgs)
 	const result = {} as Record<QueryShape, number>
 	let n = 0
 	for (const [shape, call] of Object.entries(queryShapes) as [QueryShape, (i: number) => string][]) {
 		const file = `shape${n++}`
 		const lines = Array.from({ length: QUERIES }, (_, i) => `export const q${i} = ${call(i)}`)
-		writeFileSync(join(dir, `${file}.ts`), `${head}${lines.join("\n")}\n`)
-		result[shape] = Math.round((instantiations(dir, file, tsc, tscArgs) - base) / QUERIES)
+		await writeFile(join(dir, `${file}.ts`), `${head}${lines.join("\n")}\n`)
+		result[shape] = Math.round(((await instantiations(dir, file, tsc, tscArgs)) - base) / QUERIES)
 	}
 	return result
 }

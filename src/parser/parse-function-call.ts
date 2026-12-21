@@ -1,4 +1,12 @@
-import type { AstCall, AstCol, AstLeaf, AstString, AstWindowCall, WindowSpecAst } from "./parse-expression-ast.ts"
+import type {
+	AstCall,
+	AstFilteredCall,
+	AstCol,
+	AstLeaf,
+	AstString,
+	AstWindowCall,
+	WindowSpecAst,
+} from "./parse-expression-ast.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { AsIdent, TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
@@ -89,13 +97,107 @@ type ParseFunctionArgValue<
 						? ParseFunctionArgsAccum<SkipToken<R1>, Env1, readonly [...Acc, E], Name>
 						: PeekToken<R1> extends TokenKey<"=>" | ":">
 							? ParseNamedArgValue<R1, E, Env1, Acc, Name>
-							: SkipFailedExpressionWithEnv<
-									R1,
-									FormatError<Errors["EXPECTED_COMMA_OR_CLOSE_PAREN_IN_ARGUMENT_LIST"], []>,
-									Env1
-								>
+							: E extends AstCol<readonly ["variadic"], unknown>
+								? ParseVariadicArg<R1, Env1, Acc>
+								: PeekToken<R1> extends TokenKey<"order"> // JSON-5: `json_agg(x ORDER BY y)`
+									? Lowercase<Name> extends JsonAggregateName
+										? ParseAggregateOrderBy<SkipToken<R1>, Env1, readonly [...Acc, E]>
+										: SkipFailedExpressionWithEnv<
+												R1,
+												FormatError<
+													Errors["EXPECTED_COMMA_OR_CLOSE_PAREN_IN_ARGUMENT_LIST"],
+													[]
+												>,
+												Env1
+											>
+									: SkipFailedExpressionWithEnv<
+											R1,
+											FormatError<Errors["EXPECTED_COMMA_OR_CLOSE_PAREN_IN_ARGUMENT_LIST"], []>,
+											Env1
+										>
 				: never
 		: never
+
+/**
+ * JSON-3: `VARIADIC arr`, the last argument (PostgreSQL reserves the word). It is first read as a column `variadic`
+ * followed by something that is no `,` or `)`, so a valid call without it pays nothing (JSON-16); the value after it
+ * is marked `variadic: true` on its expression.
+ */
+type ParseVariadicArg<
+	R1 extends ParserMonad,
+	Env extends ExprParseEnv,
+	Acc extends readonly (ScalarExprAst | { kind: "star" })[],
+> =
+	ParseOrScalarUntyped<R1, Env> extends [infer R2 extends ParserMonad, infer E, infer Env2 extends ExprParseEnv]
+		? E extends DbtyperErrorShape
+			? SkipFailedExpressionWithEnv<R2, E, Env2>
+			: E extends ScalarExprAst
+				? PeekToken<R2> extends TokenKey<")">
+					? [SkipToken<R2>, readonly [...Acc, E & { variadic: true }], Env2]
+					: SkipFailedExpressionWithEnv<R2, FormatError<Errors["EXPECTED_CLOSE_PAREN"], []>, Env2>
+				: never
+		: never
+
+/** The JSON aggregates (JSON-5): the ones that take `DISTINCT` and `ORDER BY` inside the parentheses. */
+type JsonAggregateName = "json_agg" | "jsonb_agg" | "json_object_agg" | "jsonb_object_agg"
+
+/**
+ * JSON-5: `BY <term> [ASC | DESC] [NULLS FIRST | LAST] [, …])` inside a JSON aggregate, after `ORDER`. The terms do not
+ * change the result type; they are appended to the arguments, so that an unknown column in them is reported as in
+ * any argument. Read only after the argument list went wrong, so a valid call without it pays nothing (JSON-16).
+ */
+type ParseAggregateOrderBy<
+	Tokens extends ParserMonad,
+	Env extends ExprParseEnv,
+	Acc extends readonly (ScalarExprAst | { kind: "star" })[],
+> =
+	PeekToken<Tokens> extends TokenKey<"by">
+		? ParseAggregateOrderTerm<SkipToken<Tokens>, Env, Acc>
+		: SkipFailedExpressionWithEnv<Tokens, FormatError<Errors["EXPECTED_BY_AFTER_ORDER"], []>, Env>
+
+type ParseAggregateOrderTerm<
+	Tokens extends ParserMonad,
+	Env extends ExprParseEnv,
+	Acc extends readonly (ScalarExprAst | { kind: "star" })[],
+> =
+	ParseOrScalarUntyped<Tokens, Env> extends [infer R1 extends ParserMonad, infer E, infer Env1 extends ExprParseEnv]
+		? E extends DbtyperErrorShape
+			? SkipFailedExpressionWithEnv<R1, E, Env1>
+			: E extends ScalarExprAst
+				? PeekToken<R1> extends TokenKey<"asc" | "desc">
+					? ParseAggregateOrderNulls<SkipToken<R1>, Env1, readonly [...Acc, E]>
+					: ParseAggregateOrderNulls<R1, Env1, readonly [...Acc, E]>
+				: never
+		: never
+
+/** After a term and its `ASC` / `DESC`: an optional `NULLS FIRST` / `NULLS LAST`, then `,` and the next term, or `)`. */
+type ParseAggregateOrderNulls<
+	Tokens extends ParserMonad,
+	Env extends ExprParseEnv,
+	Acc extends readonly (ScalarExprAst | { kind: "star" })[],
+> =
+	AsIdent<PeekToken<Tokens>> extends TokenIdent<"nulls">
+		? SkipToken<Tokens> extends infer R1 extends ParserMonad
+			? AsIdent<PeekToken<R1>> extends TokenIdent<"first" | "last">
+				? ParseAggregateOrderEnd<SkipToken<R1>, Env, Acc>
+				: ParseAggregateOrderEnd<R1, Env, Acc>
+			: never
+		: ParseAggregateOrderEnd<Tokens, Env, Acc>
+
+type ParseAggregateOrderEnd<
+	Tokens extends ParserMonad,
+	Env extends ExprParseEnv,
+	Acc extends readonly (ScalarExprAst | { kind: "star" })[],
+> =
+	PeekToken<Tokens> extends TokenKey<")">
+		? [SkipToken<Tokens>, Acc, Env]
+		: PeekToken<Tokens> extends TokenKey<",">
+			? ParseAggregateOrderTerm<SkipToken<Tokens>, Env, Acc>
+			: SkipFailedExpressionWithEnv<
+					Tokens,
+					FormatError<Errors["EXPECTED_COMMA_OR_CLOSE_PAREN_IN_ARGUMENT_LIST"], []>,
+					Env
+				>
 
 /**
  * The arguments of a call after `(`: the SQL forms `extract(<field> FROM <expr>)` (the field becomes a string
@@ -143,7 +245,7 @@ export type ParseCallArgs<Tokens extends ParserMonad, Parts, Env extends ExprPar
 
 /** Aggregates that take `DISTINCT` before their arguments (`count(DISTINCT x)`); the result type is the same without it. */
 type DistinctAggregateName =
-	"count" | "sum" | "avg" | "min" | "max" | "total" | "group_concat" | "string_agg" | "array_agg"
+	"count" | "sum" | "avg" | "min" | "max" | "total" | "group_concat" | "string_agg" | "array_agg" | JsonAggregateName
 
 /** `[DISTINCT] args)` of an aggregate; `DISTINCT *` is not SQL. */
 type ParseAggregateArgs<Tokens extends ParserMonad, Env extends ExprParseEnv, Name extends string> =
@@ -201,7 +303,7 @@ export type ParseOptionalOverClause<
 			]
 			? FErr extends DbtyperErrorShape
 				? SkipFailedExpressionWithEnv<RF, FErr, EnvF>
-				: ParseOverAfterFilter<RF, FnName, Args, EnvF>
+				: ParseOverAfterFilter<RF, FnName, Args, EnvF, true>
 			: never
 		: ParseOverAfterFilter<Tokens, FnName, Args, Env>
 
@@ -210,6 +312,7 @@ type ParseOverAfterFilter<
 	FnName extends string,
 	Args extends readonly (ScalarExprAst | { kind: "star" })[],
 	Env extends ExprParseEnv,
+	Filtered extends boolean = false,
 > =
 	PeekToken<Tokens> extends TokenKey<"over">
 		? SkipToken<Tokens> extends infer R1 extends ParserMonad
@@ -243,10 +346,10 @@ type ParseOverAfterFilter<
 						]
 					: SkipFailedExpressionWithEnv<R1, FormatError<Errors["EXPECTED_OPEN_PAREN_AFTER_OVER"], []>, Env>
 			: never
-		: [Tokens, AstCall<FnName, Args>, Env]
+		: [Tokens, Filtered extends true ? AstFilteredCall<FnName, Args> : AstCall<FnName, Args>, Env]
 
 /**
- * SQLT-51: `FILTER (WHERE <expr>)` after an aggregate call. Returns `[rest, error or null, env]`. The condition is parsed; it does not change the result type.
+ * SQLT-51: `FILTER (WHERE <expr>)` after an aggregate call. Returns `[rest, error or null, env]`. The condition is parsed; the call is marked filtered (it stays nullable under GROUP BY, CORE-30).
  */
 type ParseFilterClause<Tokens extends ParserMonad, Env extends ExprParseEnv> =
 	SkipToken<Tokens> extends infer R1 extends ParserMonad

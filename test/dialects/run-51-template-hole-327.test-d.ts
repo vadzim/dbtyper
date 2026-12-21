@@ -128,9 +128,9 @@ expectType<typeof _p1>(toBe<{ id: number; note: string | null }[]>())
 const _p7 = await db.query(`select id, x from ${ab}.t`)
 expectType<typeof _p7>(toBe<({ id: number; x: number | null } | { id: number; x: string })[]>())
 
-// RUN-13: queryUntyped takes SQL with a hole
+// RUN-62: queryUntyped takes SQL with a hole
 const _u = await db.queryUntyped(`select id from ${schemaStr}.checkpoints`)
-expectType<typeof _u>(toBe<any[]>())
+expectType<typeof _u>(toBe<Record<string, unknown>[]>())
 
 // RUN-51 Checks (spec design PR #44), literally
 {

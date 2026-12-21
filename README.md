@@ -61,7 +61,8 @@ npm i better-sqlite3 @types/better-sqlite3  # or the SQLite driver (>=11); node:
 
 Both drivers are optional peer dependencies: install the one you use. `better-sqlite3` is a native module; npm 11 holds back install scripts, so if it fails to load run `npm install-scripts approve better-sqlite3`.
 
-- **Node.js** 22.13 or newer (`engines`); the package is ESM-only.
+- **SQLite** 3.44 or newer (SQLT-1), whichever driver you use.
+- **Node.js** 22.13 or newer (`engines`: `node:sqlite` is available without a flag from 22.13); the package is ESM-only. Developing dbtyper itself needs Node 26 (see [SETUP.md](./SETUP.md)).
 - **TypeScript** 5.4 or newer: the SQLite snippet below type-checks on 5.4, 5.9, 6.0 and 7.0 (tried on a fresh project against the packed build). CI type-checks the tests with TypeScript 7 and with 6.0.2, the oldest version `package.json` pins (job `oldest-typescript`). TypeScript 7 is the faster one ([Editor speed](#editor-speed)).
 - Use `"strict": true` and `"module": "nodenext"` in `tsconfig.json`.
 
@@ -137,7 +138,35 @@ const rows = await db.query(`select id, email from users`)
 
 Both SQLite drivers are synchronous, so a SQLite database also has `querySync` and `streamSync`: the same checks, types and parameters as `query` and `stream`, without promises (`const rows = db.querySync("select id from users")`, `for (const row of db.streamSync(…))`). A PostgreSQL database has neither; a `createDriver` driver gets them by declaring `synchronous: true` in its config and passing `querySync` (and optionally `streamSync`).
 
-See [Supported SQL](./docs/SUPPORTED-SQL.md) and [Architecture](./ARCHITECTURE.md).
+See [Supported SQL](./docs/SUPPORTED-SQL.md).
+
+### Schema chosen at run time (PostgreSQL)
+
+A library whose user picks the schema writes the quoted placeholder `"$schema"` where the schema goes. It is typed as an ordinary schema, and `db.withSchema(name)` replaces it with the quoted name before the driver gets the SQL:
+
+```typescript
+const db = sqlMigrations({ driver })
+	.apply(`create schema if not exists "$schema"; create table "$schema".checkpoints (id integer not null)`)
+	.database()
+
+const tenant = db.withSchema(tenantName) // any string; `db` itself is unchanged
+for (const m of tenant.migrations) await sql.unsafe(m.source) // sources with "tenant_a" in place of "$schema"
+const rows = await tenant.query(`select id from "$schema".checkpoints`) // sends: select id from "tenant_a".checkpoints
+```
+
+Strings, comments and other quoted names are left alone. On `db` (no `withSchema`) such a query rejects with `dbtyper:6101`; an empty name, one over 63 bytes or one with U+0000 throws `dbtyper:6100`; `"$schema"` naming a table, column, alias or anything but a schema is compile error `dbtyper:2223`. SQLite has no `withSchema`.
+
+### Transactions
+
+```typescript
+const id = await db.transaction(async tx => {
+	const [user] = await tx.query("insert into users (name) values (:name) returning id;", { name })
+	await tx.transaction(t2 => t2.query("update users set name = upper(name);")).catch(() => {}) // a savepoint
+	return user?.id
+})
+```
+
+`fn` gets `tx`, typed as `db` (`Transaction<typeof db>`; a function taking `Queryable<typeof db>` runs on both). The transaction commits when `fn` resolves and rolls back when it throws, and `transaction` rejects with that same error; throwing is the way to roll back. `tx.transaction(fn)` is a savepoint that rolls back alone. Options: PostgreSQL `{ isolation?: "read committed" | "repeatable read" | "serializable", readOnly?: boolean }`, SQLite `{ mode?: "deferred" | "immediate" | "exclusive" }`. Inside `fn`, use `tx`: a call on `db` there rejects, and so does a call on a `tx` whose `fn` has settled. On PostgreSQL each transaction gets a connection of its own; on SQLite a call on `db` from outside waits until the open transaction ends (`querySync` / `streamSync` throw instead). A `createDriver` driver may give `transaction(options, fn)`; without it `db.transaction` rejects.
 
 ### Driver behaviour
 
@@ -157,11 +186,10 @@ Editor speed (LIM-20): on a project with 40 tables, 200 migration files, a 30-li
 
 ## More
 
-- [Architecture and the dialect seam](./ARCHITECTURE.md)
 - [Plain Postgres example](./examples/typed-postgres/README.md)
 - [NestJS example](./examples/nest-postgres/README.md)
 
-`queryUntyped` and `streamUntyped` are available for gradual adoption and SQL features the parser does not support yet.
+`queryUntyped` and `streamUntyped` are available for gradual adoption and SQL features the parser does not support yet. Their rows are `Record<string, unknown>` (RUN-62): narrow or cast a column before use, for example `row.id as number`.
 
 Not production ready yet. It is still alpha. The types shown in the PostgreSQL examples are the alpha's as-built types: they are
 checked against a real PostgreSQL through the `postgres` driver (PGT-35), and the few places where the alpha does not type a
