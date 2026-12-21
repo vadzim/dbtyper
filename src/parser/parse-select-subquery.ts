@@ -18,9 +18,7 @@ import type {
 } from "./parser-scope.ts"
 import type { SkipFailedExpression } from "./skip-statement.ts"
 import type { ParseSelectExpression } from "./parse-select.ts"
-import type { ParseSelectWithCtes } from "./parse-select-cte.ts"
 
-/** Row shape of a parsed inner `SELECT` used as a derived table in `FROM` / `JOIN`. */
 /** A CTE definition: visible by name in FROM, but not itself a FROM item (see `FromItemsOnly`). */
 export type SelectResultToCteScopeEntry<Db extends JsqlDatabaseShape, Res extends JsqlSelectStatementResult> = {
 	schema: "__cte__"
@@ -41,6 +39,7 @@ export type CteAsFromEntry<E extends ScopeEntry> = {
 		: E[P]
 }
 
+/** Row shape of a parsed inner `SELECT` used as a derived table in `FROM` / `JOIN`. */
 type SelectResultToDerivedScopeEntry<Db extends JsqlDatabaseShape, Res extends JsqlSelectStatementResult> = {
 	schema: "__subquery__"
 	table: "__subquery__"
@@ -93,8 +92,8 @@ type ParseAliasAfterDerived<
 
 /**
  * The query inside parentheses at its first word: `SELECT …`, or (#281) `WITH [RECURSIVE] … SELECT …`, which
- * PostgreSQL and SQLite both take wherever a parenthesized query stands. `[rest, db, result]` up to the `)`; 1101
- * when the word starts no query.
+ * PostgreSQL and SQLite both take wherever a parenthesized query stands, a derived table too (#372). `[rest, db,
+ * result]` up to the `)`; `NotQuery` (1101, or 1102 for a derived table, SEL-19) when the word starts no query.
  */
 type ParseInnerQuery<
 	R1 extends ParserMonad,
@@ -102,16 +101,13 @@ type ParseInnerQuery<
 	Params extends ExpressionParamsShape,
 	OuterScope extends ScopeMap,
 	CteBase extends ScopeMap,
+	NotQuery extends DbtyperErrorShape = FormatError<Errors["EXPECTED_SELECT_IN_SUBQUERY"], []>,
 > =
 	PeekToken<R1> extends TokenKey<"select">
 		? ParseSelectExpression<SkipToken<R1>, Db, Params, OuterScope, CteBase>
 		: PeekToken<R1> extends TokenIdent<"with">
-			? SkipToken<R1> extends infer R2 extends ParserMonad
-				? PeekToken<R2> extends TokenIdent<"recursive">
-					? ParseSelectWithCtes<SkipToken<R2>, Db, Params, {}, OuterScope, CteBase, true>
-					: ParseSelectWithCtes<R2, Db, Params, {}, OuterScope, CteBase, false>
-				: never
-			: [R1, Db, FormatError<Errors["EXPECTED_SELECT_IN_SUBQUERY"], []>]
+			? ParseSelectExpression<R1, Db, Params, OuterScope, CteBase> // reads the WITH list itself
+			: [R1, Db, NotQuery]
 
 /** Inner `( SELECT … FROM … [WHERE …] )` ending with `)`; multi-column allowed (`EXISTS`, CTE, `IN (SELECT …)`). */
 export type ParseParenEnclosedSelect<
@@ -191,28 +187,27 @@ export type ParseParenDerivedSelect<
 	/** PGT-37: the enclosing queries' scope (marked outer): a LATERAL subquery sees it, a plain one gets the SEL-19 hint. */
 	Enclosing extends ScopeMap = {},
 > =
-	PeekToken<R1> extends TokenKey<"select">
-		? ParseSelectExpression<
-				SkipToken<R1>,
-				Db,
-				Params,
-				Lateral extends true ? MergeScope<FromItemsOnly<OuterScope>, Enclosing> : {},
-				CteDefsOnly<OuterScope>
-			> extends [infer R2 extends ParserMonad, infer _Db2 extends JsqlDatabaseShape, infer Result]
-			? Result extends DbtyperErrorShape
-				? [
-						R2,
-						Lateral extends true ? Result : DerivedOuterColumnHint<Result, Db, OuterScope, Enclosing>,
-						ParserRefErrorThirdSentinel,
-					]
-				: Result extends JsqlSelectStatementResult
-					? ConsumeClosingParen<R2, Result> extends [infer R3 extends ParserMonad, infer Validated]
-						? Validated extends DbtyperErrorShape
-							? [R3, Validated, ParserRefErrorThirdSentinel]
-							: Validated extends JsqlSelectStatementResult
-								? ParseAliasAfterDerived<R3, Db, OuterScope, Validated>
-								: never
-						: never
+	ParseInnerQuery<
+		R1,
+		Db,
+		Params,
+		Lateral extends true ? MergeScope<FromItemsOnly<OuterScope>, Enclosing> : {},
+		CteDefsOnly<OuterScope>,
+		FormatError<Errors["EXPECTED_SELECT_IN_DERIVED_TABLE"], []>
+	> extends [infer R2 extends ParserMonad, infer _Db2 extends JsqlDatabaseShape, infer Result]
+		? Result extends DbtyperErrorShape
+			? [
+					R2,
+					Lateral extends true ? Result : DerivedOuterColumnHint<Result, Db, OuterScope, Enclosing>,
+					ParserRefErrorThirdSentinel,
+				]
+			: Result extends JsqlSelectStatementResult
+				? ConsumeClosingParen<R2, Result> extends [infer R3 extends ParserMonad, infer Validated]
+					? Validated extends DbtyperErrorShape
+						? [R3, Validated, ParserRefErrorThirdSentinel]
+						: Validated extends JsqlSelectStatementResult
+							? ParseAliasAfterDerived<R3, Db, OuterScope, Validated>
+							: never
 					: never
-			: never
-		: [R1, FormatError<Errors["EXPECTED_SELECT_IN_DERIVED_TABLE"], []>, ParserRefErrorThirdSentinel]
+				: never
+		: never
