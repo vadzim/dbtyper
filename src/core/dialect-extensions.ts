@@ -15,14 +15,32 @@ type ExtensionTypeRows = {
 	vector: "vector" | "halfvec" | "sparsevec"
 }
 
+/** PGT-59: the function names each typed extension brings (pgvector ≥ 0.7). */
+type ExtensionFunctionRows = {
+	vector:
+		| "l2_distance"
+		| "inner_product"
+		| "cosine_distance"
+		| "l1_distance"
+		| "hamming_distance"
+		| "jaccard_distance"
+		| "vector_dims"
+		| "vector_norm"
+		| "l2_normalize"
+		| "binary_quantize"
+		| "subvector"
+}
+
 /** The error of an extension name used before its `CREATE EXTENSION` (PGT-55); one row per typed extension. */
 type ExtensionNeededError<E extends TypedExtensions, Name extends string> = E extends "vector"
 	? FormatError<Errors["EXTENSION_NEEDED_PGVECTOR"], [Name]>
 	: never
 
-/** The extension a type name comes from, `never` for a built-in type name. */
-type ExtensionOfType<Name extends string> = {
-	[E in TypedExtensions]: Name extends ExtensionTypeRows[E] ? E : never
+/** The extension a type name (`Kind` "type") or function name ("function") comes from, `never` for a built-in name. */
+type ExtensionOfName<Name extends string, Kind extends "type" | "function"> = {
+	[E in TypedExtensions]: Name extends (Kind extends "type" ? ExtensionTypeRows : ExtensionFunctionRows)[E]
+		? E
+		: never
 }[TypedExtensions]
 
 /** The extensions of a database state. */
@@ -32,9 +50,9 @@ type ExtensionsOf<Db> = Db extends { extensions: infer E extends string } ? E : 
  * PGT-55: `Name` (a written type name or a function name) of an extension the chain has not created: its error
  * (`dbtyper:3660`); `null` when the name is built in or its extension is created. Reusable for the functions of PGT-59.
  */
-export type ExtensionNameError<Db, Name extends string> =
+export type ExtensionNameError<Db, Name extends string, Kind extends "type" | "function" = "type"> =
 	DialectFact<Db, "userTypes"> extends true
-		? ExtensionOfType<Name> extends infer E extends TypedExtensions
+		? ExtensionOfName<Name, Kind> extends infer E extends TypedExtensions
 			? [E] extends [never]
 				? null
 				: E extends ExtensionsOf<Db>
