@@ -42,11 +42,14 @@ type ValidateColumnPartsShared<
 		: ScopeColumn3<Scope, S, T, C>
 	: Parts extends readonly [infer A extends string, infer C extends string]
 		? A extends keyof Scope
-			? C extends keyof Scope[A]["columns"]
-				? {
-						sql: Scope[A]["columns"][C]
-					}
-				: FormatError<Errors["UNKNOWN_QUALIFIED_COLUMN"], [A, C, ""]>
+			? Scope[A] extends { schema: "__cte__" }
+				? // DML-21: a CTE is visible by name as a FROM item only; `c.id` without `c` in FROM is no column
+					UnknownColumnNoClause<`${A}.${C}`>
+				: C extends keyof Scope[A]["columns"]
+					? {
+							sql: Scope[A]["columns"][C]
+						}
+					: FormatError<Errors["UNKNOWN_QUALIFIED_COLUMN"], [A, C, ""]>
 			: FormatError<Errors["UNKNOWN_QUALIFIED_COLUMN"], [A, C, ""]>
 		: Parts extends readonly [infer C0 extends string]
 			? true extends HasAmbiguousUnqualifiedColumn<Scope, C0>

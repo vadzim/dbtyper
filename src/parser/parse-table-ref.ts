@@ -38,13 +38,16 @@ type LookUpTableRef<
 	JsqlDbGetData<Db, Sch, Tab> extends infer Tbl
 		? [Tbl] extends [never]
 			? TableRefNotFound<Rest, Db, Written, Sch, Tab, Ctx>
-			: [Tbl] extends [JsqlDataShape<"view">]
-				? Verb extends string
-					? [Rest, FormatError<Errors["CANNOT_WRITE_VIEW"], [Tab, Verb]>, ParserRefErrorThirdSentinel]
-					: [Rest, null, TableRefTarget<Sch, Tab, JsqlDataShape<"view">>]
-				: Tbl extends JsqlDataShape
-					? [Rest, null, TableRefTarget<Sch, Tab, Tbl>]
-					: TableRefNotFound<Rest, Db, Written, Sch, Tab, Ctx>
+			: Tbl extends JsqlDataShape
+				? // #370: a view and a table resolve alike (a view read by DELETE USING keeps its columns); only a write differs
+					[Tbl, Verb] extends [JsqlDataShape<"view">, string]
+					? [
+							Rest,
+							FormatError<Errors["CANNOT_WRITE_VIEW"], [Tab, Verb & string]>,
+							ParserRefErrorThirdSentinel,
+						]
+					: [Rest, null, TableRefTarget<Sch, Tab, Tbl>]
+				: TableRefNotFound<Rest, Db, Written, Sch, Tab, Ctx>
 		: never
 
 /** No such relation in `Db`: a typed view of a built-in schema read by DELETE USING (PGT-65; a write was 3649), else the error. */

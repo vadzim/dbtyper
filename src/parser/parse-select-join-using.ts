@@ -22,7 +22,7 @@ type AsShape<T> = T extends SqlTypeShape ? T : never
 
 type NullableColumns<Cols> = { [C in keyof Cols]: NullableShape<Cols[C]> }
 
-type NullableScopeEntry<E extends ScopeEntry> = {
+export type NullableScopeEntry<E extends ScopeEntry> = {
 	schema: E["schema"]
 	table: E["table"]
 	columns: {

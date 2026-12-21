@@ -11,7 +11,7 @@ import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
 import type { SkipFailedStatement } from "./skip-statement.ts"
 import type { ParserRefErrorThirdSentinel } from "./parser-ref-error-third-sentinel.ts"
-import type { CteDefsOnly, FromItemsOnly, MergeScope, ScopeMap } from "./parser-scope.ts"
+import type { CteDefsOnly, FromItemsOnly, MergeFromItems, MergeScope, ScopeMap } from "./parser-scope.ts"
 import type { DialectFact } from "../core/dialect.ts"
 import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expression.ts"
 import type { ParseWhereExpression } from "./parse-where-expression.ts"
@@ -60,7 +60,7 @@ type ParseUpdateFromClause<
 		? FromErr extends DbtyperErrorShape
 			? [RFrom, Db, FromErr]
 			: FromScope extends ScopeMap
-				? MergeScope<Scope, FromScope> extends infer MergedScope
+				? MergeFromItems<Scope, FromScope> extends infer MergedScope
 					? MergedScope extends ScopeMap
 						? PeekToken<RFrom> extends TokenKey<"where">
 							? SkipToken<RFrom> extends infer Rw0 extends ParserMonad

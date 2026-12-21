@@ -14,6 +14,7 @@ import type {
 import type { JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
 import type { Dec, MaxPositionalParams, OverParamLimit, ParseNumber } from "../core/type-utils.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
+import type { DbDialectOnlyError } from "../core/dialect.ts"
 import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type {
 	AsIdent,
@@ -276,16 +277,27 @@ export type TryOperandScalarUntyped<Tokens extends ParserMonad, Env extends Expr
 															? TryColumnOperandScalarUntyped<Tokens, Env>
 															: PeekToken<Tokens> extends TokenKey<"row">
 																? ParseRowCtor<SkipToken<Tokens>, Env> // JSON-7: `ROW(a, b)`
-																: PeekToken<Tokens> extends TokenType<
-																			infer _Kind,
-																			infer Value
-																	  >
-																	? SkipFailedExpressionWithEnv<
-																			Tokens,
-																			FormatError<
-																				Errors["UNEXPECTED_TOKEN"],
-																				[Value]
-																			>,
-																			Env
-																		>
-																	: never
+																: PeekToken<Tokens> extends TokenKey<"[">
+																	? BracketNameError<Tokens, Env>
+																	: PeekToken<Tokens> extends TokenType<
+																				infer _Kind,
+																				infer Value
+																		  >
+																		? SkipFailedExpressionWithEnv<
+																				Tokens,
+																				FormatError<
+																					Errors["UNEXPECTED_TOKEN"],
+																					[Value]
+																				>,
+																				Env
+																			>
+																		: never
+
+/** PGT-38: `[name]` where an operand starts: SQLite's quoted name in another chain, else the unexpected `[`. */
+type BracketNameError<Tokens extends ParserMonad, Env extends ExprParseEnv> = SkipFailedExpressionWithEnv<
+	Tokens,
+	DbDialectOnlyError<Env["db"], "sqlite-bracket-ident"> extends infer E extends DbtyperErrorShape
+		? E
+		: FormatError<Errors["UNEXPECTED_TOKEN"], ["["]>,
+	Env
+>

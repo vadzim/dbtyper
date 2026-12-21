@@ -1,5 +1,5 @@
-// #359 CHECK FAILS SQLT-66 (skipped): in an aggregate query without GROUP BY a bare column is nullable
-// (`select name, count(*) from users` -> { name: string | null; "count(*)": number }); dbtyper gives `name: string`.
+// #359, #367: Check SQLT-66: in an aggregate query without GROUP BY a bare column is nullable
+// (`select name, count(*) from users` -> { name: string | null; "count(*)": number }).
 import { sqlMigrations } from "../../src/core/sql-database.ts"
 import { sqliteMockDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"

@@ -287,7 +287,7 @@ export type ParseAfterAddScalarRelIsInUntyped<
 																]
 																? IsAfterPredicate<Rp, Ep, EnvP>
 																: never
-															: [Tokens, L, Env]
+															: GlobOtherDialect<Tokens, L, Env>
 														: [Tokens, L, Env]
 		: never
 
@@ -348,3 +348,11 @@ export type ParseNotScalarUntyped<Tokens extends ParserMonad, Env extends ExprPa
 				: never
 			: never
 		: ParseRelScalarUntyped<Tokens, Env>
+
+/** PGT-38: `x GLOB p` in a chain without GLOB is SQLite-only (`regexp` stays a name, as before). */
+type GlobOtherDialect<Tokens extends ParserMonad, L extends ScalarExprAst, Env extends ExprParseEnv> =
+	PeekToken<Tokens> extends TokenIdent<"glob">
+		? DbDialectOnlyError<Env["db"], "sqlite-glob"> extends infer E extends DbtyperErrorShape
+			? SkipFailedExpressionWithEnv<Tokens, E, Env>
+			: [Tokens, L, Env]
+		: [Tokens, L, Env]

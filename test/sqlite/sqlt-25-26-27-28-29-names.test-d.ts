@@ -53,8 +53,9 @@ const _keys = await users.query(`select Name, id as Ident, USERS.Email from user
 expectType<typeof _keys>(toBe<Array<{ name: string; Ident: number; email: string | null }>>())
 
 // SQLT-67: any other expression is keyed by its text as written; SQLite has no GROUP BY rule for bare columns
+// (SQLT-66: without GROUP BY a bare column next to an aggregate is nullable: an empty table gives one row of NULLs)
 const _exprKeys = await users.query(`select Name, count(*) from users`)
-expectType<typeof _exprKeys>(toBe<Array<{ name: string; "count(*)": number }>>())
+expectType<typeof _exprKeys>(toBe<Array<{ name: string | null; "count(*)": number }>>())
 const _exprText = await users.query(`select id + 1,  upper( Name ) , id*2 as dbl, cast(id as text) from users`)
 expectType<typeof _exprText>(
 	toBe<Array<{ "id + 1": number; "upper( Name )": string; dbl: number; "cast(id as text)": string }>>(),

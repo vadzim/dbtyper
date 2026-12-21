@@ -5,6 +5,8 @@ import type { PeekToken, SkipToken, ParserMonad } from "../lexer/parser-monad.ts
 import type { AsIdent, TokenEot, TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
 import type { SkipBracketedUntil, SkipFailedStatement } from "./skip-statement.ts"
+import type { DbDialectOnlyError } from "../core/dialect.ts"
+import type { DialectConstruct } from "../core/dialect-constructs.ts"
 
 /**
  * PGT-49, PGT-50: what follows a PostgreSQL CREATE TABLE's column list or `PARTITION OF` bounds: `PARTITION BY`,
@@ -67,7 +69,9 @@ export type ParseTableTail<
 					? SkipToken<Tokens> extends infer R1 extends ParserMonad
 						? IsWord<PeekToken<R1>, "oids"> extends true
 							? ParseTableTail<SkipToken<R1>, Db, Sch, Tab>
-							: Unexpected<R1, Db>
+							: IsWord<PeekToken<R1>, "rowid"> extends true
+								? SqliteTableOption<R1, Db, "sqlite-without-rowid">
+								: Unexpected<R1, Db>
 						: never
 					: IsWord<PeekToken<Tokens>, "tablespace"> extends true
 						? SkipToken<Tokens> extends infer R1 extends ParserMonad
@@ -75,11 +79,19 @@ export type ParseTableTail<
 								? ParseTableTail<SkipToken<R1>, Db, Sch, Tab>
 								: Unexpected<R1, Db>
 							: never
-						: SkipFailedStatement<
-								SkipToken<Tokens>,
-								Db,
-								FormatError<Errors["EXPECTED_SEMICOLON"], ["CREATE TABLE"]>
-							>
+						: IsWord<PeekToken<Tokens>, "strict"> extends true
+							? SqliteTableOption<Tokens, Db, "sqlite-strict">
+							: SkipFailedStatement<
+									SkipToken<Tokens>,
+									Db,
+									FormatError<Errors["EXPECTED_SEMICOLON"], ["CREATE TABLE"]>
+								>
+
+/** PGT-38: SQLite's table options `STRICT` and `WITHOUT ROWID` after the column list of another chain. */
+type SqliteTableOption<Tokens extends ParserMonad, Db extends JsqlDatabaseShape, Construct extends DialectConstruct> =
+	DbDialectOnlyError<Db, Construct> extends infer E extends DbtyperErrorShape
+		? SkipFailedStatement<Tokens, Db, E>
+		: Unexpected<Tokens, Db>
 
 /** After `PARTITION`: `BY {RANGE | LIST | HASH} (key, …)`. */
 type ParsePartitionBy<
