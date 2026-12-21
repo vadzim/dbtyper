@@ -68,9 +68,9 @@ type HasNullableColumn<Res> = Res extends { returning: infer Ret }
 type NullableFlags<C> = C extends { nullable: infer N } ? N : never
 
 /**
- * JSON-5, CORE-30: whether a column has a structural JSON type. Such a column is non-null itself, but it can hold an
- * aggregate (`json_build_object('ids', json_agg(x))`) that {@link RawSelectItemsHaveAggregateCall} does not see (it
- * does not search the arguments of a non-aggregate call), so the grouped pass runs for it; only JSON queries pay.
+ * JSON-5, CORE-30: whether a column has a structural JSON type. Such a column is non-null itself, so
+ * {@link HasNullableColumn} misses it, but a field inside it can be an aggregate's nullable value
+ * (`json_build_object('ids', json_agg(x))`), so the grouped pass runs for it; only JSON queries pay.
  */
 type HasJsonShapedColumn<Res> = Res extends { returning: infer Ret }
 	? true extends JsonShapedFlags<Ret[keyof Ret]>
