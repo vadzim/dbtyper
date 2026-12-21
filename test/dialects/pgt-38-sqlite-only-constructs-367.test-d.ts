@@ -55,10 +55,6 @@ expectType<Err<"select name from users limit 1, 2">>(
 // a subscript of an array column, also qualified and in an expression
 const _sub = await pg.query("select tags[1] as t, t2.tags[2] || 'x' as u from t2 where tags[1] = 'a'")
 expectType<typeof _sub>(toBe<{ t: string | null; u: string | null }[]>())
-// `glob` that ends a select item is an alias
-const _alias = await pg.query("select name glob from users")
-expectType<typeof _alias>(toBe<{ glob: string }[]>())
-
 // the same SQL stays valid in a SQLite chain
 const lite = sqlMigrations({ driver: sqliteMockDriver })
 	.apply(`create table users (id text not null, name text not null);`)

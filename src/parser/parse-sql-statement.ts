@@ -249,7 +249,7 @@ export type ParseSqlStatement<
 															infer Res,
 													  ]
 													? // STMT-20: a skipped statement keeps its first word for the 3501 message of `stream`
-														AsDdlResult<R, D, Res, StatementKeyword<Tokens>>
+														AsDdlResult<R, D, Res, StatementKeyword<PeekToken<Tokens>>>
 													: never
 
 /** #157: `(SELECT …) [UNION (SELECT …) …];` is typed like the query without the parentheses (`Tokens` after `(`). */
@@ -267,5 +267,4 @@ type ParseParenthesizedQuery<
 		: never
 
 /** STMT-20: the first word of a statement, as the 3501 message of `stream` names it (`PRAGMA`, `EXPLAIN`). */
-type StatementKeyword<Tokens extends ParserMonad> =
-	PeekToken<Tokens> extends { value: infer Word extends string } ? Uppercase<Word> : never
+type StatementKeyword<Tok> = Tok extends { value: infer Word extends string } ? Uppercase<Word> : never

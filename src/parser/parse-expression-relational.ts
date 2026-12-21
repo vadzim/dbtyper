@@ -12,7 +12,7 @@ import type { DbDialectOnlyError, DialectFact } from "../core/dialect.ts"
 import type { JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
-import type { TokenEot, TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
+import type { TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParseParenEnclosedSelect } from "./parse-select-subquery.ts"
 import type { SkipFailedExpressionWithEnv } from "./skip-statement.ts"
 import type {
@@ -349,15 +349,10 @@ export type ParseNotScalarUntyped<Tokens extends ParserMonad, Env extends ExprPa
 			: never
 		: ParseRelScalarUntyped<Tokens, Env>
 
-/**
- * PGT-38: `x GLOB p` in a chain without GLOB is SQLite-only (`regexp` stays a name). A `glob` that ends the item
- * (`select name glob from t`) is an alias.
- */
+/** PGT-38: `x GLOB p` in a chain without GLOB is SQLite-only (`regexp` stays a name, as before). */
 type GlobOtherDialect<Tokens extends ParserMonad, L extends ScalarExprAst, Env extends ExprParseEnv> =
 	PeekToken<Tokens> extends TokenIdent<"glob">
-		? PeekToken<SkipToken<Tokens>> extends TokenKey<"from" | "," | ";" | ")"> | TokenEot
-			? [Tokens, L, Env]
-			: DbDialectOnlyError<Env["db"], "sqlite-glob"> extends infer E extends DbtyperErrorShape
-				? SkipFailedExpressionWithEnv<Tokens, E, Env>
-				: [Tokens, L, Env]
+		? DbDialectOnlyError<Env["db"], "sqlite-glob"> extends infer E extends DbtyperErrorShape
+			? SkipFailedExpressionWithEnv<Tokens, E, Env>
+			: [Tokens, L, Env]
 		: [Tokens, L, Env]
