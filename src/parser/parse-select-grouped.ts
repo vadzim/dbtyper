@@ -119,7 +119,7 @@ export type GroupedProjValidationOutcome<
 	Scope extends ScopeMap,
 > =
 	DialectFact<Db, "groupByRule"> extends false
-		? true // SQLT-28: SQLite allows bare columns next to an aggregate
+		? true // SQLT-67: SQLite allows bare columns next to an aggregate
 		: SelectItemsNeedGroupedProjRules<Db, Meta, Items> extends true
 			? GroupKeysWithPositionsResolved<Meta["group_key_asts"], Items> extends infer Keys extends
 					readonly ScalarExprAst[]
