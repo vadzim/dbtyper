@@ -1,3 +1,4 @@
+import type { Fts5AuxArgs } from "./resolve-fts5.ts"
 import type { OtherDialectTitle } from "../core/dialect.ts"
 import type { FunctionCatalogFacts } from "../core/dialect-statement-facts.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
@@ -99,23 +100,41 @@ type ResolveCatalogRowCall<
 		? L extends "count"
 			? CatalogRowResult<C, CatalogRow<C, "count", 0>, [], Place extends "grouped" ? true : false>
 			: FormatError<Errors["STAR_IS_ONLY_ALLOWED_AS_COUNT_STAR_ARGUMENT"], []>
-		: ResolveFunctionArgsList<Args, Db, Scope, Params> extends infer ArgsRes
-			? ArgsRes extends DbtyperErrorShape
-				? CatalogRow<C, L, Args["length"]> extends JsonCallRow
-					? JsonCallWithRows<Name, Args, Db, Scope, Params, Place, L, C, ArgsRes>
-					: ArgsRes
-				: ArgsRes extends readonly SqlTypeShape[]
-					? CallRow<C, L, ArgsRes, Args, Db> extends infer Row
-						? Row extends DbtyperErrorShape
-							? Row
-							: RowCheckError<Name, Row, ArgsRes, Args, Db, L> extends infer E extends DbtyperErrorShape
-								? E
-								: IsTableRow<Row> extends true
-									? SqlUnknown
-									: RowCallResult<Name, Row, ArgsRes, Args, Db, Place, L, C>
-						: never
-					: never
+		: // SQLT-61: the FTS5 table argument of an auxiliary function
+			Fts5AuxArgs<CatalogRow<C, L, Args["length"]>, Args, Db, Scope, L> extends infer A
+			? A extends readonly (ScalarExprAst | { kind: "star" })[]
+				? ResolveCatalogRowArgs<Name, A, Db, Scope, Params, Place, L, C>
+				: A
 			: never
+
+/** {@link ResolveCatalogRowCall} after the star check: the arguments resolved, then the row's checks and result. */
+type ResolveCatalogRowArgs<
+	Name extends string,
+	Args extends readonly (ScalarExprAst | { kind: "star" })[],
+	Db extends JsqlDatabaseShape,
+	Scope extends ScopeMap,
+	Params extends ExpressionParamsShape,
+	Place extends CallPlace,
+	L extends string,
+	C extends FunctionCatalogFacts,
+> =
+	ResolveFunctionArgsList<Args, Db, Scope, Params> extends infer ArgsRes
+		? ArgsRes extends DbtyperErrorShape
+			? CatalogRow<C, L, Args["length"]> extends JsonCallRow
+				? JsonCallWithRows<Name, Args, Db, Scope, Params, Place, L, C, ArgsRes>
+				: ArgsRes
+			: ArgsRes extends readonly SqlTypeShape[]
+				? CallRow<C, L, ArgsRes, Args, Db> extends infer Row
+					? Row extends DbtyperErrorShape
+						? Row
+						: RowCheckError<Name, Row, ArgsRes, Args, Db, L> extends infer E extends DbtyperErrorShape
+							? E
+							: IsTableRow<Row> extends true
+								? SqlUnknown
+								: RowCallResult<Name, Row, ArgsRes, Args, Db, Place, L, C>
+					: never
+				: never
+		: never
 
 /**
  * The checks of a row on resolved arguments, in order: the argument count (function-catalog-arity.ts), the argument

@@ -61,6 +61,7 @@ import type {
 } from "./dialect-types.ts"
 import type { PostgresTypeMap } from "../postgres/postgres-type-map.ts"
 import type { PostgresSystemSchemas, SqliteSystemTables } from "./dialect-system-tables.ts"
+import type { Fts5Options } from "./dialect-constructs.ts"
 import type { PostgresOnlyStatementKeywords } from "./dialect-statement-facts.ts"
 import type { PostgresTransactionOptions, SqliteTransactionOptions } from "./transaction-options.ts"
 
@@ -122,7 +123,7 @@ export type DialectName = keyof Dialects
  * affinity, SQLT-6); `createFunction`: `CREATE`/`DROP`/`ALTER FUNCTION` declare, remove and rename functions (else
  * `CREATE FUNCTION` is the other-dialect error with a hint, FN-53).
  * Operator and DML facts (SQLT-30…SQLT-43, #73): `operatorRows`: the operators whose result is not that of the shared
- * expression parser, as function rows over `[left, right]` (`SqliteOperators`, `PostgresOperators`, #281); `operandRules`: the operators typed by their operands (PGT-60, PGT-61, #377); `jsonKeyParams`: the type of an untyped parameter as the key of a JSON operator, and the left types it applies to (PGT-24, #335); `globRegexp`: the `GLOB` and `REGEXP`
+ * expression parser, as function rows over `[left, right]` (`SqliteOperators`, `PostgresOperators`, #281); `operandRules`: the operators typed by their operands (PGT-60, PGT-61, #377); `jsonKeyParams`: the type of an untyped parameter as the key of a JSON operator, and the left types it applies to (PGT-24, #335); `globRegexp`: the `GLOB`, `REGEXP` and `MATCH` (SQLT-59)
  * operators exist (`REGEXP` is always error 1917 until users can declare functions, SQLT-34, FN-Q1); `isOperand`: what may follow `IS [NOT]`
  * ("null" = only NULL as in the shared parser, "truth" = NULL, TRUE, FALSE or UNKNOWN (CORE-27), "value" = any value or `DISTINCT FROM`, null-safe, SQLT-33); `rowNullTest`:
  * a row value may be tested with `IS [NOT] NULL` (#281; SQLite: "row value misused"); `limitComma`:
@@ -133,7 +134,7 @@ export type DialectName = keyof Dialects
  * `copyFramedWindow`: a parenthesised window spec may start from a named window that has a frame clause (`OVER (w)`,
  * `OVER (w ORDER BY …)`, `w2 AS (w)`; SQLite) or that is error 4608 (PostgreSQL: write `OVER w`; FN-33, #214).
  * Statement facts (PGT-26): `dmlInCte`: `WITH x AS (INSERT | UPDATE | DELETE … RETURNING …)` is a typed CTE (SQLite: an error); `viewIfNotExists`: `CREATE VIEW IF NOT EXISTS` exists (SQLite, SQLT-22; PostgreSQL has it only for `OR REPLACE`);
- * `trackedIndexes`: `CREATE INDEX` / `DROP INDEX` names are kept on their table for `INDEXED BY` (SQLite, SQLT-74; parse-index.ts). `excludedUnqualified`: what an unqualified column in `ON CONFLICT DO UPDATE` reads ("ambiguous" = the target and `excluded` both, 3404, PostgreSQL; "target" = the target row, SQLite, #309).
+ * `trackedIndexes`: `CREATE INDEX` / `DROP INDEX` names are kept on their table for `INDEXED BY` (SQLite, SQLT-74; parse-index.ts). `virtualTables`: the `CREATE VIRTUAL TABLE` modules that are typed, each with its option names (SQLite's FTS5, {@link Fts5Options}, SQLT-57; any other module is 1916, SQLT-64). `excludedUnqualified`: what an unqualified column in `ON CONFLICT DO UPDATE` reads ("ambiguous" = the target and `excluded` both, 3404, PostgreSQL; "target" = the target row, SQLite, #309).
  * `skippedStatements`: the first words of statements stepped over unchecked (STMT-18, STMT-19, #144); `skippedForms`: the
  * second words of `CREATE` / `ALTER` / `DROP` statements stepped over unchecked (the parsed ones are in statement-keywords.ts;
  * any other second word is an error, #158); `otherDialectForms`: the first words and the CREATE / ALTER / DROP second words
@@ -242,6 +243,7 @@ export type Dialects = {
 		dmlInCte: true
 		viewIfNotExists: false
 		trackedIndexes: false
+		virtualTables: {}
 		transactionOptions: PostgresTransactionOptions
 		schemaPlaceholder: "$schema" // RUN-52…RUN-59: the quoted name that stands for the schema of `withSchema` (none: never)
 		excludedUnqualified: "ambiguous"
@@ -340,6 +342,7 @@ export type Dialects = {
 		dmlInCte: false
 		viewIfNotExists: true
 		trackedIndexes: true
+		virtualTables: { fts5: Fts5Options }
 		transactionOptions: SqliteTransactionOptions
 		schemaPlaceholder: never
 		excludedUnqualified: "target"

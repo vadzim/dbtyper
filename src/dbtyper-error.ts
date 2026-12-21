@@ -211,6 +211,36 @@ const errors = {
 		code: 1916,
 		msg: ["", " is not supported in migrations"],
 	},
+	FTS5_BAD_COLUMN: {
+		code: 1921,
+		msg: [
+			"FTS5 column ",
+			": a column is a bare name, optionally followed by UNINDEXED, and may not be rank or rowid",
+		],
+	},
+	FTS5_UNKNOWN_OPTION: {
+		code: 1922,
+		msg: ["Unknown FTS5 option ", ""],
+	},
+	FTS5_MATCH_NEEDS_FTS5_TABLE: {
+		code: 1923,
+		msg: ["MATCH needs an FTS5 table or one of its columns on the left, in WHERE or ON"],
+	},
+	FTS5_AUX_NEEDS_FTS5_TABLE: {
+		code: 1924,
+		msg: ["", " needs an FTS5 table of the FROM clause as its first argument"],
+	},
+	FTS5_AUX_ARGUMENT_COUNT: {
+		code: 1925,
+		msg: ["", " takes ", " arguments"],
+	},
+	FTS5_TABLE_COLUMN_MISUSE: {
+		code: 1926,
+		msg: [
+			"FTS5 table-name column ",
+			" is only allowed with MATCH, as the first argument of bm25, highlight or snippet, or in an INSERT column list",
+		],
+	},
 
 	// Unknown leading word of a statement (STMT-19)
 	UNKNOWN_STATEMENT: {

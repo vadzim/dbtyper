@@ -54,8 +54,8 @@ const skipped = migrations
 const _z = await skipped.query(`select a from z`)
 expectType<typeof _z>(toBe<Array<{ a: number | null }>>())
 
-// SQLT-24: virtual tables and ATTACH / DETACH are compile errors
-const virtual = `create virtual table f using fts5(a);` as const
+// SQLT-24: virtual tables other than FTS5 (SQLT-57) and ATTACH / DETACH are compile errors
+const virtual = `create virtual table f using rtree(id, a, b);` as const
 // @ts-expect-error
 migrations.apply(virtual)
 expectType<GetApplyError<typeof migrations, typeof virtual>>(

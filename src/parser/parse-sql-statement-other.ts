@@ -14,6 +14,7 @@ import type { ParseCreateExtension } from "./parse-create-extension.ts"
 import type { ParseCreateFunction } from "./parse-create-function.ts"
 import type { ParseAlterFunction, ParseDropFunction } from "./parse-drop-function.ts"
 import type { ParseCreateSchema } from "./parse-create-schema.ts"
+import type { ParseCreateVirtualTable } from "./parse-create-virtual-table.ts"
 import type { ParseCreateTable } from "./parse-create-table.ts"
 import type { ParseCreateType } from "./parse-create-type.ts"
 import type { ParseCreateView } from "./parse-create-view.ts"
@@ -180,18 +181,11 @@ export type ParseCreate<
 								? // `CREATE TRIGGER … BEGIN … END` (SQLT-23) is one statement; without BEGIN it ends at `;`
 									ParseSkipTrigger<SkipToken<Tokens>, Db>
 								: PeekToken<Tokens> extends TokenKey<"virtual"> | TokenIdent<"virtual">
-									? SkipFailedStatement<
-											Tokens,
-											Db,
-											// PGT-38: SQLite-only in another chain
-											DbDialectOnlyError<Db, "sqlite-virtual-table"> extends infer E extends
-												DbtyperErrorShape
-												? E
-												: FormatError<
-														Errors["SQLITE_UNSUPPORTED_STATEMENT"],
-														["CREATE VIRTUAL TABLE"]
-													>
-										>
+									? // PGT-38: SQLite-only in another chain
+										DbDialectOnlyError<Db, "sqlite-virtual-table"> extends infer E extends
+											DbtyperErrorShape
+										? SkipFailedStatement<Tokens, Db, E>
+										: ParseCreateVirtualTable<SkipToken<Tokens>, Db> // SQLT-57, SQLT-64
 									: ParseCreateNamedForm<Tokens, Db, Params>
 
 /** PGT-20: `CREATE OR REPLACE VIEW`, `CREATE MATERIALIZED VIEW` (typed as a view), `CREATE UNLOGGED TABLE`. */

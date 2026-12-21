@@ -46,7 +46,7 @@ for await (const row of await db.streamUntyped("select * from users")) console.l
 
 ## `applyUntyped`: a migration dbtyper cannot read
 
-A migration that uses something outside the supported SQL (a partitioned table, an FTS5 virtual table, a `DO` block, a trigger) does not break the chain. Put it in an untyped step and say, as DDL dbtyper does understand, what the step does to the schema:
+A migration that uses something outside the supported SQL (a partitioned table, an R-Tree virtual table, a `DO` block, a trigger) does not break the chain. Put it in an untyped step and say, as DDL dbtyper does understand, what the step does to the schema:
 
 ```ts
 import postgres from "postgres"
@@ -74,11 +74,11 @@ const rows = await db.query("select id, at from events")
 A migration module for a step like this exports both parts through `migration(...)`:
 
 ```ts
-// migrations/003.do.post_search.ts
+// migrations/003.do.spots.ts
 import { migration } from "dbtyper"
 
-export const generateSql = () => migration(`create virtual table post_search using fts5(title, body);`)
-export const effect = () => migration(`create table post_search (title text, body text);`)
+export const generateSql = () => migration(`create virtual table spots using rtree(id, min_x, max_x);`)
+export const effect = () => migration(`create table spots (id integer, min_x real, max_x real);`)
 ```
 
 The chain then reads `applyUntyped(m.generateSql(), { effect: m.effect(), name: "003" })`. See [Migrations](./MIGRATIONS.md).

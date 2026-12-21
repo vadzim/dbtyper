@@ -80,7 +80,7 @@ type ColumnNamedConstraint<
 					: ParseColumnConstraints<Tokens, C, S>
 
 /** The column context with another database state. */
-type ColumnCtxWithDb<C extends ColumnCtx, Db extends JsqlDatabaseShape> = {
+export type ColumnCtxWithDb<C extends ColumnCtx, Db extends JsqlDatabaseShape> = {
 	db: Db
 	schema: C["schema"]
 	table: C["table"]

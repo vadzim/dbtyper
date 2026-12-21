@@ -18,6 +18,8 @@ export type ExprParseEnv = {
 	noPostfixNot?: true
 	/** Parenthesis nesting (one element per level), see ParenNestingLimit in parse-expression-primary.ts. */
 	depth?: readonly unknown[]
+	/** Set while parsing a WHERE or JOIN ON condition: only there may `MATCH` stand (SQLT-59, {@link ConditionEnvOf}). */
+	condition?: true
 }
 
 /**
@@ -135,6 +137,13 @@ export interface AstMatch<K, E, P, CI> {
 	pattern: P
 	case_insensitive: CI
 }
+/** SQLT-59: SQLite's `x MATCH e`; `condition`: it stands in a WHERE or JOIN ON condition. */
+export interface AstFts5Match<E, P, C> {
+	kind: "fts5_match"
+	expr: E
+	pattern: P
+	condition: C
+}
 export interface AstCaseArm<W, T> {
 	when: W
 	then: T
@@ -201,6 +210,14 @@ export interface ExprEnvOf<Db, Params, Scope> {
 	outerScope: Scope
 }
 
+/** The {@link ExprParseEnv} of a WHERE or JOIN ON condition (SQLT-59: `MATCH` may stand there). */
+export interface ConditionEnvOf<Db, Params, Scope> {
+	db: Db
+	params: Params
+	outerScope: Scope
+	condition: true
+}
+
 /** Identifier chain in a scalar expression AST (syntax only until {@link ResolveExpressionAST}). */
 export type ScalarIdentParts = readonly [string] | readonly [string, string] | readonly [string, string, string]
 
@@ -260,6 +277,8 @@ export type ScalarExprAst =
 	| { kind: "like"; expr: ScalarExprAst; pattern: ScalarExprAst; case_insensitive: boolean }
 	/** PostgreSQL `~` / `~*` (regex match; `case_insensitive` from `~*`). */
 	| { kind: "pg_regex_match"; expr: ScalarExprAst; pattern: ScalarExprAst; case_insensitive: boolean }
+	/** SQLite `x MATCH e` (SQLT-59). */
+	| { kind: "fts5_match"; expr: ScalarExprAst; pattern: ScalarExprAst; condition: boolean }
 	/** `CASE WHEN … THEN … [WHEN … THEN …]* [ELSE …] END` (searched form). */
 	| {
 			kind: "case_searched"
