@@ -9,10 +9,11 @@ import { sqlMigrations } from "../../src/core/sql-database.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
 import { testEnv } from "../test-utils/test-env.ts"
 import { postgresSqlDriver } from "../../src/postgres/index.ts"
+import { pgInferOptions } from "../test-utils/pg-client-options.ts"
 
 const url = testEnv.DBTYPER_PG_URL
 // `postgres()` connects lazily, so the client is safe to build when the tests are skipped.
-const sql = postgres(url ?? "postgres://skipped@127.0.0.1:1/skipped", { max: 1, onnotice: () => {} })
+const sql = postgres(url ?? "postgres://skipped@127.0.0.1:1/skipped", { max: 1, onnotice: () => {}, ...pgInferOptions })
 const driver = postgresSqlDriver({ sql })
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false

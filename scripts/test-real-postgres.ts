@@ -5,6 +5,7 @@
 // container); every suite gets a database of its own on that server so that they cannot see each other's tables.
 // Run: DBTYPER_PG_URL=postgres://postgres:postgres@127.0.0.1:5432/postgres npm run test:postgres
 import { spawnSync } from "node:child_process"
+import { readFile } from "node:fs/promises"
 import postgres from "postgres"
 import * as z from "zod"
 
@@ -33,10 +34,18 @@ const suites = [
 	{ database: "dbtyper_example_nest", args: ["--test", "examples/nest-postgres/test/integration.test.ts"] },
 ]
 
+// #141: the examples pin `postgres` ^3.4.5 in their own package.json (and create clients without `infer`), so they run
+// only when the installed `postgres` is 3; the runtime suites run against every installed major.
+const installedMajor = z
+	.object({ version: z.string() })
+	.parse(JSON.parse(await readFile("node_modules/postgres/package.json", "utf8")))
+	.version.split(".")[0]
+const suitesToRun = installedMajor === "3" ? suites : suites.filter(({ args }) => !args[1]?.startsWith("examples/"))
+
 const admin = postgres(serverUrl, { max: 1, onnotice: () => {} })
 let failed = false
 try {
-	for (const { database, args } of suites) {
+	for (const { database, args } of suitesToRun) {
 		await admin.unsafe(`drop database if exists ${database}`)
 		await admin.unsafe(`create database ${database}`)
 		const url = new URL(serverUrl)

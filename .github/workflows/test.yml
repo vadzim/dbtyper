@@ -95,9 +95,15 @@ jobs:
 
     # TEST-6/7: the tests that need a real PostgreSQL (test/runtime/pgt-35-checks-real-postgres.test.ts and the
     # integration tests of the two Postgres examples). scripts/test-real-postgres.ts creates a database per suite.
+    # #141 (PGT-1): the runtime tests run against both `postgres` majors (the installed version is the matrix entry).
     real-postgres:
+        name: real-postgres (postgres ${{ matrix.postgres }})
         runs-on: ubuntu-latest
         timeout-minutes: 15
+        strategy:
+            fail-fast: false
+            matrix:
+                postgres: ["3", "4"]
 
         services:
             postgres:
@@ -129,6 +135,9 @@ jobs:
 
             - name: Install dependencies
               run: npm ci
+
+            - name: Install postgres ${{ matrix.postgres }}
+              run: npm install --no-save --ignore-scripts postgres@${{ matrix.postgres }}
 
             - name: Build
               run: npm run build
