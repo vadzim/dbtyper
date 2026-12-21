@@ -75,7 +75,12 @@ type FirstArgTypeError<
 			: ArgKindError<ArgKinds[K], Name, `${[...I, 0]["length"]}`, Types[I["length"]]["type"]>
 		: FirstArgTypeError<Kinds, Types, Args, Name, [...I, 0]>
 
-type ArgKindError<K extends ArgKindShape, Name extends string, Pos extends string, Got extends string> = K["error"] extends "json"
+type ArgKindError<
+	K extends ArgKindShape,
+	Name extends string,
+	Pos extends string,
+	Got extends string,
+> = K["error"] extends "json"
 	? FormatError<Errors["FUNCTION_NEEDS_JSON_ARGUMENT"], [Lowercase<Name>, K["label"], Got]>
 	: FormatError<Errors["FUNCTION_ARGUMENT_TYPE"], [Name, Pos, K["label"], Got]>
 
@@ -90,10 +95,7 @@ type ArgFits<Ast, T extends SqlTypeShape, K extends ArgKindShape> = Ast extends 
 			: TypeFits<T, K>
 
 type TypeFits<T extends SqlTypeShape, K extends ArgKindShape> = T["type"] extends
-	| K["types"]
-	| "unknown"
-	| "null"
-	| "param-probe"
+	K["types"] | "unknown" | "null" | "param-probe"
 	? true
 	: [K["classes"]] extends [never]
 		? false
