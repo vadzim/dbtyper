@@ -84,7 +84,7 @@ export type ResolveCallTail<
 /**
  * PGT-51: the type of `f(…) WITHIN GROUP (ORDER BY e)`: `percentile_cont` is `double precision` over a numeric `e` and
  * `interval` over an interval, `percentile_disc` and `mode` the type of `e`; a fraction array gives an array of it;
- * always nullable (CORE-3). One term and the argument count (`mode` none, the others one) are 3642, a non-numeric
+ * always nullable (CORE-30). One term and the argument count (`mode` none, the others one) are 3642, a non-numeric
  * fraction or an `e` that does not fit is 3644.
  */
 type WithinGroupResult<
