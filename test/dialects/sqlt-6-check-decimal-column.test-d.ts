@@ -11,5 +11,7 @@ const db = sqlMigrations({ driver: sqliteDriver })
 	.database()
 const _t = await db.query(`select a, b, c, d, e, f from t`)
 expectType<typeof _t>(
-	toBe<Array<{ a: number; b: string; c: number; d: number | string; e: Uint8Array; f: number | string | Uint8Array }>>(),
+	toBe<
+		Array<{ a: number; b: string; c: number; d: number | string; e: Uint8Array; f: number | string | Uint8Array }>
+	>(),
 )
