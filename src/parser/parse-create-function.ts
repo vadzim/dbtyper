@@ -23,6 +23,7 @@ import type {
 	WordOf,
 } from "./parse-function-params.ts"
 import type { SkipFailedStatement } from "./skip-statement.ts"
+import type { BuiltinSchemaName, BuiltinSchemaReadOnly } from "./builtin-schema.ts"
 
 /** At the token after `FUNCTION`. Returns `[rest, db, error | null]`. */
 export type ParseCreateFunction<Tokens extends ParserMonad, Db extends JsqlDatabaseShape, Replace extends boolean> =
@@ -67,7 +68,9 @@ type ParseQualifiedNameBeforeParen<Tokens extends ParserMonad, Db extends JsqlDa
 			? WordOf<PeekToken<R1>> extends "."
 				? SkipToken<R1> extends infer R2 extends ParserMonad
 					? PeekToken<R2> extends WordToken<infer B extends string>
-						? [SkipToken<R2>, null, A, B]
+						? A extends BuiltinSchemaName<Db>
+							? [SkipToken<R2>, BuiltinSchemaReadOnly<A>, never, never] // PGT-68
+							: [SkipToken<R2>, null, A, B]
 						: [R2, FormatError<Errors["EXPECTED_NAME_AFTER_DOT_IN_QUALIFIED_NAME"], []>, never, never]
 					: never
 				: [R1, null, Db["defaultSchema"], A]

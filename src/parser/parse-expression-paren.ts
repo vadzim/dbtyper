@@ -14,6 +14,7 @@ import type {
 import type { JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
 import type { Dec, MaxPositionalParams, OverParamLimit, ParseNumber } from "../core/type-utils.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
+import type { DbDialectOnlyError } from "../core/dialect.ts"
 import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type {
 	AsIdent,
@@ -32,7 +33,7 @@ import type { ParseCaseAfterCaseKw } from "./parse-expression-predicates.ts"
 import type { ParseOrAfterOperand, ParseOrScalarUntyped } from "./parse-expression-bool.ts"
 import type { TryColumnOperandScalarUntyped } from "./parse-expression-arith.ts"
 import type { ParseArrayCtorAfterArrayKw, ParsePostfixArrayIndexTail } from "./parse-expression-primary.ts"
-import type { ParseRowItems } from "./parse-expression-row.ts"
+import type { ParseRowCtor, ParseRowItems } from "./parse-expression-row.ts"
 
 /**
  * How many parentheses, function calls and CASE expressions may nest in each other before the parser gives up with
@@ -46,10 +47,18 @@ type NestingLimit = 8
 /** EXPRESSION_NESTED_TOO_DEEP with the limit. */
 export type NestedTooDeepError = FormatError<Errors["EXPRESSION_NESTED_TOO_DEEP"], [`${NestingLimit}`]>
 
-/** `Env` one nesting level deeper (see {@link NestingLimit}). */
+/** `Env` one nesting level deeper (see {@link NestingLimit}); a condition stays one (SQLT-59: `where (t match ?)`). */
 export type NestedEnv<Env extends ExprParseEnv> = Env extends { noPostfixNot: true }
 	? { db: Env["db"]; params: Env["params"]; outerScope: Env["outerScope"]; noPostfixNot: true; depth: NextDepth<Env> }
-	: { db: Env["db"]; params: Env["params"]; outerScope: Env["outerScope"]; depth: NextDepth<Env> }
+	: Env extends { condition: true }
+		? {
+				db: Env["db"]
+				params: Env["params"]
+				outerScope: Env["outerScope"]
+				condition: true
+				depth: NextDepth<Env>
+			}
+		: { db: Env["db"]; params: Env["params"]; outerScope: Env["outerScope"]; depth: NextDepth<Env> }
 
 type NextDepth<Env extends ExprParseEnv> = Env extends { depth: infer D extends readonly unknown[] } ? [...D, 0] : [0]
 
@@ -274,16 +283,29 @@ export type TryOperandScalarUntyped<Tokens extends ParserMonad, Env extends Expr
 																]
 														: AsIdent<PeekToken<Tokens>> extends TokenIdent<string>
 															? TryColumnOperandScalarUntyped<Tokens, Env>
-															: PeekToken<Tokens> extends TokenType<
-																		infer _Kind,
-																		infer Value
-																  >
-																? SkipFailedExpressionWithEnv<
-																		Tokens,
-																		FormatError<
-																			Errors["UNEXPECTED_TOKEN"],
-																			[Value]
-																		>,
-																		Env
-																	>
-																: never
+															: PeekToken<Tokens> extends TokenKey<"row">
+																? ParseRowCtor<SkipToken<Tokens>, Env> // JSON-7: `ROW(a, b)`
+																: PeekToken<Tokens> extends TokenKey<"[">
+																	? BracketNameError<Tokens, Env>
+																	: PeekToken<Tokens> extends TokenType<
+																				infer _Kind,
+																				infer Value
+																		  >
+																		? SkipFailedExpressionWithEnv<
+																				Tokens,
+																				FormatError<
+																					Errors["UNEXPECTED_TOKEN"],
+																					[Value]
+																				>,
+																				Env
+																			>
+																		: never
+
+/** PGT-38: `[name]` where an operand starts: SQLite's quoted name in another chain, else the unexpected `[`. */
+type BracketNameError<Tokens extends ParserMonad, Env extends ExprParseEnv> = SkipFailedExpressionWithEnv<
+	Tokens,
+	DbDialectOnlyError<Env["db"], "sqlite-bracket-ident"> extends infer E extends DbtyperErrorShape
+		? E
+		: FormatError<Errors["UNEXPECTED_TOKEN"], ["["]>,
+	Env
+>

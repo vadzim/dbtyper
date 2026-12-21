@@ -34,10 +34,31 @@ const autoOk = migrations.apply(`create table a (id integer primary key autoincr
 const _autoOk = await autoOk.query(`insert into a (n) values ('x') returning id`)
 expectType<typeof _autoOk>(toBe<Array<{ id: number }>>())
 
-// SQLT-17
+// SQLT-17: the message names the type as written and says SQLite has no serial types
 const serialQuery = `create table b (id serial primary key);` as const
 // @ts-expect-error
 migrations.apply(serialQuery)
 expectType<GetApplyError<typeof migrations, typeof serialQuery>>(
-	toBe<DbtyperError<1900, "SERIAL type is PostgreSQL-only; this database is SQLite. Use INTEGER PRIMARY KEY">>(),
+	toBe<
+		DbtyperError<
+			1900,
+			"SERIAL is PostgreSQL-only; this database is SQLite. SQLite has no serial types: use INTEGER PRIMARY KEY"
+		>
+	>(),
+)
+expectType<GetApplyError<typeof migrations, `create table b (id bigserial primary key);`>>(
+	toBe<
+		DbtyperError<
+			1900,
+			"BIGSERIAL is PostgreSQL-only; this database is SQLite. SQLite has no serial types: use INTEGER PRIMARY KEY"
+		>
+	>(),
+)
+expectType<GetApplyError<typeof migrations, `create table b (id smallserial primary key);`>>(
+	toBe<
+		DbtyperError<
+			1900,
+			"SMALLSERIAL is PostgreSQL-only; this database is SQLite. SQLite has no serial types: use INTEGER PRIMARY KEY"
+		>
+	>(),
 )

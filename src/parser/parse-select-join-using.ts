@@ -22,14 +22,23 @@ type AsShape<T> = T extends SqlTypeShape ? T : never
 
 type NullableColumns<Cols> = { [C in keyof Cols]: NullableShape<Cols[C]> }
 
-type NullableScopeEntry<E extends ScopeEntry> = {
+/**
+ * A column with marks, nullable: a rowid or FTS5 hidden column (`pseudo`, not in `*`, SQLT-15, SQLT-58) and an FTS5
+ * column (`fts5`, MATCH, SQLT-59) keep them on the optional side of an outer join.
+ */
+type MarkedNullable<Col> = { [K in keyof Col]: K extends "nullable" ? true : Col[K] }
+
+export type NullableScopeEntry<E extends ScopeEntry> = {
 	schema: E["schema"]
 	table: E["table"]
 	columns: {
-		[C in keyof E["columns"]]: { type: E["columns"][C]["type"]; arg: E["columns"][C]["arg"]; nullable: true }
+		[C in keyof E["columns"]]: E["columns"][C] extends { pseudo: true } | { fts5: true }
+			? MarkedNullable<E["columns"][C]>
+			: { type: E["columns"][C]["type"]; arg: E["columns"][C]["arg"]; nullable: true }
 	}
 	hidden: HiddenColumnsOf<E>
 	using: NullableColumns<UsingColumnsOf<E>>
+	optional: E
 }
 
 /**

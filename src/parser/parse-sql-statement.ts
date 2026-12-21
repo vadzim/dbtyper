@@ -10,7 +10,7 @@ import type { TokenEot } from "../lexer/sql-lexer.ts"
 import type { TokenIdent } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
-import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
+import type { DbtyperError, DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { ParseDelete } from "./parse-delete.ts"
 import type { ParseInsert } from "./parse-insert.ts"
@@ -23,6 +23,7 @@ import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expre
 import type { Inc } from "../core/type-utils.ts"
 import type { ParseStatementOrEffect } from "./effect-statement.ts"
 import type { SchemaPlaceholderError } from "./schema-placeholder.ts"
+import type { ErrorLeadArgs } from "./error-message-args.ts"
 import type {
 	DdlMarker,
 	AsDdlResult,
@@ -61,11 +62,15 @@ export type ApplyStatements<
 					: // RUN-58: the schema placeholder naming anything but a schema comes before resolution errors
 						SchemaPlaceholderError<Db, Text, Syntax> extends infer P extends DbtyperErrorShape
 						? P
-						: Error,
+						: Error extends null
+							? null
+							: WithDoubleQuoteHint<Error, Text>,
 				Result extends { returning: unknown }
 					? [keyof Result["returning"]] extends [never]
 						? Result extends { ddl: true }
-							? DdlMarker
+							? Result extends { skipped: string }
+								? Result // STMT-20: keeps the keyword of a skipped statement
+								: DdlMarker
 							: { returning: null }
 						: { returning: { [K in keyof Result["returning"]]: Result["returning"][K] } }
 					: { returning: null },
@@ -73,6 +78,36 @@ export type ApplyStatements<
 				PeekToken<SkipToken<Rest, "probes">> extends TokenWithRecordedProbes<infer Probes> ? Probes : [],
 			]
 		: never
+
+/**
+ * ERR-25: an unknown column (UNKNOWN_COLUMN) the text wrote in double quotes gets the hint that double quotes are
+ * identifiers (`values ("internal")` meant a string). Read on the error path only, and past the code test only for
+ * that error; SQLite folds quoted names, so case is ignored.
+ */
+type WithDoubleQuoteHint<Error, Text extends string> = Error extends {
+	__sql_parser_error_code__: Errors["UNKNOWN_COLUMN"]["code"]
+	__sql_parser_error__: infer M extends string
+}
+	? ErrorLeadArgs<Error, Errors["UNKNOWN_COLUMN"]> extends [infer Name extends string, string]
+		? Lowercase<Text> extends `${string}"${Lowercase<Name>}"${string}`
+			? DbtyperError<
+					Errors["UNKNOWN_COLUMN"]["code"],
+					`${M}; double quotes are identifiers; use single quotes for strings`
+				>
+			: Error
+		: Error
+	: Error
+
+/** PGT-42: the statements of a DO body (a stream of its own), applied as at the top level: `[rest, db, error, result]`. */
+export type ApplyDoBodyStatements<Tokens extends ParserMonad, Db extends JsqlDatabaseShape> = ApplyParsedStatements<
+	Tokens,
+	Db,
+	EmptyExpressionParams,
+	null,
+	null,
+	false,
+	false
+>
 
 /**
  * Two nested loops of 50 (BatchDepth outside, Depth inside) apply at most 2,500 statements per script. One
@@ -221,7 +256,8 @@ export type ParseSqlStatement<
 															infer D extends JsqlDatabaseShape,
 															infer Res,
 													  ]
-													? AsDdlResult<R, D, Res>
+													? // STMT-20: a skipped statement keeps its first word for the 3501 message of `stream`
+														AsDdlResult<R, D, Res, StatementKeyword<PeekToken<Tokens>>>
 													: never
 
 /** #157: `(SELECT …) [UNION (SELECT …) …];` is typed like the query without the parentheses (`Tokens` after `(`). */
@@ -237,3 +273,6 @@ type ParseParenthesizedQuery<
 				? [SkipToken<R2>, Db, Res2]
 				: SkipFailedStatement<R2, Db, FormatError<Errors["EXPECTED_SEMICOLON"], ["SELECT"]>>
 		: never
+
+/** STMT-20: the first word of a statement, as the 3501 message of `stream` names it (`PRAGMA`, `EXPLAIN`). */
+type StatementKeyword<Tok> = Tok extends { value: infer Word extends string } ? Uppercase<Word> : never

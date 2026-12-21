@@ -13,6 +13,7 @@ import type { Nullable, SqlText, SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { Inc } from "../core/type-utils.ts"
 import type { DbtyperErrorShape } from "../dbtyper-error.ts"
 import type { CatalogRow, IsPeerTypedRow, RowArgType } from "./function-catalog.ts"
+import type { RowWithPickedOverload } from "./function-catalog-overloads.ts"
 import type { ExpressionParamsShape, ScalarExprAst } from "./parse-expression.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { CastTargetShape, SqlCastTypeNorm } from "./resolve-cast.ts"
@@ -181,7 +182,13 @@ type ProbeInFunctionArgs<
 		? [K] extends [never]
 			? ProbeInFunctionArgs<Name, T, AllArgs, Db, Scope, Params, Inc<Index>>
 			: K extends string | number
-				? CatalogRow<FunctionCatalogOf<Db>, Name, AllArgs["length"]> extends infer Row
+				? RowWithPickedOverload<
+						CatalogRow<FunctionCatalogOf<Db>, Name, AllArgs["length"]>,
+						AllArgs,
+						Db,
+						Scope,
+						Params
+					> extends infer Row
 					? IsPeerTypedRow<Row> extends true
 						? ProbeFromPeers<K, AllArgs, Db, Scope, Params, false>
 						: [RowArgType<Row, Index>] extends [never]

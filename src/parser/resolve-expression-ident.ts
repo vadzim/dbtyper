@@ -1,5 +1,5 @@
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
-import type { SqlTypeShape } from "../core/sql-type-shape.ts"
+import type { SqlTypeOf, SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { ExpressionParamsShape } from "./parse-expression.ts"
 import type { ScopeMap } from "./parser-scope.ts"
@@ -42,9 +42,20 @@ export type ResolveIdentChainValue<
 		? V extends DbtyperErrorShape
 			? BareCallOr<V, Db, Scope, Parts>
 			: V extends { sql: infer Sql extends SqlTypeShape }
-				? Sql
+				? Sql extends { pseudo: true }
+					? PseudoColumnValue<Sql>
+					: Sql
 				: never
 		: never
+
+/**
+ * A pseudo-column (a rowid, SQLT-15; an FTS5 table's `rank` or table-name column, SQLT-58) read as a value: a plain
+ * value of its type, so a subquery, CTE or view that selects it has it in its `*`, as in SQLite. The table-name column
+ * is 1926 (SQLT-60): MATCH and the auxiliary functions read it unresolved (src/parser/resolve-fts5.ts).
+ */
+type PseudoColumnValue<Sql extends SqlTypeShape> = Sql extends { fts5Table: infer T extends string }
+	? FormatError<Errors["FTS5_TABLE_COLUMN_MISUSE"], [T]>
+	: SqlTypeOf<Sql["type"], Sql["arg"], Sql["nullable"]>
 
 /**
  * #281: a name that is no column but a catalog function of arity `bare` (PostgreSQL's `current_schema`) is that call
@@ -62,6 +73,6 @@ type BareCallOr<V, Db extends JsqlDatabaseShape, Scope extends ScopeMap, Parts> 
 
 type IsBareRow<Row> = [Row] extends [never]
 	? false
-	: Row extends readonly [unknown, unknown, unknown, "bare", unknown]
+	: Row extends readonly [unknown, unknown, unknown, "bare" | "bareOpt", ...unknown[]]
 		? true
 		: false

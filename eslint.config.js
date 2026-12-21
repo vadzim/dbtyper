@@ -15,7 +15,7 @@ export default [
 			parser: tsparser,
 			// The type information comes from the type-aware block below (#347); this rule is syntactic.
 			parserOptions: {
-				ecmaVersion: 2022,
+				ecmaVersion: 2024,
 				sourceType: "module",
 			},
 		},
@@ -39,7 +39,7 @@ export default [
 		files: ["**/*.ts"],
 		languageOptions: {
 			parser: tsparser,
-			parserOptions: { ecmaVersion: 2022, sourceType: "module" },
+			parserOptions: { ecmaVersion: 2024, sourceType: "module" },
 		},
 		rules: {
 			"no-restricted-imports": [

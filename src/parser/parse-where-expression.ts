@@ -1,5 +1,5 @@
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
-import type { ParserMonad, SkipToken } from "../lexer/parser-monad.ts"
+import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { IsParamProbeFound, ProbeBindingsOf } from "../core/param-probe.ts"
 import type { BindOnceProbes } from "../core/param-probe-once.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
@@ -10,7 +10,7 @@ import type {
 	ScalarExprAst,
 } from "./parse-expression.ts"
 import type { AstContainsAggregateCall } from "./parse-select-grouped-aggregate.ts"
-import type { ExprEnvOf } from "./parse-expression-ast.ts"
+import type { ConditionEnvOf, ExprEnvOf } from "./parse-expression-ast.ts"
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
 import type { ConditionProbeOr, IsConditionType } from "./resolve-operators.ts"
 import type { WithErrorClause } from "./resolve-column-ref.ts"
@@ -19,11 +19,13 @@ import type { ScopeMap } from "./parser-scope.ts"
 import type { SkipFailedExpression } from "./skip-statement.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { NarrowTargets } from "./narrow-not-null.ts"
+import type { GroupingContext, GroupingPlacementError, NoGroupingClause } from "./parse-select-grouping.ts"
 
 /**
  * WHERE predicate: tuple `[rest, error | null]` (not monad-registered; use from statement parsers). With `Narrow`, a
  * valid condition gives `[rest, { reads, targets }]`, `targets` the columns it proves non-null (CORE-24, `NarrowTargets`;
- * read them with `ReadsOf` and `TargetsOf`).
+ * read them with `ReadsOf` and `TargetsOf`). `Grp` (PGT-52, `GroupingContext`, `null` by default): a `grouping` call is 3419 in a WHERE, and in a HAVING when an argument is not a key; `"none"`: a
+ * condition where the call never stands (JOIN ON, UPDATE / DELETE WHERE, ON CONFLICT), 3419 too.
  */
 export type ParseWhereExpression<
 	Tokens extends ParserMonad,
@@ -32,27 +34,46 @@ export type ParseWhereExpression<
 	Params extends ExpressionParamsShape = EmptyExpressionParams,
 	Clause extends string = "WHERE",
 	Narrow extends boolean = false,
+	Grp extends GroupingContext | null | "none" = null,
+> = Grp extends "none"
+	? // PGT-52 (#302): a condition where `grouping` never stands, checked only when the text names the word
+		SkipToken<Tokens, "mentions grouping"> extends infer Tg extends ParserMonad
+		? WhereExpression<Tg, Db, Scope, Params, Clause, Narrow, NoGroupingClause<PeekToken<Tg>>>
+		: never
+	: WhereExpression<Tokens, Db, Scope, Params, Clause, Narrow, Grp & (GroupingContext | null)>
+
+type WhereExpression<
+	Tokens extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Scope extends ScopeMap,
+	Params extends ExpressionParamsShape,
+	Clause extends string,
+	Narrow extends boolean,
+	Grp extends GroupingContext | null,
 > =
-	ParseExpressionAST<Tokens, ExprEnvOf<Db, Params, Scope>> extends [
-		infer Rw extends ParserMonad,
-		infer Ast,
-		infer _UpdatedEnv,
-	]
+	ParseExpressionAST<
+		Tokens,
+		Clause extends "HAVING" ? ExprEnvOf<Db, Params, Scope> : ConditionEnvOf<Db, Params, Scope>
+	> extends [infer Rw extends ParserMonad, infer Ast, infer _UpdatedEnv]
 		? Ast extends DbtyperErrorShape
 			? SkipFailedExpression<Rw, Ast>
-			: AggregateInClause<Db, Ast, Clause> extends infer Agg extends DbtyperErrorShape
-				? SkipFailedExpression<Rw, Agg>
-				: ConditionError<Ast, Db, Scope, Params, Clause> extends infer E
-					? E extends DbtyperErrorShape
-						? ConditionProbes<E, Ast, Db, Scope, Params, Clause, E> extends infer Found
-							? Found extends readonly unknown[]
-								? ValidCondition<SkipToken<Rw, Found>, Ast, Db, Scope, Narrow>
-								: Found extends DbtyperErrorShape
-									? SkipFailedExpression<Rw, Found>
-									: never
-							: never
-						: ValidCondition<Rw, Ast, Db, Scope, Narrow>
-					: never
+			: (
+						Grp extends GroupingContext ? GroupingPlacementError<Db, Ast, Scope, Grp> : null
+				  ) extends infer Ge extends DbtyperErrorShape
+				? SkipFailedExpression<Rw, Ge> // PGT-52
+				: AggregateInClause<Db, Ast, Clause> extends infer Agg extends DbtyperErrorShape
+					? SkipFailedExpression<Rw, Agg>
+					: ConditionError<Ast, Db, Scope, Params, Clause> extends infer E
+						? E extends DbtyperErrorShape
+							? ConditionProbes<E, Ast, Db, Scope, Params, Clause, E> extends infer Found
+								? Found extends readonly unknown[]
+									? ValidCondition<SkipToken<Rw, Found>, Ast, Db, Scope, Narrow>
+									: Found extends DbtyperErrorShape
+										? SkipFailedExpression<Rw, Found>
+										: never
+								: never
+							: ValidCondition<Rw, Ast, Db, Scope, Narrow>
+						: never
 		: never
 
 type ValidCondition<

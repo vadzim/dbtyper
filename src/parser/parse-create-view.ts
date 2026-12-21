@@ -38,6 +38,7 @@ type ViewNameRow = {
 	qualified: FormatError<Errors["EXPECTED_AS_AFTER_QUALIFIED_VIEW_NAME"], []>
 	skip: true
 	home: "default"
+	changes: true
 }
 
 /**
@@ -224,7 +225,15 @@ export type ParseCreateView<
 					? PeekToken<A1> extends TokenKey<"exists">
 						? DialectFact<Db, "viewIfNotExists"> extends true
 							? ParseCreateViewNamed<SkipToken<A1>, Db, Params, Temp, true>
-							: SkipFailedStatement<A1, Db, FormatError<Errors["EXPECTED_VIEW_NAME_IN_CREATE_VIEW"], []>>
+							: SkipFailedStatement<
+									A1,
+									Db,
+									// PGT-38: SQLite's clause in another chain
+									DbDialectOnlyError<Db, "sqlite-view-if-not-exists"> extends infer E extends
+										DbtyperErrorShape
+										? E
+										: FormatError<Errors["EXPECTED_VIEW_NAME_IN_CREATE_VIEW"], []>
+								>
 						: SkipFailedStatement<
 								A1,
 								Db,

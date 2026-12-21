@@ -22,3 +22,6 @@ expectType<LiteRows<`select (email = 'a') is not true as t from users`>>(toBe<{ 
 expectType<GetQueryError<typeof liteDb, `select (email = 'a') is unknown as u from users`>>(
 	toBe<DbtyperError<2300, "Unknown column unknown in SELECT list">>(),
 )
+
+// Check EXPR-12 (spec d390443): `id > 1 is true` reads as `(id > 1) is true`
+expectType<PgRows<`select id > 1 is true as t from users`>>(toBe<{ t: boolean }[]>())

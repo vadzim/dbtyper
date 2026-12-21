@@ -18,7 +18,6 @@ import type {
 import type { SyncMethodsOf } from "./sql-database-sync.ts"
 import type { TransactionOptionsOf } from "./transaction-options.ts"
 
-/** Configuration for {@link sqlMigrations}: logical schema name (default `public`) plus the runtime {@link SqlDriver}. */
 /**
  * A parameter value that is a primitive. `query` and `stream` take it as a type parameter of its own (`V`) so that
  * TypeScript keeps a literal value as written (`{ sort: "name" }`, not `{ sort: string }`): PARAM-24 types a CASE sort
@@ -26,6 +25,7 @@ import type { TransactionOptionsOf } from "./transaction-options.ts"
  */
 export type ParamPrimitive = string | number | bigint | boolean | null | undefined
 
+/** Configuration for {@link sqlMigrations}: logical schema name (default `public`) plus the runtime {@link SqlDriver}. */
 export type SqlDatabaseConfig<Driver extends SqlDriver<DriverConfigDraft> = SqlDriver<DriverConfig>> = {
 	defaultSchema?: string
 	driver: Driver
@@ -45,6 +45,8 @@ export type InitialDatabase<
 			// A plain literal is FORBIDDEN here; test/sqlite/sqlt-102-long-chain.test-d.ts guards it.
 			schemas: { [K in "main" | "temp" | (DS & never)]: JsqlCreateSchema }
 			dialect: Config["dialect"]
+			// SQLT-79: integer-millisecond dates (the driver's `dateStorage` option; src/core/dialect-types.ts)
+			dateStorage: Config extends { dateStorage: "integer" } ? "integer" : "text"
 		}
 	: {
 			// SCHEMA-27: PostgreSQL has `public` from the start; another `defaultSchema` still needs CREATE SCHEMA
@@ -106,6 +108,8 @@ export type DataBaseAsync<Db extends JsqlDatabaseShape, Config extends DriverCon
 	): Promise<R>
 	migrations: readonly MigrationExport[]
 	defaultSchema: string
+	/** JSON-9: the `jsonTypes` object passed to `sqlMigrations`, as passed (`undefined` without one); dbtyper never reads it. */
+	readonly jsonTypes: unknown
 }
 
 /**
@@ -231,5 +235,7 @@ export type Queryable<D> = Transaction<D>
 export { createDriver } from "./sql-driver.ts"
 export type { DriverConfig, DriverTransactionOptions, SqlDriver, SqlDriverParams } from "./sql-driver.ts"
 export { migration, sqlMigrations } from "./sql-migrations.ts"
+export { jsonType, parseJsonText, type JsonText } from "./json-types.ts"
+export type { JsonValue } from "./json-value.ts"
 export type { CheckedSql, GetApplyError, GetQueryError, GetStreamError, QueryRow } from "./sql-query-types.ts"
 export type { GetEffectError } from "./sql-migrations-effect.ts"

@@ -45,7 +45,7 @@ expectType<Code<GetQueryError<typeof db, typeof q20b>>>(toBe<2300>())
 
 // SEL-22
 const _sel22 = await db.query(`select id, (select count(*) from orders) as n from users;`)
-expectType<typeof _sel22>(toBe<{ id: number; n: string | null }[]>())
+expectType<typeof _sel22>(toBe<{ id: number; n: string }[]>()) // CORE-31 (#300): count(*) subquery is non-null
 const q22a = `select (select id, name from users) as x from users;` as const
 // @ts-expect-error
 await db.query(q22a)

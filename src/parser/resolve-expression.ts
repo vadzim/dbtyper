@@ -2,7 +2,7 @@ import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts
 import type { AsIdent, TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { JsqlDatabaseShape, JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
 import type { ComparisonClassesOf } from "../core/dialect.ts"
-import type { SqlBoolean, SqlNull, SqlText, SqlTypeShape, SqlUnknown } from "../core/sql-type-shape.ts"
+import type { SqlBoolean, Nullable, SqlNull, SqlText, SqlTypeShape, SqlUnknown } from "../core/sql-type-shape.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { EnumComparisonCheck, WithEnumCheck } from "./parse-enum-checks.ts"
 import type {
@@ -32,10 +32,12 @@ import type {
 	ResolvePgRegexMatchAst,
 } from "./resolve-expression-compare.ts"
 import type { LookupParam, LookupPositionalParam, ResolveIdentChainValue } from "./resolve-expression-ident.ts"
+import type { ResolveFts5MatchAst } from "./resolve-fts5.ts"
 import type { CollectParamProbes } from "../core/param-probe.ts"
 import type { ApplyOperandNullability, LeafOperandResult, ParamProbeAt } from "./resolve-expression-params.ts"
 import type { NullTestedParam, ResolveNullTest, TruthTestError } from "./resolve-expression-dynamic.ts"
-import type { ResolveFunctionCall, ResolveWindowFunction, WindowSpecResolveError } from "./resolve-function.ts"
+import type { ResolveWindowFunction, WindowSpecResolveError } from "./resolve-function.ts"
+import type { ResolveCallTail, ResolveCallWithTail } from "./resolve-function-tail.ts"
 import type {
 	MergeBoolBinary,
 	MergeBoolNot,
@@ -81,7 +83,7 @@ type IdentChainAfterDot<R2 extends ParserMonad, A extends string> =
 				: never
 			: never
 
-/** SQLite (SQLT-28): how an identifier token was written in the query; "" when the token does not say. */
+/** SQLite (SQLT-67): how an identifier token was written in the query; "" when the token does not say. */
 type WrittenOf<T> = T extends { written: infer W extends string } ? W : ""
 
 /** Resolve after `FROM` scope is known */
@@ -123,7 +125,7 @@ type ExpressionResolvers<
 		name: infer FnName extends string
 		args: infer FArgs extends readonly (ScalarExprAst | { kind: "star" })[]
 	}
-		? ResolveFunctionCall<FnName, FArgs, Db, Scope, Params, Ast extends { from: true } ? true : false>
+		? ResolveCallWithTail<Ast, FnName, FArgs, Db, Scope, Params>
 		: never
 	window_function: Ast extends {
 		kind: "window_function"
@@ -142,7 +144,7 @@ type ExpressionResolvers<
 				? R
 				: WindowSpecResolveError<Over, Db, Scope, Params> extends infer E extends DbtyperErrorShape
 					? E
-					: R
+					: ResolveCallTail<Ast, R, FnName, FArgs, Db, Scope, Params>
 			: never
 		: never
 	qualified_table_star: FormatError<Errors["QUALIFIED_TABLE_STAR_IS_ONLY_VALID_IN_SELECT_LISTS"], []>
@@ -167,7 +169,10 @@ type ExpressionResolvers<
 						? Rv
 						: Lv extends SqlTypeShape
 							? Rv extends SqlTypeShape
-								? SqlUnknown
+								? // PGT-38: an element of an array, NULL out of range; anything else stays unknown
+									Lv extends { type: "array"; arg: infer El extends SqlTypeShape }
+									? Nullable<El>
+									: SqlUnknown
 								: never
 							: never
 					: never
@@ -275,6 +280,7 @@ type ExpressionResolvers<
 	between: ResolveBetweenAst<Ast, Db, Scope, Params>
 	like: ResolveLikeAst<Ast, Db, Scope, Params>
 	pg_regex_match: ResolvePgRegexMatchAst<Ast, Db, Scope, Params>
+	fts5_match: ResolveFts5MatchAst<Ast, Db, Scope, Params>
 	case_simple: Ast extends {
 		kind: "case_simple"
 		discriminant: infer Dsc extends ScalarExprAst
@@ -306,7 +312,7 @@ type ExpressionResolvers<
 		kind: "scalar_subquery"
 		sel: infer Sel extends JsqlSelectStatementResult
 	}
-		? ResolveScalarSubquerySel<Sel>
+		? ResolveScalarSubquerySel<Sel, Db>
 		: never
 	array_subquery: Ast extends {
 		kind: "array_subquery"

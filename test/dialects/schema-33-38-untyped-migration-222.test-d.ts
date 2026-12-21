@@ -57,15 +57,15 @@ lite.apply("create table t (id integer not null);").applyUntyped(await readFile(
 	// @ts-expect-error dbtyper:2200, events_2026 is not declared
 	await db.query("select * from events_2026")
 }
-// Check SCHEMA-34: SQLite FTS5 virtual table declared as a plain table
+// Check SCHEMA-34: SQLite R-Tree virtual table declared as a plain table
 {
 	const db = lite
-		.applyUntyped("create virtual table post_search using fts5(title, body);", {
-			effect: "create table post_search (title text, body text);",
+		.applyUntyped("create virtual table spots using rtree(id, min_x, max_x);", {
+			effect: "create table spots (id integer, min_x real, max_x real);",
 		})
 		.database()
-	const _rows5 = await db.query("select title from post_search")
-	expectType<typeof _rows5>(toBe<{ title: string | null }[]>())
+	const _rows5 = await db.query("select min_x from spots")
+	expectType<typeof _rows5>(toBe<{ min_x: number | null }[]>())
 }
 // Check SCHEMA-34: other-dialect syntax in an effect is the same error as in `apply`
 {

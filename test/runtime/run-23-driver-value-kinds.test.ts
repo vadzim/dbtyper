@@ -12,6 +12,7 @@ import { postgresSqlDriver } from "../../src/postgres/index.ts"
 import { betterSqlite3Driver, nodeSqliteDriver } from "../../src/sqlite/index.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
 import { testEnv } from "../test-utils/test-env.ts"
+import { pgInferOptions } from "../test-utils/pg-client-options.ts"
 
 const BetterSqlite3 = BetterSqlite3Value as unknown as new (path: string) => {
 	prepare(sql: string): unknown
@@ -65,7 +66,11 @@ describe("RUN-23 SQLite: { bigint: true } types id as bigint at runtime too", ()
 
 const url = testEnv.DBTYPER_PG_URL
 describe("RUN-23 PostgreSQL (real)", { skip: url === undefined }, () => {
-	const sql = postgres(url ?? "postgres://skipped@127.0.0.1:1/skipped", { max: 1, onnotice: () => {} })
+	const sql = postgres(url ?? "postgres://skipped@127.0.0.1:1/skipped", {
+		max: 1,
+		onnotice: () => {},
+		...pgInferOptions,
+	})
 	const schema = `create table run23_v (a bigint not null, b integer not null, c text not null, d timestamptz not null);`
 	it("RUN-23: { a: string; b: number; c: string; d: Date }, kinds at runtime; bigint: true gives a bigint", async () => {
 		try {
@@ -83,7 +88,12 @@ describe("RUN-23 PostgreSQL (real)", { skip: url === undefined }, () => {
 			assert.equal(typeof row.c, "string")
 			assert.ok(row.d instanceof Date)
 			// PGT-3/PGT-4: `bigint: true` is only the type switch; the user's client parses int8 to BigInt.
-			const bigSql = postgres(url!, { max: 1, onnotice: () => {}, types: { bigint: postgres.BigInt } })
+			const bigSql = postgres(url!, {
+				max: 1,
+				onnotice: () => {},
+				...pgInferOptions,
+				types: { bigint: postgres.BigInt },
+			})
 			try {
 				const big = sqlMigrations({ driver: postgresSqlDriver({ sql: bigSql, bigint: true }) })
 					.apply(schema)

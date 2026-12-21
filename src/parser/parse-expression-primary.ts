@@ -12,7 +12,8 @@ import type {
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { AsIdent, TokenIdent, TokenKey, TokenString } from "../lexer/sql-lexer.ts"
-import type { ParseCallArgs, ParseOptionalOverClause } from "./parse-function-call.ts"
+import type { CallTail, ParseCallArgs } from "./parse-function-call.ts"
+import type { ParseOptionalOverClause } from "./parse-function-call-tail.ts"
 import type { CastGivesText, SqlCastTypeNorm } from "./resolve-cast.ts"
 import type { MaximalIdentChain } from "./resolve-expression.ts"
 import type { SkipBracketedUntil, SkipFailedExpressionWithEnv } from "./skip-statement.ts"
@@ -235,16 +236,19 @@ export type ParseCallAfterName<
 					infer After extends ParserMonad,
 					infer Args,
 					infer _EnvArgs extends ExprParseEnv,
+					...infer ArgTail,
 			  ]
 			? Args extends DbtyperErrorShape
 				? SkipFailedExpressionWithEnv<After, Args, Env>
 				: Args extends readonly (ScalarExprAst | { kind: "star" })[]
 					? Parts extends readonly [infer FnName extends string]
-						? ParseOptionalOverClause<After, FnName, Args, Env> extends [
-								infer Rcall extends ParserMonad,
-								infer Call,
-								infer EnvCall extends ExprParseEnv,
-							]
+						? ParseOptionalOverClause<
+								After,
+								FnName,
+								Args,
+								Env,
+								ArgTail extends [infer T extends CallTail] ? T : {}
+							> extends [infer Rcall extends ParserMonad, infer Call, infer EnvCall extends ExprParseEnv]
 							? CallSuffixes<Rcall, Call, Env, EnvCall, ArithTail>
 							: never
 						: SkipFailedExpressionWithEnv<
@@ -255,8 +259,8 @@ export type ParseCallAfterName<
 					: never
 			: never
 
-/** A token after an identifier chain that makes it more than a plain name: a call, a typed literal, a cast, an operator, COLLATE. */
-type IdentChainTailToken = TokenKey<"("> | TokenKey<"::"> | TokenString<string> | ArithOpToken | PostfixWordToken
+/** A token after an identifier chain that makes it more than a plain name: a call, a typed literal, a cast, a subscript (PGT-38), an operator, COLLATE. */
+type IdentChainTailToken = TokenKey<"(" | "::" | "["> | TokenString<string> | ArithOpToken | PostfixWordToken
 
 /**
  * An expression that starts with an identifier chain. The common case, a plain name followed by none of
@@ -333,19 +337,21 @@ type ParseIdentChainTail<
 								: never
 							: Pa extends ArithOpToken
 								? ParseArithTailAfterFirstScalarUntyped<Rm, AstCol<Parts, W>, Env>
-								: Pa extends PostfixWordToken
-									? ParsePostfixWordTail<Rm, AstCol<Parts, W>, Env> extends [
-											infer Rcl extends ParserMonad,
-											infer Col,
-											infer EnvCl extends ExprParseEnv,
-										]
-										? Col extends ScalarExprAst
-											? PeekToken<Rcl> extends ArithOpToken
-												? ParseArithTailAfterFirstScalarUntyped<Rcl, Col, EnvCl>
+								: Pa extends TokenKey<"[">
+									? ColumnSubscriptTail<Rm, AstCol<Parts, W>, Env> // PGT-38: `tags[1]` is a subscript
+									: Pa extends PostfixWordToken
+										? ParsePostfixWordTail<Rm, AstCol<Parts, W>, Env> extends [
+												infer Rcl extends ParserMonad,
+												infer Col,
+												infer EnvCl extends ExprParseEnv,
+											]
+											? Col extends ScalarExprAst
+												? PeekToken<Rcl> extends ArithOpToken
+													? ParseArithTailAfterFirstScalarUntyped<Rcl, Col, EnvCl>
+													: [Rcl, Col, EnvCl]
 												: [Rcl, Col, EnvCl]
-											: [Rcl, Col, EnvCl]
-										: never
-									: [Rm, AstCol<Parts, W>, Env]
+											: never
+										: [Rm, AstCol<Parts, W>, Env]
 					: never
 			: never
 
@@ -370,4 +376,23 @@ export type ParseScalarExprUntypedNonIdent<Tokens extends ParserMonad, Env exten
 						: never
 					: ParseAddLoopAfterFirstScalarUntyped<R0, E0, Env0>
 				: never
+		: never
+
+/** PGT-38: `col[i]` (a SQLite lexer reads `[x]` as a name) is a subscript, then the cast and arithmetic after it. */
+type ColumnSubscriptTail<Tokens extends ParserMonad, Col extends ScalarExprAst, Env extends ExprParseEnv> =
+	ParsePostfixArrayIndexTail<Tokens, Col, Env> extends [
+		infer Ri extends ParserMonad,
+		infer Ix,
+		infer EnvI extends ExprParseEnv,
+	]
+		? Ix extends ScalarExprAst
+			? ParsePgCastSuffixTail<Ri, Ix, EnvI["db"]> extends [
+					infer Rc extends ParserMonad,
+					infer Cx extends ScalarExprAst,
+				]
+				? PeekToken<Rc> extends ArithOpToken
+					? ParseArithTailAfterFirstScalarUntyped<Rc, Cx, EnvI>
+					: [Rc, Cx, EnvI]
+				: never
+			: [Ri, Ix, EnvI]
 		: never

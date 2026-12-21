@@ -9,6 +9,15 @@ import type { ParserSyntax, ParserSyntaxOf } from "./dialect.ts"
 
 type ExpectedRowSetResult = FormatError<Errors["STREAM_REQUIRES_A_ROW_RETURNING_STATEMENT"], []>
 
+/**
+ * STMT-20, STMT-Q6: `stream` of a skipped statement is the same 3501 with a hint naming its keyword. The hint is built
+ * from the registry text rather than a second registry entry, because a code has one entry (EREG-3).
+ */
+type SkippedStatementStreamError<Keyword extends string> = DbtyperError<
+	Errors["STREAM_REQUIRES_A_ROW_RETURNING_STATEMENT"]["code"],
+	`${Errors["STREAM_REQUIRES_A_ROW_RETURNING_STATEMENT"]["msg"][0]}; dbtyper does not type ${Keyword}, use streamUntyped`
+>
+
 /** True when `R` is the "this statement has no rows" result (3501): the one place that reads the code as a marker. */
 export type IsNoRowsResult<R> =
 	R extends DbtyperError<Errors["STREAM_REQUIRES_A_ROW_RETURNING_STATEMENT"]["code"], string> ? true : false
@@ -30,7 +39,9 @@ type SqlSelectResult<
 			? Error
 			: Result extends { returning: Record<string, SqlTypeShape> }
 				? Result["returning"]
-				: ExpectedRowSetResult
+				: Result extends { skipped: infer Keyword extends string }
+					? SkippedStatementStreamError<Keyword>
+					: ExpectedRowSetResult
 		: ExpectedRowSetResult
 
 /**

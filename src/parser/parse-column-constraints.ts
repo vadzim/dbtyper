@@ -143,8 +143,10 @@ type ColumnGenericFailNoDefer<
 type OnConflictToken<Db extends JsqlDatabaseShape> =
 	DialectFact<Db, "constraintOnConflict"> extends true ? TokenKey<"on"> : never
 
-/** `[rest, null | error]` after a bracketed group `( … )` (the `(` is the next token). */
-/** {@link SkipParenGroup} that also gives the names in the group (a named CHECK, #179): `[rest, names | error]`. */
+/**
+ * {@link SkipParenGroup} that also gives the names in the group (a named CHECK, #179): `[rest, names | error]` after a
+ * bracketed group `( … )` (the `(` is the next token).
+ */
 export type ParenGroupNames<Tokens extends ParserMonad> =
 	PeekToken<Tokens> extends TokenKey<"(">
 		? SkipBracketedUntil<SkipToken<Tokens>, TokenKey<")">, [], true> extends [

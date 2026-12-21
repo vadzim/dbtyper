@@ -7,6 +7,7 @@ import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { FormatError, Errors } from "../dbtyper-error.ts"
 import type { SkipFailedExpression, SkipFailedStatement } from "./skip-statement.ts"
+import type { BuiltinSchemaName } from "./builtin-schema.ts"
 
 export type ParseCreateSchema<Tokens extends ParserMonad, Db extends JsqlDatabaseShape> =
 	PeekToken<Tokens> extends TokenKey<"if">
@@ -35,10 +36,10 @@ type ParseCreateSchemaAfterSchemaName<
 > =
 	PeekToken<AfterName> extends TokenKey<";"> | TokenEot
 		? IfNotExists extends true
-			? [SchemaName] extends [keyof Db["schemas"]]
+			? [SchemaName] extends [keyof Db["schemas"] | BuiltinSchemaName<Db>]
 				? [SkipToken<AfterName>, Db, null]
 				: [SkipToken<AfterName>, JsqlDbReplaceSchema<Db, SchemaName, JsqlCreateSchema>, null]
-			: [SchemaName] extends [keyof Db["schemas"]]
+			: [SchemaName] extends [keyof Db["schemas"] | BuiltinSchemaName<Db>] // PGT-68: a built-in one exists too
 				? [AfterName, Db, FormatError<Errors["SCHEMA_ALREADY_EXISTS_USE_IF_NOT_EXISTS"], []>]
 				: [SkipToken<AfterName>, JsqlDbReplaceSchema<Db, SchemaName, JsqlCreateSchema>, null]
 		: SkipFailedStatement<

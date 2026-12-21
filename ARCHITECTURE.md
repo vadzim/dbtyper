@@ -20,7 +20,7 @@ A migration chain (`sqlMigrations(...).apply(...)`) walks the statements of each
 - `src/postgres`, `src/sqlite`: the drivers (`dbtyper/postgres`, `dbtyper/sqlite`): run-time adapters plus the type-level driver config (type map and dialect).
 - [`src/dbtyper-error.ts`](src/dbtyper-error.ts): the error registry. [`src/index.ts`](src/index.ts): the package entry.
 - `packages/dbtyper-nest`: a NestJS adapter. It imports only `@nestjs/common` and holds the database it is given.
-- `scripts`, `examples`, `docs`, `test`.
+- `scripts` (generators, the docs check, benchmarks, packaging check), `examples` (plain PostgreSQL, SQLite with `better-sqlite3` and with `node:sqlite`, NestJS), `docs` (the user guides, linked from [README.md](README.md)), `test`.
 
 A source file holds one concern and stays under about 400 lines; a long concern is split into `name-*.ts` files that the entry file re-exports. The error registry is the one exception.
 
@@ -51,6 +51,6 @@ Every compile error is an entry of [`src/dbtyper-error.ts`](src/dbtyper-error.ts
 
 ## Tests and the gate
 
-Most tests are type-level (`*.test-d.ts`) and are checked by the compiler. They live in `test/`: `integration` (a statement per file, success and error cases), `dialects`, `functions`, `full` (whole chains), `error-recovery`, `sqlite`, `runtime`, `stress`, `bench`, and `infra` (checks of the repository itself, for example that every active error code is tested and that [`docs/ERROR_CODES.md`](docs/ERROR_CODES.md) is current).
+Most tests are type-level (`*.test-d.ts`) and are checked by the compiler. They live in `test/`: `integration` (a statement per file, success and error cases), `dialects`, `functions`, `full` (whole chains), `error-recovery`, `sqlite`, `regression`, `runtime`, `stress`, `bench`, and `infra` (checks of the repository itself, for example that every active error code is tested and that [`docs/ERROR_CODES.md`](docs/ERROR_CODES.md) is current).
 
-`npm run test:ci` is the gate: type checks of the sources, tests and examples, the Node test runs, lint, `find-unused` (unused exports; its baseline may only shrink), the packaging check and the format check.
+`npm run test:ci` is the gate (`npm run docs:check` checks the code blocks of the guides): type checks of the sources, tests and examples, the Node test runs, lint, `find-unused` (unused exports; its baseline may only shrink), the packaging check and the format check.

@@ -211,6 +211,36 @@ const errors = {
 		code: 1916,
 		msg: ["", " is not supported in migrations"],
 	},
+	FTS5_BAD_COLUMN: {
+		code: 1921,
+		msg: [
+			"FTS5 column ",
+			": a column is a bare name, optionally followed by UNINDEXED, and may not be rank or rowid",
+		],
+	},
+	FTS5_UNKNOWN_OPTION: {
+		code: 1922,
+		msg: ["Unknown FTS5 option ", ""],
+	},
+	FTS5_MATCH_NEEDS_FTS5_TABLE: {
+		code: 1923,
+		msg: ["MATCH needs an FTS5 table or one of its columns on the left, in WHERE or ON"],
+	},
+	FTS5_AUX_NEEDS_FTS5_TABLE: {
+		code: 1924,
+		msg: ["", " needs an FTS5 table of the FROM clause as its first argument"],
+	},
+	FTS5_AUX_ARGUMENT_COUNT: {
+		code: 1925,
+		msg: ["", " takes ", " arguments"],
+	},
+	FTS5_TABLE_COLUMN_MISUSE: {
+		code: 1926,
+		msg: [
+			"FTS5 table-name column ",
+			" is only allowed with MATCH, as the first argument of bm25, highlight or snippet, or in an INSERT column list",
+		],
+	},
 
 	// Unknown leading word of a statement (STMT-19)
 	UNKNOWN_STATEMENT: {
@@ -241,6 +271,14 @@ const errors = {
 	JSON_TABLE_FUNCTION_TAKES_1_OR_2_ARGUMENTS: {
 		code: 1937,
 		msg: ["", " takes 1 or 2 arguments: json [, path]"],
+	},
+	// PGT-43: a DO block (not of the PGT-42 shape) with schema DDL; applyUntyped / declare come with #32
+	DO_BLOCK_CHANGES_SCHEMA: {
+		code: 1938,
+		msg: [
+			"DO block changes the schema (",
+			"); dbtyper cannot follow it. Run it with applyUntyped(sql, { effect }) and state its effect, or state the schema with declare(effect)",
+		],
 	},
 	UNKNOWN_STATEMENT_FORM_DID_YOU_MEAN: {
 		code: 1933,
@@ -375,6 +413,20 @@ const errors = {
 	EXPECTED_COMMA_OR_CLOSE_PAREN_IN_VALUES_ROW: {
 		code: 1124,
 		msg: ["Expected `,` or `)` in a VALUES row"],
+	},
+	EXPECTED_FIRST_OR_LAST_AFTER_NULLS: {
+		code: 1127,
+		msg: ["Expected FIRST or LAST after NULLS"],
+	},
+	// PGT-37: PostgreSQL "the combining JOIN type must be INNER or LEFT for a LATERAL reference"
+	LATERAL_JOIN_TYPE_MUST_BE_INNER_OR_LEFT: {
+		code: 1125,
+		msg: ["LATERAL join type must be INNER or LEFT, not ", ""],
+	},
+	// SEL-44: a malformed locking clause
+	EXPECTED_LOCK_STRENGTH_AFTER_FOR: {
+		code: 1126,
+		msg: ["Expected ", " after ", ""],
 	},
 
 	// INSERT Statement
@@ -970,7 +1022,7 @@ const errors = {
 	},
 	UNKNOWN_QUALIFIED_COLUMN: {
 		code: 2307,
-		msg: ["Unknown qualified column ", ".", ""],
+		msg: ["Unknown qualified column ", ".", "", ""],
 	},
 	UNKNOWN_ALIAS_IN_SELECT_STAR: {
 		code: 2308,
@@ -1014,6 +1066,17 @@ const errors = {
 			"A statement may have at most ",
 			" positional parameters; pass fewer values or split it into several statements",
 		],
+	},
+	// JSON-10: a `jsonTypes` key of `sqlMigrations` that names no json/jsonb (SQLite: JSON) column of the final schema
+	JSON_TYPES_KEY_NAMES_NO_JSON_COLUMN: {
+		code: 2408,
+		msg: ["jsonTypes key ", " names no ", " column"],
+	},
+
+	// JSON-12: a string-literal key that the object type of a typed JSON value does not have
+	UNKNOWN_JSON_KEY: {
+		code: 2309,
+		msg: ["Unknown JSON key ", " in ", ""],
 	},
 
 	// Type System Errors
@@ -1080,6 +1143,11 @@ const errors = {
 		code: 2513,
 		msg: ["Incompatible types in CASE WHEN value"],
 	},
+	// PGT-41: a string literal against a boolean that PostgreSQL's boolean input rejects
+	BOOLEAN_LITERAL_INVALID: {
+		code: 2515,
+		msg: ["'", "' is not a boolean value; use true or false"],
+	},
 	// SEL-41: `ORDER BY :col` sorts by the parameter's value, not by a column
 	PARAMETER_IN_ORDER_BY: {
 		code: 2514,
@@ -1087,6 +1155,11 @@ const errors = {
 			"A parameter in ORDER BY sorts by a constant value; to choose a column use CASE ",
 			" WHEN 'name' THEN name END",
 		],
+	},
+	// JSON-13 (SPEC-Q: the spec says 2500, which is the comparison error): SQLite's JSON functions reject a BLOB value
+	JSON_BLOB_VALUE: {
+		code: 2516,
+		msg: ["", " cannot hold a BLOB value"],
 	},
 
 	// Boolean Type Errors
@@ -1127,6 +1200,10 @@ const errors = {
 	ROW_VALUES_DIFFER_IN_LENGTH: {
 		code: 2608,
 		msg: ["Row values in a comparison must have the same number of elements: ", " and ", ""],
+	},
+	OBSOLETE_2609_IS_TRUE_NEEDS_BOOLEAN: {
+		code: 2609,
+		msg: ["IS TRUE needs a boolean operand (EXPR-12: a non-boolean operand of IS TRUE is 5002 / 5003)"],
 	},
 
 	// NULL Handling
@@ -1207,6 +1284,11 @@ const errors = {
 		code: 3100,
 		msg: ["Scalar subquery must project exactly one column"],
 	},
+	// FN-56
+	ARRAY_SUBQUERY_ONE_COLUMN: {
+		code: 3104,
+		msg: ["ARRAY subquery must project exactly one column"],
+	},
 	IN_SUBQUERY_MUST_PROJECT_EXACTLY_ONE_COLUMN: {
 		code: 3101,
 		msg: ["IN subquery must project exactly one column"],
@@ -1276,7 +1358,7 @@ const errors = {
 	},
 	TYPE_IS_IN_USE_BY_A_COLUMN: {
 		code: 3212,
-		msg: ["Type is used by a column; drop the column first or use CASCADE (TYPE-18)"],
+		msg: ["Type is used by a column; drop the column first or use CASCADE"],
 	},
 	COLUMN_IS_REFERENCED_BY_A_FOREIGN_KEY: {
 		code: 3213,
@@ -1284,7 +1366,7 @@ const errors = {
 	},
 	TABLE_IS_REFERENCED_BY_A_FOREIGN_KEY: {
 		code: 3214,
-		msg: ["Table ", " is referenced by the foreign key ", "; drop the constraint first or use CASCADE (SCHEMA-32)"],
+		msg: ["Table ", " is referenced by the foreign key ", "; drop the constraint first or use CASCADE"],
 	},
 	TYPE_ALREADY_EXISTS: {
 		code: 3215,
@@ -1293,6 +1375,15 @@ const errors = {
 	ALTER_TYPE_OF_A_TYPE_THAT_IS_NO_ENUM: {
 		code: 3216,
 		msg: ["Type ", " is not an enum; ALTER TYPE changes enums only here: drop the type and create it again"],
+	},
+	// PGT-49: partitioned tables
+	PARTITION_INHERITED_COLUMN_CHANGE: {
+		code: 3217,
+		msg: ["Cannot change inherited column ", " of partition ", "; change it on the parent table"],
+	},
+	PARTITION_KEY_COLUMN_CHANGE: {
+		code: 3218,
+		msg: ["Column ", " is part of the partition key of ", ""],
 	},
 
 	// Constraint Violations
@@ -1335,7 +1426,7 @@ const errors = {
 	},
 
 	// SELECT Constraints
-	SELECT_STAR_MUST_BE_THE_ONLY_PROJECTION_IN_THE_LIST: {
+	OBSOLETE_3400_SELECT_STAR_MUST_BE_THE_ONLY_PROJECTION_IN_THE_LIST: {
 		code: 3400,
 		msg: ["SELECT * must be the only projection in the list"],
 	},
@@ -1349,7 +1440,7 @@ const errors = {
 	},
 	GROUPED_SELECT_REQUIRES_COLUMN_TO_APPEAR_IN_GROUP_BY_OR_INSIDE_AN_AGGREGATE: {
 		code: 3403,
-		msg: ["Grouped SELECT requires column to appear in GROUP BY or inside an aggregate"],
+		msg: ["Grouped SELECT requires column to appear in GROUP BY or inside an aggregate", ""],
 	},
 	AMBIGUOUS_UNQUALIFIED_COLUMN: {
 		code: 3404,
@@ -1402,10 +1493,21 @@ const errors = {
 		code: 3417,
 		msg: ["All VALUES rows must have the same number of values"],
 	},
+	// SEL-44: PostgreSQL rejects a locking clause with GROUP BY, HAVING, DISTINCT, aggregates, window functions, set operations
+	LOCKING_CLAUSE_NOT_ALLOWED: {
+		code: 3418,
+		msg: ["", " is not allowed with ", ""],
+	},
 	// #310: an aggregate call in WHERE or JOIN ON (both engines reject it; HAVING and subqueries may hold one)
 	AGGREGATE_NOT_ALLOWED_IN_CLAUSE: {
 		code: 3420,
 		msg: ["Aggregate functions are not allowed in ", ""],
+	},
+
+	// PGT-52
+	GROUPING_ARGUMENT_NOT_GROUP_KEY: {
+		code: 3419,
+		msg: ["Arguments of GROUPING must be GROUP BY keys"],
 	},
 
 	COMPOUND_ORDER_BY_NOT_AN_OUTPUT_COLUMN: {
@@ -1589,17 +1691,72 @@ const errors = {
 		msg: ["Function ", ""],
 	},
 	// 3621…3629 are taken by the user-functions branch (#224)
+	// JSON-3, JSON-13: PostgreSQL rejects both at run time
+	JSON_OBJECT_ODD_ARGUMENTS: {
+		code: 3630,
+		msg: ["", " takes key/value pairs; got ", ""],
+	},
+	JSON_OBJECT_NULL_KEY: {
+		code: 3631,
+		msg: ["", " key must not be NULL"],
+	},
 	UNKNOWN_NAMED_ARGUMENT: {
 		code: 3640,
 		msg: ["`", "` is no parameter name dbtyper knows for ", "(); pass the argument by position"],
 	},
-	// #310: substr / substring with an argument count the engine rejects (3641…3646 are taken by a held branch)
+	WITHIN_GROUP_NOT_ORDERED_SET: {
+		code: 3641,
+		msg: ["WITHIN GROUP is only for percentile_cont, percentile_disc and mode"],
+	},
+	ORDERED_SET_AGGREGATE_NEEDS_WITHIN_GROUP: {
+		code: 3642,
+		msg: ["", " needs WITHIN GROUP (ORDER BY <one expression>) and takes no OVER"],
+	},
+	NOT_AN_AGGREGATE_FUNCTION: {
+		code: 3643,
+		msg: ["", " is not an aggregate function"],
+	},
+	ORDERED_SET_AGGREGATE_ARGUMENT_TYPE: {
+		code: 3644,
+		msg: ["", ": ", ""],
+	},
+	AGGREGATE_ORDER_BY_IN_WINDOW_CALL: {
+		code: 3645,
+		msg: ["Aggregate ORDER BY is not allowed with OVER; order inside the window"],
+	},
+	FUNCTION_ARGUMENT_TYPE: {
+		code: 3646,
+		msg: ["", "() argument ", " must be ", ", got ", ""],
+	},
+
+	// #310: substr / substring with an argument count the engine rejects
 	FUNCTION_TAKES_2_OR_3_ARGUMENTS: {
 		code: 3647,
 		msg: ["", " takes 2 or 3 arguments"],
 	},
 
-	// #328 (PGT-29): 3648, 3649 and 3660, 3661 are reserved by held designs
+	// PGT-53: PostgreSQL "table … has n columns available but m columns specified"
+	TOO_MANY_COLUMN_ALIASES_FOR_FUNCTION: {
+		code: 3648,
+		msg: ["Too many column aliases for function ", ": it has ", " columns"],
+	},
+
+	// #328 (PGT-29)
+	// #376 (PGT-55): a pgvector type or function used before `CREATE EXTENSION vector`. Arg: the name.
+	EXTENSION_NEEDED_PGVECTOR: {
+		code: 3660,
+		msg: ["", " comes from the pgvector extension; add CREATE EXTENSION vector to an earlier migration"],
+	},
+	// #376 (PGT-57): a pgvector operator whose operands it does not take. Args: operator, left type, right type.
+	PGVECTOR_OPERATOR_OPERANDS: {
+		code: 3661,
+		msg: ["Operator ", " does not take ", " and ", ""],
+	},
+	// #364 (PGT-68): a statement that would change a built-in schema (PostgreSQL's information_schema). Arg: the schema.
+	BUILTIN_SCHEMA_READ_ONLY: {
+		code: 3649,
+		msg: ["", " is built in and read-only"],
+	},
 	ROUND_TRUNC_NEEDS_NUMERIC: {
 		code: 3650,
 		msg: ["round(x, n) and trunc(x, n) exist only for numeric; cast the first argument, e.g. round(x::numeric, 2)"],
@@ -1824,13 +1981,15 @@ const errors = {
 		code: 4502,
 		msg: ["Expected AS in CAST"],
 	},
+	// EXPR-32: boolean to smallint, bigint, numeric or a float type (canonical name); `integer` casts are accepted
 	CANNOT_CAST_BOOLEAN_TO_INTEGER: {
 		code: 4503,
-		msg: ["Cannot cast boolean to integer"],
+		msg: ["Cannot cast boolean to ", ""],
 	},
+	// EXPR-32: smallint, bigint, numeric or a float type to boolean
 	CANNOT_CAST_INTEGER_TO_BOOLEAN: {
 		code: 4504,
-		msg: ["Cannot cast integer to boolean"],
+		msg: ["Cannot cast ", " to boolean"],
 	},
 
 	// Window Functions

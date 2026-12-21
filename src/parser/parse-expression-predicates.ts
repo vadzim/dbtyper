@@ -4,6 +4,7 @@ import type {
 	AstCaseArm,
 	AstCaseSearched,
 	AstCaseSimple,
+	AstFts5Match,
 	AstMatch,
 	AstUnary,
 	ExprParseEnv,
@@ -20,6 +21,7 @@ import type { SkipFailedExpressionWithEnv } from "./skip-statement.ts"
 import type { ParseOrScalarUntyped } from "./parse-expression-bool.ts"
 import type { ParseScalarExprUntypedFromIdent, ParseScalarExprUntypedNonIdent } from "./parse-expression-primary.ts"
 import type { ParseOtherOpScalarUntyped } from "./parse-expression-other-op.ts"
+import type { DialectFact } from "../core/dialect.ts"
 
 /** Additive / multiplicative / unary-minus / primary (no `AND`/`OR`/`NOT`/comparisons at this level). */
 export type ParseAddScalarUntyped<Tokens extends ParserMonad, Env extends ExprParseEnv> =
@@ -149,8 +151,22 @@ export type ParseLikeAfterL<
 						? ParseRegexpPattern<R1, L, Env>
 						: // SQLT-34: an error unless the chain declares regexp (FN-46)
 							SkipFailedExpressionWithEnv<R1, FormatError<Errors["REGEXP_NEEDS_FUNCTION"], []>, Env>
-					: ParseLikePattern<R1, L, CI, Env>
+					: TokKw extends TokenIdent<"match">
+						? ParseFts5MatchPattern<R1, L, Env>
+						: ParseLikePattern<R1, L, CI, Env>
 			: never
+		: never
+
+/** SQLT-59: `x MATCH e`; whether it stands in a WHERE or ON condition is kept for the resolver (resolve-fts5.ts). */
+type ParseFts5MatchPattern<Tokens extends ParserMonad, L extends ScalarExprAst, Env extends ExprParseEnv> =
+	ParseOtherOpScalarUntyped<Tokens, Env> extends [
+		infer R2 extends ParserMonad,
+		infer Pat,
+		infer Env2 extends ExprParseEnv,
+	]
+		? Pat extends DbtyperErrorShape
+			? SkipFailedExpressionWithEnv<R2, Pat, Env2>
+			: [R2, AstFts5Match<L, Pat, Env extends { condition: true } ? true : false>, Env2]
 		: never
 
 /** FN-46: `x REGEXP y` is the call `regexp(y, x)`, as SQLite rewrites it. */
@@ -191,11 +207,16 @@ type ParseLikePattern<
 				: [R2, AstMatch<"like", L, Pat, CI>, Env2]
 		: never
 
-/** `x NOT LIKE | GLOB | REGEXP | IN | BETWEEN …`: the positive form, negated. `Tokens` is at `NOT`. */
+/**
+ * EXPR-27: `x NOT LIKE | ILIKE | SIMILAR TO | GLOB | REGEXP | IN | BETWEEN …`: the positive form, negated, so it is
+ * typed and checked as that form. `Tokens` is at `NOT`. GLOB and REGEXP follow the dialect as the positive form does.
+ */
 export type ParseNotPostfix<Tokens extends ParserMonad, L extends ScalarExprAst, Env extends ExprParseEnv> =
 	SkipToken<Tokens> extends infer R1 extends ParserMonad
-		? PeekToken<R1> extends TokenKey<"like" | "similar"> | TokenIdent<"glob" | "regexp">
-			? ParseLikeAfterL<R1, L, false, Env> extends [
+		? PeekToken<R1> extends
+				| TokenKey<"like" | "ilike" | "similar">
+				| (DialectFact<Env["db"], "globRegexp"> extends true ? TokenIdent<"glob" | "regexp" | "match"> : never)
+			? ParseLikeAfterL<R1, L, PeekToken<R1> extends TokenKey<"ilike"> ? true : false, Env> extends [
 					infer R2 extends ParserMonad,
 					infer Inner,
 					infer Env2 extends ExprParseEnv,

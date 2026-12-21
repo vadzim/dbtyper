@@ -1,5 +1,5 @@
 import type { FunctionCatalogOf } from "./declared-functions.ts"
-import type { AstInList } from "./parse-expression-ast.ts"
+import type { AstChildren } from "./ast-children.ts"
 import type { SelectGroupClauseMeta } from "./parse-select-group-by.ts"
 import type { ScalarExprAst } from "./parse-expression.ts"
 import type { RawSelectItem } from "./parse-select.ts"
@@ -15,166 +15,25 @@ export type KnownAggregateName<Db, N extends string, Args extends readonly unkno
 	Args["length"]
 >
 
-/** Whether `Ast` calls an aggregate outside a subquery (the arguments of a non-aggregate call are not searched). */
-export type AstContainsAggregateCall<Db, Ast extends ScalarExprAst> = Ast extends {
+/**
+ * Whether `Ast` calls an aggregate outside a subquery (SEL-28, CORE-30, CORE-31). Every node is searched through the
+ * generic walk ({@link AstChildren}): the arguments of a non-aggregate call (`coalesce(max(x), 0)`), a window call's
+ * arguments and OVER clause (`sum(count(*)) over ()`), `row(…)`, `= any (…)`. An aggregate ORDER BY (FN-54),
+ * WITHIN GROUP (PGT-51) and FILTER stay part of the call.
+ */
+export type AstContainsAggregateCall<Db, Ast> = true extends AggregateCallIn<Db, Ast> ? true : false
+
+type AggregateCallIn<Db, T> = T extends {
 	kind: "function_call"
 	name: infer N extends string
-	args: infer Args extends readonly unknown[]
+	args: infer A extends readonly unknown[]
 }
-	? KnownAggregateName<Db, N, Args> extends true
+	? KnownAggregateName<Db, N, A> extends true
 		? true
+		: AggregateCallIn<Db, AstChildren<T>>
+	: T extends object
+		? AggregateCallIn<Db, AstChildren<T>>
 		: false
-	: Ast extends {
-				kind: "add" | "sub" | "mul" | "exp" | "mod"
-				left: infer L extends ScalarExprAst
-				right: infer R extends ScalarExprAst
-		  }
-		? AstContainsAggregateCall<Db, L> extends true
-			? true
-			: AstContainsAggregateCall<Db, R>
-		: Ast extends { kind: "neg"; inner: infer I extends ScalarExprAst }
-			? AstContainsAggregateCall<Db, I>
-			: Ast extends { kind: "not"; inner: infer In extends ScalarExprAst }
-				? AstContainsAggregateCall<Db, In>
-				: Ast extends {
-							kind: "and" | "or" | "cmp" | "is_cmp"
-							left: infer La extends ScalarExprAst
-							right: infer Ra extends ScalarExprAst
-					  }
-					? AstContainsAggregateCall<Db, La> extends true
-						? true
-						: AstContainsAggregateCall<Db, Ra>
-					: Ast extends {
-								kind: "between"
-								expr: infer Eb extends ScalarExprAst
-								low: infer Lb extends ScalarExprAst
-								high: infer Hb extends ScalarExprAst
-						  }
-						? AstContainsAggregateCall<Db, Eb> extends true
-							? true
-							: AstContainsAggregateCall<Db, Lb> extends true
-								? true
-								: AstContainsAggregateCall<Db, Hb>
-						: Ast extends {
-									kind: "like" | "pg_regex_match"
-									expr: infer Ex extends ScalarExprAst
-									pattern: infer Pat extends ScalarExprAst
-							  }
-							? AstContainsAggregateCall<Db, Ex> extends true
-								? true
-								: AstContainsAggregateCall<Db, Pat>
-							: Ast extends { kind: "is_null" | "is_not_null"; expr: infer En extends ScalarExprAst }
-								? AstContainsAggregateCall<Db, En>
-								: Ast extends {
-											kind: "in_list"
-											expr: infer El extends ScalarExprAst
-											items: infer Ins extends readonly ScalarExprAst[]
-									  }
-									? AstContainsAggregateCall<Db, El> extends true
-										? true
-										: Ins extends readonly [
-													infer H extends ScalarExprAst,
-													...infer T extends readonly ScalarExprAst[],
-											  ]
-											? AstContainsAggregateCall<Db, H> extends true
-												? true
-												: T extends readonly []
-													? false
-													: AstContainsAggregateCall<Db, AstInList<El, T>>
-											: false
-									: Ast extends {
-												kind: "pg_cast" | "sql_cast"
-												expr: infer Ex2 extends ScalarExprAst
-										  }
-										? AstContainsAggregateCall<Db, Ex2>
-										: Ast extends {
-													kind: "case_simple"
-													discriminant: infer D extends ScalarExprAst
-													arms: infer Arms extends readonly {
-														when: ScalarExprAst
-														then: ScalarExprAst
-													}[]
-													else_: infer Elc extends ScalarExprAst | null
-											  }
-											? AstContainsAggregateCall<Db, D> extends true
-												? true
-												: CaseArmsContainAgg<Db, Arms> extends true
-													? true
-													: Elc extends ScalarExprAst
-														? AstContainsAggregateCall<Db, Elc>
-														: false
-											: Ast extends {
-														kind: "case_searched"
-														arms: infer Arms2 extends readonly {
-															when: ScalarExprAst
-															then: ScalarExprAst
-														}[]
-														else_: infer Elc2 extends ScalarExprAst | null
-												  }
-												? CaseArmsContainAgg<Db, Arms2> extends true
-													? true
-													: Elc2 extends ScalarExprAst
-														? AstContainsAggregateCall<Db, Elc2>
-														: false
-												: Ast extends {
-															kind: "array_index"
-															base: infer B extends ScalarExprAst
-															index: infer Id extends ScalarExprAst
-													  }
-													? AstContainsAggregateCall<Db, B> extends true
-														? true
-														: AstContainsAggregateCall<Db, Id>
-													: Ast extends {
-																kind: "array_ctor"
-																elements: infer Els extends readonly ScalarExprAst[]
-														  }
-														? ArrayCtorContainsAgg<Db, Els>
-														: Ast extends {
-																	kind: "custom_op"
-																	left: infer Lc extends ScalarExprAst
-																	right: infer Rc extends ScalarExprAst
-															  }
-															? AstContainsAggregateCall<Db, Lc> extends true
-																? true
-																: AstContainsAggregateCall<Db, Rc>
-															: Ast extends {
-																		kind: "in_subquery"
-																		expr?: infer Lex extends ScalarExprAst
-																  }
-																? Lex extends ScalarExprAst
-																	? AstContainsAggregateCall<Db, Lex>
-																	: false
-																: false
-
-type CaseArmsContainAgg<
-	Db,
-	Arms extends readonly { when: ScalarExprAst; then: ScalarExprAst }[],
-> = Arms extends readonly [
-	infer Arm extends { when: ScalarExprAst; then: ScalarExprAst },
-	...infer Rest extends readonly {
-		when: ScalarExprAst
-		then: ScalarExprAst
-	}[],
-]
-	? AstContainsAggregateCall<Db, Arm["when"]> extends true
-		? true
-		: AstContainsAggregateCall<Db, Arm["then"]> extends true
-			? true
-			: Rest extends readonly []
-				? false
-				: CaseArmsContainAgg<Db, Rest>
-	: false
-
-type ArrayCtorContainsAgg<Db, Els extends readonly ScalarExprAst[]> = Els extends readonly [
-	infer H extends ScalarExprAst,
-	...infer T extends readonly ScalarExprAst[],
-]
-	? AstContainsAggregateCall<Db, H> extends true
-		? true
-		: T extends readonly []
-			? false
-			: ArrayCtorContainsAgg<Db, T>
-	: false
 
 export type SelectItemsNeedGroupedProjRules<
 	Db,
@@ -187,7 +46,7 @@ export type SelectItemsNeedGroupedProjRules<
 		: RawSelectItemsHaveAggregateCall<Db, Items>
 
 /** Walks the items by index and hands each to a helper (splitting the tuple per step is quadratic, #179 item 2). */
-type RawSelectItemsHaveAggregateCall<
+export type RawSelectItemsHaveAggregateCall<
 	Db,
 	Items extends readonly RawSelectItem[],
 	Before extends readonly 1[] = [],

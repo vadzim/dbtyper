@@ -18,10 +18,18 @@ import type {
 } from "./sql-lexer.ts"
 import type { Whitespace } from "./sql-lexer-chars.ts"
 
-export type CreateParserMonad<Query extends string, Syntax extends string = LexerFeatures> = ReadToken<
-	Query,
-	ParserContext<Syntax, 0, [], null>
->
+export type CreateParserMonad<Query extends string, Syntax extends string = LexerFeatures> =
+	Lowercase<Query> extends `${string}${GateWord}${string}`
+		? ReadToken<Query, ParserContext<Syntax, 0, [], null, GateWord>>
+		: ReadToken<Query, ParserContext<Syntax, 0, [], null, "">>
+
+/**
+ * The word `SkipToken<M, "mentions word">` tests for (PGT-52: `grouping`). Whether the whole text names it (any letter
+ * case) is tested once per text, in the check position of {@link CreateParserMonad} (#372; as an alias argument the
+ * test is also instantiated where the text is still generic: +4.5% on the test suite): the per-position test then
+ * runs only in a text that names the word, instead of lowercasing the rest of the text at every condition.
+ */
+type GateWord = "grouping"
 
 /**
  * What the token stream carries from token to token besides the text, in one slot handed on as it is by every token
@@ -30,21 +38,25 @@ export type CreateParserMonad<Query extends string, Syntax extends string = Lexe
  * - `index`: the number of `?` parameters read so far (SQLT-30);
  * - `probes`: the parameter types the clauses read so far have given to their parameters (#234; `[key, type]` pairs
  *   in the order they were found, src/core/param-probe-once.ts);
- * - `recorded`: the first other-dialect or lexer error met so far (DSEL-5, DSEL-6, #116 item 25), or `null`.
+ * - `recorded`: the first other-dialect or lexer error met so far (DSEL-5, DSEL-6, #116 item 25), or `null`;
+ * - `mentions`: the {@link GateWord} when the text names it anywhere, else `""` (not `never`: with it two equal
+ *   streams compare unequal), fixed when the stream is made.
  */
 interface ParserContext<
 	Syntax extends string,
 	Index extends number,
 	Probes extends readonly unknown[],
 	Recorded extends DbtyperErrorShape | null,
+	Mentions extends string,
 > {
 	syntax: Syntax
 	index: Index
 	probes: Probes
 	recorded: Recorded
+	mentions: Mentions
 }
 
-type AnyParserContext = ParserContext<string, number, readonly unknown[], DbtyperErrorShape | null>
+type AnyParserContext = ParserContext<string, number, readonly unknown[], DbtyperErrorShape | null, string>
 
 /**
  * What the token carries after `SkipToken<M, "probes">`: the parameter types recorded on the stream (#234), read with
@@ -56,10 +68,19 @@ export type ParserMonad = Buffer<TokenStreamHead, string, AnyParserContext>
 
 export type EmptyTokenList = Buffer<TokenEot, "", AnyParserContext>
 
-export type PeekToken<M extends ParserMonad> = M[typeof tokenKey]
+/**
+ * The current token. `PeekToken<M, "stream">` is the stream itself, kept to be parsed later (SEL-35: a subquery of a
+ * SELECT list waits for the FROM items after the list). Reading the same position again costs no lexing: every token
+ * read is the instantiation `SkipToken<M>`, which TypeScript caches by its argument, so the second parse finds the
+ * tokens already read. It is the one way to keep a position; check-monad counts a stream read by this reader as
+ * not consumed, so the parser that keeps it must skip past it as it would past any other text.
+ */
+export type PeekToken<M extends ParserMonad, Mode extends "token" | "stream" = "token"> = Mode extends "token"
+	? M[typeof tokenKey]
+	: [M]
 
 /**
- * Source spans (SQLT-28: a result key is the expression text as written). In a SQLite chain every token read carries
+ * Source spans (SQLT-67: a result key is the expression text as written). In a SQLite chain every token read carries
  * `from`, the text it was read from (the whitespace before it included), so the monad itself stays single-pass:
  * a parser reads the tokens with {@link PeekToken} at both ends of a span and {@link SourceSpan} subtracts them.
  * Other dialects pay nothing (no `from`, the span is empty).
@@ -85,10 +106,13 @@ type TrimSpaces<S extends string> = S extends `${Whitespace}${infer Tail}`
  *   (src/core/param-probe-once.ts); the current token and the rest of the text stay as they are.
  * - `SkipToken<M, "probes">`: the same position with a token that carries the recorded parameter types
  *   ({@link TokenWithRecordedProbes}), for `ApplyStatements` at the end of the text.
+ * - `SkipToken<M, "mentions word">` (`word` a {@link GateWord}, PGT-52): the same position, the current token carries
+ *   `{ mentions: true }` when it is the word or the text after it contains the word in any letter case (one template
+ *   test: a cheap gate for a check that only a query naming the word can need), else it is unchanged.
  */
 export type SkipToken<
 	M extends ParserMonad,
-	Mode extends readonly unknown[] | "probes" | null = null,
+	Mode extends readonly unknown[] | "probes" | `mentions ${GateWord}` | null = null,
 > = Mode extends null
 	? ReadToken<M[typeof restKey], M[typeof contextKey]>
 	: Mode extends readonly unknown[]
@@ -99,14 +123,30 @@ export type SkipToken<
 					M[typeof contextKey]["syntax"],
 					M[typeof contextKey]["index"],
 					[...M[typeof contextKey]["probes"], ...Mode],
-					M[typeof contextKey]["recorded"]
+					M[typeof contextKey]["recorded"],
+					M[typeof contextKey]["mentions"]
 				>
 			>
-		: Buffer<
-				M[typeof tokenKey] & TokenWithRecordedProbes<M[typeof contextKey]["probes"]>,
-				M[typeof restKey],
-				M[typeof contextKey]
-			>
+		: Mode extends `mentions ${infer Word}`
+			? Buffer<
+					Word extends M[typeof contextKey]["mentions"]
+						? MentionsAt<M[typeof tokenKey], M[typeof restKey], Word>
+						: M[typeof tokenKey],
+					M[typeof restKey],
+					M[typeof contextKey]
+				>
+			: Buffer<
+					M[typeof tokenKey] & TokenWithRecordedProbes<M[typeof contextKey]["probes"]>,
+					M[typeof restKey],
+					M[typeof contextKey]
+				>
+
+/** `Token` marked `{ mentions: true }` when it is `Word` or the text after it names `Word` in any letter case. */
+type MentionsAt<Token extends TokenStreamHead, Rest extends string, Word extends string> = Token extends { value: Word }
+	? Token & { mentions: true }
+	: Lowercase<Rest> extends `${string}${Word}${string}`
+		? Token & { mentions: true }
+		: Token
 
 type QuestionKey = TokenKey<"?">
 
@@ -175,7 +215,7 @@ type TokenBuffer<
 				? Buffer<
 						TokenIndexedParam<`${Inc<Ctx["index"]>}`> & { from: From },
 						Rest,
-						ParserContext<Ctx["syntax"], Inc<Ctx["index"]>, Ctx["probes"], Rec>
+						ParserContext<Ctx["syntax"], Inc<Ctx["index"]>, Ctx["probes"], Rec, Ctx["mentions"]>
 					>
 				: Buffer<Token & { from: From }, Rest, WithRecorded<Ctx, Rec>>
 			: Buffer<WithDialectError<Token, Rec> & { from: From }, Rest, WithRecorded<Ctx, Rec>>
@@ -184,7 +224,7 @@ type TokenBuffer<
 				? Buffer<
 						TokenIndexedParam<`${Inc<Ctx["index"]>}`>,
 						Rest,
-						ParserContext<Ctx["syntax"], Inc<Ctx["index"]>, Ctx["probes"], Rec>
+						ParserContext<Ctx["syntax"], Inc<Ctx["index"]>, Ctx["probes"], Rec, Ctx["mentions"]>
 					>
 				: Buffer<Token, Rest, WithRecorded<Ctx, Rec>>
 			: Buffer<WithDialectError<Token, Rec>, Rest, WithRecorded<Ctx, Rec>>
@@ -192,7 +232,7 @@ type TokenBuffer<
 /** `Ctx` with the recorded error `Rec` (the same context when nothing new is recorded). */
 type WithRecorded<Ctx extends AnyParserContext, Rec extends DbtyperErrorShape | null> = [Rec] extends [Ctx["recorded"]]
 	? Ctx
-	: ParserContext<Ctx["syntax"], Ctx["index"], Ctx["probes"], Rec>
+	: ParserContext<Ctx["syntax"], Ctx["index"], Ctx["probes"], Rec, Ctx["mentions"]>
 
 /**
  * The end-of-text token carries the first other-dialect error met in the text (DSEL-5, DSEL-6), so that

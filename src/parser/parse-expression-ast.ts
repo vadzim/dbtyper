@@ -18,6 +18,8 @@ export type ExprParseEnv = {
 	noPostfixNot?: true
 	/** Parenthesis nesting (one element per level), see ParenNestingLimit in parse-expression-primary.ts. */
 	depth?: readonly unknown[]
+	/** Set while parsing a WHERE or JOIN ON condition: only there may `MATCH` stand (SQLT-59, {@link ConditionEnvOf}). */
+	condition?: true
 }
 
 /**
@@ -135,6 +137,13 @@ export interface AstMatch<K, E, P, CI> {
 	pattern: P
 	case_insensitive: CI
 }
+/** SQLT-59: SQLite's `x MATCH e`; `condition`: it stands in a WHERE or JOIN ON condition. */
+export interface AstFts5Match<E, P, C> {
+	kind: "fts5_match"
+	expr: E
+	pattern: P
+	condition: C
+}
 export interface AstCaseArm<W, T> {
 	when: W
 	then: T
@@ -201,6 +210,14 @@ export interface ExprEnvOf<Db, Params, Scope> {
 	outerScope: Scope
 }
 
+/** The {@link ExprParseEnv} of a WHERE or JOIN ON condition (SQLT-59: `MATCH` may stand there). */
+export interface ConditionEnvOf<Db, Params, Scope> {
+	db: Db
+	params: Params
+	outerScope: Scope
+	condition: true
+}
+
 /** Identifier chain in a scalar expression AST (syntax only until {@link ResolveExpressionAST}). */
 export type ScalarIdentParts = readonly [string] | readonly [string, string] | readonly [string, string, string]
 
@@ -260,6 +277,8 @@ export type ScalarExprAst =
 	| { kind: "like"; expr: ScalarExprAst; pattern: ScalarExprAst; case_insensitive: boolean }
 	/** PostgreSQL `~` / `~*` (regex match; `case_insensitive` from `~*`). */
 	| { kind: "pg_regex_match"; expr: ScalarExprAst; pattern: ScalarExprAst; case_insensitive: boolean }
+	/** SQLite `x MATCH e` (SQLT-59). */
+	| { kind: "fts5_match"; expr: ScalarExprAst; pattern: ScalarExprAst; condition: boolean }
 	/** `CASE WHEN … THEN … [WHEN … THEN …]* [ELSE …] END` (searched form). */
 	| {
 			kind: "case_searched"
@@ -283,16 +302,23 @@ export type ScalarExprAst =
 			args: readonly (ScalarExprAst | { kind: "star" })[]
 			/** The call is a FROM item (a table-valued function, SQLT-69; set by parse-select-from.ts only). */
 			from?: true
+			/** FN-54: the terms of an aggregate ORDER BY; FN-55: the FILTER condition. Resolved with the call. */
+			order?: readonly { expr: ScalarExprAst; direction: "asc" | "desc" | null }[]
+			/** PGT-51: the ORDER BY terms of WITHIN GROUP. */
+			within?: readonly { expr: ScalarExprAst; direction: "asc" | "desc" | null }[]
+			/** FN-55: the FILTER condition (CORE-30: a filtered aggregate stays nullable under GROUP BY). */
+			filter?: ScalarExprAst
 	  }
 	| {
 			kind: "window_function"
 			name: string
 			args: readonly (ScalarExprAst | { kind: "star" })[]
 			over: WindowSpecAst
+			filter?: ScalarExprAst
 	  }
 
 /**
- * The content of an OVER clause or of a `WINDOW w AS (…)` definition (FN-11, FN-30, FN-31). `ref`: the named window
+ * The content of an OVER clause or of a `WINDOW w AS (…)` definition (FN-27, FN-30, FN-31). `ref`: the named window
  * it starts from (`OVER w` is `bare`, `OVER (w …)` is not); `partition_by` empty = none; `frame`: the offset
  * expressions of a frame clause (`ROWS 2 PRECEDING` → `[2]`), `null` = no frame. `empty_frame` (#320): the frame may
  * hold no row, as it may not reach the current row (a start bound `FOLLOWING`, an end bound `PRECEDING`) or it
@@ -307,7 +333,6 @@ export type WindowSpecAst = {
 	empty_frame?: boolean
 }
 
-/** Lowercase joined SQL type name for cast resolution (e.g. `["double","precision"]` → `"double precision"`). */
 /** PGT-14: both bounds of `BETWEEN` against an enum operand. */
 export type EnumBetweenCheck<
 	Db,

@@ -16,12 +16,15 @@ const installed = z
 	)
 
 describe("supported PostgreSQL driver", () => {
-	it("PGT-1: the `postgres` (porsager) package, version floor ^3.4", () => {
-		assert.equal(pkg.peerDependencies.postgres, "^3.4.0")
+	it("PGT-1: the `postgres` (porsager) package, peer range ^3.4 || ^4", () => {
+		assert.equal(pkg.peerDependencies.postgres, "^3.4.0 || ^4.0.0")
 		assert.equal(installed.name, "postgres")
 		const [major, minor] = installed.version.split(".").map(Number)
-		assert.equal(major, 3)
-		assert.ok((minor ?? 0) >= 4, `installed postgres ${installed.version} is below 3.4`)
+		// CI runs the runtime tests against both majors (#141): 3 from ^3.4, 4 from any 4.x.
+		assert.ok(
+			major === 4 || (major === 3 && (minor ?? 0) >= 4),
+			`installed postgres ${installed.version} is outside ^3.4 || ^4`,
+		)
 		assert.match(pkg.devDependencies.postgres ?? "", /^\^3\.4\./)
 	})
 })

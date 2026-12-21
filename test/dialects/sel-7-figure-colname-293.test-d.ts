@@ -1,7 +1,7 @@
 // #293, Check SEL-7 (verification/select.md): an unaliased item is named as PostgreSQL's
 // FigureColname names it: EXISTS -> exists, ARRAY -> array, a scalar subquery -> its column's name, CASE -> its ELSE
 // result's name or `case`; only an item named `?column?` needs an alias in a list of several items (3402).
-// SEL-Q11 A: a cast of an unnamed operand stays `?column?`. SQLite keys by the expression text (SQLT-28).
+// SEL-Q11 A: a cast of an unnamed operand stays `?column?`. SQLite keys by the expression text (SQLT-67).
 import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import { postgresSqlDriver } from "../../src/postgres/index.ts"
@@ -45,7 +45,7 @@ expectType<typeof _r10>(toBe<{ case: number }[]>())
 const _r11 = await db.query(`select 1::int`)
 expectType<typeof _r11>(toBe<{ "?column?": number }[]>())
 
-// SQLT-28: SQLite keys an unaliased expression by its text
+// SQLT-67: SQLite keys an unaliased expression by its text
 const lt = sqlMigrations({ driver: sqliteDriver }).apply(schema).database()
 const _s1 = await lt.query(`select exists (select 1 from orders)`)
 expectType<typeof _s1>(toBe<{ "exists (select 1 from orders)": number }[]>())

@@ -1,10 +1,8 @@
-import type { CmpOrRowCmp, IsCmpOrRow, NullTestOf } from "./parse-expression-row.ts"
+import type { CmpOrRowCmp } from "./parse-expression-row.ts"
 import type {
-	AstBinary,
 	AstExists,
 	AstMatch,
 	AstQuantified,
-	AstTruth,
 	AstUnary,
 	ExprParseEnv,
 	ScalarCmpOp,
@@ -26,66 +24,7 @@ import type {
 } from "./parse-expression-predicates.ts"
 import type { ParseOrScalarUntyped } from "./parse-expression-bool.ts"
 import type { ParseOtherOpScalarUntyped } from "./parse-expression-other-op.ts"
-
-type ParseAfterIsUntyped<Tokens extends ParserMonad, L extends ScalarExprAst, Env extends ExprParseEnv> =
-	PeekToken<Tokens> extends TokenKey<"not">
-		? SkipToken<Tokens> extends infer R5 extends ParserMonad
-			? PeekToken<R5> extends TokenKey<"null">
-				? [SkipToken<R5>, NullTestOf<"is_not_null", L, Env>, Env]
-				: TruthLeaf<PeekToken<R5>, Env, "is not"> extends infer T extends ScalarExprAst
-					? [SkipToken<R5>, AstBinary<"is_cmp", L, T>, Env]
-					: IsValueAllowed<PeekToken<R5>, Env> extends true
-						? ParseIsValueOperand<R5, L, Env>
-						: SkipFailedExpressionWithEnv<R5, FormatError<Errors["EXPECTED_NULL_AFTER_IS_NOT"], []>, Env>
-			: never
-		: PeekToken<Tokens> extends TokenKey<"null">
-			? [SkipToken<Tokens>, NullTestOf<"is_null", L, Env>, Env]
-			: TruthLeaf<PeekToken<Tokens>, Env, "is"> extends infer T extends ScalarExprAst
-				? [SkipToken<Tokens>, AstBinary<"is_cmp", L, T>, Env]
-				: IsValueAllowed<PeekToken<Tokens>, Env> extends true
-					? ParseIsValueOperand<Tokens, L, Env>
-					: SkipFailedExpressionWithEnv<Tokens, FormatError<Errors["EXPECTED_NULL_AFTER_IS"], []>, Env>
-
-/**
- * CORE-27: `IS [NOT] TRUE | FALSE | UNKNOWN` where the dialect fact `isOperand` is "truth" (PostgreSQL): a null-safe
- * test, read as `is_cmp` against the literal (`UNKNOWN` as NULL); `Not` keeps 5002 / 5003 for a non-boolean operand.
- * `null` (no AST) for any other token or dialect.
- */
-type TruthLeaf<T, Env extends ExprParseEnv, Not extends "is" | "is not"> =
-	DialectFact<Env["db"], "isOperand"> extends "truth"
-		? T extends TokenKey<"true">
-			? AstTruth<"true", Not>
-			: T extends TokenKey<"false">
-				? AstTruth<"false", Not>
-				: T extends TokenIdent<"unknown"> | TokenKey<"unknown">
-					? AstTruth<"sql_null", Not>
-					: null
-		: null
-
-/** `IS [NOT] DISTINCT FROM` is standard SQL (CORE-2, both dialects); a bare value after `IS [NOT]` is the `isOperand` dialect fact. */
-type IsValueAllowed<Next, Env extends ExprParseEnv> =
-	DialectFact<Env["db"], "isOperand"> extends "value" ? true : Next extends TokenKey<"distinct"> ? true : false
-
-/** SQLT-33: `a IS [NOT] b` and `a IS [NOT] DISTINCT FROM b`: any value on the right; the result is never NULL. */
-type ParseIsValueOperand<Tokens extends ParserMonad, L extends ScalarExprAst, Env extends ExprParseEnv> =
-	PeekToken<Tokens> extends TokenKey<"distinct">
-		? SkipToken<Tokens> extends infer R1 extends ParserMonad
-			? PeekToken<R1> extends TokenKey<"from">
-				? ParseIsRhs<SkipToken<R1>, L, Env>
-				: SkipFailedExpressionWithEnv<R1, FormatError<Errors["EXPECTED_FROM_AFTER_IS_DISTINCT"], []>, Env>
-			: never
-		: ParseIsRhs<Tokens, L, Env>
-
-type ParseIsRhs<Tokens extends ParserMonad, L extends ScalarExprAst, Env extends ExprParseEnv> =
-	ParseOtherOpScalarUntyped<Tokens, Env> extends [
-		infer R1 extends ParserMonad,
-		infer Rhs,
-		infer Env1 extends ExprParseEnv,
-	]
-		? Rhs extends DbtyperErrorShape
-			? SkipFailedExpressionWithEnv<R1, Rhs, Env1>
-			: IsCmpOrRow<R1, L, Rhs, Env1>
-		: never
+import type { IsAfterPredicate, ParseAfterIsUntyped } from "./parse-expression-is.ts"
 
 type IsRelOp<T> =
 	T extends TokenKey<"=">
@@ -184,6 +123,7 @@ type ParseAnyAllSomeAfterOpPg<Tokens extends ParserMonad, L extends ScalarExprAs
 			: never
 		: never
 
+/** The predicate after the operand `L` (a comparison, IS, IN, BETWEEN, LIKE …), then any `IS` tests on its result. */
 export type ParseAfterAddScalarRelIsInUntyped<
 	Tokens extends ParserMonad,
 	L extends ScalarExprAst,
@@ -193,7 +133,13 @@ export type ParseAfterAddScalarRelIsInUntyped<
 		? IsRelOp<P> extends true
 			? SkipToken<Tokens> extends infer R2 extends ParserMonad
 				? PeekToken<R2> extends TokenKey<"any"> | TokenKey<"all"> | TokenKey<"some">
-					? ParseAnyAllSomeAfterOp<R2, L, P, Env>
+					? ParseAnyAllSomeAfterOp<R2, L, P, Env> extends [
+							infer Rp extends ParserMonad,
+							infer Ep,
+							infer EnvP extends ExprParseEnv,
+						]
+						? IsAfterPredicate<Rp, Ep, EnvP>
+						: never
 					: ParseOtherOpScalarUntyped<R2, Env> extends [
 								infer R3 extends ParserMonad,
 								infer Rhs,
@@ -202,16 +148,48 @@ export type ParseAfterAddScalarRelIsInUntyped<
 						? Rhs extends DbtyperErrorShape
 							? SkipFailedExpressionWithEnv<R3, Rhs, Env3>
 							: TokenToCmpOp<P> extends infer Cop extends ScalarCmpOp
-								? CmpOrRowCmp<R3, Cop, L, Rhs, Env3>
+								? CmpOrRowCmp<R3, Cop, L, Rhs, Env3> extends [
+										infer Rp extends ParserMonad,
+										infer Ep,
+										infer EnvP extends ExprParseEnv,
+									]
+									? PeekToken<Rp> extends TokenKey<"is">
+										? IsAfterPredicate<Rp, Ep, EnvP>
+										: [Rp, Ep, EnvP]
+									: never
 								: SkipFailedExpressionWithEnv<R3, never, Env3>
 						: never
 				: never
 			: P extends TokenKey<"is">
-				? ParseAfterIsUntyped<SkipToken<Tokens>, L, Env>
+				? ParseAfterIsUntyped<SkipToken<Tokens>, L, Env> extends [
+						infer Rp extends ParserMonad,
+						infer Ep,
+						infer EnvP extends ExprParseEnv,
+					]
+					? PeekToken<Rp> extends TokenKey<"is">
+						? IsAfterPredicate<Rp, Ep, EnvP>
+						: [Rp, Ep, EnvP]
+					: never
 				: P extends TokenKey<"in">
-					? ParseInListUntypedAfterInKw<Tokens, L, Env>
+					? ParseInListUntypedAfterInKw<Tokens, L, Env> extends [
+							infer Rp extends ParserMonad,
+							infer Ep,
+							infer EnvP extends ExprParseEnv,
+						]
+						? PeekToken<Rp> extends TokenKey<"is">
+							? IsAfterPredicate<Rp, Ep, EnvP>
+							: [Rp, Ep, EnvP]
+						: never
 					: P extends TokenKey<"between">
-						? ParseBetweenAfterL<Tokens, L, Env>
+						? ParseBetweenAfterL<Tokens, L, Env> extends [
+								infer Rp extends ParserMonad,
+								infer Ep,
+								infer EnvP extends ExprParseEnv,
+							]
+							? PeekToken<Rp> extends TokenKey<"is">
+								? IsAfterPredicate<Rp, Ep, EnvP>
+								: [Rp, Ep, EnvP]
+							: never
 						: P extends TokenKey<"~">
 							? SkipToken<Tokens> extends infer Rregex extends ParserMonad
 								? ParseOtherOpScalarUntyped<Rregex, Env> extends [
@@ -221,7 +199,7 @@ export type ParseAfterAddScalarRelIsInUntyped<
 									]
 									? Pat extends DbtyperErrorShape
 										? SkipFailedExpressionWithEnv<Rrp, Pat, EnvRp>
-										: [Rrp, AstMatch<"pg_regex_match", L, Pat, false>, EnvRp]
+										: IsAfterPredicate<Rrp, AstMatch<"pg_regex_match", L, Pat, false>, EnvRp>
 									: never
 								: never
 							: P extends TokenKey<"~*">
@@ -233,7 +211,7 @@ export type ParseAfterAddScalarRelIsInUntyped<
 										]
 										? Pati extends DbtyperErrorShape
 											? SkipFailedExpressionWithEnv<Rrpi, Pati, EnvRpi>
-											: [Rrpi, AstMatch<"pg_regex_match", L, Pati, true>, EnvRpi]
+											: IsAfterPredicate<Rrpi, AstMatch<"pg_regex_match", L, Pati, true>, EnvRpi>
 										: never
 									: never
 								: P extends TokenKey<"!~">
@@ -245,11 +223,11 @@ export type ParseAfterAddScalarRelIsInUntyped<
 											]
 											? Patn extends DbtyperErrorShape
 												? SkipFailedExpressionWithEnv<Rrpn, Patn, EnvRpn>
-												: [
+												: IsAfterPredicate<
 														Rrpn,
 														AstUnary<"not", AstMatch<"pg_regex_match", L, Patn, false>>,
-														EnvRpn,
-													]
+														EnvRpn
+													>
 											: never
 										: never
 									: P extends TokenKey<"!~*">
@@ -261,25 +239,55 @@ export type ParseAfterAddScalarRelIsInUntyped<
 												]
 												? Patni extends DbtyperErrorShape
 													? SkipFailedExpressionWithEnv<Rrpni, Patni, EnvRpni>
-													: [
+													: IsAfterPredicate<
 															Rrpni,
 															AstUnary<"not", AstMatch<"pg_regex_match", L, Patni, true>>,
-															EnvRpni,
-														]
+															EnvRpni
+														>
 												: never
 											: never
 										: P extends TokenKey<"like" | "similar">
-											? ParseLikeAfterL<Tokens, L, false, Env>
+											? ParseLikeAfterL<Tokens, L, false, Env> extends [
+													infer Rp extends ParserMonad,
+													infer Ep,
+													infer EnvP extends ExprParseEnv,
+												]
+												? PeekToken<Rp> extends TokenKey<"is">
+													? IsAfterPredicate<Rp, Ep, EnvP>
+													: [Rp, Ep, EnvP]
+												: never
 											: P extends TokenKey<"ilike">
-												? ParseLikeAfterL<Tokens, L, true, Env>
+												? ParseLikeAfterL<Tokens, L, true, Env> extends [
+														infer Rp extends ParserMonad,
+														infer Ep,
+														infer EnvP extends ExprParseEnv,
+													]
+													? PeekToken<Rp> extends TokenKey<"is">
+														? IsAfterPredicate<Rp, Ep, EnvP>
+														: [Rp, Ep, EnvP]
+													: never
 												: P extends TokenKey<"not">
 													? Env extends { noPostfixNot: true }
 														? [Tokens, L, Env] // `DEFAULT 18 NOT NULL`: NOT belongs to the column constraint
-														: ParseNotPostfix<Tokens, L, Env>
-													: P extends TokenIdent<"glob" | "regexp">
+														: ParseNotPostfix<Tokens, L, Env> extends [
+																	infer Rp extends ParserMonad,
+																	infer Ep,
+																	infer EnvP extends ExprParseEnv,
+															  ]
+															? PeekToken<Rp> extends TokenKey<"is">
+																? IsAfterPredicate<Rp, Ep, EnvP>
+																: [Rp, Ep, EnvP]
+															: never
+													: P extends TokenIdent<"glob" | "regexp" | "match">
 														? DialectFact<Env["db"], "globRegexp"> extends true
-															? ParseLikeAfterL<Tokens, L, false, Env>
-															: [Tokens, L, Env]
+															? ParseLikeAfterL<Tokens, L, false, Env> extends [
+																	infer Rp extends ParserMonad,
+																	infer Ep,
+																	infer EnvP extends ExprParseEnv,
+																]
+																? IsAfterPredicate<Rp, Ep, EnvP>
+																: never
+															: GlobOtherDialect<Tokens, L, Env>
 														: [Tokens, L, Env]
 		: never
 
@@ -340,3 +348,11 @@ export type ParseNotScalarUntyped<Tokens extends ParserMonad, Env extends ExprPa
 				: never
 			: never
 		: ParseRelScalarUntyped<Tokens, Env>
+
+/** PGT-38: `x GLOB p` in a chain without GLOB is SQLite-only (`regexp` stays a name, as before). */
+type GlobOtherDialect<Tokens extends ParserMonad, L extends ScalarExprAst, Env extends ExprParseEnv> =
+	PeekToken<Tokens> extends TokenIdent<"glob">
+		? DbDialectOnlyError<Env["db"], "sqlite-glob"> extends infer E extends DbtyperErrorShape
+			? SkipFailedExpressionWithEnv<Tokens, E, Env>
+			: [Tokens, L, Env]
+		: [Tokens, L, Env]

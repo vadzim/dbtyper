@@ -135,7 +135,25 @@ export type ReadSqliteParamOrOperator<
 						: ReadOperatorIn<S, Syntax>
 					: ReadOperatorIn<S, Syntax>
 			: ReadOperatorIn<S, Syntax>
+		: Head extends "@"
+			? AtNameElsewhere<S, Rest, Syntax>
+			: ReadOperatorIn<S, Syntax>
+
+/**
+ * PGT-38: `@name` in a chain without SQLite's `@` parameters is SQLite-only: read as the parameter, tagged, so the
+ * other-dialect error wins. `@` before anything but a name stays the operator.
+ */
+type AtNameElsewhere<
+	S extends string,
+	Rest extends string,
+	Syntax extends string,
+> = Rest extends `${infer Next extends StartTokenChar}${infer Rest2}`
+	? IsDialectForbidden<Syntax, "sqlite-at-param"> extends true
+		? ReadTokenChars<Rest2> extends { token: infer Token extends string; rest: infer Rest3 extends string }
+			? Tagged<[TokenParam<`${Next}${Token}`>, Rest3], "sqlite-at-param">
+			: never
 		: ReadOperatorIn<S, Syntax>
+	: ReadOperatorIn<S, Syntax>
 
 export type ReadIndexedParam<Head extends string, Rest extends string> =
 	GetIndexingNumber<Head, Rest> extends Return<infer Index extends TokenInteger<string>, infer Rest2 extends string>
@@ -178,7 +196,7 @@ export type ReadDollarString<S extends string> = S extends `${infer Head}${infer
 	: [FormatError<Errors["WRONG_STRING_TAG"], []>, S]
 
 /**
- * A word as written (`Word`): identifier or keyword, lower-cased. In a SQLite chain (SQLT-27, SQLT-28) an identifier
+ * A word as written (`Word`): identifier or keyword, lower-cased. In a SQLite chain (SQLT-27, SQLT-67) an identifier
  * also remembers how it was written (`written`), because a result key is named as written in the query; `X'…'` is a
  * blob literal (SQLT-29).
  */

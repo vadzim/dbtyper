@@ -1,7 +1,7 @@
 import { createDriver, type SqlDriver, type SqlDriverParams } from "../core/sql-database.ts"
 import { STREAM_REQUIRES_ROWS_MESSAGE } from "../core/stream-requires-rows.ts"
 import { SQLITE_SCAN_RULES, skipNonCode } from "../core/sql-text-scanner.ts"
-import type { SqliteDriverConfig, SqliteDriverOptions } from "./sqlite-type-map.ts"
+import type { SqliteDriverConfig, SqliteDriverOptions, SqliteOptionsConfig } from "./sqlite-type-map.ts"
 import { sqliteMethods, type SqliteMethods } from "./sqlite-transaction.ts"
 
 /** The part of a `better-sqlite3` / `node:sqlite` statement the adapters use (structural: no import of either package). */
@@ -88,6 +88,7 @@ function scanSqliteParams(sql: string): SqliteParamScan {
 
 /** The scans of the most recent texts: every call would otherwise read the same text again. */
 const scanCache = new Map<string, SqliteParamScan>()
+/** Enough for the statements of one application, small enough that a program building SQL texts never grows the map. */
 const CACHE_SIZE = 200
 
 function cached<V>(cache: Map<string, V>, key: string, make: () => V): V {
@@ -97,13 +98,20 @@ function cached<V>(cache: Map<string, V>, key: string, make: () => V): V {
 	}
 	const value = make()
 	if (cache.size >= CACHE_SIZE) {
-		cache.delete(cache.keys().next().value as string)
+		// A Map iterates in insertion order: the first key is the oldest scan.
+		const [oldest] = cache.keys()
+		if (oldest !== undefined) {
+			cache.delete(oldest)
+		}
 	}
 	cache.set(key, value)
 	return value
 }
 
-/** True when the SQL text has a numbered parameter `?NNN` outside string literals, quoted names and comments. */
+/**
+ * True when the SQL text has a numbered parameter `?NNN` outside string literals, quoted names and comments. Exported
+ * for test/runtime/sqlite-drivers.test.ts (SQLT-30); the drivers read the scan through `bindArgs`.
+ */
 export function usesNumberedParams(sql: string): boolean {
 	return cached(scanCache, sql, () => scanSqliteParams(sql)).numbered
 }
@@ -146,7 +154,7 @@ function adapt<Stmt extends StatementLike, Big extends boolean, Single extends b
 	run: (stmt: Stmt, args: unknown[]) => void,
 	/** better-sqlite3 reads `?NNN` as a named parameter; node:sqlite binds it by position. */
 	bindsNumberedByName: boolean,
-): SqlDriver<SqliteDriverConfig<Big, Single>> {
+): SqlDriver<SqliteDriverConfig<Big, Single, "text" | "integer">> {
 	const args = (text: string, params: SqlDriverParams | undefined) => bindArgs(text, params, bindsNumberedByName)
 	// `query` runs a statement to the end before it returns, so one prepared statement per text can be reused; `stream`
 	// keeps its statement open while the caller iterates, so it prepares its own.
@@ -182,8 +190,8 @@ function adapt<Stmt extends StatementLike, Big extends boolean, Single extends b
 			})()
 		},
 	})
-	const driverOf = (on: SqliteMethods): SqlDriver<SqliteDriverConfig<Big, Single>> =>
-		createDriver<SqliteDriverConfig<Big, Single>>({
+	const driverOf = (on: SqliteMethods): SqlDriver<SqliteDriverConfig<Big, Single, "text" | "integer">> =>
+		createDriver<SqliteDriverConfig<Big, Single, "text" | "integer">>({
 			defaultSchema: "main",
 			scanRules: SQLITE_SCAN_RULES, // RUN-59: no schema placeholder
 			query: on.query,
@@ -200,18 +208,14 @@ function adapt<Stmt extends StatementLike, Big extends boolean, Single extends b
  * Rows: INTEGER → number (bigint with `{ bigint: true }`), REAL → number, TEXT → string, BLOB → Buffer (a `Uint8Array`).
  * One statement per `query` / `stream` call: a second one is a compile error (STMT-22, #156; better-sqlite3 throws at run time).
  */
-export function betterSqlite3Driver(
+export function betterSqlite3Driver<const O extends SqliteDriverOptions = {}>(
 	db: BetterSqlite3Like,
-	options: { bigint: true },
-): SqlDriver<SqliteDriverConfig<true, true>>
-export function betterSqlite3Driver(
-	db: BetterSqlite3Like,
-	options?: SqliteDriverOptions,
-): SqlDriver<SqliteDriverConfig<false, true>>
+	options?: O,
+): SqlDriver<SqliteOptionsConfig<O, true>>
 export function betterSqlite3Driver(
 	db: BetterSqlite3Like,
 	options: SqliteDriverOptions = {},
-): SqlDriver<SqliteDriverConfig<boolean, true>> {
+): SqlDriver<SqliteDriverConfig<boolean, true, "text" | "integer">> {
 	const bigint = options.bigint === true
 	return adapt<BetterStatement, boolean, true>(
 		db,
@@ -233,18 +237,14 @@ export function betterSqlite3Driver(
  * Rows: INTEGER → number (bigint with `{ bigint: true }`), REAL → number, TEXT → string, BLOB → Uint8Array.
  * Both SQLite drivers take one statement per call (node:sqlite runs only the first and says nothing, better-sqlite3 throws), so a second statement is a compile error in `query` / `stream` (#156).
  */
-export function nodeSqliteDriver(
+export function nodeSqliteDriver<const O extends SqliteDriverOptions = {}>(
 	db: NodeSqliteLike,
-	options: { bigint: true },
-): SqlDriver<SqliteDriverConfig<true, true>>
-export function nodeSqliteDriver(
-	db: NodeSqliteLike,
-	options?: SqliteDriverOptions,
-): SqlDriver<SqliteDriverConfig<false, true>>
+	options?: O,
+): SqlDriver<SqliteOptionsConfig<O, true>>
 export function nodeSqliteDriver(
 	db: NodeSqliteLike,
 	options: SqliteDriverOptions = {},
-): SqlDriver<SqliteDriverConfig<boolean, true>> {
+): SqlDriver<SqliteDriverConfig<boolean, true, "text" | "integer">> {
 	const bigint = options.bigint === true
 	return adapt<NodeStatement, boolean, true>(
 		db,

@@ -3,7 +3,7 @@ import type { TokenIdent, AsIdent } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
-import type { DialectFact } from "../core/dialect.ts"
+import type { DbDialectOnlyError, DialectFact } from "../core/dialect.ts"
 import type { SkipFailedStatement } from "./skip-statement.ts"
 import type { HasPrimaryKey, MultiplePrimaryKeys, PkKind } from "./parse-create-table.ts"
 import type {
@@ -30,7 +30,9 @@ export type ColumnAutoincrement<Tokens extends ParserMonad, C extends ColumnCtx,
 				? ParseColumnConstraints<SkipToken<Tokens>, C, ColumnStateWith<S, {}>>
 				: ColumnFail<Tokens, C, FormatError<Errors["AUTOINCREMENT_NEEDS_INTEGER_PRIMARY_KEY"], []>>
 			: ColumnFail<Tokens, C, FormatError<Errors["AUTOINCREMENT_NEEDS_INTEGER_PRIMARY_KEY"], []>>
-		: ColumnGenericFail<Tokens, C, S>
+		: DbDialectOnlyError<C["db"], "sqlite-autoincrement"> extends infer E extends DbtyperErrorShape
+			? ColumnFail<Tokens, C, E> // PGT-38
+			: ColumnGenericFail<Tokens, C, S>
 
 /**
  * At `CONSTRAINT`: skip it and its name, which names the constraint that follows (#207: a PRIMARY KEY keeps it as its
@@ -78,7 +80,7 @@ type ColumnNamedConstraint<
 					: ParseColumnConstraints<Tokens, C, S>
 
 /** The column context with another database state. */
-type ColumnCtxWithDb<C extends ColumnCtx, Db extends JsqlDatabaseShape> = {
+export type ColumnCtxWithDb<C extends ColumnCtx, Db extends JsqlDatabaseShape> = {
 	db: Db
 	schema: C["schema"]
 	table: C["table"]

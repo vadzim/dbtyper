@@ -9,9 +9,10 @@ import type {
 	ScalarExprAst,
 } from "./parse-expression.ts"
 import type { SkipFailedExpressionWithEnv } from "./skip-statement.ts"
+import type { ParseOrderModifiers } from "./parse-order-modifiers.ts"
 
 /**
- * A window spec after its `(` up to and including the closing `)`: the content of an OVER clause (FN-11, FN-15) and of
+ * A window spec after its `(` up to and including the closing `)`: the content of an OVER clause (FN-27, FN-28) and of
  * a `WINDOW w AS (…)` definition (FN-30), one parser for both. An optional existing window name first (FN-31,
  * `OVER (w ORDER BY …)`), then `PARTITION BY`, `ORDER BY`, a frame. Returns `[rest, WindowSpecAst | error, env]`;
  * the name is checked against the WINDOW clause by the SELECT (parse-select-window.ts).
@@ -276,7 +277,8 @@ type ParseWindowPartitionByList<
 				: never
 		: never
 
-type ParseWindowOrderByList<
+/** The terms of an ORDER BY list (window spec, aggregate ORDER BY): `expr [ASC|DESC] [NULLS FIRST|LAST]`, comma separated. */
+export type ParseWindowOrderByList<
 	Tokens extends ParserMonad,
 	Env extends ExprParseEnv,
 	Acc extends readonly { expr: ScalarExprAst; direction: "asc" | "desc" | null }[] = readonly [],
@@ -289,19 +291,13 @@ type ParseWindowOrderByList<
 		? Expr extends DbtyperErrorShape
 			? SkipFailedExpressionWithEnv<R1, Expr, Env1>
 			: Expr extends ScalarExprAst
-				? PeekToken<R1> extends TokenKey<"asc">
-					? ParseWindowOrderByListTail<
-							SkipToken<R1>,
-							Env1,
-							readonly [...Acc, { expr: Expr; direction: "asc" }]
-						>
-					: PeekToken<R1> extends TokenKey<"desc">
-						? ParseWindowOrderByListTail<
-								SkipToken<R1>,
-								Env1,
-								readonly [...Acc, { expr: Expr; direction: "desc" }]
-							>
-						: ParseWindowOrderByListTail<R1, Env1, readonly [...Acc, { expr: Expr; direction: null }]>
+				? ParseOrderModifiers<R1> extends [infer R2 extends ParserMonad, infer Dir, infer Err]
+					? Err extends DbtyperErrorShape
+						? SkipFailedExpressionWithEnv<R2, Err, Env1>
+						: Dir extends "asc" | "desc" | null
+							? ParseWindowOrderByListTail<R2, Env1, readonly [...Acc, { expr: Expr; direction: Dir }]>
+							: never
+					: never
 				: never
 		: never
 

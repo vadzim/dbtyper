@@ -4,7 +4,8 @@ import type { TokenEot } from "../lexer/sql-lexer.ts"
 import type { TokenString } from "../lexer/sql-lexer.ts"
 import type { TokenKey, TokenIdent, AsIdent } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
-import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
+import type { DbtyperError, DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
+import type { ParseSqlType } from "./parse-sql-type-words.ts"
 import type { SkipBracketedUntil, SkipFailedExpression, SkipFailedStatement } from "./skip-statement.ts"
 import type { ParseQualifiedName } from "./parse-qualified-name.ts"
 import type { JsqlDbGetSchema, JsqlDbGetType, JsqlDbReplaceEnum, JsqlDbReplaceType } from "../core/jsql-utils.ts"
@@ -222,13 +223,36 @@ type ParseCreateCompositeType<
 	TypeName extends string,
 	IfNotExists extends boolean,
 > =
-	SkipBracketedUntil<Tokens, TokenKey<")">> extends [infer R extends ParserMonad, infer Res]
-		? Res extends DbtyperErrorShape
-			? SkipFailedStatement<R, Db, Res>
-			: [IfNotExists, JsqlDbGetType<Db, Schema, TypeName>] extends [true, JsqlTypeShape]
-				? ParseCreateTypeCloseSemi<SkipToken<R>, Db>
-				: JsqlDbReplaceType<Db, Schema, TypeName, { kind: "composite" }> extends infer NewDb extends
-							JsqlDatabaseShape
-					? ParseCreateTypeCloseSemi<SkipToken<R>, NewDb>
-					: never
+	CompositeExtensionError<Tokens, Db> extends [infer Rest extends ParserMonad, infer ExtErr]
+		? ExtErr extends DbtyperErrorShape
+			? SkipFailedStatement<Rest, Db, ExtErr>
+			: SkipBracketedUntil<Rest, TokenKey<")">> extends [infer R extends ParserMonad, infer Res]
+				? Res extends DbtyperErrorShape
+					? SkipFailedStatement<R, Db, Res>
+					: [IfNotExists, JsqlDbGetType<Db, Schema, TypeName>] extends [true, JsqlTypeShape]
+						? ParseCreateTypeCloseSemi<SkipToken<R>, Db>
+						: JsqlDbReplaceType<Db, Schema, TypeName, { kind: "composite" }> extends infer NewDb extends
+									JsqlDatabaseShape
+							? ParseCreateTypeCloseSemi<SkipToken<R>, NewDb>
+							: never
+				: never
 		: never
+
+/**
+ * PGT-55: the attributes are not typed, but the type of an attribute that is a pgvector type needs `CREATE EXTENSION
+ * vector` (`CREATE TYPE t AS (a vector(3))`). Reads `name type` attributes up to the first token that does not follow
+ * one: `[rest, dbtyper:3660]`, or `[rest, null]` with `rest` where the reading stopped (the caller skips the rest of
+ * the list from there).
+ */
+type CompositeExtensionError<Tokens extends ParserMonad, Db> =
+	PeekToken<Tokens> extends TokenIdent<string>
+		? ParseSqlType<SkipToken<Tokens>, Db> extends [infer R extends ParserMonad, infer Shape]
+			? Shape extends DbtyperError<3660, string>
+				? [R, Shape]
+				: Shape extends DbtyperErrorShape
+					? [R, null]
+					: PeekToken<R> extends TokenKey<",">
+						? CompositeExtensionError<SkipToken<R>, Db>
+						: [R, null]
+			: never
+		: [Tokens, null]

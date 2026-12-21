@@ -22,6 +22,7 @@ import type { ScopeMap } from "./parser-scope.ts"
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
 import type { WithErrorClause } from "./resolve-column-ref.ts"
 import type { SkipFailedExpression } from "./skip-statement.ts"
+import type { GroupingContext, WindowGroupingError } from "./parse-select-grouping.ts"
 
 /** What a window has, as far as an extension of it is concerned (FN-33). */
 type WindowFlags = { p: boolean; o: boolean; f: boolean }
@@ -38,9 +39,10 @@ export type ParseOptionalWindowClause<
 	Db extends JsqlDatabaseShape,
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
+	Grp extends GroupingContext | null = null,
 > =
 	PeekToken<Tokens> extends TokenKey<"window">
-		? ParseWindowDefinitions<SkipToken<Tokens>, Db, Scope, Params, {}, null>
+		? ParseWindowDefinitions<SkipToken<Tokens>, Db, Scope, Params, {}, null, Grp>
 		: [Tokens, { windows: {}; reads: null }]
 
 /** `WINDOW <N> AS (` at the window specification (#235: split out of {@link ParseWindowDefinitions}, nesting depth). */
@@ -52,10 +54,11 @@ type ParseWindowDefinitionSpec<
 	Defs extends WindowDefs,
 	Reads,
 	N extends string,
+	Grp extends GroupingContext | null,
 > =
 	ParseWindowSpec<Tokens, ExprEnvOf<Db, Params, Scope>> extends [infer R3 extends ParserMonad, infer Spec, infer _Env]
 		? Spec extends WindowSpecAst
-			? WindowDefinitionError<Spec, Defs, Db, Scope, Params> extends infer F
+			? WindowDefinitionError<Spec, Defs, Db, Scope, Params, Grp> extends infer F
 				? F extends DbtyperErrorShape
 					? SkipFailedExpression<R3, F>
 					: F extends WindowFlags
@@ -66,7 +69,8 @@ type ParseWindowDefinitionSpec<
 									Scope,
 									Params,
 									Defs & { [K in N]: F },
-									MergeViewReads<Reads, ViewReads<Db, Spec, Scope>>
+									MergeViewReads<Reads, ViewReads<Db, Spec, Scope>>,
+									Grp
 								>
 							: [
 									R3,
@@ -87,6 +91,7 @@ type ParseWindowDefinitions<
 	Params extends ExpressionParamsShape,
 	Defs extends WindowDefs,
 	Reads,
+	Grp extends GroupingContext | null,
 > =
 	PeekToken<Tokens> extends TokenIdent<infer N extends string>
 		? N extends keyof Defs
@@ -95,7 +100,7 @@ type ParseWindowDefinitions<
 				? PeekToken<R1> extends TokenKey<"as">
 					? SkipToken<R1> extends infer R2 extends ParserMonad
 						? PeekToken<R2> extends TokenKey<"(">
-							? ParseWindowDefinitionSpec<SkipToken<R2>, Db, Scope, Params, Defs, Reads, N>
+							? ParseWindowDefinitionSpec<SkipToken<R2>, Db, Scope, Params, Defs, Reads, N, Grp>
 							: SkipFailedExpression<R2, FormatError<Errors["EXPECTED_OPEN_PAREN_AFTER_OVER"], []>>
 						: never
 					: SkipFailedExpression<R1, FormatError<Errors["EXPECTED_OPEN_PAREN_AFTER_OVER"], []>>
@@ -109,6 +114,7 @@ type WindowDefinitionError<
 	Db extends JsqlDatabaseShape,
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
+	Grp extends GroupingContext | null,
 > =
 	FirstResolveError<
 		readonly [...Spec["partition_by"], ...OrderExprs<Spec["order_by"]>, ...FrameExprs<Spec["frame"]>],
@@ -117,7 +123,10 @@ type WindowDefinitionError<
 		Params
 	> extends infer E extends DbtyperErrorShape
 		? E
-		: WindowFlagsOf<Spec, Defs, Db>
+		: (Grp extends GroupingContext ? WindowGroupingError<Db, Spec, Scope, Grp> : null) extends infer G extends
+					DbtyperErrorShape
+			? G // PGT-52, #302
+			: WindowFlagsOf<Spec, Defs, Db>
 
 type OrderExprs<O extends WindowSpecAst["order_by"]> = { [I in keyof O]: O[I]["expr"] }
 
@@ -222,7 +231,10 @@ type UsesErrors<A, Defs extends WindowDefs, Db> = A extends { kind: "expr"; ast:
 				? UsesErrors<X, Defs, Db>
 				: A extends { left: infer L; right: infer R }
 					? UsesErrors<L, Defs, Db> | UsesErrors<R, Defs, Db>
-					: A extends { kind: "pg_cast" | "sql_cast" | "is_null" | "is_not_null"; expr: infer X }
+					: A extends {
+								kind: "pg_cast" | "sql_cast" | "is_null" | "is_not_null"
+								expr: infer X
+						  }
 						? UsesErrors<X, Defs, Db>
 						: A extends readonly (infer E)[]
 							? UsesErrors<E, Defs, Db>
