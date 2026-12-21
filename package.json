@@ -10,7 +10,7 @@
 		"migrations"
 	],
 	"license": "ISC",
-	"author": "vadzimzienka@gmail.com",
+	"author": "vadzim (https://github.com/vadzim)",
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/vadzim/dbtyper.git"
