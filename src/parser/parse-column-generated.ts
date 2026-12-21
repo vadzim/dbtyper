@@ -72,7 +72,7 @@ export type ColumnGeneratedBody<
 	? C["alter"] extends false
 		? // PGT-63: the columns declared later are visible too, so the expression is typed at the `)` of the table
 			SkipParenGroup<Tokens> extends [infer R2 extends ParserMonad, infer E]
-			? ColumnGeneratedEnd<R2, WithPendingGenerated<C, Tokens>, S, E>
+			? ColumnGeneratedEnd<R2, WithPendingGenerated<C, PeekToken<Tokens, "stream">>, S, E>
 			: never
 		: ParseGeneratedTsvector<Tokens, C["db"], C["schema"], C["table"], C["name"], C["type"]["type"]> extends [
 					infer R2 extends ParserMonad,
@@ -101,13 +101,13 @@ type ColumnGeneratedEnd<
 			: ParseColumnConstraints<R2, C, ColumnStateWith<S, { gen: true }>>
 
 /** The column context with this column's generated expression (at its `(`) added to the pending ones. */
-type WithPendingGenerated<C extends ColumnCtx, Tokens extends ParserMonad> = ColumnCtxWithDb<
+type WithPendingGenerated<C extends ColumnCtx, Stream> = ColumnCtxWithDb<
 	C,
 	JsqlDbSetProp<
 		C["db"],
 		"pendingGenerated",
 		C["db"] extends { pendingGenerated: infer P extends readonly unknown[] }
-			? readonly [...P, readonly [C["name"], Tokens]]
-			: readonly [readonly [C["name"], Tokens]]
+			? readonly [...P, readonly [C["name"], Stream]]
+			: readonly [readonly [C["name"], Stream]]
 	>
 >

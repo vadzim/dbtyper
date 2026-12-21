@@ -47,11 +47,16 @@ export type CheckPendingGenerated<
 	Db extends JsqlDatabaseShape,
 	Schema extends string,
 	Table extends string,
-> = Pending extends readonly [readonly [infer Name extends string, infer Tokens extends ParserMonad], ...infer Rest]
-	? ParseGeneratedTsvector<Tokens, Db, Schema, Table, Name, "tsvector"> extends [infer _R, infer E]
-		? E extends DbtyperErrorShape
-			? E
-			: CheckPendingGenerated<Rest, Db, Schema, Table>
+> = Pending extends readonly [readonly [infer Name extends string, infer Stream], ...infer Rest]
+	? Stream extends [infer Tokens extends ParserMonad]
+		? ParseGeneratedTsvector<Tokens, Db, Schema, Table, Name, "tsvector"> extends [
+				infer _R extends ParserMonad,
+				infer E,
+			]
+			? E extends DbtyperErrorShape
+				? E
+				: CheckPendingGenerated<Rest, Db, Schema, Table>
+			: never
 		: never
 	: null
 
