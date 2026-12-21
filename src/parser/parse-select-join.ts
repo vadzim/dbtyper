@@ -31,13 +31,7 @@ export type ParseJoinChain<
 		: PeekToken<Tokens> extends TokenKey<"natural">
 			? ParseJoinAfterNatural<SkipToken<Tokens>, Db, Scope, Params, Narrowed, Enclosing>
 			: PeekToken<Tokens> extends TokenKey<"cross">
-				? PeekToken<SkipToken<Tokens>> extends TokenKey<"join">
-					? ParseItemThenJoins<SkipToken<SkipToken<Tokens>>, Db, Scope, Params, Narrowed, Enclosing>
-					: [
-							SkipToken<Tokens>,
-							FormatError<Errors["EXPECTED_JOIN_KEYWORD"], ["CROSS"]>,
-							ParserRefErrorThirdSentinel,
-						]
+				? ParseJoinAfterCross<SkipToken<Tokens>, Db, Scope, Params, Narrowed, Enclosing>
 				: PeekToken<Tokens> extends TokenKey<"join">
 					? ParseJoinAfterJoinKw<Tokens, Db, Scope, Params, Narrowed, Enclosing, "inner">
 					: PeekToken<Tokens> extends TokenKey<",">
@@ -122,6 +116,18 @@ type ParseJoinAfterNatural<
 				: ParseJoinAfterJoinKw<R1, Db, Scope, Params, Narrowed, Enclosing, JoinKindWords[W]["kind"], true>
 			: never
 		: ParseJoinAfterJoinKw<Tokens, Db, Scope, Params, Narrowed, Enclosing, "inner", true>
+
+type ParseJoinAfterCross<
+	Tokens extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Scope extends ScopeMap,
+	Params extends ExpressionParamsShape,
+	Narrowed extends NarrowPair,
+	Enclosing extends ScopeMap,
+> =
+	PeekToken<Tokens> extends TokenKey<"join">
+		? ParseItemThenJoins<SkipToken<Tokens>, Db, Scope, Params, Narrowed, Enclosing>
+		: [Tokens, FormatError<Errors["EXPECTED_JOIN_KEYWORD"], ["CROSS"]>, ParserRefErrorThirdSentinel]
 
 /**
  * One FROM item, then the rest of the join chain: the first item of FROM (`ParseFromJoinScope`), the item of

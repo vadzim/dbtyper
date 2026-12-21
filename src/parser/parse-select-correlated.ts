@@ -59,25 +59,26 @@ export type ParseSelectListLookahead<
 								MergedOuterScope,
 								Tail
 							>
-						: OnePassList<Kept, Db, Params, CteBase, OuterScope, OnAsts, Trailing, MergedOuterScope>
+						: Kept extends [infer Again extends ParserMonad]
+							? SelectListAndRest<
+									Again,
+									Db,
+									Params,
+									CteBase,
+									OuterScope,
+									OnAsts,
+									Trailing,
+									MergedOuterScope
+								>
+							: never
 					: never
-				: OnePassList<Kept, Db, Params, CteBase, OuterScope, OnAsts, Trailing, MergedOuterScope>
-			: OnePassList<Kept, Db, Params, CteBase, OuterScope, OnAsts, Trailing, MergedOuterScope>
+				: Kept extends [infer Again extends ParserMonad]
+					? SelectListAndRest<Again, Db, Params, CteBase, OuterScope, OnAsts, Trailing, MergedOuterScope>
+					: never
+			: Kept extends [infer Again extends ParserMonad]
+				? SelectListAndRest<Again, Db, Params, CteBase, OuterScope, OnAsts, Trailing, MergedOuterScope>
+				: never
 		: never
-
-/** The one-pass read of the list from its start (`Kept`), without the look-ahead: every fallback of SEL-35 above. */
-type OnePassList<
-	Kept,
-	Db extends JsqlDatabaseShape,
-	Params extends ExpressionParamsShape,
-	CteBase extends ScopeMap,
-	OuterScope extends ScopeMap,
-	OnAsts extends readonly ScalarExprAst[],
-	Trailing extends SelectTrailing,
-	MergedOuterScope extends ScopeMap,
-> = Kept extends [infer Again extends ParserMonad]
-	? SelectListAndRest<Again, Db, Params, CteBase, OuterScope, OnAsts, Trailing, MergedOuterScope>
-	: never
 
 /** The list parsed with the FROM items `Tail` visible to its subqueries, then the statement after the FROM items `R`. */
 type CorrelatedSelectList<
@@ -124,7 +125,18 @@ type CorrelatedSelectList<
 								>
 							: never
 						: // the look-ahead stopped where the list does not end: read it the one-pass way
-							OnePassList<Kept, Db, Params, CteBase, OuterScope, OnAsts, Trailing, MergedOuterScope>
+							Kept extends [infer Again2 extends ParserMonad]
+							? SelectListAndRest<
+									Again2,
+									Db,
+									Params,
+									CteBase,
+									OuterScope,
+									OnAsts,
+									Trailing,
+									MergedOuterScope
+								>
+							: never
 				: never
 			: never
 		: never

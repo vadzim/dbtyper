@@ -26,9 +26,11 @@ export type ParseCommaGroup<
 	Enclosing extends ScopeMap,
 > =
 	PeekToken<AfterComma> extends TokenKey<"lateral">
-		? IsFromFunctionName<Db, PeekToken<SkipToken<AfterComma>>> extends true
-			? ParseCommaGroupItem<AfterComma, Db, Scope, Params, Narrowed, Enclosing> // PGT-53: a LATERAL function
-			: CommaLateralError<SkipToken<AfterComma>>
+		? SkipToken<AfterComma> extends infer R1 extends ParserMonad
+			? IsFromFunctionName<Db, PeekToken<R1>> extends true
+				? ParseCommaGroupItem<R1, Db, Scope, Params, Narrowed, Enclosing> // PGT-53: a function is always LATERAL
+				: CommaLateralError<R1>
+			: never
 		: ParseCommaGroupItem<AfterComma, Db, Scope, Params, Narrowed, Enclosing>
 
 /** PGT-37: `, LATERAL (select …)` is not typed (product Non-goals): the comma-list error. */
