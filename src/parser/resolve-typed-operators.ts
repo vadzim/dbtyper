@@ -46,7 +46,7 @@ type Row = readonly [string, string, string]
 /** How an operand fits a side of a row: `exact`, `loose` (a string literal, NULL or an unknown type fit any type), or never. */
 type Fit<P extends string, V extends SqlTypeShape> = P extends "prefix"
 	? V["type"] extends "boolean"
-		? "loose"
+		? "exact" // the TRUE the parser gives a prefix operator: the right operand alone decides (PGT-61: `!! 'a'`, `!! null`)
 		: never
 	: V extends { untyped: true }
 		? "loose"
