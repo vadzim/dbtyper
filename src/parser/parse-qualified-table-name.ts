@@ -12,6 +12,7 @@ type TableNameRow = {
 	qualified: FormatError<Errors["EXPECTED_OPEN_PAREN_AFTER_QUALIFIED_TABLE_NAME"], []>
 	skip: true
 	home: "default"
+	changes: true
 }
 
 /**

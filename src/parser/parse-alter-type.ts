@@ -29,6 +29,7 @@ type AlterTypeNameRow = {
 	qualified: null
 	skip: true
 	home: "default"
+	changes: true
 }
 
 /** `[rest, null, schema, type]` on success; `[rest, error, never, never]` on parse failure. */

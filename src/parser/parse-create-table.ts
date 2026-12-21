@@ -10,6 +10,7 @@ import type { ParseQualifiedTableName } from "./parse-qualified-table-name.ts"
 import type { DialectFact } from "../core/dialect.ts"
 import type { SkipFailedExpression, SkipFailedStatement } from "./skip-statement.ts"
 import type {
+	DefaultPrimaryKeyName,
 	JsqlCreateTable,
 	JsqlCreateRowidTable,
 	JsqlDbGetSchema,
@@ -63,12 +64,15 @@ export type StackPrimaryKey<Stack extends readonly ColumnDef[], Acc extends stri
 	? StackPrimaryKey<R, H[5] extends false ? Acc : Acc | H[0]>
 	: Acc
 
-/** The PRIMARY KEY's constraint name: the one given with `CONSTRAINT n` (#207: inline too), else `<table>_pkey`. */
-export type PendingPkName<Db extends JsqlDatabaseShape, Table extends string> = Db extends {
+/**
+ * The PRIMARY KEY's constraint name: the one given with `CONSTRAINT n` (#207: inline too), else `<table>_pkey`, with
+ * PostgreSQL's numeric suffix when that name is taken (PGT-40).
+ */
+export type PendingPkName<Db extends JsqlDatabaseShape, Schema extends string, Table extends string> = Db extends {
 	pendingPkName: infer N extends string
 }
 	? N
-	: `${Table}_pkey`
+	: DefaultPrimaryKeyName<Db, Schema, Table>
 
 /** The error of a second PRIMARY KEY in one CREATE TABLE. */
 export type MultiplePrimaryKeys<

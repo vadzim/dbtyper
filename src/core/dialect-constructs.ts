@@ -24,7 +24,12 @@ export type DialectOnlyConstructs = {
 	"sqlite-replace-into": { only: "sqlite"; name: "REPLACE INTO"; hint: "Use INSERT … ON CONFLICT … DO UPDATE" }
 	// SQLT-73: `INDEXED BY` / `NOT INDEXED` after a table in FROM, UPDATE and DELETE (parse-alias.ts)
 	"sqlite-indexed-by": { only: "sqlite"; name: "INDEXED BY"; hint: "Omit it" }
-	"pg-serial": { only: "postgres"; name: "SERIAL type"; hint: "Use INTEGER PRIMARY KEY" }
+	// SQLT-17: `<next>` is the serial type name as written
+	"pg-serial": {
+		only: "postgres"
+		name: "<next>"
+		hint: "SQLite has no serial types: use INTEGER PRIMARY KEY"
+	}
 	"pg-alter-column": {
 		only: "postgres"
 		name: "ALTER COLUMN"
@@ -60,6 +65,8 @@ export type DialectOnlyConstructs = {
 	}
 	"pg-delete-using": { only: "postgres"; name: "DELETE … USING"; hint: "Use a subquery" }
 	"pg-fetch-first": { only: "postgres"; name: "FETCH FIRST"; hint: "Use LIMIT" }
+	// SEL-44: `<next>` is the lock strength
+	"pg-locking-clause": { only: "postgres"; name: "FOR <next>"; hint: "SQLite has no row locks: omit it" }
 	// #175: PostgreSQL DDL a SQLite chain accepted
 	"pg-drop-list": { only: "postgres"; name: "DROP of a name list"; hint: "Use one DROP statement per name" }
 	"pg-drop-cascade": { only: "postgres"; name: "CASCADE / RESTRICT"; hint: "" }
@@ -81,11 +88,10 @@ export type DialectOnlyConstructs = {
 	"pg-alter-table-only": { only: "postgres"; name: "ALTER TABLE ONLY"; hint: "Use ALTER TABLE" }
 	// #251: checked by the call parser (parse-function-call.ts)
 	"pg-named-arg": { only: "postgres"; name: "Named argument `name => value`"; hint: "Pass the argument by position" }
-	// PGT-51, EXPR-34 (SQLT-53): checked by the call parser and the IS parser
+	// PGT-51 (SQLT-53): checked by the call parser
 	"pg-within-group": { only: "postgres"; name: "WITHIN GROUP"; hint: "" }
 	// FN-56 (SQLT-53): `ARRAY(subquery)`
 	"pg-array-subquery": { only: "postgres"; name: "`ARRAY(subquery)`"; hint: "Use json_group_array in a subquery" }
-	"pg-is-unknown": { only: "postgres"; name: "IS [NOT] UNKNOWN"; hint: "Use IS [NOT] NULL" }
 	// #250, #281: tagged by the lexer (`at time zone` where the lexer fact `atTimeZone` is false): `at` is no keyword
 	"pg-at-time-zone": {
 		only: "postgres"

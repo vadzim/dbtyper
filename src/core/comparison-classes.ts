@@ -52,10 +52,11 @@ type EnumClass<S extends SqlTypeShape> = S["arg"] extends readonly [infer N exte
 
 /**
  * The classes, besides text, that an untyped string literal fits without a cast (PGT-16); for an enum the literal
- * must also be one of its labels (PGT-14, src/parser/parse-enum-checks.ts). Types of class "unknown" (interval,
- * inet, json[b], …) take it anyway. A string literal against a numeric or boolean class stays an error.
+ * must also be one of its labels (PGT-14), for a boolean one of PostgreSQL's boolean spellings (PGT-41;
+ * src/parser/parse-enum-checks.ts). Types of class "unknown" (interval, inet, json[b], …) take it anyway. A string
+ * literal against a numeric class stays an error.
  */
-export type StringLiteralClasses = "uuid" | "datetime" | `enum:${string}`
+export type StringLiteralClasses = "uuid" | "datetime" | "boolean" | `enum:${string}`
 
 /**
  * Classes compatible with every class: "unknown" (a name not in {@link ComparisonClassOfType}) and "affinity", a value

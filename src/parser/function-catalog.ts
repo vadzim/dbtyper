@@ -1,6 +1,7 @@
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
-import type { FunctionCatalogFacts } from "../core/dialect.ts"
+import type { FunctionCatalogFacts } from "../core/dialect-statement-facts.ts"
 import type { Dec } from "../core/type-utils.ts"
+import type { DeclaredRowByCount, IsDeclaredFunction } from "./declared-functions.ts"
 
 /**
  * The function catalog grammar shared by the dialects (#116 item 4). A dialect's data file (`SqliteFunctions`,
@@ -11,11 +12,16 @@ import type { Dec } from "../core/type-utils.ts"
  * - `result`: a type name of the dialect's type map, or a code (`arg` the type of the first argument, `arg2` of the
  *   second, `common` the common type of all arguments, `common-tail` of all but the first, `numeric-or-double` (`numeric` when an argument is, else `double precision`), `at-time-zone` (timestamptz ↔ timestamp, time → timetz, #250), `first-value` the first
  *   argument that is not a NULL literal, `sum`/`avg` per argument type, `array-of-arg`, `text[]`, and the array
- *   functions `array-length`, `array-append`, `array-prepend`, `unnest`, which can give their own error, FN-19…FN-21), and the `op-…` codes of operator rows (function-catalog-operators.ts, #281).
+ *   functions `array-length`, `array-append`, `array-prepend`, `unnest`, which can give their own error, FN-19…FN-21), the `op-…` codes of operator rows (function-catalog-operators.ts, #281), or `<base>/<build>` (`json/object`,
+ *   `jsonb/array`, …, with kind `"json"`): a JSON-building call with a structural JSON type (resolve-json.ts); base
+ *   `text` is SQLite's JSON text (`text/object`, `text/parse`, …, JSON-13).
  * - `nulls` (CORE-2): the names of {@link IsResultNullable}.
  * - `kind`: `"scalar"`, `"aggregate"` (also valid before OVER and in a grouped query as an aggregate), `"window"`
  *   (needs OVER) or `"table"` (a table-valued function: a FROM item only, elsewhere unknown as in the engine; its
- *   columns are the `tables` row of the same name, its `result` is unused; SQLT-69…SQLT-72).
+ *   columns are the `tables` row of the same name, its `result` is unused; SQLT-69…SQLT-72), or `"json"` (a JSON-building
+ *   scalar, JSON-3, JSON-4, JSON-7: its `<base>/<build>` result is typed by `JsonBuildResult`; the resolver tests this kind
+ *   together with `"window"`, so other rows pay nothing, JSON-16), or `"json-aggregate"` (`json_agg` and the like, JSON-5: an aggregate
+ *   in every respect, grouping, FILTER, OVER and CORE-30 nullability, whose result is typed by `JsonBuildResult` too).
  * - `arity`: `null` (any count) or a key of {@link ArityRules}.
  * - `params`: the SQL type a parameter gets as argument N (CORE-6: a tuple of types by position, or `{ head; cycle }`:
  *   the `head` types, then the `cycle` types repeated, SQLT-75), `"peer"` (the type
@@ -33,25 +39,52 @@ type CatalogKey<Cat, L extends string, N extends number> = `${L}/${N}` extends k
 		? L
 		: never
 
-/** The row of function `L` called with `N` arguments in the catalog of dialect `C`, or `never`. */
+/**
+ * The row of function `L` called with `N` arguments in the catalog `C`, or `never`. A declared function (`declared`,
+ * FN-36, src/parser/declared-functions.ts) gives the first overload whose count fits (FN-40), else its first one; a
+ * built-in name stays the built-in (FN-44, FN-53).
+ */
 export type CatalogRow<C extends FunctionCatalogFacts, L extends string, N extends number> =
-	CatalogKey<C["rows"], L, N> extends infer K extends keyof C["rows"] ? C["rows"][K] : never
+	IsBuiltinFunction<C, L> extends true
+		? CatalogKey<C["rows"], L, N> extends infer K extends keyof C["rows"]
+			? C["rows"][K]
+			: never
+		: C extends { declared: infer D }
+			? L extends keyof D
+				? DeclaredRowByCount<D[L], N> extends infer Row
+					? [Row] extends [never]
+						? D[L] extends readonly [infer First, ...unknown[]]
+							? First
+							: never
+						: Row
+					: never
+				: never
+			: never
 
-/** Whether `L` is a function of the catalog of dialect `C` (with any argument count). */
-export type IsCatalogFunction<C extends FunctionCatalogFacts, L extends string> = L extends keyof C["rows"]
+/** Whether `L` is a built-in function of the catalog `C` (with any argument count). */
+export type IsBuiltinFunction<C extends FunctionCatalogFacts, L extends string> = L extends keyof C["rows"]
 	? true
 	: `${L}/1` extends keyof C["rows"]
 		? true
 		: false
 
+/** Whether `L` is a function of the catalog `C`: a built-in, or declared by the chain (FN-36, FN-47). */
+export type IsCatalogFunction<C extends FunctionCatalogFacts, L extends string> =
+	IsBuiltinFunction<C, L> extends true ? true : IsDeclaredFunction<C, L>
+
 /** Whether the row is a table-valued function (a FROM item only). */
-export type IsTableRow<Row> = Row extends readonly [string, string, "table", ...unknown[]] ? true : false
+export type IsTableRow<Row> = Row extends readonly [unknown, string, "table", ...unknown[]] ? true : false
 
 /** Whether the row needs an OVER clause. */
-export type IsWindowOnlyRow<Row> = Row extends readonly [string, string, "window", ...unknown[]] ? true : false
+export type IsWindowOnlyRow<Row> = Row extends readonly [unknown, string, "window", ...unknown[]] ? true : false
 
 /** Whether the row may be used before OVER (an aggregate or a window function). */
-export type IsWindowCapableRow<Row> = Row extends readonly [string, string, "aggregate" | "window", ...unknown[]]
+export type IsWindowCapableRow<Row> = Row extends readonly [
+	unknown,
+	string,
+	"aggregate" | "json-aggregate" | "window",
+	...unknown[],
+]
 	? true
 	: false
 
@@ -65,7 +98,7 @@ export type IsAggregateCall<D extends FunctionCatalogFacts, L extends string, N 
 
 type IsAggregateRow<Row> = [Row] extends [never]
 	? false
-	: Row extends readonly [string, string, "aggregate", ...unknown[]]
+	: Row extends readonly [unknown, string, "aggregate" | "json-aggregate", ...unknown[]]
 		? true
 		: false
 
@@ -74,7 +107,7 @@ type IsAggregateRow<Row> = [Row] extends [never]
  * rows are handled by the caller ({@link IsPeerTypedRow}).
  */
 export type RowArgType<Row, Index extends number> = Row extends readonly [
-	string,
+	unknown,
 	string,
 	string,
 	unknown,

@@ -1,8 +1,8 @@
+import type { FunctionCatalogOf } from "./declared-functions.ts"
 import type { AstInList } from "./parse-expression-ast.ts"
 import type { SelectGroupClauseMeta } from "./parse-select-group-by.ts"
 import type { ScalarExprAst } from "./parse-expression.ts"
 import type { RawSelectItem } from "./parse-select.ts"
-import type { DialectFact } from "../core/dialect.ts"
 import type { IsAggregateCall } from "./function-catalog.ts"
 
 /**
@@ -10,7 +10,7 @@ import type { IsAggregateCall } from "./function-catalog.ts"
  * (`functionCatalog` fact, src/parser/function-catalog.ts).
  */
 export type KnownAggregateName<Db, N extends string, Args extends readonly unknown[]> = IsAggregateCall<
-	DialectFact<Db, "functionCatalog">,
+	FunctionCatalogOf<Db>,
 	Lowercase<N>,
 	Args["length"]
 >
@@ -64,7 +64,7 @@ export type AstContainsAggregateCall<Db, Ast extends ScalarExprAst> = Ast extend
 								? true
 								: AstContainsAggregateCall<Db, Pat>
 							: Ast extends {
-										kind: "is_null" | "is_not_null" | "bool_test"
+										kind: "is_null" | "is_not_null"
 										expr: infer En extends ScalarExprAst
 								  }
 								? AstContainsAggregateCall<Db, En>
@@ -190,7 +190,7 @@ export type SelectItemsNeedGroupedProjRules<
 		: RawSelectItemsHaveAggregateCall<Db, Items>
 
 /** Walks the items by index and hands each to a helper (splitting the tuple per step is quadratic, #179 item 2). */
-type RawSelectItemsHaveAggregateCall<
+export type RawSelectItemsHaveAggregateCall<
 	Db,
 	Items extends readonly RawSelectItem[],
 	Before extends readonly 1[] = [],

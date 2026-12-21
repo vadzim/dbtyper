@@ -70,6 +70,11 @@ export interface AstCustomOp<Op, L, R> {
 export interface AstLeaf<K> {
 	kind: K
 }
+/** CORE-27: the right side of PostgreSQL `IS [NOT] TRUE | FALSE | UNKNOWN` (`sql_null` for UNKNOWN); `truth` for 5002 / 5003. */
+export interface AstTruth<K, Not> {
+	kind: K
+	truth: Not
+}
 export interface AstString<V> {
 	kind: "string"
 	value: V
@@ -86,13 +91,6 @@ export interface AstUnary<K, I> {
 export interface AstNullTest<K, E> {
 	kind: K
 	expr: E
-}
-/** EXPR-34: `x IS [NOT] TRUE|FALSE|UNKNOWN`. */
-export interface AstBoolTest<E, Word, Negated> {
-	kind: "bool_test"
-	expr: E
-	word: Word
-	negated: Negated
 }
 /** `any_op`, `all_op`, `some_op`. */
 export interface AstQuantified<K, Op, L, R> {
@@ -237,7 +235,6 @@ export type ScalarExprAst =
 	/** SQLite `a IS [NOT] [DISTINCT FROM] b`: null-safe comparison (SQLT-33). */
 	| { kind: "is_cmp"; left: ScalarExprAst; right: ScalarExprAst }
 	| { kind: "is_null"; expr: ScalarExprAst }
-	| { kind: "bool_test"; expr: ScalarExprAst; word: "true" | "false" | "unknown"; negated: boolean }
 	| { kind: "is_not_null"; expr: ScalarExprAst }
 	| { kind: "in_list"; expr: ScalarExprAst; items: readonly ScalarExprAst[] }
 	| { kind: "in_subquery"; expr: ScalarExprAst; sub: JsqlSelectStatementResult }
@@ -290,6 +287,7 @@ export type ScalarExprAst =
 			order?: readonly { expr: ScalarExprAst; direction: "asc" | "desc" | null }[]
 			/** PGT-51: the ORDER BY terms of WITHIN GROUP. */
 			within?: readonly { expr: ScalarExprAst; direction: "asc" | "desc" | null }[]
+			/** FN-55: the FILTER condition (CORE-30: a filtered aggregate stays nullable under GROUP BY). */
 			filter?: ScalarExprAst
 	  }
 	| {
@@ -301,7 +299,7 @@ export type ScalarExprAst =
 	  }
 
 /**
- * The content of an OVER clause or of a `WINDOW w AS (…)` definition (FN-11, FN-30, FN-31). `ref`: the named window
+ * The content of an OVER clause or of a `WINDOW w AS (…)` definition (FN-27, FN-30, FN-31). `ref`: the named window
  * it starts from (`OVER w` is `bare`, `OVER (w …)` is not); `partition_by` empty = none; `frame`: the offset
  * expressions of a frame clause (`ROWS 2 PRECEDING` → `[2]`), `null` = no frame. `empty_frame` (#320): the frame may
  * hold no row, as it may not reach the current row (a start bound `FOLLOWING`, an end bound `PRECEDING`) or it

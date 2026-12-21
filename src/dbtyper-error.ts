@@ -93,6 +93,8 @@ type ErrorDescription = {
  * - 5200-5299: Type-Data/DEFAULT Value Errors
  * - 5300-5399: Type-Data/FETCH-LIMIT Errors
  * - 5400-5499: Type-Data/Misc Errors
+ * - 6000-6099: Migration/Untyped step Errors
+ * - 6100-6199: Runtime/Database object Errors
  *
  * Guidelines for adding new error codes:
  * 1. Choose appropriate code range based on error category
@@ -240,6 +242,14 @@ const errors = {
 		code: 1937,
 		msg: ["", " takes 1 or 2 arguments: json [, path]"],
 	},
+	// PGT-43: a DO block (not of the PGT-42 shape) with schema DDL; applyUntyped / declare come with #32
+	DO_BLOCK_CHANGES_SCHEMA: {
+		code: 1938,
+		msg: [
+			"DO block changes the schema (",
+			"); dbtyper cannot follow it. Run it with applyUntyped(sql, { effect }) and state its effect, or state the schema with declare(effect)",
+		],
+	},
 	UNKNOWN_STATEMENT_FORM_DID_YOU_MEAN: {
 		code: 1933,
 		msg: [
@@ -377,6 +387,16 @@ const errors = {
 	EXPECTED_FIRST_OR_LAST_AFTER_NULLS: {
 		code: 1127,
 		msg: ["Expected FIRST or LAST after NULLS"],
+	},
+	// PGT-37: PostgreSQL "the combining JOIN type must be INNER or LEFT for a LATERAL reference"
+	LATERAL_JOIN_TYPE_MUST_BE_INNER_OR_LEFT: {
+		code: 1125,
+		msg: ["LATERAL join type must be INNER or LEFT, not ", ""],
+	},
+	// SEL-44: a malformed locking clause
+	EXPECTED_LOCK_STRENGTH_AFTER_FOR: {
+		code: 1126,
+		msg: ["Expected ", " after ", ""],
 	},
 
 	// INSERT Statement
@@ -880,6 +900,11 @@ const errors = {
 		code: 2222,
 		msg: ["Unknown table ", " in ", "; did you mean ", "?"],
 	},
+	// RUN-58: the PostgreSQL schema placeholder names something other than a schema
+	SCHEMA_PLACEHOLDER_NAMES_ONLY_A_SCHEMA: {
+		code: 2223,
+		msg: ['"$schema" is the schema placeholder and may only name a schema'],
+	},
 	OBSOLETE_2201_UNKNOWN_TABLE_UPDATE: {
 		code: 2201,
 		msg: ["Use UNKNOWN_TABLE with context parameter"],
@@ -967,7 +992,7 @@ const errors = {
 	},
 	UNKNOWN_QUALIFIED_COLUMN: {
 		code: 2307,
-		msg: ["Unknown qualified column ", ".", ""],
+		msg: ["Unknown qualified column ", ".", "", ""],
 	},
 	UNKNOWN_ALIAS_IN_SELECT_STAR: {
 		code: 2308,
@@ -1011,6 +1036,17 @@ const errors = {
 			"A statement may have at most ",
 			" positional parameters; pass fewer values or split it into several statements",
 		],
+	},
+	// JSON-10: a `jsonTypes` key of `sqlMigrations` that names no json/jsonb (SQLite: JSON) column of the final schema
+	JSON_TYPES_KEY_NAMES_NO_JSON_COLUMN: {
+		code: 2408,
+		msg: ["jsonTypes key ", " names no ", " column"],
+	},
+
+	// JSON-12: a string-literal key that the object type of a typed JSON value does not have
+	UNKNOWN_JSON_KEY: {
+		code: 2309,
+		msg: ["Unknown JSON key ", " in ", ""],
 	},
 
 	// Type System Errors
@@ -1077,6 +1113,11 @@ const errors = {
 		code: 2513,
 		msg: ["Incompatible types in CASE WHEN value"],
 	},
+	// PGT-41: a string literal against a boolean that PostgreSQL's boolean input rejects
+	BOOLEAN_LITERAL_INVALID: {
+		code: 2515,
+		msg: ["'", "' is not a boolean value; use true or false"],
+	},
 	// SEL-41: `ORDER BY :col` sorts by the parameter's value, not by a column
 	PARAMETER_IN_ORDER_BY: {
 		code: 2514,
@@ -1084,6 +1125,11 @@ const errors = {
 			"A parameter in ORDER BY sorts by a constant value; to choose a column use CASE ",
 			" WHEN 'name' THEN name END",
 		],
+	},
+	// JSON-13 (SPEC-Q: the spec says 2500, which is the comparison error): SQLite's JSON functions reject a BLOB value
+	JSON_BLOB_VALUE: {
+		code: 2516,
+		msg: ["", " cannot hold a BLOB value"],
 	},
 
 	// Boolean Type Errors
@@ -1125,9 +1171,9 @@ const errors = {
 		code: 2608,
 		msg: ["Row values in a comparison must have the same number of elements: ", " and ", ""],
 	},
-	IS_TRUE_NEEDS_BOOLEAN: {
+	OBSOLETE_2609_IS_TRUE_NEEDS_BOOLEAN: {
 		code: 2609,
-		msg: ["IS TRUE needs a boolean operand, got ", ""],
+		msg: ["IS TRUE needs a boolean operand (EXPR-12: a non-boolean operand of IS TRUE is 5002 / 5003)"],
 	},
 
 	// NULL Handling
@@ -1364,7 +1410,7 @@ const errors = {
 	},
 	GROUPED_SELECT_REQUIRES_COLUMN_TO_APPEAR_IN_GROUP_BY_OR_INSIDE_AN_AGGREGATE: {
 		code: 3403,
-		msg: ["Grouped SELECT requires column to appear in GROUP BY or inside an aggregate"],
+		msg: ["Grouped SELECT requires column to appear in GROUP BY or inside an aggregate", ""],
 	},
 	AMBIGUOUS_UNQUALIFIED_COLUMN: {
 		code: 3404,
@@ -1416,6 +1462,11 @@ const errors = {
 	VALUES_ROW_LENGTH_MISMATCH: {
 		code: 3417,
 		msg: ["All VALUES rows must have the same number of values"],
+	},
+	// SEL-44: PostgreSQL rejects a locking clause with GROUP BY, HAVING, DISTINCT, aggregates, window functions, set operations
+	LOCKING_CLAUSE_NOT_ALLOWED: {
+		code: 3418,
+		msg: ["", " is not allowed with ", ""],
 	},
 	// #310: an aggregate call in WHERE or JOIN ON (both engines reject it; HAVING and subqueries may hold one)
 	AGGREGATE_NOT_ALLOWED_IN_CLAUSE: {
@@ -1569,7 +1620,56 @@ const errors = {
 		code: 3620,
 		msg: ["Window function `", "` needs an OVER clause"],
 	},
+	// FN-38, FN-40: argument count and types of a declared function (`functions` of sqlMigrations, FN-36)
+	DECLARED_FUNCTION_ARGUMENT_COUNT: {
+		code: 3621,
+		msg: ["Function ", " takes ", ", got ", ""],
+	},
+	DECLARED_FUNCTION_ARGUMENT_TYPE: {
+		code: 3622,
+		msg: ["Argument ", " of ", " must be ", ", got ", ""],
+	},
+	// FN-42
+	TABLE_FUNCTION_OUTSIDE_FROM: {
+		code: 3623,
+		msg: ["", " returns a table; use it in FROM"],
+	},
+	// FN-44
+	DECLARED_FUNCTION_IS_BUILT_IN: {
+		code: 3624,
+		msg: ["", " is a built-in ", " function; a declaration cannot replace it"],
+	},
+	UNKNOWN_TYPE_IN_FUNCTION_DECLARATION: {
+		code: 3625,
+		msg: ["Unknown type ", " in the declaration of ", ""],
+	},
+	DECLARED_OVERLOADS_DIFFER: {
+		code: 3626,
+		msg: ["Overloads of ", " must have the same kind and result form"],
+	},
+	// FN-51, FN-52: CREATE / DROP / ALTER FUNCTION on PostgreSQL
+	SIGNATURE_IS_NOT_TYPED: {
+		code: 3627,
+		msg: ["Signature of ", " is not typed (", "); declare ", " in the functions map"],
+	},
+	FUNCTION_ALREADY_EXISTS: {
+		code: 3628,
+		msg: ["Function ", " already exists"],
+	},
+	FUNCTION_DOES_NOT_EXIST: {
+		code: 3629,
+		msg: ["Function ", ""],
+	},
 	// 3621…3629 are taken by the user-functions branch (#224)
+	// JSON-3, JSON-13: PostgreSQL rejects both at run time
+	JSON_OBJECT_ODD_ARGUMENTS: {
+		code: 3630,
+		msg: ["", " takes key/value pairs; got ", ""],
+	},
+	JSON_OBJECT_NULL_KEY: {
+		code: 3631,
+		msg: ["", " key must not be NULL"],
+	},
 	UNKNOWN_NAMED_ARGUMENT: {
 		code: 3640,
 		msg: ["`", "` is no parameter name dbtyper knows for ", "(); pass the argument by position"],
@@ -1605,7 +1705,18 @@ const errors = {
 		msg: ["", " takes 2 or 3 arguments"],
 	},
 
-	// #328 (PGT-29): 3648, 3649 and 3660, 3661 are reserved by held designs
+	// PGT-53: PostgreSQL "table … has n columns available but m columns specified"
+	TOO_MANY_COLUMN_ALIASES_FOR_FUNCTION: {
+		code: 3648,
+		msg: ["Too many column aliases for function ", ": it has ", " columns"],
+	},
+
+	// #328 (PGT-29): 3660, 3661 are reserved by held designs
+	// #364 (PGT-68): a statement that would change a built-in schema (PostgreSQL's information_schema). Arg: the schema.
+	BUILTIN_SCHEMA_READ_ONLY: {
+		code: 3649,
+		msg: ["", " is built in and read-only"],
+	},
 	ROUND_TRUNC_NEEDS_NUMERIC: {
 		code: 3650,
 		msg: ["round(x, n) and trunc(x, n) exist only for numeric; cast the first argument, e.g. round(x::numeric, 2)"],
@@ -1830,13 +1941,15 @@ const errors = {
 		code: 4502,
 		msg: ["Expected AS in CAST"],
 	},
+	// EXPR-32: boolean to smallint, bigint, numeric or a float type (canonical name); `integer` casts are accepted
 	CANNOT_CAST_BOOLEAN_TO_INTEGER: {
 		code: 4503,
-		msg: ["Cannot cast boolean to integer"],
+		msg: ["Cannot cast boolean to ", ""],
 	},
+	// EXPR-32: smallint, bigint, numeric or a float type to boolean
 	CANNOT_CAST_INTEGER_TO_BOOLEAN: {
 		code: 4504,
-		msg: ["Cannot cast integer to boolean"],
+		msg: ["Cannot cast ", " to boolean"],
 	},
 
 	// Window Functions
@@ -2078,6 +2191,35 @@ const errors = {
 		msg: ["Expected TO in RENAME CONSTRAINT"],
 	},
 
+	// Migration/Untyped step Errors (SCHEMA-35)
+	UNTYPED_EFFECT_DATA_STATEMENT: {
+		code: 6000,
+		msg: [
+			"The effect of an untyped migration states schema changes only; ",
+			" is not one. Put data changes in the migration's SQL",
+		],
+	},
+	UNTYPED_EFFECT_NOT_LITERAL: {
+		code: 6001,
+		msg: [
+			"The effect of an untyped migration must be a string literal or migration(...), so that dbtyper can read it",
+		],
+	},
+	UNTYPED_EFFECT_EMPTY: {
+		code: 6002,
+		msg: ["The effect of an untyped migration has no statements; leave it out if the migration changes no schema"],
+	},
+
+	// Runtime/Database object Errors: thrown by the database object at run time (src/core/runtime-schema.ts)
+	INVALID_SCHEMA_NAME_FOR_WITH_SCHEMA: {
+		code: 6100,
+		msg: ["Invalid schema name for withSchema: ", ""],
+	},
+	SCHEMA_PLACEHOLDER_WITHOUT_WITH_SCHEMA: {
+		code: 6101,
+		msg: ['The SQL uses the schema placeholder "$schema"; call withSchema(name) first'],
+	},
+
 	// Internal error. Usage: FormatError<Errors["INTERNAL_ERROR"], [42]>
 	// Internal error code is unique for every usage of INTERNAL_ERROR for debug purpose.
 	INTERNAL_ERROR: { code: 9999, msg: ["INTERNAL_ERROR", ""] },
@@ -2104,14 +2246,13 @@ type JoinWithArgs<Msg extends readonly string[], Args extends (string | number |
 			: `${First}${JoinWithArgs<Rest, []>}`
 	: ""
 
-const duplicateCodes = Map.groupBy(Object.entries(errors), ([, e]) => e.code)
-	.entries()
+// Array.from, not iterator helpers: the shipped lib is ES2024 (tsconfig.build.json, #348).
+const duplicateCodes = Array.from(Map.groupBy(Object.entries(errors), ([, e]) => e.code))
 	.map(
 		([code, entries]) =>
 			entries.length > 1 && `Error codes ${entries.map(([id]) => id).join(", ")} have the same id "${code}"`,
 	)
 	.filter(Boolean)
-	.toArray()
 	.join("; ")
 
 if (duplicateCodes) {

@@ -10,9 +10,11 @@ import type { SqlArray, SqlBigint, SqlBoolean, SqlInteger, SqlText, SqlType } fr
  *   arguments, `first-value` the type of the first argument that is not a NULL literal, `sum`/`avg` per argument type
  *   (PGT-27), `array-of-arg` an array of the first argument's type (elements nullable when it is, PGT-27), `text[]` an array of text, `numeric-or-double`
  *   `numeric` when an argument is `numeric`, else `double precision` (`power`, `sqrt`, `sign`; #153), `at-time-zone`
- *   the type `AT TIME ZONE` gives for the second argument (#250).
+ *   the type `AT TIME ZONE` gives for the second argument (#250), `<base>/<build>` a JSON-building call typed by
+ *   src/parser/resolve-json.ts (`json/object`, `json/array`, `json/of-array`, `json/to`; JSON-3, JSON-4, JSON-7); with kind "json-aggregate" `json/agg`,
+ *   `json/object-agg` (JSON-5).
  * `nulls` (CORE-2): the names of {@link IsResultNullable}: `args` nullable when any argument is; `non-null`; `null`
- *   always nullable (aggregates over an empty set); `all` nullable only when every argument is (`greatest`,
+ *   always nullable; `agg-rows` / `agg-values` the two aggregate classes of CORE-30 (nullable unless grouped); `all` nullable only when every argument is (`greatest`,
  *   `coalesce`); `lag` for `lag`/`lead`.
  */
 /**
@@ -50,25 +52,25 @@ export type PostgresOperators = {
 }
 
 export type PostgresFunctions = {
-	// PGT-27 aggregates
+	// PGT-27 aggregates; nullability CORE-30 (`agg-rows`: NULL only on no rows; `agg-values`: also on all-NULL input)
 	count: ["bigint", "non-null", "aggregate", null, null]
-	sum: ["sum", "null", "aggregate", "sum", null]
-	avg: ["avg", "null", "aggregate", "sum", null]
-	min: ["arg", "null", "aggregate", "atLeastOne", "peer"]
-	max: ["arg", "null", "aggregate", "atLeastOne", "peer"]
-	bool_and: ["boolean", "null", "aggregate", null, null]
-	bool_or: ["boolean", "null", "aggregate", null, null]
-	every: ["boolean", "null", "aggregate", null, null]
-	string_agg: ["text", "null", "aggregate", null, null]
-	array_agg: ["array-of-arg", "null", "aggregate", null, null]
-	json_agg: ["json", "null", "aggregate", null, null]
-	jsonb_agg: ["jsonb", "null", "aggregate", null, null]
-	json_object_agg: ["json", "null", "aggregate", null, null]
-	jsonb_object_agg: ["jsonb", "null", "aggregate", null, null]
+	sum: ["sum", "agg-values", "aggregate", "sum", null]
+	avg: ["avg", "agg-values", "aggregate", "sum", null]
+	min: ["arg", "agg-values", "aggregate", "atLeastOne", "peer"]
+	max: ["arg", "agg-values", "aggregate", "atLeastOne", "peer"]
+	bool_and: ["boolean", "agg-values", "aggregate", null, null]
+	bool_or: ["boolean", "agg-values", "aggregate", null, null]
+	every: ["boolean", "agg-values", "aggregate", null, null]
+	string_agg: ["text", "agg-values", "aggregate", null, null]
+	array_agg: ["array-of-arg", "agg-rows", "aggregate", null, null]
+	json_agg: ["json/agg", "agg-rows", "json-aggregate", null, null] // JSON-5
+	jsonb_agg: ["jsonb/agg", "agg-rows", "json-aggregate", null, null]
+	json_object_agg: ["json/object-agg", "agg-rows", "json-aggregate", null, null]
+	jsonb_object_agg: ["jsonb/object-agg", "agg-rows", "json-aggregate", null, null]
 	// PGT-51: ordered-set aggregates; the result comes from the WITHIN GROUP term (ResolveCallTail), `f` is a double
-	percentile_cont: ["arg", "null", "aggregate", null, [SqlType<"double precision">]]
-	percentile_disc: ["arg", "null", "aggregate", null, [SqlType<"double precision">]]
-	mode: ["arg", "null", "aggregate", null, null]
+	percentile_cont: ["arg", "agg-values", "aggregate", null, [SqlType<"double precision">]]
+	percentile_disc: ["arg", "agg-values", "aggregate", null, [SqlType<"double precision">]]
+	mode: ["arg", "agg-values", "aggregate", null, null]
 	// PGT-28 text
 	length: ["integer", "args", "scalar", null, [SqlText]]
 	char_length: ["integer", "args", "scalar", null, [SqlText]]
@@ -145,12 +147,13 @@ export type PostgresFunctions = {
 	gen_random_uuid: ["uuid", "non-null", "scalar", "noArgs", null]
 	uuid_generate_v4: ["uuid", "non-null", "scalar", "noArgs", null]
 	// PGT-31 JSON
-	to_json: ["json", "args", "scalar", null, null]
-	to_jsonb: ["jsonb", "args", "scalar", null, null]
-	json_build_object: ["json", "non-null", "scalar", null, null]
-	jsonb_build_object: ["jsonb", "non-null", "scalar", null, null]
-	json_build_array: ["json", "non-null", "scalar", null, null]
-	jsonb_build_array: ["jsonb", "non-null", "scalar", null, null]
+	to_json: ["json/to", "args", "json", null, null] // JSON-7
+	to_jsonb: ["jsonb/to", "args", "json", null, null]
+	json_build_object: ["json/object", "non-null", "json", null, null]
+	jsonb_build_object: ["jsonb/object", "non-null", "json", null, null]
+	json_build_array: ["json/array", "non-null", "json", null, null]
+	jsonb_build_array: ["jsonb/array", "non-null", "json", null, null]
+	array_to_json: ["json/of-array", "args", "json", null, null] // JSON-4
 	jsonb_set: ["jsonb", "args", "scalar", null, null]
 	jsonb_strip_nulls: ["jsonb", "args", "scalar", null, null]
 	json_array_length: ["integer", "args", "scalar", null, null]
@@ -187,6 +190,11 @@ export type PostgresFunctions = {
 	pg_advisory_unlock: ["boolean", "non-null", "scalar", null, [SqlBigint, SqlBigint]]
 	pg_try_advisory_lock: ["boolean", "non-null", "scalar", null, [SqlBigint, SqlBigint]]
 	pg_try_advisory_xact_lock: ["boolean", "non-null", "scalar", null, [SqlBigint, SqlBigint]]
+	// PGT-54: FROM items only (the "table" kind), columns in PostgresTableFunctions
+	jsonb_each: ["table", "non-null", "table", null, [SqlType<"jsonb">]]
+	json_each: ["table", "non-null", "table", null, [SqlType<"json">]]
+	jsonb_each_text: ["table", "non-null", "table", null, [SqlType<"jsonb">]]
+	json_each_text: ["table", "non-null", "table", null, [SqlType<"json">]]
 	// #249 JSON paths and set-returning JSON functions (typed in the select list like generate_series)
 	jsonb_array_elements: ["jsonb", "non-null", "scalar", null, [SqlType<"jsonb">]]
 	json_array_elements: ["json", "non-null", "scalar", null, [SqlType<"json">]]
@@ -202,7 +210,7 @@ export type PostgresFunctions = {
 	jsonb_path_query_first: ["jsonb", "null", "scalar", null, null]
 	jsonb_pretty: ["text", "args", "scalar", null, null]
 	jsonb_insert: ["jsonb", "args", "scalar", null, null]
-	row_to_json: ["json", "args", "scalar", null, null]
+	row_to_json: ["json/to", "args", "json", null, null] // JSON-7: row_to_json(r[, pretty])
 	// #249 other cheap built-ins
 	exp: ["numeric-or-double", "args", "scalar", null, null]
 	ln: ["numeric-or-double", "args", "scalar", null, null]
@@ -288,6 +296,17 @@ export type PostgresSqliteOnlyFunctions = {
 }
 
 /**
+ * PGT-54: the columns of the table-valued JSON functions: `key` non-null, `value` the argument's json type (a JSON
+ * `null` member is the JSON value `null`), or text for the `_text` forms (a JSON `null` member is SQL NULL).
+ */
+export type PostgresTableFunctions = {
+	jsonb_each: { key: SqlText; value: SqlType<"jsonb"> }
+	json_each: { key: SqlText; value: SqlType<"json"> }
+	jsonb_each_text: { key: SqlText; value: { type: "text"; arg: null; nullable: true } }
+	json_each_text: { key: SqlText; value: { type: "text"; arg: null; nullable: true } }
+}
+
+/**
  * PGT-32, PGT-45 (#286): the one-column set-returning functions that may be a FROM item, with the name PostgreSQL gives
  * their column: `value` for the functions declared with that OUT parameter, `null` for the others (named after the
  * alias, else the function, like `unnest`). The element type is the select-list row of {@link PostgresFunctions}.
@@ -302,6 +321,11 @@ export type PostgresFromFunctions = {
 	jsonb_object_keys: null
 	json_object_keys: null
 	jsonb_path_query: null
+	// PGT-53: a table-valued function (PostgresTableFunctions) lists its columns in order, for `AS alias(a, b)`
+	jsonb_each: ["key", "value"]
+	json_each: ["key", "value"]
+	jsonb_each_text: ["key", "value"]
+	json_each_text: ["key", "value"]
 }
 
 /**
@@ -315,6 +339,11 @@ export type PostgresArgTypes = {
 	json_array_elements_text: "json"
 	jsonb_object_keys: "jsonb"
 	json_object_keys: "json"
+	// PGT-53: the table-valued forms
+	jsonb_each: "jsonb"
+	json_each: "json"
+	jsonb_each_text: "jsonb"
+	json_each_text: "json"
 }
 
 /**

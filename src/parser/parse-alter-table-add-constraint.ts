@@ -1,5 +1,6 @@
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type {
+	DefaultPrimaryKeyName,
 	JsqlDbGetTable,
 	JsqlDbReplaceColumnNullability,
 	JsqlDbAddConstraintName,
@@ -143,7 +144,9 @@ type ParseAlterConstraintColumns<
 													Tab,
 													{
 														columns: Names[number]
-														name: [CName] extends [never] ? `${Tab}_pkey` : CName
+														name: [CName] extends [never]
+															? DefaultPrimaryKeyName<Db, Sch, Tab>
+															: CName
 													}
 												>,
 												Sch,

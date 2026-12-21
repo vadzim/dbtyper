@@ -12,7 +12,7 @@ import type { SkipFailedExpressionWithEnv } from "./skip-statement.ts"
 import type { ParseOrderModifiers } from "./parse-order-modifiers.ts"
 
 /**
- * A window spec after its `(` up to and including the closing `)`: the content of an OVER clause (FN-11, FN-15) and of
+ * A window spec after its `(` up to and including the closing `)`: the content of an OVER clause (FN-27, FN-28) and of
  * a `WINDOW w AS (…)` definition (FN-30), one parser for both. An optional existing window name first (FN-31,
  * `OVER (w ORDER BY …)`), then `PARTITION BY`, `ORDER BY`, a frame. Returns `[rest, WindowSpecAst | error, env]`;
  * the name is checked against the WINDOW clause by the SELECT (parse-select-window.ts).

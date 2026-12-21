@@ -5,6 +5,7 @@ import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
 import type { UnqualifiedSchema } from "../core/jsql-utils.ts"
 import type { SkipFailedQualifiedName } from "./skip-statement.ts"
+import type { BuiltinSchemaName, BuiltinSchemaReadOnly } from "./builtin-schema.ts"
 
 /**
  * One row per place that reads `[schema.]name` (#175, "one name parser"): which errors it gives and which token may
@@ -17,6 +18,8 @@ import type { SkipFailedQualifiedName } from "./skip-statement.ts"
  *   (`UnqualifiedSchema`: SQLite's `temp` first), or `null` (the caller looks it up).
  * - `skip`: after an error the rest of the statement is skipped (`SkipFailedQualifiedName`); else the rest starts at
  *   the token that was not as expected (never past a `;`, which would swallow the next statement).
+ * - `changes`: the statement creates, alters, drops or writes what it names, so `schema.name` in a built-in schema is
+ *   3649 (PGT-68, #364); `false`: it only reads (DELETE USING).
  */
 type NameRow = {
 	name: DbtyperErrorShape
@@ -26,6 +29,7 @@ type NameRow = {
 	qualified: DbtyperErrorShape | null
 	skip: boolean
 	home: "default" | "lookup" | "none"
+	changes: boolean
 }
 
 type NameFailed<Rest extends ParserMonad, Row extends NameRow, Err extends DbtyperErrorShape> = Row["skip"] extends true
@@ -48,9 +52,13 @@ type NameAfterSecond<AfterB extends ParserMonad, Row extends NameRow, A extends 
 			: [AfterB, null, A, B]
 
 /** After `schema.`. */
-type NameAfterDot<AfterDot extends ParserMonad, Row extends NameRow, A extends string> =
+type NameAfterDot<AfterDot extends ParserMonad, Db extends JsqlDatabaseShape, Row extends NameRow, A extends string> =
 	AsIdent<PeekToken<AfterDot>> extends TokenIdent<infer B extends string>
-		? NameAfterSecond<SkipToken<AfterDot>, Row, A, B>
+		? Row["changes"] extends true
+			? A extends BuiltinSchemaName<Db>
+				? NameFailed<SkipToken<AfterDot>, Row, BuiltinSchemaReadOnly<A>> // PGT-68
+				: NameAfterSecond<SkipToken<AfterDot>, Row, A, B>
+			: NameAfterSecond<SkipToken<AfterDot>, Row, A, B>
 		: NameFailed<AfterDot, Row, Row["afterDot"]>
 
 /** After the first identifier (a name or a schema). */
@@ -63,7 +71,7 @@ type NameAfterFirst<
 	PeekToken<AfterFirst> extends Row["ends"]
 		? [AfterFirst, null, HomeSchema<Db, Row, A>, A]
 		: PeekToken<AfterFirst> extends TokenKey<".">
-			? NameAfterDot<SkipToken<AfterFirst>, Row, A>
+			? NameAfterDot<SkipToken<AfterFirst>, Db, Row, A>
 			: Row["plain"] extends infer P extends DbtyperErrorShape
 				? NameFailed<AfterFirst, Row, P>
 				: [AfterFirst, null, HomeSchema<Db, Row, A>, A]
@@ -85,6 +93,7 @@ type QualifiedNameRow = {
 	qualified: null
 	skip: true
 	home: "default"
+	changes: true
 }
 
 /** `[rest, null, schema, name]` on success; `[rest, error, never, never]` on parse failure. */

@@ -178,7 +178,7 @@ export type ReadDollarString<S extends string> = S extends `${infer Head}${infer
 	: [FormatError<Errors["WRONG_STRING_TAG"], []>, S]
 
 /**
- * A word as written (`Word`): identifier or keyword, lower-cased. In a SQLite chain (SQLT-27, SQLT-28) an identifier
+ * A word as written (`Word`): identifier or keyword, lower-cased. In a SQLite chain (SQLT-27, SQLT-67) an identifier
  * also remembers how it was written (`written`), because a result key is named as written in the query; `X'…'` is a
  * blob literal (SQLT-29).
  */
@@ -197,12 +197,7 @@ type ReadWord<Word extends string, Tail extends string, Syntax extends string, L
 			: ReadPlainWord<Word, Tail, Syntax, L>
 		: L extends "at"
 			? ReadAtWord<Word, Tail, Syntax, LexerFact<Syntax, "atTimeZone">>
-			: L extends "unknown"
-				? MarkBare<ReadPlainWord<Word, Tail, Syntax, L>>
-				: ReadPlainWord<Word, Tail, Syntax, L>
-
-/** EXPR-34, EXPR-Q9: the unquoted word `unknown` is tagged `bare`, so `IS UNKNOWN` can be told from `IS "unknown"` (a column). */
-type MarkBare<R> = R extends Return<infer T, infer Rest> ? Return<T & { bare: true }, Rest> : R
+			: ReadPlainWord<Word, Tail, Syntax, L>
 
 /**
  * #250: `AT TIME ZONE` and `AT LOCAL` are one key token each (lexer fact `atTimeZone`), so the expression parser sees

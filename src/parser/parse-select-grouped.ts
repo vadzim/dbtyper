@@ -101,7 +101,10 @@ type GroupedSelectItemOutcome<
 			? true
 			: HasGroupingCall<Ast> extends true
 				? FormatError<Errors["GROUPING_ARGUMENT_NOT_GROUP_KEY"], []> // PGT-52
-				: FormatError<Errors["GROUPED_SELECT_REQUIRES_COLUMN_TO_APPEAR_IN_GROUP_BY_OR_INSIDE_AN_AGGREGATE"], []>
+				: FormatError<
+						Errors["GROUPED_SELECT_REQUIRES_COLUMN_TO_APPEAR_IN_GROUP_BY_OR_INSIDE_AN_AGGREGATE"],
+						[""]
+					>
 	: Item extends { kind: "star" }
 		? StarGroupedOutcome<StarColumnParts<Scope, Item>, GroupKeys> // SEL-46, SEL-27
 		: Item extends { kind: "param" }
@@ -143,7 +146,7 @@ type StarGroupedOutcome<Parts, GroupKeys extends readonly ScalarExprAst[]> = [
 	StarUngroupedParts<Parts, GroupKeys>,
 ] extends [never]
 	? true
-	: FormatError<Errors["GROUPED_SELECT_REQUIRES_COLUMN_TO_APPEAR_IN_GROUP_BY_OR_INSIDE_AN_AGGREGATE"], []>
+	: FormatError<Errors["GROUPED_SELECT_REQUIRES_COLUMN_TO_APPEAR_IN_GROUP_BY_OR_INSIDE_AN_AGGREGATE"], [""]>
 
 /** Walks the items by index and hands each to a helper (splitting the tuple per step is quadratic, #208). */
 type ValidateGroupedSelectItemsAgainstKeys<
@@ -180,7 +183,7 @@ type GroupedProjRulesOutcome<
 	Scope extends ScopeMap,
 > =
 	DialectFact<Db, "groupByRule"> extends false
-		? true // SQLT-28: SQLite allows bare columns next to an aggregate
+		? true // SQLT-67: SQLite allows bare columns next to an aggregate
 		: SelectItemsNeedGroupedProjRules<Db, Meta, Items> extends true
 			? GroupKeysWithPositionsResolved<Meta["group_key_asts"], Items> extends infer Keys extends
 					readonly ScalarExprAst[]
@@ -208,9 +211,53 @@ export type GroupedProjValidationOutcome<
 	: GroupedProjRulesOutcome<Db, Items, Meta, Scope>
 
 /**
+ * SEL-36: the GROUP BY keys a grouped SELECT list is checked against (`GroupedProjValidationOutcome`), or `null`
+ * where no grouped rules apply (SQLite, or a list that is not grouped).
+ */
+export type GroupedProjKeys<
+	Db,
+	Items extends readonly RawSelectItem[],
+	Meta extends SelectGroupClauseMeta,
+	Scope extends ScopeMap,
+> =
+	DialectFact<Db, "groupByRule"> extends false
+		? null
+		: SelectItemsNeedGroupedProjRules<Db, Meta, Items> extends true
+			? GroupKeysWithPositionsResolved<Meta["group_key_asts"], Items> extends infer Keys extends
+					readonly ScalarExprAst[]
+				? WithPkGroupedColumns<Db, Scope, Keys>
+				: never
+			: null
+
+/**
+ * SEL-36: the FROM items of a grouped SELECT cut to their grouped columns: a column is grouped when `alias.col` or
+ * `col` is a GROUP BY key (`GroupKeySetContainsColParts`, which also covers the SEL-27 primary-key key). A
+ * subquery of the list parsed in this scope fails on any other column of this level.
+ */
+export type GroupedColumnsOnly<From extends ScopeMap, Keys extends readonly ScalarExprAst[]> = {
+	[A in keyof From]: A extends string
+		? {
+				schema: From[A]["schema"]
+				table: From[A]["table"]
+				columns: {
+					[
+						C in keyof From[A]["columns"] as C extends string
+							? GroupKeySetContainsColParts<readonly [A, C], Keys> extends true
+								? C
+								: GroupKeySetContainsColParts<readonly [C], Keys> extends true
+									? C
+									: never
+							: never
+					]: From[A]["columns"][C]
+				}
+			} & (From[A] extends { hidden: infer H } ? { hidden: H } : {})
+		: From[A]
+}
+
+/**
  * SEL-27 (PostgreSQL): when every column of a FROM table's PRIMARY KEY is a GROUP BY key, each column of that table
  * is grouped too (it depends on the key). `Keys` gets one more key whose parts are every such column, qualified by
- * the alias and bare; a scope without such a table adds nothing.
+ * the alias and bare (and the whole row `u` / `u.*`, JSON-6); a scope without such a table adds nothing.
  */
 type WithPkGroupedColumns<Db, Scope extends ScopeMap, Keys extends readonly ScalarExprAst[]> =
 	PkGroupedAliases<Db, Scope, Keys> extends infer A extends keyof Scope & string
@@ -223,8 +270,10 @@ type WithPkGroupedColumns<Db, Scope extends ScopeMap, Keys extends readonly Scal
 						parts: A extends unknown
 							? | readonly [A, keyof Scope[A]["columns"] & string]
 								| readonly [keyof Scope[A]["columns"] & string]
+								| readonly [A] // JSON-6: the whole row `to_json(u)`
 							: never
 					},
+					{ kind: "alias_table_star"; alias: A }, // JSON-6: `to_json(u.*)`
 				]
 		: Keys
 

@@ -28,6 +28,13 @@ export type SqliteTypeMap<Integer extends number | bigint = number> = {
 	json_value: Integer | number | string
 	/** A value argument of a JSON function (SQLT-75): only a parameter has this type; it accepts `null` besides (see the parameter map). */
 	json_arg: Integer | number | string
+	/** `->>` of a number property of a declared JSON column (JSON-14): INTEGER or REAL. */
+	json_number: Integer | number
+	/**
+	 * JSON-13: rows type JSON text with a known shape (`arg: { json: S }` on TEXT) as `JsonText<S>`; the parameter map
+	 * has no such entry, so a parameter stays `string` (JSON-14).
+	 */
+	json_text: true
 	/** `type` of `json_each` / `json_tree` (SQLT-70). */
 	json_type: "null" | "true" | "false" | "integer" | "real" | "text" | "array" | "object"
 }
@@ -39,7 +46,16 @@ export type SqliteTypeMap<Integer extends number | bigint = number> = {
  */
 type SqliteParamTypeMap = Omit<
 	SqliteTypeMap,
-	"integer" | "boolean" | "bigint" | "any" | "numeric" | "json_key" | "json_value" | "json_arg"
+	| "integer"
+	| "boolean"
+	| "bigint"
+	| "any"
+	| "numeric"
+	| "json_key"
+	| "json_value"
+	| "json_arg"
+	| "json_number"
+	| "json_text"
 > & {
 	integer: number | bigint
 	numeric: number | bigint | string
@@ -48,23 +64,43 @@ type SqliteParamTypeMap = Omit<
 	any: number | bigint | string | Uint8Array
 	json_key: number | bigint | string
 	json_value: number | bigint | string
+	json_number: number | bigint
 	/** SQLT-75: any SQLite value but a blob; `null` is part of the type, the argument does not make a result nullable. */
 	json_arg: number | bigint | string | null
 }
 
-/** Options of `betterSqlite3Driver` / `nodeSqliteDriver` (SQLT-4). */
+/** Options of `betterSqlite3Driver` / `nodeSqliteDriver` (SQLT-4, SQLT-79). */
 export type SqliteDriverOptions = {
 	/** Big-integer mode: every INTEGER value is a `bigint` (`safeIntegers` / `readBigInts`). @default false */
 	bigint?: boolean
+	/**
+	 * How the database stores `DATE`, `DATETIME` and `TIMESTAMP` columns (SQLT-79): "text" (ISO 8601, typed `string`)
+	 * or "integer" (Unix epoch milliseconds, as Prisma's native engine writes them: typed as INTEGER values both ways).
+	 * Types only; the driver's values are never converted. @default "text"
+	 */
+	dateStorage?: "text" | "integer"
 }
+
+/** The driver config of `options` (SQLT-4, SQLT-79). */
+export type SqliteOptionsConfig<O, SingleStatement extends boolean> = SqliteDriverConfig<
+	O extends { bigint: true } ? true : false,
+	SingleStatement,
+	O extends { dateStorage: "integer" } ? "integer" : "text"
+>
 
 /**
  * Config of a SQLite driver: its dialect (DSEL-1) and every SQLite parameter form (`?`, `?NNN`, `:n`, `@n`, `$n`;
- * `indexed-params` is PostgreSQL's `$1`, not SQLite's). `bigint` is a type-level flag mirroring {@link SqliteDriverOptions};
+ * `indexed-params` is PostgreSQL's `$1`, not SQLite's). `bigint` and `dateStorage` are type-level flags mirroring {@link SqliteDriverOptions};
  * `SingleStatement` marks a driver that runs only the first statement of a text (node:sqlite, #156).
  */
-export type SqliteDriverConfig<Bigint extends boolean = false, SingleStatement extends boolean = false> = {
+export type SqliteDriverConfig<
+	Bigint extends boolean = false,
+	SingleStatement extends boolean = false,
+	DateStorage extends "text" | "integer" = "text",
+> = {
 	dialect: "sqlite"
+	/** SQLT-79: "integer" types DATE / DATETIME / TIMESTAMP columns as INTEGER values (src/core/sql-database.ts). */
+	dateStorage: DateStorage
 	scalarTypes: SqliteTypeMap<Bigint extends true ? bigint : number>
 	paramTypes: SqliteParamTypeMap
 	syntax: "question-params" | "named-params"

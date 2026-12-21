@@ -5,7 +5,7 @@ End-to-end flow: **Docker Postgres** → **TS migrations** (dbtyper `migration(s
 ## Prerequisites
 
 - Docker with Compose v2 (`docker compose`)
-- Node 22+ recommended
+- Node 26 or newer (the example is tooling; the library itself needs Node >= 22.13)
 
 ## One-time / env
 
@@ -53,6 +53,23 @@ npm run example:docker:down
 ### Patches vs migrations (exception)
 
 Some SQL should update the dbtyper catalog (`apply` → `database`) and runtime migrations together by keeping the same `migrations/*.do.*.js` modules in the chain and in postgrator.
+
+## An untyped migration (RUN-45)
+
+dbtyper does not parse `PARTITION BY` / `PARTITION OF`. `migrations/005.do.events.js` exports the real SQL as `generateSql()` (postgrator runs it) and its schema effect as `effect()`; the chain reads both:
+
+```ts
+.applyUntyped((await import("../migrations/005.do.events.js")).generateSql(), {
+	effect: (await import("../migrations/005.do.events.js")).effect(),
+	name: "005",
+})
+// effect: create table public.events (id bigint not null, at timestamptz not null);
+
+const rows = await app.query("select id, at from events")
+// rows: { id: string; at: Date }[]
+```
+
+The integration test inserts into `events` and checks the row, so the declared effect matches the real table. See docs/MIGRATIONS.md "Untyped migration steps".
 
 ## dbtyper limitations touched here
 

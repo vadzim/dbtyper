@@ -35,6 +35,7 @@ import type {
 	PostgresJsonKeyParams,
 	PostgresOperators,
 	PostgresSqliteOnlyFunctions,
+	PostgresTableFunctions,
 } from "../parser/postgres-functions.ts"
 import type {
 	SqliteFunctions,
@@ -49,56 +50,17 @@ import type {
 	SqliteSkippedForms,
 } from "../parser/statement-keywords.ts"
 import type {
+	PostgresJsonValues,
 	PostgresNumericOrder,
 	PostgresTypeNameWords,
+	SqliteJsonValues,
 	SqliteNameKeywords,
 	SqliteNumericOrder,
 } from "./dialect-types.ts"
-import type { SqliteSystemTables } from "./dialect-system-tables.ts"
-
-/** The function data of a dialect (the `functionCatalog` fact of {@link Dialects}). */
-export type FunctionCatalogFacts = {
-	rows: object
-	tables: object
-	hints: object
-	anyType: string
-	unlikeTypes: "first" | "any"
-	sum: { else: string }
-	numericOrder: readonly string[]
-	namedParams: object
-	fromFunctions: object
-	argTypes: object
-}
-
-/** Words that start a skipped statement of PostgreSQL only (STMT-18); in a SQLite chain they are the 1900 error (DSEL-7). */
-type PostgresOnlyStatementKeywords = readonly [
-	"comment",
-	"copy",
-	"lock",
-	"do",
-	"call",
-	"cluster",
-	"refresh",
-	"notify",
-	"listen",
-	"unlisten",
-	"table",
-	"start",
-	"abort",
-	"prepare",
-	"execute",
-	"deallocate",
-	"declare",
-	"fetch",
-	"move",
-	"close",
-	"discard",
-	"merge",
-	"load",
-	"checkpoint",
-	"security",
-	"import",
-]
+import type { PostgresTypeMap } from "../postgres/postgres-type-map.ts"
+import type { PostgresSystemSchemas, SqliteSystemTables } from "./dialect-system-tables.ts"
+import type { PostgresOnlyStatementKeywords } from "./dialect-statement-facts.ts"
+import type { PostgresTransactionOptions, SqliteTransactionOptions } from "./transaction-options.ts"
 
 /** The engines dbtyper types SQL for (DSEL-1). */
 export type DialectName = keyof Dialects
@@ -139,23 +101,31 @@ export type DialectName = keyof Dialects
  * it (PostgreSQL's `<table>_<columns>_key`, `DefaultConstraintName`, #207; SQLite has no named-constraint statements);
  * `dropReferencedColumn`: what dropping a column another table's FOREIGN KEY references does (or a table, SCHEMA-32, #210) ("cascade" = an error
  * without CASCADE, which drops the constraint, PostgreSQL, #207; "keep" = nothing, SQLite).
+ * Corpus facts (spec PR #37): `checkedReferences`: a REFERENCES target must exist (CORE-17; SQLite: never checked, SQLT-76);
+ * `textDefaultTypes`: column types whose DEFAULT may be TEXT though an INSERT value may not (SQLite, SQLT-77);
+ * `commaJoinScope`: the ON of a JOIN after a `,` item sees its own join chain ("group", PostgreSQL) or every item to
+ * its left ("all", SQLite; SEL-43); `returningFromItems`: RETURNING of `UPDATE … FROM` reads the FROM items (DML-22).
  * `systemTables`: the built-in read-only tables a FROM may name ({@link SqliteSystemTables}, #255); `{}` = none.
- * Function facts (SQLT-44…SQLT-52, #76; #175): `functionCatalog` is the dialect's function data ({@link FunctionCatalogFacts}):
+ * `systemSchemas`: the built-in read-only schemas and their typed views ({@link PostgresSystemSchemas}, #364); `{}` = none.
+ * Function facts (SQLT-44…SQLT-52, #76; #175): `functionCatalog` is the dialect's function data ((`FunctionCatalogFacts` of dialect-statement-facts.ts)):
  * `rows` the table of functions (`PostgresFunctions`, `SqliteFunctions`; grammar and resolver helpers in
  * function-catalog.ts), `tables` the columns of each table-valued function (a row of kind "table", a FROM item only:
- * SQLite's `json_each` / `json_tree`, SQLT-69…SQLT-72), `hints` the table of names the OTHER dialect has and this one lacks, with a replacement ("" for
+ * SQLite's `json_each` / `json_tree`, SQLT-69…SQLT-72; PostgreSQL's `jsonb_each` …, PGT-54), `hints` the table of names the OTHER dialect has and this one lacks, with a replacement ("" for
  * none), `anyType` the type name that stands for "any type", `unlikeTypes` what the common type of two unlike,
  * non-numeric types is ("first" = the first one, "any" = `anyType`), `sum` the result of `sum` per argument type
  * (`else` for the types not listed), `numericOrder` the dialect's {@link Dialects} fact of that name, `namedParams` the
  * parameter names a function takes in named notation (`name => value`, #251; a function not listed takes none),
- * `fromFunctions` the one-column set-returning FROM functions with their column's name (PostgresFromFunctions, #286), `argTypes` the type name the first argument of a function must have (PostgresArgTypes, #334; a function not listed takes any).
+ * `fromFunctions` the set-returning FROM functions with their column's name, or a table function's column order (PostgresFromFunctions, #286, PGT-53), `argTypes` the type name the first argument of a function must have (PostgresArgTypes, #334; a function not listed takes any).
+ * Declared functions (FN-36…FN-53): `functionTypeNames` the type names a declaration may use ("any": every name has an
+ * affinity, SQLT-6); `createFunction`: `CREATE`/`DROP`/`ALTER FUNCTION` declare, remove and rename functions (else
+ * `CREATE FUNCTION` is the other-dialect error with a hint, FN-53).
  * Operator and DML facts (SQLT-30…SQLT-43, #73): `operatorRows`: the operators whose result is not that of the shared
  * expression parser, as function rows over `[left, right]` (`SqliteOperators`, `PostgresOperators`, #281); `jsonKeyParams`: the type of an untyped parameter as the key of a JSON operator, and the left types it applies to (PGT-24, #335); `globRegexp`: the `GLOB` and `REGEXP`
  * operators exist (`REGEXP` is always error 1917 until users can declare functions, SQLT-34, FN-Q1); `isOperand`: what may follow `IS [NOT]`
- * ("null" = only NULL as in the shared parser, "value" = any value or `DISTINCT FROM`, null-safe, SQLT-33); `rowNullTest`:
- * `boolTestOperand`: the operand of `IS [NOT] TRUE|FALSE` must be `"boolean"` or may be `"any"` type (EXPR-34); a row value may be tested with `IS [NOT] NULL` (#281; SQLite: "row value misused"); `limitComma`:
+ * ("null" = only NULL as in the shared parser, "truth" = NULL, TRUE, FALSE or UNKNOWN (CORE-27), "value" = any value or `DISTINCT FROM`, null-safe, SQLT-33); `rowNullTest`:
+ * a row value may be tested with `IS [NOT] NULL` (#281; SQLite: "row value misused"); `limitComma`:
  * `LIMIT offset, count` (SQLT-37); `bareDmlAlias`: the alias of an UPDATE / DELETE target may omit `AS` (SQLite: needs it, error 1309; DML-ALIAS).
- * Query facts (SQLT-28, #101): `groupByRule`: a grouped SELECT may only use grouped columns or aggregates outside
+ * Query facts (SQLT-67, #101): `groupByRule`: a grouped SELECT may only use grouped columns or aggregates outside
  * aggregates (PostgreSQL; SQLite allows bare columns next to an aggregate); `exprKeys` "name" = an unaliased function
  * call is keyed by its function name (SEL-8), "text" = every unaliased expression is keyed by its source text.
  * `copyFramedWindow`: a parenthesised window spec may start from a named window that has a frame clause (`OVER (w)`,
@@ -166,7 +136,7 @@ export type DialectName = keyof Dialects
  * second words of `CREATE` / `ALTER` / `DROP` statements stepped over unchecked (the parsed ones are in statement-keywords.ts;
  * any other second word is an error, #158); `otherDialectForms`: the first words and the CREATE / ALTER / DROP second words
  * that only the OTHER dialect (`owner`) has: the other-dialect error (DSEL-7: a wrong engine is not a typo), see
- * {@link OtherDialectFormError}.
+ * {@link OtherDialectFormError}; `hints`: the hint such an error adds, per phrase (FN-53).
  * Number and date facts (#67, #153): `numericOrder`: the numeric types, widest first: arithmetic on two different ones
  * and the common type of function arguments give the one that comes first (PostgreSQL's numeric hierarchy; SQLT-35: REAL,
  * then NUMERIC, then INTEGER); `numberLiterals`: the type of a number literal with a fraction or an exponent (`fraction`),
@@ -175,19 +145,22 @@ export type DialectName = keyof Dialects
  * `comparisonClasses`: the type names whose comparison class (src/core/comparison-classes.ts) differs in this dialect:
  * SQLite's NUMERIC affinity (STRING, NUMBER, any unknown type name) holds text as well as numbers, so it is the class
  * "affinity", which compares with and is assigned from every class, and is a LIKE operand (#195).
+ * `jsonValues`: the TS type of a value inside JSON per SQL type (JSON-1; `PostgresJsonValues`, dialect-types.ts).
  * `castHint`: the cast spelling the CORE-14 error (3506) suggests for a type without a TypeScript mapping.
+ * `jsonColumnKind`: how the stale `jsonTypes` key error (2408, JSON-10) names the columns a key may name.
  * `positionalParamSign`: how messages spell positional parameter n: the sign before the number (`$1`, `?1`).
  * `listParamHint`: the list idiom error 2512 suggests (PARAM-23), around the column and the parameter: `[before, between, after]`.
  * Lexer facts (#116 item 2), the `lexer` object of a row, read by the lexer through {@link LexerFact} only:
  * `bracketIdents`: `[name]` is a quoted identifier; `atParams`: `@name` and `$name` are named parameters (SQLT-30); `questionParams`: `?` / `?NNN` are positional parameters (SQLT-30; DSEL-4, #196: elsewhere `?` is no parameter even if the driver's `syntax` lists `question-params`, see {@link ParserSyntaxOf});
  * `blobLiterals`: `X'..'` is a blob literal (SQLT-29); `foldQuoted`: quoted names match case-insensitively, so they are
  * lower-cased (SQLT-27); `joinStrings`: adjacent string literals `'a' 'b'` are one string (SQLite: they are not);
- * `keepWritten`: an identifier remembers how it was written, and every token its source text (SQLT-28, result keys);
+ * `keepWritten`: an identifier remembers how it was written, and every token its source text (SQLT-67, result keys);
  * `callableJoinWords`: `left(`/`right(` are function calls, not join keywords (PGT-28); `dollarStrings`: `$$…$$` strings exist; `nestedComments`: a block comment may hold another (PostgreSQL), else it ends at the first close (SQLite);
  * `escapeStrings`: `E'…'` strings exist, where a backslash escapes the next character (#246);
  * `atTimeZone`: `at time zone` and `at local` are one key token each (#250); without it `at` is always a word, and
  * `at time zone` tags it with the other-dialect construct `pg-at-time-zone` (#281: `select at local from e` is the
  * column `at` with the alias `local` there);
+ * `transactionOptions`: the `options` of `db.transaction` (RUN-33 PostgreSQL, RUN-34 SQLite; src/core/transaction-options.ts).
  * `nameKeywords`: keywords of the lexer that are also unquoted names in this dialect, beyond the words PostgreSQL does
  * not reserve (SQLite's fallback keywords, #253); `reservedNames`: words this dialect does not take as unquoted names
  * though PostgreSQL does (SQLite: `syntax error`, #253). The token carries the mark ({@link NameMark}); `AsIdent` reads it.
@@ -199,6 +172,7 @@ export type Dialects = {
 		onlyError: Errors["POSTGRES_ONLY_SYNTAX"]
 		initialSchemas: "public"
 		systemTables: {}
+		systemSchemas: PostgresSystemSchemas
 		declaredTypes: "named"
 		typeNameWords: PostgresTypeNameWords
 		userTypes: true
@@ -219,9 +193,13 @@ export type Dialects = {
 		bareNameDefault: false
 		defaultConstraintNames: true
 		dropReferencedColumn: "cascade"
+		checkedReferences: true
+		textDefaultTypes: never
+		commaJoinScope: "group"
+		returningFromItems: true
 		functionCatalog: {
 			rows: PostgresFunctions
-			tables: {}
+			tables: PostgresTableFunctions
 			hints: PostgresSqliteOnlyFunctions
 			anyType: "unknown"
 			unlikeTypes: "first"
@@ -237,6 +215,8 @@ export type Dialects = {
 			fromFunctions: PostgresFromFunctions
 			argTypes: PostgresArgTypes
 		}
+		functionTypeNames: keyof PostgresTypeMap
+		createFunction: true
 		operatorRows: PostgresOperators
 		jsonKeyParams: PostgresJsonKeyParams
 		globRegexp: false
@@ -244,8 +224,7 @@ export type Dialects = {
 		numberLiterals: { fraction: "numeric"; big: "bigint" }
 		booleanType: "boolean"
 		datetimeArithmetic: true
-		isOperand: "null"
-		boolTestOperand: "boolean"
+		isOperand: "truth"
 		rowNullTest: true
 		limitComma: false
 		bareDmlAlias: true
@@ -253,12 +232,16 @@ export type Dialects = {
 		exprKeys: "name"
 		copyFramedWindow: false
 		comparisonClasses: {}
+		jsonValues: PostgresJsonValues
 		castHint: "`::text`"
+		jsonColumnKind: "json/jsonb"
 		positionalParamSign: "$"
 		listParamHint: ["`", " = ANY(", ")`"]
 		dmlInCte: true
 		viewIfNotExists: false
 		trackedIndexes: false
+		transactionOptions: PostgresTransactionOptions
+		schemaPlaceholder: "$schema" // RUN-52…RUN-59: the quoted name that stands for the schema of `withSchema` (none: never)
 		excludedUnqualified: "ambiguous"
 		zeroDivisor: "error" // #319: what `x / 0` and `x % 0` give ("null" = NULL, typed nullable, zero-divisor.ts)
 		skippedStatements: readonly [...CommonSkippedStatementKeywords, ...PostgresOnlyStatementKeywords, "end"]
@@ -269,6 +252,7 @@ export type Dialects = {
 			create: never
 			alter: never
 			drop: never
+			hints: {}
 		}
 		lexer: {
 			bracketIdents: false
@@ -292,6 +276,7 @@ export type Dialects = {
 		onlyError: Errors["SQLITE_ONLY_SYNTAX"]
 		initialSchemas: "main"
 		systemTables: SqliteSystemTables
+		systemSchemas: {}
 		declaredTypes: "affinity"
 		typeNameWords: "any"
 		userTypes: false
@@ -312,6 +297,10 @@ export type Dialects = {
 		bareNameDefault: true
 		defaultConstraintNames: false
 		dropReferencedColumn: "keep"
+		checkedReferences: false
+		textDefaultTypes: "integer" | "real" | "numeric"
+		commaJoinScope: "all"
+		returningFromItems: false
 		functionCatalog: {
 			rows: SqliteFunctions
 			tables: SqliteTableFunctions
@@ -324,6 +313,8 @@ export type Dialects = {
 			fromFunctions: {}
 			argTypes: {}
 		}
+		functionTypeNames: "any"
+		createFunction: false
 		operatorRows: SqliteOperators
 		jsonKeyParams: SqliteJsonKeyParams
 		globRegexp: true
@@ -332,7 +323,6 @@ export type Dialects = {
 		booleanType: "integer"
 		datetimeArithmetic: false
 		isOperand: "value"
-		boolTestOperand: "any"
 		rowNullTest: false
 		limitComma: true
 		bareDmlAlias: false
@@ -340,12 +330,16 @@ export type Dialects = {
 		exprKeys: "text"
 		copyFramedWindow: true
 		comparisonClasses: { numeric: "affinity" }
+		jsonValues: SqliteJsonValues
 		castHint: "`CAST(x AS TEXT)`"
+		jsonColumnKind: "JSON"
 		positionalParamSign: "?"
 		listParamHint: ["`", " IN (SELECT value FROM json_each(", "))` with JSON text"]
 		dmlInCte: false
 		viewIfNotExists: true
 		trackedIndexes: true
+		transactionOptions: SqliteTransactionOptions
+		schemaPlaceholder: never
 		excludedUnqualified: "target"
 		zeroDivisor: "null" // SQLT-35
 		skippedStatements: readonly [...CommonSkippedStatementKeywords, "pragma", "end"]
@@ -356,6 +350,7 @@ export type Dialects = {
 			create: Exclude<PostgresSkippedForms["create"][number], SqliteSkippedForms["create"][number]>
 			alter: PostgresSkippedForms["alter"][number]
 			drop: Exclude<PostgresSkippedForms["drop"][number], SqliteSkippedForms["drop"][number]>
+			hints: { "CREATE FUNCTION": "Declare it in the functions map" } // FN-53
 		}
 		lexer: {
 			bracketIdents: true
@@ -379,8 +374,10 @@ export type Dialects = {
 export type {
 	ComparisonClassesOf,
 	DbDialectOnlyError,
+	DbDialectSyntax,
 	DialectFact,
 	DialectOnlyError,
+	EffectOnlyFlag,
 	IsSingle,
 	LexerFact,
 	NameMarkWords,

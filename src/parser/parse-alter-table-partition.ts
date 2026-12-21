@@ -245,6 +245,7 @@ type PartitionNameRow = {
 	qualified: null
 	skip: true
 	home: "default"
+	changes: false
 }
 
 /** `ATTACH PARTITION c {FOR VALUES … | DEFAULT}` / `DETACH PARTITION c [CONCURRENTLY | FINALIZE]`: no type changes. */

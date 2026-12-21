@@ -48,7 +48,7 @@ export type NamesIn<Names extends readonly string[], Keys> = Names extends reado
 
 /**
  * The columns `*` / `alias.*` give: the visible columns, keyed by their declared spelling where the table has one
- * (SQLite, SQLT-28, #151: the drivers return the declared name).
+ * (SQLite, SQLT-67, #151: the drivers return the declared name).
  */
 export type StarColumns<Db, E extends ScopeEntry> =
 	EntryData<Db, E> extends { spelled: infer Sp }
@@ -84,7 +84,7 @@ type ResultKeysOf<Data, Names extends readonly string[], Acc extends readonly st
 	: Acc
 
 /**
- * SQLT-28, #151: the result key of a plain column reference where names match case-insensitively (SQLite, fact
+ * SQLT-67, #151: the result key of a plain column reference where names match case-insensitively (SQLite, fact
  * `foldQuoted`): the declared spelling of the column it reads, else its (lower-case) key. Other dialects: `Key`.
  */
 export type ColumnRefKey<
@@ -258,3 +258,22 @@ type ItemNames<
 								>
 						: Acc
 			: Acc
+
+/**
+ * CORE-7: in a positional SELECT, the output names of the bare parameter items, named (`:a`) or positional (`$1`, `?`) (`param_items`), so `INSERT … SELECT :a`
+ * can give the parameter the target column's type; `{}` when there are none.
+ */
+export type ParamItemNames<Items extends readonly RawSelectItem[], Names extends readonly string[]> = {
+	[
+		K in keyof Items & `${number}` as Items[K] extends
+			{ kind: "param" } | { kind: "expr"; ast: { kind: "positional-param" } }
+			? K extends keyof Names
+				? Names[K]
+				: never
+			: never
+	]: true
+} extends infer M
+	? [keyof M] extends [never]
+		? {}
+		: { param_items: M }
+	: never

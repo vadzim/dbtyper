@@ -34,7 +34,7 @@ expectType<typeof _cte>(toBe<Array<{ conversationId: string; Total: number }>>()
 const _sub = await db.query(
 	`select s.conversationid, s.MAXSENT from (select conversationId, max(sentAt) as MaxSent from messages group by conversationId) s`,
 )
-expectType<typeof _sub>(toBe<Array<{ conversationId: string; MaxSent: number | null }>>())
+expectType<typeof _sub>(toBe<Array<{ conversationId: string; MaxSent: number }>>()) // CORE-30: grouped
 const _subUnqualified = await db.query(`select maxsent from (select max(sentAt) as MaxSent from messages) m`)
 expectType<typeof _subUnqualified>(toBe<Array<{ MaxSent: number | null }>>())
 const _cteColumns = await db.query(

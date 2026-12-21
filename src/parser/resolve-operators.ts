@@ -1,3 +1,4 @@
+import type { JsonTextKey, PgJsonKey } from "./resolve-json-key.ts"
 import type { SqlComparisonClass } from "../core/comparison-classes.ts"
 import type { DialectFact } from "../core/dialect.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
@@ -60,7 +61,11 @@ export type ResolveCustomOp<
 												DialectFact<Db, "functionCatalog">,
 												DialectFact<Db, "operatorRows">[Op],
 												[OperandArg<L, Lv>, OperandArg<R, Rv>]
-											>
+											> extends infer Cat
+											? Lv["type"] extends "json" | "jsonb"
+												? PgJsonKey<Op, Lv, R, Cat> // JSON-12
+												: JsonTextKey<Op, Lv, R, Cat> // JSON-14
+											: never
 										: SqlUnknown
 									: Probe
 								: never
@@ -119,22 +124,6 @@ export type MergeBoolNot<Db, V> = V extends DbtyperErrorShape
 				? SqlBoolean
 				: ConditionProbeOr<Db, V, FormatError<Errors["NOT_REQUIRES_BOOLEAN_OPERAND"], []>>
 		: FormatError<Errors["NOT_REQUIRES_BOOLEAN_OPERAND"], []>
-
-/**
- * EXPR-34: `x IS [NOT] TRUE|FALSE|UNKNOWN` is never null. Where the dialect's `boolTestOperand` fact is `boolean`
- * the operand is a condition (a NULL literal and a parameter fit, CORE-6) else 2609; `any` takes every type (SQLite).
- */
-export type MergeBoolTest<Db, V> = V extends DbtyperErrorShape
-	? V
-	: V extends SqlTypeShape
-		? DialectFact<Db, "boolTestOperand"> extends "any"
-			? DialectBoolean<Db>
-			: V["type"] extends "null"
-				? DialectBoolean<Db>
-				: IsConditionType<Db, V> extends true
-					? DialectBoolean<Db>
-					: ConditionProbeOr<Db, V, FormatError<Errors["IS_TRUE_NEEDS_BOOLEAN"], [V["type"]]>>
-		: FormatError<Errors["IS_TRUE_NEEDS_BOOLEAN"], ["unknown"]>
 
 type BoolBinaryErrors = {
 	AND_OPERANDS_MUST_BE_BOOLEAN: FormatError<Errors["AND_OPERANDS_MUST_BE_BOOLEAN"], []>

@@ -25,43 +25,120 @@ import type { JoinScopeOnly } from "./parse-select.ts"
 import type { ParseJoinChain } from "./parse-select-join.ts"
 import type { FromFunctionName, ParseFromFunction, TableFunctionName } from "./parse-select-from-function.ts"
 import type { MissingQualifiedTableError } from "./name-suggest.ts"
+import type { BuiltinSchemaView } from "./builtin-schema.ts"
 
-/**
- * One FROM item. `Items` "table-function": only a table-valued function call may come (the item after a `,`, SQLT-72);
- * anything else is the comma-list error (SEL "Not yet", SQLT-Q15), said at the comma, not at the first use of its table.
- */
+/** One FROM item (a `,` item too: SEL-43, SQLT-72), as `[rest, error | null, scope]`. */
 export type ParseFromTableRef<
 	Tokens extends ParserMonad,
 	Db extends JsqlDatabaseShape,
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape = EmptyExpressionParams,
-	Items extends "any" | "table-function" = "any",
+	/** PGT-37: the item follows a `,` (SEL-43), where a LATERAL subquery is not typed (1115). */
+	Comma extends boolean = false,
+	/** PGT-37: the enclosing queries' scope (marked outer), seen by a LATERAL subquery. */
+	Enclosing extends ScopeMap = {},
 > =
 	PeekToken<Tokens> extends infer Tok
 		? SkipToken<Tokens> extends infer R1 extends ParserMonad
 			? Tok extends TokenKey<"(">
-				? Items extends "any"
-					? ParseParenFromItem<R1, Db, Scope, Params>
-					: CommaListError<R1>
-				: AsIdent<Tok> extends TokenIdent<infer A extends string>
-					? A extends FromFunctionName<Db> | TableFunctionName<Db>
-						? PeekToken<R1> extends TokenKey<"(">
-							? ParseFromFunction<R1, A, Db, Scope, Params>
-							: Items extends "any"
-								? ParseFromTableAfterLeadingIdent<R1, Db, A, Scope>
-								: CommaListError<R1>
-						: Items extends "any"
-							? ParseFromTableAfterLeadingIdent<R1, Db, A, Scope>
-							: CommaListError<R1>
-					: Items extends "any"
-						? [
+				? ParseParenFromItem<R1, Db, Scope, Params, Enclosing>
+				: Tok extends TokenKey<"lateral">
+					? IsFromFunctionName<Db, PeekToken<R1>> extends true
+						? ParseFromTableRef<R1, Db, Scope, Params, Comma, Enclosing> // PGT-53: a function is always LATERAL
+						: Comma extends true
+							? CommaLateralError<R1>
+							: ParseLateralDerived<R1, Db, Scope, Params, Enclosing>
+					: AsIdent<Tok> extends TokenIdent<infer A extends string>
+						? Lowercase<A> extends FromFunctionName<Db> | TableFunctionName<Db>
+							? PeekToken<R1> extends TokenKey<"(">
+								? ParseFromFunction<R1, A, Db, Scope, Params>
+								: ParseFromTableAfterLeadingIdent<R1, Db, A, Scope>
+							: ParseFromTableAfterLeadingIdent<R1, Db, A, Scope>
+						: [
 								R1,
 								FormatError<Errors["EXPECTED_TABLE_NAME_OR_OPEN_PAREN_IN_FROM"], []>,
 								ParserRefErrorThirdSentinel,
 							]
-						: CommaListError<R1>
 			: never
 		: never
+
+/** PGT-53: whether `Tok` names a set-returning or table-valued function (`f(` then parses as the call). */
+type IsFromFunctionName<Db, Tok> =
+	AsIdent<Tok> extends TokenIdent<infer A extends string>
+		? Lowercase<A> extends FromFunctionName<Db> | TableFunctionName<Db>
+			? true
+			: false
+		: false
+
+/** PGT-37: `, LATERAL (select …)` is not typed (product Non-goals): the comma-list error. */
+type CommaLateralError<R extends ParserMonad> = [
+	R,
+	FormatError<Errors["EXPECTED_ALIAS_OR_JOIN_CLAUSE_AFTER_TABLE"], []>,
+	ParserRefErrorThirdSentinel,
+]
+
+/**
+ * PGT-53: the item after `RIGHT` / `FULL JOIN` (no LATERAL). A function call that reads the items before it is 1125,
+ * as with LATERAL (PostgreSQL makes every function in FROM LATERAL): it is first parsed without those items (only the
+ * CTEs and enclosing levels), and when that fails but the usual parse succeeds, it read them.
+ */
+export type ParseRightJoinedItem<
+	AfterJ extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Scope extends ScopeMap,
+	Params extends ExpressionParamsShape,
+	Enclosing extends ScopeMap,
+	Kind extends string,
+> =
+	IsFromFunctionName<Db, PeekToken<AfterJ>> extends true
+		? PeekToken<AfterJ, "stream"> extends [infer Kept extends ParserMonad]
+			? ParseFromTableRef<Kept, Db, WithoutFromItems<Scope>, Params, false, Enclosing> extends [
+					infer _R extends ParserMonad,
+					infer ProbeErr,
+					infer _Probe,
+				]
+				? ParseFromTableRef<AfterJ, Db, Scope, Params, false, Enclosing> extends [
+						infer R0 extends ParserMonad,
+						infer E,
+						infer Third,
+					]
+					? [ProbeErr, E] extends [DbtyperErrorShape, null]
+						? [
+								R0,
+								FormatError<Errors["LATERAL_JOIN_TYPE_MUST_BE_INNER_OR_LEFT"], [Uppercase<Kind>]>,
+								ParserRefErrorThirdSentinel,
+							]
+						: [R0, E, Third]
+					: never
+				: never
+			: never
+		: ParseFromTableRef<AfterJ, Db, Scope, Params, false, Enclosing>
+
+/** The scope without this level's FROM items: CTE definitions and enclosing levels' entries stay (PGT-53). */
+type WithoutFromItems<Scope extends ScopeMap> = {
+	[
+		K in keyof Scope as Scope[K]["schema"] extends "__cte__"
+			? K
+			: Scope[K] extends { outerDepth: unknown }
+				? K
+				: never
+	]: Scope[K]
+}
+
+/**
+ * PGT-37: `LATERAL (select …) alias` (the lexer rejects LATERAL on SQLite, SQLT-53): the subquery sees the FROM items
+ * before it and the enclosing queries' scopes (`Enclosing`); a LATERAL function call is parsed as the function (PGT-53).
+ */
+type ParseLateralDerived<
+	R1 extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Scope extends ScopeMap,
+	Params extends ExpressionParamsShape,
+	Enclosing extends ScopeMap,
+> =
+	PeekToken<R1> extends TokenKey<"(">
+		? ParseParenDerivedSelect<SkipToken<R1>, Db, Scope, Params, true, Enclosing>
+		: [R1, FormatError<Errors["EXPECTED_TABLE_NAME_OR_OPEN_PAREN_IN_FROM"], []>, ParserRefErrorThirdSentinel]
 
 /**
  * #283: after `(` in FROM, a parenthesized joined table (`(a JOIN b ON …)`, PostgreSQL's `'(' joined_table ')'`,
@@ -74,6 +151,7 @@ type ParseParenFromItem<
 	Db extends JsqlDatabaseShape,
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
+	Enclosing extends ScopeMap,
 > =
 	JoinGroupStart<PeekToken<R1>> extends true
 		? ParseFromJoinScope<R1, Db, CteDefsOnly<Scope>, Params> extends [
@@ -89,7 +167,7 @@ type ParseParenFromItem<
 					: [R2, FormatError<Errors["EXPECTED_CLOSE_PAREN"], []>, ParserRefErrorThirdSentinel]
 				: [R2, E, Inner]
 			: never
-		: ParseParenDerivedSelect<R1, Db, Scope, Params>
+		: ParseParenDerivedSelect<R1, Db, Scope, Params, false, Enclosing>
 
 /** Words that start a query or statement, not a table: after `(` they stay the derived-table path (1102). */
 type QueryStartWord = "with" | "select" | "values" | "table" | "insert" | "update" | "delete" | "merge" | "from"
@@ -103,20 +181,20 @@ type JoinGroupStart<Tok> =
 				: true
 			: false
 
-type CommaListError<R extends ParserMonad> = [
-	R,
-	FormatError<Errors["EXPECTED_ALIAS_OR_JOIN_CLAUSE_AFTER_TABLE"], []>,
-	ParserRefErrorThirdSentinel,
-]
-
 /** A FROM clause with joins as `[rest, error | null, scope]`; also the source list of `UPDATE … FROM` (SQLT-42). */
 export type ParseFromJoinScope<
 	Tokens extends ParserMonad,
 	Db extends JsqlDatabaseShape,
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape = EmptyExpressionParams,
+	/** PGT-37: the enclosing queries' scope (marked outer), seen by a LATERAL subquery. */
+	Enclosing extends ScopeMap = {},
 > =
-	ParseFromTableRef<Tokens, Db, Scope, Params> extends [infer R0 extends ParserMonad, infer Mid, infer Third]
+	ParseFromTableRef<Tokens, Db, Scope, Params, false, Enclosing> extends [
+		infer R0 extends ParserMonad,
+		infer Mid,
+		infer Third,
+	]
 		? Mid extends DbtyperErrorShape
 			? Third extends ParserRefErrorThirdSentinel
 				? [R0, Mid, ParserRefErrorThirdSentinel]
@@ -125,7 +203,7 @@ export type ParseFromJoinScope<
 				? [JoinScopeOnly<Third>] extends [never]
 					? never
 					: JoinScopeOnly<Third> extends ScopeMap
-						? ParseJoinChain<R0, Db, JoinScopeOnly<Third>, Params>
+						? ParseJoinChain<R0, Db, JoinScopeOnly<Third>, Params, never, Enclosing>
 						: never
 				: never
 		: never
@@ -143,11 +221,17 @@ type ParseFromTableAfterLeadingIdent<
 					? AsIdent<TokB> extends TokenIdent<infer B extends string>
 						? JsqlDbGetData<Db, A, B> extends infer Tbl extends JsqlDataShape
 							? ParseAliasAfterTable<R3, Db, A, B, Tbl, Scope>
-							: SystemTableOf<Db, B> extends infer Sys extends JsqlDataShape
-								? [JsqlDbGetSchema<Db, A>] extends [null]
-									? [R3, MissingQualifiedTableError<Db, A, B, "FROM">, ParserRefErrorThirdSentinel]
-									: ParseAliasAfterTable<R3, Db, A, B, Sys, Scope>
-								: [R3, MissingQualifiedTableError<Db, A, B, "FROM">, ParserRefErrorThirdSentinel]
+							: BuiltinSchemaView<Db, A, B> extends infer View extends JsqlDataShape
+								? ParseAliasAfterTable<R3, Db, A, B, View, Scope> // PGT-65
+								: SystemTableOf<Db, B> extends infer Sys extends JsqlDataShape
+									? [JsqlDbGetSchema<Db, A>] extends [null]
+										? [
+												R3,
+												MissingQualifiedTableError<Db, A, B, "FROM">,
+												ParserRefErrorThirdSentinel,
+											]
+										: ParseAliasAfterTable<R3, Db, A, B, Sys, Scope>
+									: [R3, MissingQualifiedTableError<Db, A, B, "FROM">, ParserRefErrorThirdSentinel]
 						: [
 								R3,
 								FormatError<Errors["EXPECTED_TABLE_NAME"], ["after `.` in FROM"]>,
@@ -204,6 +288,7 @@ export type FromItemEndToken =
 	| TokenKey<"intersect">
 	| TokenKey<"except">
 	| TokenIdent<"with"> // `WITH [NO] DATA` after a materialized view's query (PGT-20)
+	| TokenIdent<"for"> // a locking clause (SEL-44)
 	| TokenKey<")">
 	| TokenKey<";">
 	| TokenEot

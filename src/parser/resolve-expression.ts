@@ -34,17 +34,12 @@ import type {
 import type { LookupParam, LookupPositionalParam, ResolveIdentChainValue } from "./resolve-expression-ident.ts"
 import type { CollectParamProbes } from "../core/param-probe.ts"
 import type { ApplyOperandNullability, LeafOperandResult, ParamProbeAt } from "./resolve-expression-params.ts"
-import type { NullTestedParam, ResolveNullTest } from "./resolve-expression-dynamic.ts"
-import type {
-	ResolveCallTail,
-	ResolveFunctionCall,
-	ResolveWindowFunction,
-	WindowSpecResolveError,
-} from "./resolve-function.ts"
+import type { NullTestedParam, ResolveNullTest, TruthTestError } from "./resolve-expression-dynamic.ts"
+import type { ResolveWindowFunction, WindowSpecResolveError } from "./resolve-function.ts"
+import type { ResolveCallTail, ResolveCallWithTail } from "./resolve-function-tail.ts"
 import type {
 	MergeBoolBinary,
 	MergeBoolNot,
-	MergeBoolTest,
 	NumberLiteralType,
 	ResolveCustomOp,
 	ResolveScalarExprAstNeg,
@@ -87,7 +82,7 @@ type IdentChainAfterDot<R2 extends ParserMonad, A extends string> =
 				: never
 			: never
 
-/** SQLite (SQLT-28): how an identifier token was written in the query; "" when the token does not say. */
+/** SQLite (SQLT-67): how an identifier token was written in the query; "" when the token does not say. */
 type WrittenOf<T> = T extends { written: infer W extends string } ? W : ""
 
 /** Resolve after `FROM` scope is known */
@@ -129,15 +124,7 @@ type ExpressionResolvers<
 		name: infer FnName extends string
 		args: infer FArgs extends readonly (ScalarExprAst | { kind: "star" })[]
 	}
-		? ResolveCallTail<
-				Ast,
-				ResolveFunctionCall<FnName, FArgs, Db, Scope, Params, Ast extends { from: true } ? true : false>,
-				FnName,
-				FArgs,
-				Db,
-				Scope,
-				Params
-			>
+		? ResolveCallWithTail<Ast, FnName, FArgs, Db, Scope, Params>
 		: never
 	window_function: Ast extends {
 		kind: "window_function"
@@ -265,12 +252,14 @@ type ExpressionResolvers<
 						? RiV
 						: LiV extends SqlTypeShape
 							? RiV extends SqlTypeShape
-								? // CORE-6, SQLT-33: a parameter operand of a null-safe comparison also accepts `null`
-									NullTestedParam<Li, LiV, Params> extends infer NL
-									? [NL] extends [SqlBoolean]
-										? NullTestedParam<Ri, RiV, Params>
-										: CollectParamProbes<NL, NullTestedParam<Ri, RiV, Params>>
-									: never
+								? TruthTestError<Ri, LiV["type"]> extends infer TE extends DbtyperErrorShape
+									? TE
+									: // CORE-6, SQLT-33: a parameter operand of a null-safe comparison also accepts `null`
+										NullTestedParam<Li, LiV, Params> extends infer NL
+										? [NL] extends [SqlBoolean]
+											? NullTestedParam<Ri, RiV, Params>
+											: CollectParamProbes<NL, NullTestedParam<Ri, RiV, Params>>
+										: never
 								: never
 							: never
 					: never
@@ -278,11 +267,6 @@ type ExpressionResolvers<
 		: never
 	is_null: Ast extends { kind: "is_null"; expr: infer E0 extends ScalarExprAst }
 		? ResolveNullTest<E0, Db, Scope, Params>
-		: never
-	bool_test: Ast extends { kind: "bool_test"; expr: infer Eb extends ScalarExprAst }
-		? ResolveExpressionAST<Eb, Db, Scope, Params> extends infer Vb
-			? MergeBoolTest<Db, Vb>
-			: never
 		: never
 	is_not_null: Ast extends { kind: "is_not_null"; expr: infer E1 extends ScalarExprAst }
 		? ResolveNullTest<E1, Db, Scope, Params>
@@ -382,7 +366,9 @@ export type ResolveExpressionAST<
 	Db extends JsqlDatabaseShape,
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape = EmptyExpressionParams,
-> = Ast extends { kind: infer K extends keyof ExpressionResolvers<any, any, any, any> }
+> = Ast extends {
+	kind: infer K extends keyof ExpressionResolvers<unknown, JsqlDatabaseShape, ScopeMap, ExpressionParamsShape>
+}
 	? [K] extends [LeafAstKind]
 		? LeafOperandResult<ExpressionResolvers<Ast, Db, Scope, Params>[K], Db>
 		: ParamProbeAt<Ast, Db, Scope, Params> extends infer Probed

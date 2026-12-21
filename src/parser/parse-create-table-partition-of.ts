@@ -31,6 +31,7 @@ type ParentNameRow = {
 	qualified: null
 	skip: true
 	home: "default"
+	changes: false
 }
 
 /**

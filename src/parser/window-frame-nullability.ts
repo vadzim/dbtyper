@@ -1,4 +1,5 @@
-import type { DialectFact, FunctionCatalogFacts } from "../core/dialect.ts"
+import type { DialectFact } from "../core/dialect.ts"
+import type { FunctionCatalogFacts } from "../core/dialect-statement-facts.ts"
 import type { Nullable, SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { CatalogRow } from "./function-catalog.ts"
 

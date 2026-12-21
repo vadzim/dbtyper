@@ -5,11 +5,15 @@ export type JsqlDatabaseShape = {
 	schemas: unknown
 	/** The dialect of the chain (DSEL-1), when it is not PostgreSQL: see `DialectFact` (src/core/dialect.ts). */
 	dialect?: string
+	/** FN-36: the `functions` map in the internal catalog shape (`FunctionSignatures`, src/core/sql-functions.ts). */
+	functionMap?: object
+	/** FN-47: the functions `CREATE FUNCTION` declared, in the same shape; the map wins per name (FN-53). */
+	functions?: object
 	/** Constraint names seen while a CREATE TABLE is parsed (PGT-25); never in a finished state. */
 	pendingConstraints?: string
 	/** Set while the INSERT / UPDATE / DELETE of a data-modifying CTE is parsed: it ends at `)` (PGT-26). */
 	cteDml?: true
-	/** SQLite: declared spellings of the columns of the CREATE TABLE / ADD COLUMN being parsed (SQLT-28); never in a finished state. */
+	/** SQLite: declared spellings of the columns of the CREATE TABLE / ADD COLUMN being parsed (SQLT-67); never in a finished state. */
 	pendingSpelled?: Record<string, string>
 	/** The name of the CREATE TABLE's named table PRIMARY KEY constraint (CORE-15); never in a finished state. */
 	pendingPkName?: string
@@ -25,6 +29,13 @@ export type JsqlDatabaseShape = {
 	pendingView?: true
 	/** Set while the SELECT of an `INSERT … SELECT` is parsed: the columns match by position, so no output name is needed (#166). */
 	positionalSelect?: true
+	/**
+	 * Set while the select list of a SELECT with a qualifying GROUP BY is resolved: every group holds at least one row,
+	 * so a value aggregate can be non-null (CORE-30); never in a finished state.
+	 */
+	groupedRows?: true
+	/** JSON-9: the `jsonTypes` declarations of the chain, `JsonDecl` per key (src/core/json-types.ts); absent without `jsonTypes`. */
+	json_types?: unknown
 }
 
 export type JsqlSchemaShape = {
@@ -60,7 +71,7 @@ export type JsqlDataShape<Kind extends "table" | "view" = "table" | "view"> = {
 	constraints?: unknown
 	/** The column keys in declaration order (SCHEMA-10): INSERT without a column list, `*` (#150). */
 	order?: unknown
-	/** SQLite: the declared spelling of each column whose key (lower case) differs from it; the result key (SQLT-28, #151). */
+	/** SQLite: the declared spelling of each column whose key (lower case) differs from it; the result key (SQLT-67, #151). */
 	spelled?: unknown
 	/** The PRIMARY KEY, `JsqlPrimaryKey` (src/core/jsql-utils.ts): columns and constraint name (CORE-15, SEL-27). */
 	primary_key?: unknown

@@ -137,7 +137,7 @@ type RowidTableBuiltOk<
 							StackOrder<Stack>,
 							PendingSpelled<Db, Stack[number][0]>,
 							StackPrimaryKey<Stack>,
-							PendingPkName<Db, Table>
+							PendingPkName<Db, Schema, Table>
 						>
 					: JsqlCreateRowidTable<
 							M["cols"],

@@ -1,3 +1,4 @@
+import type { ParamItemNames } from "./parse-select-names.ts"
 import type { JsqlDatabaseShape, JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
 import type { ExpressionParamsShape, ScalarExprAst, ScalarIdentParts } from "./parse-expression.ts"
@@ -98,25 +99,6 @@ type LiteralItemAsts<Items extends readonly RawSelectItem[], Names extends reado
 	? [keyof M] extends [never]
 		? {}
 		: { literal_asts: M }
-	: never
-
-/**
- * CORE-7: in a positional SELECT, the output names of the bare parameter items, named (`:a`) or positional (`$1`, `?`) (`param_items`), so `INSERT … SELECT :a`
- * can give the parameter the target column's type; `{}` when there are none.
- */
-type ParamItemNames<Items extends readonly RawSelectItem[], Names extends readonly string[]> = {
-	[
-		K in keyof Items & `${number}` as Items[K] extends
-			{ kind: "param" } | { kind: "expr"; ast: { kind: "positional-param" } }
-			? K extends keyof Names
-				? Names[K]
-				: never
-			: never
-	]: true
-} extends infer M
-	? [keyof M] extends [never]
-		? {}
-		: { param_items: M }
 	: never
 
 /**
@@ -251,7 +233,7 @@ type FigureColname<Ast extends ScalarExprAst, Scope extends ScopeMap, Db> = Ast 
 	kind: "col"
 	parts: infer P extends ScalarIdentParts
 }
-	? // SQLT-28, #151: a column is keyed by its declared name, as the drivers return it
+	? // SQLT-67, #151: a column is keyed by its declared name, as the drivers return it
 		RowidResultKey<P, Scope, ColumnRefKey<Db, Scope, P, OutNameFromParts<P, undefined>>>
 	: Ast extends { kind: "function_call" | "window_function"; name: infer N extends string }
 		? Lowercase<N> // SEL-8: a function call (aggregate included) by the function name

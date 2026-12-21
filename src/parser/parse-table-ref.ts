@@ -5,8 +5,9 @@ import type { FormatError, Errors } from "../dbtyper-error.ts"
 import type { ParserRefErrorThirdSentinel } from "./parser-ref-error-third-sentinel.ts"
 import type { ParseNameParts } from "./parse-qualified-name.ts"
 import type { MissingQualifiedTableError } from "./name-suggest.ts"
+import type { BuiltinSchemaView } from "./builtin-schema.ts"
 
-type TableRefRow<Ctx extends string> = {
+type TableRefRow<Ctx extends string, Verb extends string | null> = {
 	name: FormatError<Errors["EXPECTED_TABLE_NAME"], [`in ${Ctx}`]>
 	afterDot: FormatError<Errors["EXPECTED_TABLE_NAME"], [`after \`.\` in ${Ctx}`]>
 	ends: never
@@ -14,6 +15,7 @@ type TableRefRow<Ctx extends string> = {
 	qualified: null
 	skip: false
 	home: "none"
+	changes: Verb extends string ? true : false
 }
 
 /** What a table reference found: the schema it lives in, its name and its shape. */
@@ -35,15 +37,27 @@ type LookUpTableRef<
 > =
 	JsqlDbGetData<Db, Sch, Tab> extends infer Tbl
 		? [Tbl] extends [never]
-			? [Rest, TableRefMissing<Db, Written, Sch, Tab, Ctx>, ParserRefErrorThirdSentinel]
+			? TableRefNotFound<Rest, Db, Written, Sch, Tab, Ctx>
 			: [Tbl] extends [JsqlDataShape<"view">]
 				? Verb extends string
 					? [Rest, FormatError<Errors["CANNOT_WRITE_VIEW"], [Tab, Verb]>, ParserRefErrorThirdSentinel]
 					: [Rest, null, TableRefTarget<Sch, Tab, JsqlDataShape<"view">>]
 				: Tbl extends JsqlDataShape
 					? [Rest, null, TableRefTarget<Sch, Tab, Tbl>]
-					: [Rest, TableRefMissing<Db, Written, Sch, Tab, Ctx>, ParserRefErrorThirdSentinel]
+					: TableRefNotFound<Rest, Db, Written, Sch, Tab, Ctx>
 		: never
+
+/** No such relation in `Db`: a typed view of a built-in schema read by DELETE USING (PGT-65; a write was 3649), else the error. */
+type TableRefNotFound<
+	Rest extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Written extends string | null,
+	Sch extends string,
+	Tab extends string,
+	Ctx extends string,
+> = [Written, BuiltinSchemaView<Db, Sch, Tab>] extends [string, infer View extends JsqlDataShape]
+	? [Rest, null, TableRefTarget<Sch, Tab, View>]
+	: [Rest, TableRefMissing<Db, Written, Sch, Tab, Ctx>, ParserRefErrorThirdSentinel]
 
 /** A written schema: {@link MissingQualifiedTableError} (#311); else the table. */
 type TableRefMissing<
@@ -67,7 +81,12 @@ export type ParseTableRef<
 	Ctx extends string,
 	Verb extends string | null,
 > =
-	ParseNameParts<Tokens, Db, TableRefRow<Ctx>> extends [infer R extends ParserMonad, infer E, infer Sch, infer Tab]
+	ParseNameParts<Tokens, Db, TableRefRow<Ctx, Verb>> extends [
+		infer R extends ParserMonad,
+		infer E,
+		infer Sch,
+		infer Tab,
+	]
 		? E extends null
 			? Tab extends string
 				? Sch extends string
