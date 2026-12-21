@@ -223,31 +223,36 @@ type ParseCreateCompositeType<
 	TypeName extends string,
 	IfNotExists extends boolean,
 > =
-	SkipBracketedUntil<Tokens, TokenKey<")">> extends [infer R extends ParserMonad, infer Res]
-		? Res extends DbtyperErrorShape
-			? SkipFailedStatement<R, Db, Res>
-			: CompositeExtensionError<Tokens, Db> extends infer ExtErr extends DbtyperErrorShape
-				? SkipFailedStatement<R, Db, ExtErr>
-				: [IfNotExists, JsqlDbGetType<Db, Schema, TypeName>] extends [true, JsqlTypeShape]
-					? ParseCreateTypeCloseSemi<SkipToken<R>, Db>
-					: JsqlDbReplaceType<Db, Schema, TypeName, { kind: "composite" }> extends infer NewDb extends
-								JsqlDatabaseShape
-						? ParseCreateTypeCloseSemi<SkipToken<R>, NewDb>
-						: never
+	CompositeExtensionError<Tokens, Db> extends [infer Rest extends ParserMonad, infer ExtErr]
+		? ExtErr extends DbtyperErrorShape
+			? SkipFailedStatement<Rest, Db, ExtErr>
+			: SkipBracketedUntil<Rest, TokenKey<")">> extends [infer R extends ParserMonad, infer Res]
+				? Res extends DbtyperErrorShape
+					? SkipFailedStatement<R, Db, Res>
+					: [IfNotExists, JsqlDbGetType<Db, Schema, TypeName>] extends [true, JsqlTypeShape]
+						? ParseCreateTypeCloseSemi<SkipToken<R>, Db>
+						: JsqlDbReplaceType<Db, Schema, TypeName, { kind: "composite" }> extends infer NewDb extends
+									JsqlDatabaseShape
+							? ParseCreateTypeCloseSemi<SkipToken<R>, NewDb>
+							: never
+				: never
 		: never
 
 /**
  * PGT-55: the attributes are not typed, but the type of an attribute that is a pgvector type needs `CREATE EXTENSION
- * vector` (`CREATE TYPE t AS (a vector(3))`): `dbtyper:3660`, `null` otherwise. Each attribute is `name type`; any
- * other shape of the list (a type that does not parse, a COLLATE) ends the scan, as the attributes were never read.
+ * vector` (`CREATE TYPE t AS (a vector(3))`). Reads `name type` attributes up to the first token that does not follow
+ * one: `[rest, dbtyper:3660]`, or `[rest, null]` with `rest` where the reading stopped (the caller skips the rest of
+ * the list from there).
  */
 type CompositeExtensionError<Tokens extends ParserMonad, Db> =
 	PeekToken<Tokens> extends TokenIdent<string>
 		? ParseSqlType<SkipToken<Tokens>, Db> extends [infer R extends ParserMonad, infer Shape]
 			? Shape extends DbtyperError<3660, string>
-				? Shape
-				: PeekToken<R> extends TokenKey<",">
-					? CompositeExtensionError<SkipToken<R>, Db>
-					: null
-			: null
-		: null
+				? [R, Shape]
+				: Shape extends DbtyperErrorShape
+					? [R, null]
+					: PeekToken<R> extends TokenKey<",">
+						? CompositeExtensionError<SkipToken<R>, Db>
+						: [R, null]
+			: never
+		: [Tokens, null]
