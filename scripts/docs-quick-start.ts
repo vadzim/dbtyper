@@ -49,6 +49,9 @@ const tarball: Record<string, string> = {
 	"dbtyper-nest": await pack(["-w", "packages/dbtyper-nest"]),
 }
 
+// `npm pack` of dbtyper-nest builds its dist/, which only the tarball needs; lint would read it as source
+await rm("packages/dbtyper-nest/dist", { recursive: true, force: true })
+
 const failures: string[] = []
 for (const section of quickStarts) {
 	const needsDatabase = section.commands.some(c => c.includes("DATABASE_URL"))
