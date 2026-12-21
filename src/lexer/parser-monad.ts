@@ -20,22 +20,19 @@ import type { Whitespace } from "./sql-lexer-chars.ts"
 
 export type CreateParserMonad<Query extends string, Syntax extends string = LexerFeatures> = ReadToken<
 	Query,
-	ParserContext<Syntax, 0, [], null, MentionedGateWords<Lowercase<Query>>>
+	ParserContext<Syntax, 0, [], null, MentionedGateWord<Lowercase<Query>>>
 >
 
 /** The words `SkipToken<M, "mentions word">` tests for (PGT-52: `grouping`). */
 type GateWord = "grouping"
 
 /**
- * The {@link GateWord}s the whole text names in any letter case (`never` for none), tested once per text (#372): the
- * per-position test of `SkipToken<M, "mentions word">` then runs only in a text that names the word, instead of
- * lowercasing the rest of the text at every condition of every statement.
+ * The {@link GateWord} when the whole text names it in any letter case (`""`, no gate word, for none; `never` would
+ * make two equal streams compare unequal), tested once per text (#372): the per-position test of
+ * `SkipToken<M, "mentions word">` then runs only in a text that names the word, instead of lowercasing the rest of
+ * the text at every condition of every statement.
  */
-type MentionedGateWords<Lower extends string> = GateWord extends infer W extends string
-	? Lower extends `${string}${W}${string}`
-		? W
-		: never
-	: never
+type MentionedGateWord<Lower extends string> = Lower extends `${string}${GateWord}${string}` ? GateWord : ""
 
 /**
  * What the token stream carries from token to token besides the text, in one slot handed on as it is by every token
@@ -45,7 +42,7 @@ type MentionedGateWords<Lower extends string> = GateWord extends infer W extends
  * - `probes`: the parameter types the clauses read so far have given to their parameters (#234; `[key, type]` pairs
  *   in the order they were found, src/core/param-probe-once.ts);
  * - `recorded`: the first other-dialect or lexer error met so far (DSEL-5, DSEL-6, #116 item 25), or `null`;
- * - `mentions`: the {@link GateWord}s the text names anywhere (`never` for none), fixed when the stream is made.
+ * - `mentions`: the {@link GateWord} when the text names it anywhere (`""` for none), fixed when the stream is made.
  */
 interface ParserContext<
 	Syntax extends string,

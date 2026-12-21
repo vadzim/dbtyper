@@ -2,6 +2,7 @@
 // unqualified by a select-list subquery is 3403 even when an enclosing query has a column of the same name (the name
 // binds at the grouped level, SEL-24), and a qualified read of the enclosing column stays valid.
 import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
+import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import { mockDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
 
@@ -24,3 +25,13 @@ const _qualifiedOuter = await pg.query(
 	`select (select (select s.z from s where s.z = t.v limit 1) from g group by g.k limit 1) as r from t`,
 )
 expectType<typeof _qualifiedOuter>(toBe<{ r: number | null }[]>())
+
+// the 3403 names the bare column (its name is read from the 2300 of the regrouped parse)
+expectType<GetQueryError<typeof pg, typeof shadowed>>(
+	toBe<
+		DbtyperError<
+			3403,
+			"Grouped SELECT requires column to appear in GROUP BY or inside an aggregate: v is read by a subquery in the SELECT list; an aggregate inside the subquery does not count, so add the column to GROUP BY or aggregate it outside the subquery"
+		>
+	>(),
+)
