@@ -126,3 +126,25 @@ expectType<Gone213<"v_over_ord">>(toBe<2200>())
 expectType<Gone213<"v_over_sel">>(toBe<2200>())
 const _plain213 = await noEmail213.query(`select * from v_over_plain`)
 expectType<typeof _plain213>(toBe<Array<{ id: number }>>())
+
+// PGT-40: an unnamed PRIMARY KEY whose `<table>_pkey` is taken in the schema gets PostgreSQL's suffix: `t_pkey1`
+// (RENAME TO keeps the old constraint names), in CREATE TABLE and ALTER TABLE … ADD PRIMARY KEY
+const _pkeys = sqlMigrations({ driver: mockDriver })
+	.apply(
+		`create table t (a integer primary key);
+		 alter table t rename to t_old;
+		 create table t (a integer primary key);
+		 create table s (a integer);
+		 alter table s rename to s_old;
+		 create table s (a integer, constraint s_pkey unique (a));
+		 alter table s rename to s2;
+		 create table s (a integer);
+		 alter table s add primary key (a);`,
+	)
+	.database()
+expectType<Known<GetQueryError<typeof _pkeys, OnConstraint<"t_old", "t_pkey">>>>(toBe<true>())
+expectType<Known<GetQueryError<typeof _pkeys, OnConstraint<"t", "t_pkey1">>>>(toBe<true>())
+expectType<Unknown<GetQueryError<typeof _pkeys, OnConstraint<"t", "t_pkey">>>>(
+	toBe<DbtyperError<2220, "Unknown constraint t_pkey on table t">>(),
+)
+expectType<Known<GetQueryError<typeof _pkeys, OnConstraint<"s", "s_pkey1">>>>(toBe<true>())

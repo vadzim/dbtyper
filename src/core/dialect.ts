@@ -100,6 +100,10 @@ export type DialectName = keyof Dialects
  * it (PostgreSQL's `<table>_<columns>_key`, `DefaultConstraintName`, #207; SQLite has no named-constraint statements);
  * `dropReferencedColumn`: what dropping a column another table's FOREIGN KEY references does (or a table, SCHEMA-32, #210) ("cascade" = an error
  * without CASCADE, which drops the constraint, PostgreSQL, #207; "keep" = nothing, SQLite).
+ * Corpus facts (spec PR #37): `checkedReferences`: a REFERENCES target must exist (CORE-17; SQLite: never checked, SQLT-76);
+ * `textDefaultTypes`: column types whose DEFAULT may be TEXT though an INSERT value may not (SQLite, SQLT-77);
+ * `commaJoinScope`: the ON of a JOIN after a `,` item sees its own join chain ("group", PostgreSQL) or every item to
+ * its left ("all", SQLite; SEL-43); `returningFromItems`: RETURNING of `UPDATE … FROM` reads the FROM items (DML-22).
  * `systemTables`: the built-in read-only tables a FROM may name ({@link SqliteSystemTables}, #255); `{}` = none.
  * `systemSchemas`: the built-in read-only schemas and their typed views ({@link PostgresSystemSchemas}, #364); `{}` = none.
  * Function facts (SQLT-44…SQLT-52, #76; #175): `functionCatalog` is the dialect's function data ((`FunctionCatalogFacts` of dialect-statement-facts.ts)):
@@ -188,6 +192,10 @@ export type Dialects = {
 		bareNameDefault: false
 		defaultConstraintNames: true
 		dropReferencedColumn: "cascade"
+		checkedReferences: true
+		textDefaultTypes: never
+		commaJoinScope: "group"
+		returningFromItems: true
 		functionCatalog: {
 			rows: PostgresFunctions
 			tables: {}
@@ -288,6 +296,10 @@ export type Dialects = {
 		bareNameDefault: true
 		defaultConstraintNames: false
 		dropReferencedColumn: "keep"
+		checkedReferences: false
+		textDefaultTypes: "integer" | "real" | "numeric"
+		commaJoinScope: "all"
+		returningFromItems: false
 		functionCatalog: {
 			rows: SqliteFunctions
 			tables: SqliteTableFunctions

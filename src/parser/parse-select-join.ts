@@ -5,7 +5,8 @@ import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
 import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expression.ts"
 import type { ParserRefErrorThirdSentinel } from "./parser-ref-error-third-sentinel.ts"
-import type { ScopeMap } from "./parser-scope.ts"
+import type { FromItemsOnly, MergeScope, ScopeMap } from "./parser-scope.ts"
+import type { DialectFact } from "../core/dialect.ts"
 import type { SkipFailedExpression } from "./skip-statement.ts"
 import type { WithJoinReads } from "./parse-select-resolve.ts"
 import type { ParseWhereExpression } from "./parse-where-expression.ts"
@@ -37,15 +38,41 @@ export type ParseJoinChain<
 							: PeekToken<Tokens> extends TokenKey<"join">
 								? ParseJoinAfterJoinKw<Tokens, Db, Scope, Params, Narrowed, "inner">
 								: PeekToken<Tokens> extends TokenKey<",">
-									? ParseCrossJoinItem<
-											SkipToken<Tokens>,
-											Db,
-											Scope,
-											Params,
-											Narrowed,
-											"table-function"
-										> // SQLT-72
+									? DialectFact<Db, "commaJoinScope"> extends "group"
+										? ParseCommaGroup<SkipToken<Tokens>, Db, Scope, Params, Narrowed> // SEL-43
+										: ParseCrossJoinItem<SkipToken<Tokens>, Db, Scope, Params, Narrowed> // SEL-43, SQLT-72
 									: [Tokens, null, NarrowScope<Scope, Narrowed>] // CORE-25: the inner joins' narrowing, once
+
+/**
+ * SEL-43 (PostgreSQL): a `,` item and the joins after it form one group; an explicit JOIN binds tighter than the
+ * comma, so its ON sees the items of its own group only (an earlier item is 2307). The item itself is read in the
+ * whole scope (a FROM function may read an earlier item: `from t, unnest(t.tags) x`). The group's scope then joins
+ * the earlier items, none nullable.
+ */
+type ParseCommaGroup<
+	AfterComma extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Scope extends ScopeMap,
+	Params extends ExpressionParamsShape,
+	Narrowed extends NarrowPair,
+> =
+	ParseFromTableRef<AfterComma, Db, Scope, Params> extends [infer R0 extends ParserMonad, infer Mid, infer Third]
+		? Mid extends DbtyperErrorShape
+			? [R0, Mid, ParserRefErrorThirdSentinel]
+			: JoinScopeOnly<Third> extends infer WithItem extends ScopeMap
+				? ParseJoinChain<R0, Db, Omit<WithItem, keyof FromItemsOnly<Scope>>, Params> extends [
+						infer R1 extends ParserMonad,
+						infer Mid1,
+						infer Group,
+					]
+					? Mid1 extends DbtyperErrorShape
+						? [R1, Mid1, ParserRefErrorThirdSentinel]
+						: Group extends ScopeMap
+							? [R1, null, MergeScope<Group, NarrowScope<Scope, Narrowed>>]
+							: never
+					: never
+				: never
+		: never
 
 type NaturalJoinKind<T> =
 	T extends TokenKey<"inner">
@@ -91,19 +118,15 @@ type ParseJoinAfterCross<
 		? ParseCrossJoinItem<SkipToken<Tokens>, Db, Scope, Params, Narrowed>
 		: [Tokens, FormatError<Errors["EXPECTED_JOIN_KEYWORD"], ["CROSS"]>, ParserRefErrorThirdSentinel]
 
-/**
- * The item of `CROSS JOIN`, or of a `,` (`Items` "table-function": only `json_each(…)` / `json_tree(…)` is joined
- * after a comma, like `CROSS JOIN`, SQLT-72), then the rest of the chain.
- */
+/** The item of `CROSS JOIN`, or of a `,` where the comma is a join of equal rank (SQLite, SEL-43), then the rest of the chain. */
 type ParseCrossJoinItem<
 	AfterJ extends ParserMonad,
 	Db extends JsqlDatabaseShape,
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
 	Narrowed extends NarrowPair,
-	Items extends "any" | "table-function" = "any",
 > =
-	ParseFromTableRef<AfterJ, Db, Scope, Params, Items> extends [infer R0 extends ParserMonad, infer Mid, infer Third]
+	ParseFromTableRef<AfterJ, Db, Scope, Params> extends [infer R0 extends ParserMonad, infer Mid, infer Third]
 		? Mid extends DbtyperErrorShape
 			? Third extends ParserRefErrorThirdSentinel
 				? [R0, Mid, ParserRefErrorThirdSentinel]

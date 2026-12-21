@@ -100,9 +100,6 @@ expectType<Both<`update users set name = 'x' where email is not null returning e
 expectType<Both<`update users set email = null where email is not null returning email`>>(
 	toBe<[{ email: string | null }[], { email: string | null }[]]>(),
 ) // Check CORE-29
-expectType<Both<`update users set name = 'x' from posts where posts.title = users.email returning posts.title`>>(
-	toBe<[{ title: string }[], { title: string }[]]>(),
-) // Check CORE-29
 expectType<
 	Both<`insert into users (name, email) select title, title from posts where title is not null returning email`>
 >(toBe<[{ email: string | null }[], { email: string | null }[]]>()) // Check CORE-29

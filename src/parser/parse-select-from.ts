@@ -27,40 +27,28 @@ import type { FromFunctionName, ParseFromFunction, TableFunctionName } from "./p
 import type { MissingQualifiedTableError } from "./name-suggest.ts"
 import type { BuiltinSchemaView } from "./builtin-schema.ts"
 
-/**
- * One FROM item. `Items` "table-function": only a table-valued function call may come (the item after a `,`, SQLT-72);
- * anything else is the comma-list error (SEL "Not yet", SQLT-Q15), said at the comma, not at the first use of its table.
- */
+/** One FROM item (a `,` item too: SEL-43, SQLT-72), as `[rest, error | null, scope]`. */
 export type ParseFromTableRef<
 	Tokens extends ParserMonad,
 	Db extends JsqlDatabaseShape,
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape = EmptyExpressionParams,
-	Items extends "any" | "table-function" = "any",
 > =
 	PeekToken<Tokens> extends infer Tok
 		? SkipToken<Tokens> extends infer R1 extends ParserMonad
 			? Tok extends TokenKey<"(">
-				? Items extends "any"
-					? ParseParenFromItem<R1, Db, Scope, Params>
-					: CommaListError<R1>
+				? ParseParenFromItem<R1, Db, Scope, Params>
 				: AsIdent<Tok> extends TokenIdent<infer A extends string>
 					? Lowercase<A> extends FromFunctionName<Db> | TableFunctionName<Db>
 						? PeekToken<R1> extends TokenKey<"(">
 							? ParseFromFunction<R1, A, Db, Scope, Params>
-							: Items extends "any"
-								? ParseFromTableAfterLeadingIdent<R1, Db, A, Scope>
-								: CommaListError<R1>
-						: Items extends "any"
-							? ParseFromTableAfterLeadingIdent<R1, Db, A, Scope>
-							: CommaListError<R1>
-					: Items extends "any"
-						? [
-								R1,
-								FormatError<Errors["EXPECTED_TABLE_NAME_OR_OPEN_PAREN_IN_FROM"], []>,
-								ParserRefErrorThirdSentinel,
-							]
-						: CommaListError<R1>
+							: ParseFromTableAfterLeadingIdent<R1, Db, A, Scope>
+						: ParseFromTableAfterLeadingIdent<R1, Db, A, Scope>
+					: [
+							R1,
+							FormatError<Errors["EXPECTED_TABLE_NAME_OR_OPEN_PAREN_IN_FROM"], []>,
+							ParserRefErrorThirdSentinel,
+						]
 			: never
 		: never
 
@@ -103,12 +91,6 @@ type JoinGroupStart<Tok> =
 				? false
 				: true
 			: false
-
-type CommaListError<R extends ParserMonad> = [
-	R,
-	FormatError<Errors["EXPECTED_ALIAS_OR_JOIN_CLAUSE_AFTER_TABLE"], []>,
-	ParserRefErrorThirdSentinel,
-]
 
 /** A FROM clause with joins as `[rest, error | null, scope]`; also the source list of `UPDATE … FROM` (SQLT-42). */
 export type ParseFromJoinScope<
@@ -211,6 +193,7 @@ export type FromItemEndToken =
 	| TokenKey<"intersect">
 	| TokenKey<"except">
 	| TokenIdent<"with"> // `WITH [NO] DATA` after a materialized view's query (PGT-20)
+	| TokenIdent<"for"> // a locking clause (SEL-44)
 	| TokenKey<")">
 	| TokenKey<";">
 	| TokenEot

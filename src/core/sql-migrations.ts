@@ -202,6 +202,7 @@ type FlattenedJsqlDatabase<Db extends JsqlDatabaseShape> = {
 			}
 		: never
 } & (Db extends { dialect: infer D } ? { dialect: D } : {}) &
+	(Db extends { dateStorage: infer S } ? { dateStorage: S } : {}) &
 	// FN-36, FN-47: the declared functions (the map, and those CREATE FUNCTION declared)
 	(Db extends { functionMap: infer M } ? { functionMap: M } : {}) &
 	(Db extends { functions: infer Fns } ? { functions: Fns } : {})

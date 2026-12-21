@@ -25,9 +25,35 @@ export type JsqlConstraints<Names extends string, Columns = {}, Refs = {}> = {
 /** PGT-25: the names of a table's named constraints (`constraints: { names }`), or `never`. */
 export type JsqlConstraintNames<Tbl> = Tbl extends { constraints: { names: infer N extends string } } ? N : never
 
-/** PGT-40 (#210): every constraint name of the schema's tables, which share one name space in PostgreSQL. */
+/**
+ * PGT-40 (#210): every constraint name of the schema's tables, which share one name space in PostgreSQL; the primary
+ * keys' names too (kept in `primary_key`, not in `constraints.names`).
+ */
 export type JsqlSchemaConstraintNames<Db extends JsqlDatabaseShape, Sch extends string> =
-	JsqlDbGetSchema<Db, Sch> extends { sets: infer S } ? { [K in keyof S]: JsqlConstraintNames<S[K]> }[keyof S] : never
+	JsqlDbGetSchema<Db, Sch> extends { sets: infer S }
+		? {
+				[K in keyof S]:
+					| JsqlConstraintNames<S[K]>
+					| (S[K] extends { primary_key: { name: infer P extends string } } ? P : never)
+			}[keyof S]
+		: never
+
+/**
+ * PGT-40: the name of a PRIMARY KEY written without `CONSTRAINT <name>`: `<table>_pkey`, or PostgreSQL's numeric
+ * suffix (`<table>_pkey1`) when the schema (or the CREATE TABLE so far) already has that name, as after a
+ * `RENAME TO` that kept the old table's constraint names. Without the dialect fact `defaultConstraintNames`
+ * (SQLite) the plain `<table>_pkey`, which nothing reads.
+ */
+export type DefaultPrimaryKeyName<Db extends JsqlDatabaseShape, Sch extends string, Tab extends string> =
+	DialectFact<Db, "defaultConstraintNames"> extends true
+		? DefaultConstraintName<
+				Tab,
+				"",
+				"pkey",
+				| (Db extends { pendingConstraints: infer P extends string } ? P : never)
+				| JsqlSchemaConstraintNames<Db, Sch>
+			>
+		: `${Tab}_pkey`
 
 /** #179: the columns each named constraint involves (`constraints.columns`: name -> union of columns), or `{}`. */
 export type ConstraintColumns<Tbl> = Tbl extends { constraints: { columns: infer C } } ? C : {}
