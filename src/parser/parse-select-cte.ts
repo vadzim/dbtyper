@@ -105,13 +105,14 @@ export type ParseCteColumnList<Tokens extends ParserMonad> =
 	PeekToken<Tokens> extends TokenKey<"("> ? ParseParenNameList<SkipToken<Tokens>, []> : [Tokens, null]
 
 /**
- * `name, …)` of a parenthesized name list: a CTE's column list (`List` "cte"), or a `JOIN … USING (…)` list (#254,
- * "using"); each list reports a missing name in its own words (#281: a USING list said "Expected CTE name in WITH").
+ * `name, …)` of a parenthesized name list: a CTE's column list (`List` "cte"), a `JOIN … USING (…)` list (#254,
+ * "using") or the column aliases of a FROM function (PGT-53, "alias"); each list reports a missing name in its own
+ * words (#281: a USING list said "Expected CTE name in WITH").
  */
 export type ParseParenNameList<
 	Tokens extends ParserMonad,
 	Acc extends readonly string[],
-	List extends "cte" | "using" = "cte",
+	List extends "cte" | "using" | "alias" = "cte",
 > =
 	AsIdent<PeekToken<Tokens>> extends TokenIdent<infer N0 extends string>
 		? // SQLite (SQLT-67): a listed CTE name is an output name, kept as written like an alias; in a USING list
@@ -129,9 +130,11 @@ export type ParseParenNameList<
 			: never
 		: SkipFailedExpression<Tokens, NameListError<List>>
 
-type NameListError<List extends "cte" | "using"> = List extends "cte"
+type NameListError<List extends "cte" | "using" | "alias"> = List extends "cte"
 	? FormatError<Errors["EXPECTED_CTE_NAME_IN_WITH"], []>
-	: FormatError<Errors["EXPECTED_COLUMN_NAME"], ["in JOIN … USING (…)"]>
+	: List extends "using"
+		? FormatError<Errors["EXPECTED_COLUMN_NAME"], ["in JOIN … USING (…)"]>
+		: FormatError<Errors["EXPECTED_COLUMN_NAME"], ["in the FROM alias"]>
 
 /** Apply the CTE column list (names by position); no list keeps the query's own names. */
 export type ApplyCteColumnList<

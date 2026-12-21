@@ -384,7 +384,12 @@ const errors = {
 		code: 1124,
 		msg: ["Expected `,` or `)` in a VALUES row"],
 	},
-	// SEL-44: a malformed locking clause (1125 is PGT-37's, on the held branch feat/correlated-subqueries)
+	// PGT-37: PostgreSQL "the combining JOIN type must be INNER or LEFT for a LATERAL reference"
+	LATERAL_JOIN_TYPE_MUST_BE_INNER_OR_LEFT: {
+		code: 1125,
+		msg: ["LATERAL join type must be INNER or LEFT, not ", ""],
+	},
+	// SEL-44: a malformed locking clause
 	EXPECTED_LOCK_STRENGTH_AFTER_FOR: {
 		code: 1126,
 		msg: ["Expected ", " after ", ""],
@@ -983,7 +988,7 @@ const errors = {
 	},
 	UNKNOWN_QUALIFIED_COLUMN: {
 		code: 2307,
-		msg: ["Unknown qualified column ", ".", ""],
+		msg: ["Unknown qualified column ", ".", "", ""],
 	},
 	UNKNOWN_ALIAS_IN_SELECT_STAR: {
 		code: 2308,
@@ -1383,7 +1388,7 @@ const errors = {
 	},
 	GROUPED_SELECT_REQUIRES_COLUMN_TO_APPEAR_IN_GROUP_BY_OR_INSIDE_AN_AGGREGATE: {
 		code: 3403,
-		msg: ["Grouped SELECT requires column to appear in GROUP BY or inside an aggregate"],
+		msg: ["Grouped SELECT requires column to appear in GROUP BY or inside an aggregate", ""],
 	},
 	AMBIGUOUS_UNQUALIFIED_COLUMN: {
 		code: 3404,
@@ -1647,7 +1652,13 @@ const errors = {
 		msg: ["", " takes 2 or 3 arguments"],
 	},
 
-	// #328 (PGT-29): 3648, 3649 and 3660, 3661 are reserved by held designs
+	// PGT-53: PostgreSQL "table … has n columns available but m columns specified"
+	TOO_MANY_COLUMN_ALIASES_FOR_FUNCTION: {
+		code: 3648,
+		msg: ["Too many column aliases for function ", ": it has ", " columns"],
+	},
+
+	// #328 (PGT-29): 3660, 3661 are reserved by held designs
 	// #364 (PGT-68): a statement that would change a built-in schema (PostgreSQL's information_schema). Arg: the schema.
 	BUILTIN_SCHEMA_READ_ONLY: {
 		code: 3649,

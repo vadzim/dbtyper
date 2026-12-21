@@ -91,7 +91,7 @@ type GroupedSelectItemOutcome<Db, Item, GroupKeys extends readonly ScalarExprAst
 }
 	? ExprValidInsideGroupedSelection<Db, Ast, GroupKeys, false> extends true
 		? true
-		: FormatError<Errors["GROUPED_SELECT_REQUIRES_COLUMN_TO_APPEAR_IN_GROUP_BY_OR_INSIDE_AN_AGGREGATE"], []>
+		: FormatError<Errors["GROUPED_SELECT_REQUIRES_COLUMN_TO_APPEAR_IN_GROUP_BY_OR_INSIDE_AN_AGGREGATE"], [""]>
 	: Item extends { kind: "star" } | { kind: "param" }
 		? true
 		: never
@@ -126,6 +126,50 @@ export type GroupedProjValidationOutcome<
 				? ValidateGroupedSelectItemsAgainstKeys<Db, Items, WithPkGroupedColumns<Db, Scope, Keys>>
 				: never
 			: true
+
+/**
+ * SEL-36: the GROUP BY keys a grouped SELECT list is checked against (`GroupedProjValidationOutcome`), or `null`
+ * where no grouped rules apply (SQLite, or a list that is not grouped).
+ */
+export type GroupedProjKeys<
+	Db,
+	Items extends readonly RawSelectItem[],
+	Meta extends SelectGroupClauseMeta,
+	Scope extends ScopeMap,
+> =
+	DialectFact<Db, "groupByRule"> extends false
+		? null
+		: SelectItemsNeedGroupedProjRules<Db, Meta, Items> extends true
+			? GroupKeysWithPositionsResolved<Meta["group_key_asts"], Items> extends infer Keys extends
+					readonly ScalarExprAst[]
+				? WithPkGroupedColumns<Db, Scope, Keys>
+				: never
+			: null
+
+/**
+ * SEL-36: the FROM items of a grouped SELECT cut to their grouped columns: a column is grouped when `alias.col` or
+ * `col` is a GROUP BY key (`GroupKeySetContainsColParts`, which also covers the SEL-27 primary-key key). A
+ * subquery of the list parsed in this scope fails on any other column of this level.
+ */
+export type GroupedColumnsOnly<From extends ScopeMap, Keys extends readonly ScalarExprAst[]> = {
+	[A in keyof From]: A extends string
+		? {
+				schema: From[A]["schema"]
+				table: From[A]["table"]
+				columns: {
+					[
+						C in keyof From[A]["columns"] as C extends string
+							? GroupKeySetContainsColParts<readonly [A, C], Keys> extends true
+								? C
+								: GroupKeySetContainsColParts<readonly [C], Keys> extends true
+									? C
+									: never
+							: never
+					]: From[A]["columns"][C]
+				}
+			} & (From[A] extends { hidden: infer H } ? { hidden: H } : {})
+		: From[A]
+}
 
 /**
  * SEL-27 (PostgreSQL): when every column of a FROM table's PRIMARY KEY is a GROUP BY key, each column of that table

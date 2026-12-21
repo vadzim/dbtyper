@@ -118,7 +118,26 @@ type ResolveCatalogFunctionCall<
 			? ResolveCatalogRowCall<Name, Args, Db, Scope, Params, Windowed, Grouped, L, C>
 			: IsDeclaredFunction<C, L> extends true
 				? TableFunctionOutsideFrom<Name> // FN-42
-				: UnknownFunction<Db, C, Name, L>
+				: BuiltinOutsideItsPlace<Name, Args, Db, Scope, Params, L, C>
+		: UnknownFunction<Db, C, Name, L>
+
+/**
+ * A built-in called where its kind is not allowed (a table-valued function outside FROM, PGT-54, SQLT-72): unknown,
+ * but an argument of the wrong type is reported first (PGT-45: `select jsonb_each(s)` names the jsonb it needs).
+ */
+type BuiltinOutsideItsPlace<
+	Name extends string,
+	Args extends readonly (ScalarExprAst | { kind: "star" })[],
+	Db extends JsqlDatabaseShape,
+	Scope extends ScopeMap,
+	Params extends ExpressionParamsShape,
+	L extends string,
+	C extends FunctionCatalogFacts,
+> =
+	ResolveFunctionArgsList<Args, Db, Scope, Params> extends infer ArgsRes extends readonly SqlTypeShape[]
+		? ArgTypeCheck<C, L, ArgsRes, Args> extends infer Typed extends DbtyperErrorShape
+			? Typed
+			: UnknownFunction<Db, C, Name, L>
 		: UnknownFunction<Db, C, Name, L>
 
 /** {@link ResolveCatalogFunctionCall} of a name that is in the catalog, in a position its kind allows. */
@@ -150,7 +169,10 @@ type ResolveCatalogRowCall<
 								? Arity extends DbtyperErrorShape
 									? Arity
 									: IsTableRow<Row> extends true
-										? SqlUnknown
+										? ArgTypeCheck<C, L, ArgsRes, Args> extends infer Typed extends
+												DbtyperErrorShape
+											? Typed // PGT-45: json_each & co. check their argument in FROM too (3651)
+											: SqlUnknown
 										: EnumPeerCheck<Db, L, ArgsRes, Args> extends infer Peer extends
 													DbtyperErrorShape
 											? Peer
