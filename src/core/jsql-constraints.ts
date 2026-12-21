@@ -25,16 +25,9 @@ export type JsqlConstraints<Names extends string, Columns = {}, Refs = {}> = {
 /** PGT-25: the names of a table's named constraints (`constraints: { names }`), or `never`. */
 export type JsqlConstraintNames<Tbl> = Tbl extends { constraints: { names: infer N extends string } } ? N : never
 
-/**
- * PGT-40 (#210): every constraint name of the schema's tables, primary keys included, which share one name space in
- * PostgreSQL.
- */
+/** PGT-40 (#210): every constraint name of the schema's tables, which share one name space in PostgreSQL. */
 export type JsqlSchemaConstraintNames<Db extends JsqlDatabaseShape, Sch extends string> =
-	JsqlDbGetSchema<Db, Sch> extends { sets: infer S }
-		? { [K in keyof S]: JsqlConstraintNames<S[K]> | PrimaryKeyName<S[K]> }[keyof S]
-		: never
-
-type PrimaryKeyName<Tbl> = Tbl extends { primary_key: { name: infer N extends string } } ? N : never
+	JsqlDbGetSchema<Db, Sch> extends { sets: infer S } ? { [K in keyof S]: JsqlConstraintNames<S[K]> }[keyof S] : never
 
 /** #179: the columns each named constraint involves (`constraints.columns`: name -> union of columns), or `{}`. */
 export type ConstraintColumns<Tbl> = Tbl extends { constraints: { columns: infer C } } ? C : {}

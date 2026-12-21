@@ -15,7 +15,7 @@ import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts
 import type { DialectFact } from "../core/dialect.ts"
 import type { JoinColumnNames, SingleName } from "../core/jsql-constraint-names.ts"
 import type { SkipFailedStatement } from "./skip-statement.ts"
-import type { DefaultPkName, MultiplePrimaryKeys } from "./parse-create-table.ts"
+import type { MultiplePrimaryKeys } from "./parse-create-table.ts"
 import type { ParseNameList } from "./parse-table-constraints.ts"
 import type { ParenGroupNames } from "./parse-column-constraints.ts"
 import type { ParseReferences } from "./parse-column-references.ts"
@@ -143,9 +143,7 @@ type ParseAlterConstraintColumns<
 													Tab,
 													{
 														columns: Names[number]
-														name: [CName] extends [never]
-															? DefaultPkName<Db1, Sch, Tab>
-															: CName
+														name: [CName] extends [never] ? `${Tab}_pkey` : CName
 													}
 												>,
 												Sch,

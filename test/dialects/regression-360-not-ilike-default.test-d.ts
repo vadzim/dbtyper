@@ -1,5 +1,5 @@
 // Regression for #360: `NOT ILIKE` is the negated ILIKE on PostgreSQL; a SQLite DEFAULT that does not fit its column has
-// SQLite's value-mismatch code; a default constraint name taken by another table gets the numeric suffix.
+// SQLite's value-mismatch code.
 import { sqlMigrations, type GetApplyError, type GetQueryError } from "../../src/core/sql-database.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import { mockDriver, sqliteDriver } from "../test-utils/test-databases.ts"
@@ -40,19 +40,3 @@ expectType<GetApplyError<typeof _pgEmpty, typeof _badDefault>>(
 )
 const _textIntoReal = `create table a (r real default 'x')` as const
 expectType<GetApplyError<typeof _liteEmpty, typeof _textIntoReal>>(toBe<DbtyperError<2510, "column `r` is REAL">>())
-
-// a primary key whose default name another table's explicit constraint holds gets the suffix 1
-const _clash = sqlMigrations({ driver: mockDriver })
-	.apply(
-		`create table one (id integer, constraint two_pkey unique (id), constraint three_pkey unique (id));
-		 create table two (id integer primary key);
-		 create table three (id integer);
-		 alter table three add primary key (id);`,
-	)
-	.database()
-type On<Name extends string> = `insert into two (id) values (1) on conflict on constraint ${Name} do nothing`
-expectType<GetQueryError<typeof _clash, On<"two_pkey1">>>(toBe<null>())
-expectType<Code<GetQueryError<typeof _clash, On<"two_pkey">>>>(toBe<2220>())
-type OnThree<Name extends string> = `insert into three (id) values (1) on conflict on constraint ${Name} do nothing`
-expectType<GetQueryError<typeof _clash, OnThree<"three_pkey1">>>(toBe<null>())
-expectType<Code<GetQueryError<typeof _clash, OnThree<"three_pkey">>>>(toBe<2220>())

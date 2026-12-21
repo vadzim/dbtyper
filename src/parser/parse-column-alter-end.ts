@@ -51,7 +51,7 @@ type AlterColumnStore<Tokens extends ParserMonad, C extends ColumnCtx, S extends
 								: C["db"],
 							C["schema"],
 							C["table"],
-							{ columns: C["name"]; name: PendingPkName<C["db"], C["schema"], C["table"]> }
+							{ columns: C["name"]; name: PendingPkName<C["db"], C["table"]> }
 						>,
 				C["schema"],
 				C["table"],
