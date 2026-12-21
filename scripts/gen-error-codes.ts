@@ -1,11 +1,15 @@
 // Generates docs/ERROR_CODES.md from the error registry src/dbtyper-error.ts (EREG-1).
 // Run: npm run gen-error-codes (writes the file) or node scripts/gen-error-codes.ts --check (exit 1 when stale).
 // test/infra/error-codes-doc.test.ts runs the same check in CI.
-import { readFileSync, writeFileSync } from "node:fs"
+import { readFile, writeFile } from "node:fs/promises"
+import { join } from "node:path"
+import { parseArgs } from "node:util"
 import { format, resolveConfig } from "prettier"
+import ts from "typescript"
+import * as z from "zod"
 
-const REGISTRY = new URL("../src/dbtyper-error.ts", import.meta.url)
-const DOC = new URL("../docs/ERROR_CODES.md", import.meta.url)
+const REGISTRY = join(import.meta.dirname, "..", "src", "dbtyper-error.ts")
+const DOC = join(import.meta.dirname, "..", "docs", "ERROR_CODES.md")
 
 type Entry = { id: string; code: number; msg: string[] }
 
@@ -19,12 +23,23 @@ function readCategories(text: string): { from: number; name: string }[] {
 function readEntries(text: string): Entry[] {
 	const body = text.slice(text.indexOf("const errors = {"))
 	const re = /^\t(\w+): \{\s*code: (\d+),\s*msg: (\[[\s\S]*?\]),?\s*\},?$/gm
-	// The registry is this repo's own source text: its `msg` arrays are plain string literals.
-	return [...body.matchAll(re)].map(m => ({
-		id: m[1]!,
-		code: Number(m[2]),
-		msg: new Function(`return ${m[3]}`)() as string[],
-	}))
+	return [...body.matchAll(re)].map(m => ({ id: m[1]!, code: Number(m[2]), msg: stringLiterals(m[3]!) }))
+}
+
+/** The strings of a `msg` array literal of the registry, read by the TypeScript parser (#347: no eval). */
+function stringLiterals(arrayLiteral: string): string[] {
+	const file = ts.createSourceFile("msg.ts", `(${arrayLiteral})`, ts.ScriptTarget.Latest)
+	const [statement] = file.statements
+	const expression =
+		statement && ts.isExpressionStatement(statement) && ts.isParenthesizedExpression(statement.expression)
+			? statement.expression.expression
+			: undefined
+	if (!expression || !ts.isArrayLiteralExpression(expression))
+		throw new Error(`gen-error-codes: not an array literal: ${arrayLiteral}`)
+	return expression.elements.map(element => {
+		if (!ts.isStringLiteralLike(element)) throw new Error(`gen-error-codes: not a string literal: ${arrayLiteral}`)
+		return element.text
+	})
 }
 
 function cell(s: string): string {
@@ -75,20 +90,22 @@ async function generateErrorCodes(registryText: string): Promise<string> {
 	out.push("", "## Retired codes", "", "| Code | Former name |", "| ---- | ----------- |")
 	for (const e of obsolete) out.push(`| ${e.code} | \`${e.id.replace(/^OBSOLETE_\d+_?/, "") || e.id}\` |`)
 	out.push("")
-	const file = new URL(import.meta.url).pathname
-	return format(out.join("\n"), { ...(await resolveConfig(file)), parser: "markdown" })
+	return format(out.join("\n"), { ...(await resolveConfig(import.meta.filename)), parser: "markdown" })
 }
 
 export async function errorCodesDocIsCurrent(): Promise<boolean> {
-	return readFileSync(DOC, "utf-8") === (await generateErrorCodes(readFileSync(REGISTRY, "utf-8")))
+	return (await readFile(DOC, "utf-8")) === (await generateErrorCodes(await readFile(REGISTRY, "utf-8")))
 }
 
-if (process.argv[1] === new URL(import.meta.url).pathname) {
-	const generated = await generateErrorCodes(readFileSync(REGISTRY, "utf-8"))
-	if (process.argv.includes("--check")) {
-		if (readFileSync(DOC, "utf-8") !== generated) {
+if (import.meta.main) {
+	const generated = await generateErrorCodes(await readFile(REGISTRY, "utf-8"))
+	const { check } = z
+		.object({ check: z.boolean() })
+		.parse(parseArgs({ options: { check: { type: "boolean", default: false } } }).values)
+	if (check) {
+		if ((await readFile(DOC, "utf-8")) !== generated) {
 			console.error("docs/ERROR_CODES.md is out of date: run `npm run gen-error-codes`")
 			process.exit(1)
 		}
-	} else writeFileSync(DOC, generated)
+	} else await writeFile(DOC, generated)
 }

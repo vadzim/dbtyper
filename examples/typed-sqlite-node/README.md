@@ -8,7 +8,7 @@ npm test        # build dbtyper if needed, typecheck, node --test, prettier chec
 npm run demo    # insert, then stream rows
 ```
 
-Needs Node 22.13+ (`node:sqlite`; it prints an experimental warning on some versions).
+Needs Node 26 or newer (`node:sqlite`).
 
 ## Layout
 
@@ -64,6 +64,20 @@ for await (const row of await app.stream("select id, name from users order by id
 	// row: { id: number; name: string }
 }
 ```
+
+## An untyped migration (RUN-45)
+
+dbtyper does not parse `CREATE VIRTUAL TABLE`. `migrations/003.do.post_search.js` exports the real SQL as `generateSql()` (the runner runs it) and its schema effect as `effect()`; the chain reads both:
+
+```ts
+.applyUntyped(postSearch.generateSql(), { effect: postSearch.effect(), name: "003" })
+// effect: create table post_search (title text, body text);
+
+const rows = await app.query("select title from post_search")
+// rows: { title: string | null }[]
+```
+
+The test inserts into the FTS5 table and checks the rows, so the declared effect matches the real table. See docs/MIGRATIONS.md "Untyped migration steps".
 
 ## Notes
 

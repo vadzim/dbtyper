@@ -6,9 +6,12 @@ import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
+import type { DeclareJsonColumns } from "../core/json-types.ts"
 import type { ParseAlterTable } from "./parse-alter-table.ts"
 import type { ParseAlterType } from "./parse-alter-type.ts"
 import type { ParseCreateDomain } from "./parse-create-domain.ts"
+import type { ParseCreateFunction } from "./parse-create-function.ts"
+import type { ParseAlterFunction, ParseDropFunction } from "./parse-drop-function.ts"
 import type { ParseCreateSchema } from "./parse-create-schema.ts"
 import type { ParseCreateTable } from "./parse-create-table.ts"
 import type { ParseCreateType } from "./parse-create-type.ts"
@@ -19,6 +22,7 @@ import type { ParseDropType } from "./parse-drop.ts"
 import type { ParseDropView, ParseDropDomain } from "./parse-drop.ts"
 import type { ParseCreateIndex, ParseDropIndex } from "./parse-index.ts"
 import type { ParseSkipStatement, ParseSkipTrigger, SkipBracketedUntil, SkipFailedStatement } from "./skip-statement.ts"
+import type { ParseDoBlock } from "./parse-do-block.ts"
 import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expression.ts"
 import type { RenameUntracked, StatementVerb, UnknownFormError, UnknownStatementError } from "./statement-keywords.ts"
 
@@ -33,7 +37,10 @@ export type AsDdlResult<
 	Rest extends ParserMonad,
 	Db extends JsqlDatabaseShape,
 	Result,
-> = Result extends DbtyperErrorShape ? [Rest, Db, Result] : [Rest, Db, DdlMarker]
+> = Result extends DbtyperErrorShape
+	? [Rest, Db, Result]
+	: // JSON-10: a chain with `jsonTypes` declares the JSON columns this statement created (src/core/json-types.ts)
+		[Rest, Db extends { json_types: unknown } ? DeclareJsonColumns<Db> : Db, DdlMarker]
 
 /**
  * A statement no parser handles (STMT-18, STMT-19): a known statement keyword is skipped (but the words of the
@@ -51,7 +58,9 @@ type SkipKnownOrFail<Tokens extends ParserMonad, Db extends JsqlDatabaseShape, K
 		? ParseSkipStatement<Tokens, Db>
 		: PeekToken<Tokens> extends { value: infer Word extends string }
 			? Lowercase<Word> extends Known[number]
-				? ParseSkipStatement<Tokens, Db>
+				? Lowercase<Word> extends "do"
+					? ParseDoBlock<Tokens, Db> // PGT-42
+					: ParseSkipStatement<Tokens, Db>
 				: Lowercase<Word> extends DialectFact<Db, "otherDialectForms">["statements"]
 					? // DSEL-7: a statement of the other engine is not a typo
 						SkipFailedStatement<Tokens, Db, OtherDialectFormError<Db, Uppercase<Word>>>
@@ -119,7 +128,17 @@ export type ParseAlter<Tokens extends ParserMonad, Db extends JsqlDatabaseShape>
 		? ParseAlterTable<Tokens, Db>
 		: PeekToken<Tokens> extends TokenKey<"type">
 			? ParseAlterType<SkipToken<Tokens>, Db>
-			: SkipStatementForm<Tokens, Db, "alter">
+			: IsFunctionWord<Db, PeekToken<Tokens>> extends true
+				? ParseAlterFunction<SkipToken<Tokens>, Db> // FN-52
+				: SkipStatementForm<Tokens, Db, "alter">
+
+/** `FUNCTION` where the dialect declares functions by `CREATE FUNCTION` (`createFunction` fact, FN-47). */
+type IsFunctionWord<Db, Tok> =
+	DialectFact<Db, "createFunction"> extends true
+		? Tok extends TokenKey<"function"> | TokenIdent<"function">
+			? true
+			: false
+		: false
 
 /**
  * CREATE forms. One-dialect forms need no condition here: the phrase table (src/core/dialect-constructs.ts) reports
@@ -170,9 +189,11 @@ type ParseCreateNamedForm<
 				? SkipToken<R1> extends infer R2 extends ParserMonad
 					? PeekToken<R2> extends TokenKey<"view">
 						? ParseCreateView<SkipToken<R2>, Db, Params, false, true>
-						: PeekToken<R2> extends TokenIdent<"trigger">
-							? ParseSkipTrigger<SkipToken<R2>, Db>
-							: SkipStatementForm<R2, Db, "create">
+						: IsFunctionWord<Db, PeekToken<R2>> extends true
+							? ParseCreateFunction<SkipToken<R2>, Db, true> // FN-52
+							: PeekToken<R2> extends TokenIdent<"trigger">
+								? ParseSkipTrigger<SkipToken<R2>, Db>
+								: SkipStatementForm<R2, Db, "create">
 					: never
 				: UnknownTwoWordForm<R1, Db, "create", "or">
 			: never
@@ -190,7 +211,9 @@ type ParseCreateNamedForm<
 					: never
 				: PeekToken<Tokens> extends TokenKey<"index" | "unique">
 					? ParseCreateIndex<Tokens, Db> // SQLT-74: index names are kept for INDEXED BY (`trackedIndexes`)
-					: SkipStatementForm<Tokens, Db, "create">
+					: IsFunctionWord<Db, PeekToken<Tokens>> extends true
+						? ParseCreateFunction<SkipToken<Tokens>, Db, false> // FN-47
+						: SkipStatementForm<Tokens, Db, "create">
 
 /** `CREATE MATERIALIZED <not VIEW>` and the like: `Tokens` is at the word after `First`. */
 type UnknownTwoWordForm<
@@ -247,4 +270,6 @@ export type ParseDrop<Tokens extends ParserMonad, Db extends JsqlDatabaseShape> 
 								: never
 							: PeekToken<Tokens> extends TokenKey<"index">
 								? ParseDropIndex<SkipToken<Tokens>, Db> // SQLT-74
-								: SkipStatementForm<Tokens, Db, "drop">
+								: IsFunctionWord<Db, PeekToken<Tokens>> extends true
+									? ParseDropFunction<SkipToken<Tokens>, Db> // FN-52
+									: SkipStatementForm<Tokens, Db, "drop">

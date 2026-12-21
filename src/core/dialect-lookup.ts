@@ -11,6 +11,9 @@ type DialectFlag<D extends DialectName> = `dialect:${D}`
 
 type DialectFlags = DialectFlag<DialectName>
 
+/** The lexer `Syntax` flag of a database state's dialect: to read a text (a declared type name, FN-37; a DO body, PGT-42) as the chain does. */
+export type DbDialectSyntax<Db> = DialectFlag<DialectOf<Db>>
+
 /** The dialect a lexer `Syntax` names; without a dialect flag (low-level tests) the lexer reads PostgreSQL. */
 type LexerDialectOf<Syntax extends string> = [Extract<Syntax, DialectFlags>] extends [never]
 	? DefaultDialect
@@ -34,7 +37,9 @@ export type SyntaxWithoutLexerFact<Syntax extends string, K extends keyof Dialec
 /** `single-statement`: the driver runs only the first statement of a text, so a second statement is an error (STMT-Q5, #156). */
 export type SingleStatementFlag = "single-statement"
 
-export type ParserSyntax = LexerFeatures | DialectFlags | SingleStatementFlag
+/** `effect-only`: the text is the declared effect of an untyped migration step, so a row or data statement is an error (SCHEMA-35). */
+export type EffectOnlyFlag = "effect-only"
+export type ParserSyntax = LexerFeatures | DialectFlags | SingleStatementFlag | EffectOnlyFlag
 
 /**
  * The parser syntax of a driver config: its lexer features plus its dialect flag (DSEL-1, DSEL-3).
@@ -92,7 +97,13 @@ export type DialectFact<Db, Fact extends keyof Dialects[DialectName]> = Dialects
  */
 export type OtherDialectFormError<Db, Phrase extends string> = FormatErrorOf<
 	Dialects[DialectFact<Db, "otherDialectForms">["owner"]]["onlyError"],
-	[Phrase, DialectFact<Db, "title">, ""]
+	[
+		Phrase,
+		DialectFact<Db, "title">,
+		Phrase extends keyof DialectFact<Db, "otherDialectForms">["hints"]
+			? FormatHint<DialectFact<Db, "otherDialectForms">["hints"][Phrase] & string, "">
+			: "",
+	]
 >
 
 /** `true` for exactly one member, `false` for `never` or a union. */
@@ -106,7 +117,7 @@ export type IsSingle<U, All = U> = [U] extends [never]
 
 /**
  * `null` when `Construct` may be used under `Syntax`, otherwise the other-dialect error (DSEL-5, DSEL-6, DSEL-7).
- * `NextWord` fills `<next>` in the hint.
+ * `NextWord` fills `<next>` in the name and the hint.
  */
 export type DialectOnlyError<Syntax extends string, Construct extends DialectConstruct, NextWord extends string = ""> =
 	SyntaxDialect<Syntax> extends infer Current extends DialectName
@@ -119,7 +130,10 @@ export type DialectOnlyError<Syntax extends string, Construct extends DialectCon
 				? Owner extends Current
 					? null
 					: Dialects[Owner]["onlyError"] extends infer OnlyError extends OtherDialectErrors
-						? FormatErrorOf<OnlyError, [Name, Dialects[Current]["title"], FormatHint<Hint, NextWord>]>
+						? FormatErrorOf<
+								OnlyError,
+								[FormatName<Name, NextWord>, Dialects[Current]["title"], FormatHint<Hint, NextWord>]
+							>
 						: null
 				: null
 			: null
@@ -137,6 +151,11 @@ export type DbDialectOnlyError<Db, Construct extends DialectConstruct, NextWord 
 
 /** All other-dialect error descriptions; they share one message shape: construct, this chain's dialect, hint. */
 type OtherDialectErrors = Dialects[DialectName]["onlyError"]
+
+/** `<next>` in a construct's name is the word as written, upper-cased (SQLT-17: `BIGSERIAL is PostgreSQL-only`). */
+type FormatName<Name extends string, NextWord extends string> = Name extends `${infer Before}<next>${infer After}`
+	? `${Before}${Uppercase<NextWord>}${After}`
+	: Name
 
 type FormatHint<Hint extends string, NextWord extends string> = Hint extends ""
 	? ""

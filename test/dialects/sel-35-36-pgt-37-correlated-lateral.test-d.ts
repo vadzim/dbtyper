@@ -245,12 +245,7 @@ const q37h =
 // @ts-expect-error
 await pg.query(q37h)
 expectType<GetQueryError<typeof pg, typeof q37h>>(
-	toBe<
-		DbtyperError<
-			1125,
-			"RIGHT JOIN LATERAL is not allowed: a LATERAL item can only be joined with [INNER | CROSS | LEFT] JOIN"
-		>
-	>(),
+	toBe<DbtyperError<1125, "LATERAL join type must be INNER or LEFT, not RIGHT">>(),
 )
 const q37i =
 	`select u.id from users u full outer join lateral (select o.id from orders o where o.user_id = u.id) t on true` as const

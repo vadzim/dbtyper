@@ -1,10 +1,12 @@
 # Dynamic queries in plain SQL
 
-dbtyper has no query builder: a query is one SQL string, checked at compile time. The usual "dynamic" needs (an optional filter, a list of ids, a sort column, an optional limit) can be written in SQL itself, with parameters, and dbtyper types them (PARAM-20 … PARAM-25, SEL-38, SEL-41, EXPR-31; pinned by `test/dialects/dynamic-queries-218.test-d.ts` and `test/dialects/*-dynamic-queries-221.test-d.ts`). The SQL is sent unchanged. The rule behind all of it: a parameter takes the type of the position it is used in (CORE-6); one the SQL tests with `IS NULL` accepts `null`; one with no typed position is error 2405 (CORE-7).
+dbtyper has no query builder: a query is one SQL string, checked at compile time. The usual "dynamic" needs (an optional filter, a list of ids, a sort column, an optional limit) can be written in SQL itself, with parameters, and dbtyper types them <!-- PARAM-20 … PARAM-25, SEL-38, SEL-41, EXPR-31 -->. The SQL is sent unchanged. The rule behind all of it: a parameter takes the type of the position it is used in <!-- CORE-6 -->; one the SQL tests with `IS NULL` accepts `null`; one with no typed position is error 2405 <!-- CORE-7 -->.
 
 The examples use `users (id integer not null, name text not null, age integer)`. SQLite uses `:name`, `?1`; PostgreSQL `:name` or `$1`.
 
 ## Optional filter (both dialects)
+
+<!-- not-checked: fragment that needs setup from the page or the project; complete it and remove this mark -->
 
 ```ts
 await db.query(`select id, name from users where (:name::text is null or name = :name)`, { name: null }) // all rows
@@ -13,14 +15,16 @@ await db.query(`select id, name from users where (:name::text is null or name = 
 ```
 
 - The `IS NULL` test makes the parameter `string | null`, also when the column is `NOT NULL`, also through a cast (`:name::text`, `$1::int`, `CAST(:x AS integer)`). Several optional filters can be combined with `and`.
-- **On PostgreSQL write the cast** (or put the typed position first: `(name = :name or :name is null)`). PostgreSQL itself cannot type a bare `$1 IS NULL` that comes first and rejects the query at run time with "could not determine data type of parameter $1" ([bug #17166](https://postgresql.org/message-id/17166-c3dd634fbf6f044d%40postgresql.org)). SQLite takes the bare form.
-- `name = coalesce(:name, name)` works too: the first argument of `coalesce` (or SQLite's `ifnull`) with a non-null fallback accepts `null` (PARAM-25).
+- **On PostgreSQL write the cast** (or put the typed position first: `(name = :name or :name is null)`). PostgreSQL itself cannot type a bare `$1 IS NULL` that comes first and rejects the query at run time with "could not determine data type of parameter $1" ([PostgreSQL bug report 17166](https://postgresql.org/message-id/17166-c3dd634fbf6f044d%40postgresql.org)). SQLite takes the bare form.
+- `name = coalesce(:name, name)` works too: the first argument of `coalesce` (or SQLite's `ifnull`) with a non-null fallback accepts `null` <!-- PARAM-25 -->.
 
 ## List of ids
 
 PostgreSQL: `id = any(:ids)` types `:ids` as `readonly number[]` (an empty array is fine; `["a"]` and `1` are 2509). `(:ids::int[] is null or id = any(:ids))` makes the list optional (`ids: null`).
 
 SQLite has no array parameter: pass one JSON text and read it with `json_each`:
+
+<!-- not-checked: fragment that needs setup from the page or the project; complete it and remove this mark -->
 
 ```ts
 await db.query(`select id from users where id in (select value from json_each(:ids))`, { ids: JSON.stringify([1, 2]) })
@@ -33,6 +37,8 @@ An array for a one-value parameter (`id in (:ids)`, `id = :ids` with `{ ids: [1,
 ## Sort
 
 Pick the column with `case`, so that the SQL stays static:
+
+<!-- not-checked: fragment that needs setup from the page or the project; complete it and remove this mark -->
 
 ```ts
 await db.query(
@@ -50,4 +56,4 @@ await db.query(
 
 ## Limit and offset
 
-`limit :n offset :m` types both as a non-null integer (`number`; SQLite `number | bigint`). `limit coalesce(:limit, 100) offset coalesce(:offset, 0)` accepts `null` for either (PARAM-25), so the default is used. SQLite has no `LIMIT NULL`; `-1` means no limit there.
+`limit :n offset :m` types both as a non-null integer (`number`; SQLite `number | bigint`). `limit coalesce(:limit, 100) offset coalesce(:offset, 0)` accepts `null` for either <!-- PARAM-25 -->, so the default is used. SQLite has no `LIMIT NULL`; `-1` means no limit there.

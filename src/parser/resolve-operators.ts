@@ -1,3 +1,4 @@
+import type { JsonTextKey, PgJsonKey } from "./resolve-json-key.ts"
 import type { SqlComparisonClass } from "../core/comparison-classes.ts"
 import type { DialectFact } from "../core/dialect.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
@@ -60,7 +61,11 @@ export type ResolveCustomOp<
 												DialectFact<Db, "functionCatalog">,
 												DialectFact<Db, "operatorRows">[Op],
 												[OperandArg<L, Lv>, OperandArg<R, Rv>]
-											>
+											> extends infer Cat
+											? Lv["type"] extends "json" | "jsonb"
+												? PgJsonKey<Op, Lv, R, Cat> // JSON-12
+												: JsonTextKey<Op, Lv, R, Cat> // JSON-14
+											: never
 										: SqlUnknown
 									: Probe
 								: never

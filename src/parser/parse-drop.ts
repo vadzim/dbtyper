@@ -102,6 +102,7 @@ type DropNameRow<K extends DropKind> = {
 	qualified: null
 	skip: false
 	home: "none"
+	changes: true
 }
 
 type ParseDropName<

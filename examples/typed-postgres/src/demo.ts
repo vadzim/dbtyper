@@ -1,10 +1,12 @@
+import * as z from "zod"
 import { createExampleApp } from "./sample-app.ts"
 
-const url = process.env.DATABASE_URL
-if (url === undefined || url === "") {
+const env = z.object({ DATABASE_URL: z.string().min(1) }).safeParse(process.env)
+if (!env.success) {
 	console.error("Set DATABASE_URL to run the demo (see .env.example).")
 	process.exit(1)
 }
+const url = env.data.DATABASE_URL
 
 const { app, sql } = await createExampleApp(url)
 

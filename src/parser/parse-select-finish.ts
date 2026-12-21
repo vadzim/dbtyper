@@ -1,6 +1,6 @@
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
-import type { TokenKey } from "../lexer/sql-lexer.ts"
+import type { TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
 import type { ExpressionParamsShape, ScalarExprAst } from "./parse-expression.ts"
@@ -13,8 +13,11 @@ import type { GroupedColumnsOnly, GroupedProjKeys, GroupedProjValidationOutcome 
 import type { ParseRawSelectList } from "./parse-select-list.ts"
 import type { ParseOptionalOrderByTokens, ParseOptionalPagingTokens } from "./parse-select-order-limit.ts"
 import type { ParseOptionalWindowClause, WindowDefs, WindowUsesError } from "./parse-select-window.ts"
-import type { HavingKeyTargets, NarrowSelect, NarrowSelectByPairs, ReadsOf, TargetsOf } from "./narrow-not-null.ts"
-import type { RawSelectItem } from "./parse-select.ts"
+import type { HavingKeyTargets, NarrowSelect, ReadsOf, TargetsOf } from "./narrow-not-null.ts"
+import type { GroupedSelectResult } from "./parse-select-grouped-rows.ts"
+import type { RawSelectItem, SelectTrailing } from "./parse-select.ts"
+import type { ParseLockingClauses } from "./parse-select-locking.ts"
+import type { SelectItemsNeedGroupedProjRules } from "./parse-select-grouped-aggregate.ts"
 
 type SelectAfterWhereAndGroupHaving<
 	Tokens extends ParserMonad,
@@ -23,7 +26,7 @@ type SelectAfterWhereAndGroupHaving<
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
 	Items extends readonly RawSelectItem[],
-	Trailing extends boolean,
+	Trailing extends SelectTrailing,
 	NFrom extends ScopeMap,
 	NScope extends ScopeMap,
 	Relist,
@@ -111,7 +114,7 @@ type SelectAfterGroupClauses<
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
 	Items extends readonly RawSelectItem[],
-	Trailing extends boolean,
+	Trailing extends SelectTrailing,
 	NFrom extends ScopeMap,
 	NScope extends ScopeMap,
 	Meta extends SelectGroupClauseMeta,
@@ -129,15 +132,16 @@ type SelectAfterGroupClauses<
 							AddViewReads<
 									AddViewReads<
 										AddViewReads<
-											// CORE-24: a HAVING test of a GROUP BY key column narrows it
-											NarrowSelectByPairs<
+											// CORE-24: a HAVING test of a GROUP BY key column narrows it; CORE-30: grouped aggregates
+											GroupedSelectResult<
 												Res0,
 												Items,
 												Db,
 												NFrom,
 												NScope,
 												Params,
-												HavingKeyTargets<NScope, HavingTargetsOf<Meta>, Meta["group_key_asts"]>
+												HavingKeyTargets<NScope, HavingTargetsOf<Meta>, Meta["group_key_asts"]>,
+												Meta["group_key_asts"]
 											>,
 											Gh
 										>,
@@ -153,20 +157,31 @@ type SelectAfterGroupClauses<
 											Scope,
 											Params,
 											SelectOutputNames<Res>,
-											Wins
+											Wins,
+											[Db, Meta, Items, Trailing]
 									  > extends [infer Rt extends ParserMonad, infer Te]
 									? Te extends DbtyperErrorShape
 										? [Rt, Db, Te]
-										: [PeekToken<Tw>, PeekToken<Rt>] extends [
-													TokenKey<"order" | "limit" | "offset" | "fetch">,
-													SetOperationToken,
-											  ]
-											? SkipFailedStatement<
+										: [PeekToken<Tw>, PeekToken<Rt>] extends [TokenIdent<"for">, SetOperationToken]
+											? // SEL-44: a locking clause on a branch of a set operation
+												SkipFailedStatement<
 													Rt,
 													Db,
-													FormatError<Errors["ORDER_OR_LIMIT_BEFORE_SET_OPERATOR"], []>
+													FormatError<
+														Errors["LOCKING_CLAUSE_NOT_ALLOWED"],
+														["FOR UPDATE", "UNION/INTERSECT/EXCEPT"]
+													>
 												>
-											: [Rt, Db, AddViewReads<Res, Te>]
+											: [PeekToken<Tw>, PeekToken<Rt>] extends [
+														TokenKey<"order" | "limit" | "offset" | "fetch">,
+														SetOperationToken,
+												  ]
+												? SkipFailedStatement<
+														Rt,
+														Db,
+														FormatError<Errors["ORDER_OR_LIMIT_BEFORE_SET_OPERATOR"], []>
+													>
+												: [Rt, Db, AddViewReads<Res, Te>]
 									: never
 							: never
 				: never
@@ -176,7 +191,11 @@ type SetOperationToken = TokenKey<"union" | "intersect" | "except">
 
 export type SelectOutputNames<Res> = Res extends { returning: infer Ret } ? keyof Ret & string : never
 
-/** Optional `ORDER BY …` then optional paging; does not change projection type (`Res`). */
+/**
+ * Optional `ORDER BY …`, then paging and locking clauses in either order (SEL-34, SEL-44); does not change the projection
+ * type (`Res`). `LockCtx`: the construct a locking clause is not allowed with ("" for none), or the parts of the SELECT
+ * that tell it, read only when there is a `FOR` ({@link LockBanOf}: no cost for the SELECTs without one).
+ */
 export type ParseSelectTrailingClauses<
 	Tokens extends ParserMonad,
 	Db extends JsqlDatabaseShape,
@@ -184,6 +203,7 @@ export type ParseSelectTrailingClauses<
 	Params extends ExpressionParamsShape,
 	OutNames extends string,
 	Wins extends WindowDefs = {},
+	LockCtx = "",
 > =
 	ParseOptionalOrderByTokens<Tokens, Db, Scope, Params, OutNames, Wins> extends [
 		infer T1 extends ParserMonad,
@@ -194,11 +214,86 @@ export type ParseSelectTrailingClauses<
 			: ParseOptionalPagingTokens<T1, Db, Scope, Params> extends [infer T2 extends ParserMonad, infer E2]
 				? E2 extends DbtyperErrorShape
 					? SkipFailedExpression<T2, E2>
-					: PeekToken<T2> extends TokenKey<"window">
-						? SkipFailedExpression<T2, FormatError<Errors["WINDOW_CLAUSE_MISPLACED"], []>> // FN-34
-						: [T2, E1] // E1: the user types a CREATE VIEW's ORDER BY reads (#212), else null
+					: PeekToken<T2> extends TokenIdent<"for">
+						? TrailingLocks<
+								T2,
+								Db,
+								Scope,
+								Params,
+								E1,
+								LockBanIn<LockCtx>,
+								PeekToken<T1> extends PagingToken ? true : false
+							>
+						: AfterTrailing<T2, E1>
 				: never
 		: never
+
+/** SEL-44: the locking clauses at `T2` (`FOR`), then paging when none came before them (`Paged`). */
+type TrailingLocks<
+	T2 extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Scope extends ScopeMap,
+	Params extends ExpressionParamsShape,
+	E1,
+	LockBan extends string,
+	Paged extends boolean,
+> =
+	ParseLockingClauses<T2, Db, Scope, LockBan> extends [infer T3 extends ParserMonad, infer E3]
+		? E3 extends DbtyperErrorShape
+			? [T3, E3]
+			: Paged extends true
+				? AfterTrailing<T3, E1>
+				: ParseOptionalPagingTokens<T3, Db, Scope, Params> extends [infer T4 extends ParserMonad, infer E4]
+					? E4 extends DbtyperErrorShape
+						? SkipFailedExpression<T4, E4>
+						: AfterTrailing<T4, E1>
+					: never
+		: never
+
+type PagingToken = TokenKey<"limit" | "offset" | "fetch">
+
+type AfterTrailing<T extends ParserMonad, E1> =
+	PeekToken<T> extends TokenKey<"window">
+		? SkipFailedExpression<T, FormatError<Errors["WINDOW_CLAUSE_MISPLACED"], []>> // FN-34
+		: [T, E1] // E1: the user types a CREATE VIEW's ORDER BY reads (#212), else null
+
+type LockBanIn<LockCtx> = LockCtx extends string
+	? LockCtx
+	: LockCtx extends [
+				infer D,
+				infer M extends SelectGroupClauseMeta,
+				infer I extends readonly RawSelectItem[],
+				infer T,
+		  ]
+		? LockBanOf<D, M, I, T>
+		: ""
+
+/**
+ * SEL-44: what a locking clause of this SELECT is not allowed with, as PostgreSQL names it ("" for nothing): GROUP BY,
+ * HAVING, an aggregate or a window function in the list, DISTINCT (`Trailing` "distinct").
+ */
+type LockBanOf<
+	Db,
+	Meta extends SelectGroupClauseMeta,
+	Items extends readonly RawSelectItem[],
+	Trailing,
+> = Meta["have_explicit_group_by"] extends true
+	? "GROUP BY"
+	: Meta["has_having_clause"] extends true
+		? "HAVING"
+		: SelectItemsNeedGroupedProjRules<Db, Meta, Items> extends true
+			? "aggregate functions"
+			: ItemsHaveWindow<Items> extends true
+				? "window functions"
+				: Trailing extends "distinct"
+					? "DISTINCT"
+					: ""
+
+type ItemsHaveWindow<Items extends readonly RawSelectItem[]> = true extends {
+	[K in keyof Items]: Items[K] extends { kind: "expr"; ast: { over: unknown } } ? true : false
+}[number]
+	? true
+	: false
 
 export type FinishSelectStatement<
 	Tokens extends ParserMonad,
@@ -207,7 +302,7 @@ export type FinishSelectStatement<
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
 	Items extends readonly RawSelectItem[],
-	Trailing extends boolean,
+	Trailing extends SelectTrailing,
 	From extends ScopeMap,
 	/** SEL-36: `{ kept, from, outer }` when the list holds a correlated subquery (parse-select-correlated.ts), else `null`. */
 	Relist = null,

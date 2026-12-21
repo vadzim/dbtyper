@@ -35,7 +35,7 @@ export type RawSelectItem =
 	| { kind: "param"; param: string; as?: string }
 	| { kind: "expr"; ast: ScalarExprAst; as?: string; key?: string }
 
-/** SQLT-28: an item's output name before the AST rules: the alias, else the source text kept for dialects with `exprKeys: "text"`. */
+/** SQLT-67: an item's output name before the AST rules: the alias, else the source text kept for dialects with `exprKeys: "text"`. */
 export type ItemAs<H> = H extends { as: infer A extends string }
 	? A
 	: H extends { key: infer K extends string }
@@ -86,6 +86,12 @@ export type ParseSelectCompound<
 			: [R, Db2, Res]
 		: never
 
+/**
+ * Whether a SELECT reads its own ORDER BY, paging and locking clauses (an arm of a set operation does not: they are
+ * the compound's); "distinct": yes, and the SELECT is DISTINCT (a locking clause is not allowed with it, SEL-44).
+ */
+export type SelectTrailing = boolean | "distinct"
+
 /** One SELECT arm after the `SELECT` keyword, with its optional `DISTINCT`. */
 export type ParseSelectArm<
 	Tokens extends ParserMonad,
@@ -93,7 +99,7 @@ export type ParseSelectArm<
 	Params extends ExpressionParamsShape,
 	CteBase extends ScopeMap,
 	OuterScope extends ScopeMap,
-	Trailing extends boolean = true,
+	Trailing extends SelectTrailing = true,
 > =
 	PeekToken<Tokens> extends TokenKey<"distinct">
 		? SkipToken<Tokens> extends infer R0 extends ParserMonad
@@ -107,10 +113,26 @@ export type ParseSelectArm<
 						? OnAsts extends DbtyperErrorShape
 							? SkipFailedStatement<R1, Db, OnAsts>
 							: OnAsts extends readonly ScalarExprAst[]
-								? ParseSelectAfterDistinct<R1, Db, Params, CteBase, OuterScope, OnAsts, Trailing>
+								? ParseSelectAfterDistinct<
+										R1,
+										Db,
+										Params,
+										CteBase,
+										OuterScope,
+										OnAsts,
+										Trailing extends false ? false : "distinct"
+									>
 								: never
 						: never
-				: ParseSelectAfterDistinct<R0, Db, Params, CteBase, OuterScope, readonly [], Trailing>
+				: ParseSelectAfterDistinct<
+						R0,
+						Db,
+						Params,
+						CteBase,
+						OuterScope,
+						readonly [],
+						Trailing extends false ? false : "distinct" // SEL-44
+					>
 			: never
 		: ParseSelectAfterDistinct<Tokens, Db, Params, CteBase, OuterScope, readonly [], Trailing>
 
@@ -158,7 +180,7 @@ type SelectFromClause<
 	CteBase extends ScopeMap,
 	OuterScope extends ScopeMap,
 	OnAsts extends readonly ScalarExprAst[],
-	Trailing extends boolean,
+	Trailing extends SelectTrailing,
 	Items extends readonly RawSelectItem[],
 > =
 	// DML-21: a subquery of a `WITH … UPDATE | DELETE | INSERT` sees the CTEs of the outer scope in FROM
@@ -186,7 +208,7 @@ export type SelectAfterFromItems<
 	CteBase extends ScopeMap,
 	OuterScope extends ScopeMap,
 	OnAsts extends readonly ScalarExprAst[],
-	Trailing extends boolean,
+	Trailing extends SelectTrailing,
 	Items extends readonly RawSelectItem[],
 	Tail,
 	Relist = null,
@@ -234,7 +256,7 @@ type ParseSelectAfterDistinct<
 	CteBase extends ScopeMap = {},
 	OuterScope extends ScopeMap = {},
 	OnAsts extends readonly ScalarExprAst[] = readonly [],
-	Trailing extends boolean = true,
+	Trailing extends SelectTrailing = true,
 > =
 	MergeScope<CteBase, MarkOuterScope<OuterScope>> extends infer MergedOuterScope extends ScopeMap
 		? [keyof OuterScope] extends [never]
@@ -278,7 +300,7 @@ export type SelectListAndRest<
 	CteBase extends ScopeMap,
 	OuterScope extends ScopeMap,
 	OnAsts extends readonly ScalarExprAst[],
-	Trailing extends boolean,
+	Trailing extends SelectTrailing,
 	MergedOuterScope extends ScopeMap,
 	Retry = null,
 > = MergedOuterScope extends ScopeMap

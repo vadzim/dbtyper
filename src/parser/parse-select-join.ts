@@ -5,7 +5,8 @@ import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
 import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expression.ts"
 import type { ParserRefErrorThirdSentinel } from "./parser-ref-error-third-sentinel.ts"
-import type { ScopeMap } from "./parser-scope.ts"
+import type { FromItemsOnly, MergeScope, ScopeMap } from "./parser-scope.ts"
+import type { DialectFact } from "../core/dialect.ts"
 import type { SkipFailedExpression } from "./skip-statement.ts"
 import type { WithJoinReads } from "./parse-select-resolve.ts"
 import type { ParseWhereExpression } from "./parse-where-expression.ts"
@@ -13,6 +14,7 @@ import type { ParseFromTableRef, ParseRightJoinedItem } from "./parse-select-fro
 import type { JoinScopeOnly, TokenKeyOn } from "./parse-select.ts"
 import type { ParseParenNameList } from "./parse-select-cte.ts"
 import type { NarrowPair, NarrowPairs, NarrowScope, ReadsOf, TargetsOf } from "./narrow-not-null.ts"
+import type { ParseCommaGroup } from "./parse-select-join-comma.ts"
 import type { ApplyJoinUsing, JoinKind, MarkJoinNullable, NaturalJoinColumns } from "./parse-select-join-using.ts"
 
 export type ParseJoinChain<
@@ -39,15 +41,9 @@ export type ParseJoinChain<
 							: PeekToken<Tokens> extends TokenKey<"join">
 								? ParseJoinAfterJoinKw<Tokens, Db, Scope, Params, Narrowed, Enclosing, "inner">
 								: PeekToken<Tokens> extends TokenKey<",">
-									? ParseCrossJoinItem<
-											SkipToken<Tokens>,
-											Db,
-											Scope,
-											Params,
-											Narrowed,
-											Enclosing,
-											"table-function"
-										> // SQLT-72
+									? DialectFact<Db, "commaJoinScope"> extends "group"
+										? ParseCommaGroup<SkipToken<Tokens>, Db, Scope, Params, Narrowed, Enclosing> // SEL-43
+										: ParseCrossJoinItem<SkipToken<Tokens>, Db, Scope, Params, Narrowed, Enclosing> // SEL-43, SQLT-72
 									: [Tokens, null, NarrowScope<Scope, Narrowed>] // CORE-25: the inner joins' narrowing, once
 
 type NaturalJoinKind<T> =
@@ -96,10 +92,7 @@ type ParseJoinAfterCross<
 		? ParseCrossJoinItem<SkipToken<Tokens>, Db, Scope, Params, Narrowed, Enclosing>
 		: [Tokens, FormatError<Errors["EXPECTED_JOIN_KEYWORD"], ["CROSS"]>, ParserRefErrorThirdSentinel]
 
-/**
- * The item of `CROSS JOIN`, or of a `,` (`Items` "table-function": only `json_each(…)` / `json_tree(…)` is joined
- * after a comma, like `CROSS JOIN`, SQLT-72), then the rest of the chain.
- */
+/** The item of `CROSS JOIN`, or of a `,` where the comma is a join of equal rank (SQLite, SEL-43), then the rest of the chain. */
 type ParseCrossJoinItem<
 	AfterJ extends ParserMonad,
 	Db extends JsqlDatabaseShape,
@@ -107,9 +100,8 @@ type ParseCrossJoinItem<
 	Params extends ExpressionParamsShape,
 	Narrowed extends NarrowPair,
 	Enclosing extends ScopeMap,
-	Items extends "any" | "table-function" = "any",
 > =
-	ParseFromTableRef<AfterJ, Db, Scope, Params, Items, Enclosing> extends [
+	ParseFromTableRef<AfterJ, Db, Scope, Params, false, Enclosing> extends [
 		infer R0 extends ParserMonad,
 		infer Mid,
 		infer Third,
@@ -319,7 +311,7 @@ type JoinedItemRef<
 				ParserRefErrorThirdSentinel,
 			]
 		: ParseRightJoinedItem<AfterJ, Db, Scope, Params, Enclosing, Kind> // PGT-53: an implicitly LATERAL function
-	: ParseFromTableRef<AfterJ, Db, Scope, Params, "any", Enclosing>
+	: ParseFromTableRef<AfterJ, Db, Scope, Params, false, Enclosing>
 
 /** `USING (a, b)` column list after `USING`. Returns `[Tokens, names | error]`. */
 type ParseUsingColumnList<Tokens extends ParserMonad> =

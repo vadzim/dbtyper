@@ -68,7 +68,7 @@ export type PeekToken<M extends ParserMonad, Mode extends "token" | "stream" = "
 	: [M]
 
 /**
- * Source spans (SQLT-28: a result key is the expression text as written). In a SQLite chain every token read carries
+ * Source spans (SQLT-67: a result key is the expression text as written). In a SQLite chain every token read carries
  * `from`, the text it was read from (the whitespace before it included), so the monad itself stays single-pass:
  * a parser reads the tokens with {@link PeekToken} at both ends of a span and {@link SourceSpan} subtracts them.
  * Other dialects pay nothing (no `from`, the span is empty).

@@ -98,7 +98,7 @@ export type JoinColumnNames<Cols extends readonly string[], Acc extends string =
 export type DefaultConstraintName<
 	Table extends string,
 	Cols extends string,
-	Label extends "key" | "fkey" | "check",
+	Label extends "key" | "fkey" | "check" | "pkey",
 	Taken extends string,
 > = ChooseName<Table, Cols, Label, Taken>
 

@@ -178,7 +178,7 @@ export type ReadDollarString<S extends string> = S extends `${infer Head}${infer
 	: [FormatError<Errors["WRONG_STRING_TAG"], []>, S]
 
 /**
- * A word as written (`Word`): identifier or keyword, lower-cased. In a SQLite chain (SQLT-27, SQLT-28) an identifier
+ * A word as written (`Word`): identifier or keyword, lower-cased. In a SQLite chain (SQLT-27, SQLT-67) an identifier
  * also remembers how it was written (`written`), because a result key is named as written in the query; `X'…'` is a
  * blob literal (SQLT-29).
  */

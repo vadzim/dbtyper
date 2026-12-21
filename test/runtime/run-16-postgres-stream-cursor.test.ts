@@ -16,9 +16,9 @@ function fakeClient(total: number, noColumns = false) {
 				describe: async () => ({ columns: noColumns ? [] : [{ name: "n" }] }),
 				cursor: (size: number) => {
 					log.sizes.push(size)
-					return (async function* () {
+					return (async function* (): AsyncGenerator<{ n: number }[], void, unknown> {
 						for (let i = 0; i < total; i += size) {
-							const batch = []
+							const batch: { n: number }[] = []
 							for (let j = i; j < Math.min(i + size, total); j++) {
 								batch.push({ n: j })
 							}

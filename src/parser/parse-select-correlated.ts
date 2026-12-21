@@ -12,6 +12,7 @@ import type {
 	SelectAfterFromItems,
 	SelectListAndRest,
 	SelectListStarError,
+	SelectTrailing,
 } from "./parse-select.ts"
 
 /**
@@ -32,7 +33,7 @@ export type ParseSelectListLookahead<
 	CteBase extends ScopeMap,
 	OuterScope extends ScopeMap,
 	OnAsts extends readonly ScalarExprAst[],
-	Trailing extends boolean,
+	Trailing extends SelectTrailing,
 	MergedOuterScope extends ScopeMap,
 > =
 	SkipSelectList<Tokens> extends [infer AtEnd extends ParserMonad, infer HasSubquery]
@@ -88,7 +89,7 @@ type CorrelatedSelectList<
 	CteBase extends ScopeMap,
 	OuterScope extends ScopeMap,
 	OnAsts extends readonly ScalarExprAst[],
-	Trailing extends boolean,
+	Trailing extends SelectTrailing,
 	MergedOuterScope extends ScopeMap,
 	Tail,
 > = [JoinScopeOnly<Tail>] extends [never]

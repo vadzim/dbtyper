@@ -229,7 +229,7 @@ type FigureColname<Ast extends ScalarExprAst, Scope extends ScopeMap, Db> = Ast 
 	kind: "col"
 	parts: infer P extends ScalarIdentParts
 }
-	? // SQLT-28, #151: a column is keyed by its declared name, as the drivers return it
+	? // SQLT-67, #151: a column is keyed by its declared name, as the drivers return it
 		RowidResultKey<P, Scope, ColumnRefKey<Db, Scope, P, OutNameFromParts<P, undefined>>>
 	: Ast extends { kind: "function_call" | "window_function"; name: infer N extends string }
 		? Lowercase<N> // SEL-8: a function call (aggregate included) by the function name

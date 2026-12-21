@@ -1,14 +1,15 @@
 import type { SqlInteger, SqlText, SqlType } from "../core/sql-type-shape.ts"
 
 /**
- * SQLT-44…SQLT-51: the result of every SQLite function, as data (a row per function).
+ * SQLT-44…SQLT-51, SQLT-81: the result of every SQLite function, as data (a row per function).
  * A row is the 5-tuple `[result, nulls, kind, arity, params]` of the grammar in function-catalog.ts. A name followed
  * by `/N` is the row for exactly N arguments (`max/1` is the aggregate, `max` the scalar with two or more).
  *
  * `result`: a type name of the SQLite type map (`text`, `integer`, `real`, `blob`, `any`, `typeof`) or
  *   `arg` the type of the first argument, `common` the common type of all arguments, `common-tail` the common type of
  *   all but the first, `sum` integer over integer arguments, else real.
- * `nulls` (CORE-2): `args` nullable when any argument is; `non-null`; `null` always nullable; `all` nullable only
+ * `nulls` (CORE-2): `args` nullable when any argument is; `non-null`; `null` always nullable; `agg-values` an aggregate of CORE-30 (nullable unless grouped with non-null
+ *   arguments); `all` nullable only
  *   when every argument is (`coalesce`, `ifnull`); `tail` nullable when any argument but the first is (`iif`);
  *   `first` nullable only when the first argument is (`concat_ws`, `format`, `printf`; PGT-28, SQLT-44);
  *   `lag` `lag`/`lead`: nullable unless a non-null default is given.
@@ -69,15 +70,15 @@ export type SqliteFunctions = {
 	log2: ["real", "null", "scalar", null, null]
 	mod: ["real", "null", "scalar", null, null]
 	pi: ["real", "args", "scalar", null, null]
-	// SQLT-47 aggregates
+	// SQLT-81 aggregates; nullability CORE-30 (`agg-values`: NULL on no rows and on all-NULL input)
 	count: ["integer", "non-null", "aggregate", null, null]
-	sum: ["sum", "null", "aggregate", null, null]
+	sum: ["sum", "agg-values", "aggregate", null, null]
 	total: ["real", "non-null", "aggregate", null, null]
-	avg: ["real", "null", "aggregate", null, null]
-	"max/1": ["arg", "null", "aggregate", null, "peer"]
-	"min/1": ["arg", "null", "aggregate", null, "peer"]
-	group_concat: ["text", "null", "aggregate", null, null]
-	string_agg: ["text", "null", "aggregate", null, null]
+	avg: ["real", "agg-values", "aggregate", null, null]
+	"max/1": ["arg", "agg-values", "aggregate", null, "peer"]
+	"min/1": ["arg", "agg-values", "aggregate", null, "peer"]
+	group_concat: ["text", "agg-values", "aggregate", null, null]
+	string_agg: ["text", "agg-values", "aggregate", null, null]
 	// SQLT-48 date and time
 	date: ["text", "null", "scalar", null, null]
 	time: ["text", "null", "scalar", null, null]
@@ -89,18 +90,21 @@ export type SqliteFunctions = {
 	current_date: ["text", "non-null", "scalar", null, null]
 	current_time: ["text", "non-null", "scalar", null, null]
 	current_timestamp: ["text", "non-null", "scalar", null, null]
-	// SQLT-49 JSON (#305, #306: `json_array`, `json_object`, `json_quote` never give NULL: `json_array(null)` is `[null]`, `json_quote(null)` is `null`)
-	json: ["text", "args", "scalar", null, [SqlText]]
-	json_array: ["text", "non-null", "scalar", null, JsonValues]
-	json_object: ["text", "non-null", "scalar", null, JsonLabelValue]
-	json_insert: ["text", "args", "scalar", null, JsonSet]
-	json_replace: ["text", "args", "scalar", null, JsonSet]
-	json_set: ["text", "args", "scalar", null, JsonSet]
-	json_remove: ["text", "args", "scalar", null, JsonPaths]
-	json_patch: ["text", "args", "scalar", null, [SqlText, SqlText]]
-	json_quote: ["text", "non-null", "scalar", null, [JsonValue]]
-	json_group_array: ["text", "args", "aggregate", null, [JsonValue]]
-	json_group_object: ["text", "args", "aggregate", null, [SqlText, JsonValue]]
+	// SQLT-49 JSON (#305, #306: `json_array`, `json_object`, `json_quote` never give NULL: `json_array(null)` is `[null]`, `json_quote(null)` is `null`; `json_group_array` / `json_group_object` give `[]` / `{}` for no rows: never null, CORE-30).
+	// JSON-13: the calls whose result SQLite embeds as JSON in another JSON function have kind `json` (or
+	// `json-aggregate`) and the result code `text/<build>` (resolve-json.ts): `object`, `array`, `agg`, `object-agg` give
+	// a structural type (`JsonText<S>` in rows), `parse` (`json(x)`) keeps its argument's, `edit` none.
+	json: ["text/parse", "args", "json", null, [SqlText]]
+	json_array: ["text/array", "non-null", "json", null, JsonValues]
+	json_object: ["text/object", "non-null", "json", null, JsonLabelValue]
+	json_insert: ["text/edit", "args", "json", null, JsonSet]
+	json_replace: ["text/edit", "args", "json", null, JsonSet]
+	json_set: ["text/edit", "args", "json", null, JsonSet]
+	json_remove: ["text/edit", "args", "json", null, JsonPaths]
+	json_patch: ["text/edit", "args", "json", null, [SqlText, SqlText]]
+	json_quote: ["text/edit", "non-null", "json", null, [JsonValue]]
+	json_group_array: ["text/agg", "non-null", "json-aggregate", null, [JsonValue]]
+	json_group_object: ["text/object-agg", "non-null", "json-aggregate", null, [SqlText, JsonValue]]
 	json_array_length: ["integer", "args", "scalar", null, [SqlText, SqlText]]
 	json_valid: ["integer", "args", "scalar", null, [SqlText]]
 	json_type: ["text", "args", "scalar", null, [SqlText, SqlText]]
