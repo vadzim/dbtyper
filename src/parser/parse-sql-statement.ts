@@ -23,6 +23,7 @@ import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expre
 import type { Inc } from "../core/type-utils.ts"
 import type { ParseStatementOrEffect } from "./effect-statement.ts"
 import type { SchemaPlaceholderError } from "./schema-placeholder.ts"
+import type { ErrorLeadArgs } from "./error-message-args.ts"
 import type {
 	DdlMarker,
 	AsDdlResult,
@@ -79,16 +80,20 @@ export type ApplyStatements<
 		: never
 
 /**
- * ERR-25: an unknown column (2300) the text wrote in double quotes gets the hint that double quotes are identifiers
+ * ERR-25: an unknown column (UNKNOWN_COLUMN) the text wrote in double quotes gets the hint that double quotes are identifiers
  * (`values ("internal")` meant a string). Read on the error path only; SQLite folds quoted names, so case is ignored.
  */
-type WithDoubleQuoteHint<Error, Text extends string> = Error extends { __sql_parser_error_code__: 2300 }
-	? Error extends DbtyperError<infer Code extends number, infer M extends `Unknown column ${infer Name} in ${string}`>
-		? Lowercase<Text> extends `${string}"${Lowercase<Name>}"${string}`
-			? DbtyperError<Code, `${M}; double quotes are identifiers; use single quotes for strings`>
+type WithDoubleQuoteHint<Error, Text extends string> =
+	ErrorLeadArgs<Error, Errors["UNKNOWN_COLUMN"]> extends [infer Name extends string, string]
+		? Error extends { __sql_parser_error__: infer M extends string }
+			? Lowercase<Text> extends `${string}"${Lowercase<Name>}"${string}`
+				? DbtyperError<
+						Errors["UNKNOWN_COLUMN"]["code"],
+						`${M}; double quotes are identifiers; use single quotes for strings`
+					>
+				: Error
 			: Error
 		: Error
-	: Error
 
 /** PGT-42: the statements of a DO body (a stream of its own), applied as at the top level: `[rest, db, error, result]`. */
 export type ApplyDoBodyStatements<Tokens extends ParserMonad, Db extends JsqlDatabaseShape> = ApplyParsedStatements<
