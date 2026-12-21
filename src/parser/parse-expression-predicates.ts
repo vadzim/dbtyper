@@ -20,6 +20,7 @@ import type { SkipFailedExpressionWithEnv } from "./skip-statement.ts"
 import type { ParseOrScalarUntyped } from "./parse-expression-bool.ts"
 import type { ParseScalarExprUntypedFromIdent, ParseScalarExprUntypedNonIdent } from "./parse-expression-primary.ts"
 import type { ParseOtherOpScalarUntyped } from "./parse-expression-other-op.ts"
+import type { DialectFact } from "../core/dialect.ts"
 
 /** Additive / multiplicative / unary-minus / primary (no `AND`/`OR`/`NOT`/comparisons at this level). */
 export type ParseAddScalarUntyped<Tokens extends ParserMonad, Env extends ExprParseEnv> =
@@ -191,11 +192,16 @@ type ParseLikePattern<
 				: [R2, AstMatch<"like", L, Pat, CI>, Env2]
 		: never
 
-/** `x NOT LIKE | GLOB | REGEXP | IN | BETWEEN …`: the positive form, negated. `Tokens` is at `NOT`. */
+/**
+ * EXPR-27: `x NOT LIKE | ILIKE | SIMILAR TO | GLOB | REGEXP | IN | BETWEEN …`: the positive form, negated, so it is
+ * typed and checked as that form. `Tokens` is at `NOT`. GLOB and REGEXP follow the dialect as the positive form does.
+ */
 export type ParseNotPostfix<Tokens extends ParserMonad, L extends ScalarExprAst, Env extends ExprParseEnv> =
 	SkipToken<Tokens> extends infer R1 extends ParserMonad
-		? PeekToken<R1> extends TokenKey<"like" | "similar"> | TokenIdent<"glob" | "regexp">
-			? ParseLikeAfterL<R1, L, false, Env> extends [
+		? PeekToken<R1> extends
+				| TokenKey<"like" | "ilike" | "similar">
+				| (DialectFact<Env["db"], "globRegexp"> extends true ? TokenIdent<"glob" | "regexp"> : never)
+			? ParseLikeAfterL<R1, L, PeekToken<R1> extends TokenKey<"ilike"> ? true : false, Env> extends [
 					infer R2 extends ParserMonad,
 					infer Inner,
 					infer Env2 extends ExprParseEnv,

@@ -7,6 +7,7 @@ import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
 import type { EnumAssignmentCheck, WithEnumCheck } from "./parse-enum-checks.ts"
 import type { DbDialectOnlyError, DialectFact } from "../core/dialect.ts"
+import type { ValueMismatchError } from "../core/dialect-types.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { EmptyExpressionParams, ParseExpressionAST, ScalarExprAst } from "./parse-expression.ts"
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
@@ -122,6 +123,7 @@ type DefaultFits<V, Db, Type extends SqlTypeShape, Name extends string, Ast = ne
 						? Fit
 						: Fit extends true
 							? null
-							: FormatError<Errors["INCOMPATIBLE_VALUE_TYPE_FOR_COLUMN"], [Name]>
+							: // CORE-16: the dialect's value-mismatch code, as for an INSERT value (DML-16, SQLT-43)
+								ValueMismatchError<Db, Name, Type["type"]>
 					: never
 			: never
