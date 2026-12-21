@@ -94,6 +94,18 @@ export type MergeScope<Inner extends ScopeMap, Outer extends ScopeMap> = [keyof 
 				: Outer[K & keyof Outer]
 		}
 
+/**
+ * DML-21: the scope of `UPDATE … FROM` / `DELETE … USING` with its FROM items: a FROM item named like a CTE replaces
+ * that CTE's definition (the definition is visible by name only, so `c.id` reads the FROM item `c`); the target and
+ * the other entries keep precedence over the FROM items, as {@link MergeScope}.
+ */
+export type MergeFromItems<Scope extends ScopeMap, From extends ScopeMap> = MergeScope<
+	{
+		[K in keyof Scope as Scope[K]["schema"] extends "__cte__" ? (K extends keyof From ? never : K) : K]: Scope[K]
+	},
+	From
+>
+
 /** `MergeScope<Record<Alias, Entry>, Scope>` without the `Record` layer (#341): one FROM item added to a scope. */
 export type WithScopeEntry<Alias extends string, Entry extends ScopeEntry, Scope extends ScopeMap> = [
 	keyof Scope,

@@ -1,5 +1,5 @@
 import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
-import type { DialectFact, OtherDialectFormError } from "../core/dialect.ts"
+import type { DbDialectOnlyError, DialectFact, OtherDialectFormError } from "../core/dialect.ts"
 import type { TokenEot } from "../lexer/sql-lexer.ts"
 import type { TokenIdent } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
@@ -29,6 +29,9 @@ import type { RenameUntracked, StatementVerb, UnknownFormError, UnknownStatement
 /** The result of a statement that returns no rows and no row list (DDL, skipped statements). */
 export type DdlMarker = { returning: null; ddl: true }
 
+/** STMT-20: a skipped statement keeps its first word, so `stream` of it can name it in the 3501 message. */
+export type SkippedMarker<Keyword extends string> = DdlMarker & { skipped: Keyword }
+
 /**
  * SCHEMA-6, STMT-Q5: DDL and skipped statements return no rows and no row list: a `query` of one is `unknown`, unlike
  * INSERT/UPDATE/DELETE without RETURNING (CORE-13, `[]`). A successful result is replaced by the marker `{ ddl: true }`.
@@ -37,10 +40,19 @@ export type AsDdlResult<
 	Rest extends ParserMonad,
 	Db extends JsqlDatabaseShape,
 	Result,
+	Keyword extends string = never,
 > = Result extends DbtyperErrorShape
 	? [Rest, Db, Result]
 	: // JSON-10: a chain with `jsonTypes` declares the JSON columns this statement created (src/core/json-types.ts)
-		[Rest, Db extends { json_types: unknown } ? DeclareJsonColumns<Db> : Db, DdlMarker]
+		[
+			Rest,
+			Db extends { json_types: unknown } ? DeclareJsonColumns<Db> : Db,
+			[Keyword] extends [never]
+				? DdlMarker
+				: Result extends { kind: "skipped-statement" }
+					? SkippedMarker<Keyword>
+					: DdlMarker,
+		]
 
 /**
  * A statement no parser handles (STMT-18, STMT-19): a known statement keyword is skipped (but the words of the
@@ -78,7 +90,7 @@ export type ConcatErrors<
  */
 type SkipStatementForm<Tokens extends ParserMonad, Db extends JsqlDatabaseShape, Verb extends StatementVerb> =
 	PeekToken<Tokens> extends TokenKey<";"> | TokenEot
-		? SkipFailedStatement<Tokens, Db, FormatError<Errors["EXPECTED_STATEMENT_FORM"], [Uppercase<Verb>]>>
+		? SkipFailedStatement<Tokens, Db, FormatError<Errors["EXPECTED_STATEMENT_FORM"], [Verb]>>
 		: PeekToken<Tokens> extends { value: infer Word extends string }
 			? Lowercase<Word> extends DialectFact<Db, "skippedForms">[Verb][number]
 				? Verb extends "alter"
@@ -170,10 +182,14 @@ export type ParseCreate<
 									? SkipFailedStatement<
 											Tokens,
 											Db,
-											FormatError<
-												Errors["SQLITE_UNSUPPORTED_STATEMENT"],
-												["CREATE VIRTUAL TABLE"]
-											>
+											// PGT-38: SQLite-only in another chain
+											DbDialectOnlyError<Db, "sqlite-virtual-table"> extends infer E extends
+												DbtyperErrorShape
+												? E
+												: FormatError<
+														Errors["SQLITE_UNSUPPORTED_STATEMENT"],
+														["CREATE VIRTUAL TABLE"]
+													>
 										>
 									: ParseCreateNamedForm<Tokens, Db, Params>
 

@@ -22,6 +22,24 @@ export type DialectOnlyConstructs = {
 	"sqlite-insert-or-ignore": { only: "sqlite"; name: "INSERT OR IGNORE"; hint: "Use ON CONFLICT DO NOTHING" }
 	"sqlite-insert-or": { only: "sqlite"; name: "INSERT OR <conflict action>"; hint: "Use ON CONFLICT" }
 	"sqlite-replace-into": { only: "sqlite"; name: "REPLACE INTO"; hint: "Use INSERT … ON CONFLICT … DO UPDATE" }
+	// PGT-38 (#367): checked by their parsers, `@name` by the lexer
+	"sqlite-virtual-table": { only: "sqlite"; name: "CREATE VIRTUAL TABLE"; hint: "" }
+	"sqlite-view-if-not-exists": {
+		only: "sqlite"
+		name: "CREATE VIEW IF NOT EXISTS"
+		hint: "Use CREATE OR REPLACE VIEW"
+	}
+	"sqlite-bracket-ident": {
+		only: "sqlite"
+		name: "`[name]` quoted identifier"
+		hint: 'Use a double-quoted identifier ("name")'
+	}
+	"sqlite-at-param": { only: "sqlite"; name: "`@name` parameter"; hint: "Use :name or $n" }
+	"sqlite-glob": { only: "sqlite"; name: "GLOB"; hint: "Use LIKE or ~" }
+	"sqlite-autoincrement": { only: "sqlite"; name: "AUTOINCREMENT"; hint: "Use GENERATED … AS IDENTITY" }
+	"sqlite-strict": { only: "sqlite"; name: "STRICT"; hint: "" }
+	"sqlite-without-rowid": { only: "sqlite"; name: "WITHOUT ROWID"; hint: "" }
+	"sqlite-limit-comma": { only: "sqlite"; name: "LIMIT m, n"; hint: "Use LIMIT n OFFSET m" }
 	// SQLT-73: `INDEXED BY` / `NOT INDEXED` after a table in FROM, UPDATE and DELETE (parse-alias.ts)
 	"sqlite-indexed-by": { only: "sqlite"; name: "INDEXED BY"; hint: "Omit it" }
 	// SQLT-17: `<next>` is the serial type name as written

@@ -10,7 +10,7 @@ import type { ExpressionParamsShape, ParseExpressionAST } from "./parse-expressi
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { WithErrorClause } from "./resolve-column-ref.ts"
-import type { DialectFact } from "../core/dialect.ts"
+import type { DbDialectOnlyError, DialectFact } from "../core/dialect.ts"
 import type { SkipFailedExpression } from "./skip-statement.ts"
 import type { ViewReads, MergeViewReads } from "./parse-select-resolve.ts"
 import type { SqlInteger, SqlTypeShape } from "../core/sql-type-shape.ts"
@@ -217,7 +217,9 @@ type LimitExprThenOptionalOffset<
 							: [Rc1, null]
 						: never
 					: never
-				: [Rl1, null]
+				: DbDialectOnlyError<Db, "sqlite-limit-comma"> extends infer E extends DbtyperErrorShape
+					? SkipFailedExpression<Rl1, E> // PGT-38
+					: [Rl1, null]
 			: [Rl1, null]
 
 /** After `OFFSET` expr: optional `LIMIT` expr (PostgreSQL allows `OFFSET … LIMIT …`). */

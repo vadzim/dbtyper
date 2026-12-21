@@ -1,5 +1,5 @@
-// #359 CHECK FAILS DML-21 (skipped): `c.id is null` with `c` only a CTE name in the UPDATE's WHERE must be dbtyper:2300
-// (the name only in FROM and subqueries); dbtyper accepts it in both dialects (no error).
+// #359, #367: Check DML-21: `c.id is null` with `c` only a CTE name in the UPDATE's WHERE is dbtyper:2300
+// (the name only in FROM and subqueries), in both dialects.
 import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import { mockDriver, sqliteMockDriver } from "../test-utils/test-databases.ts"

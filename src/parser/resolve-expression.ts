@@ -2,7 +2,7 @@ import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts
 import type { AsIdent, TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { JsqlDatabaseShape, JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
 import type { ComparisonClassesOf } from "../core/dialect.ts"
-import type { SqlBoolean, SqlNull, SqlText, SqlTypeShape, SqlUnknown } from "../core/sql-type-shape.ts"
+import type { SqlBoolean, Nullable, SqlNull, SqlText, SqlTypeShape, SqlUnknown } from "../core/sql-type-shape.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { EnumComparisonCheck, WithEnumCheck } from "./parse-enum-checks.ts"
 import type {
@@ -168,7 +168,10 @@ type ExpressionResolvers<
 						? Rv
 						: Lv extends SqlTypeShape
 							? Rv extends SqlTypeShape
-								? SqlUnknown
+								? // PGT-38: an element of an array, NULL out of range; anything else stays unknown
+									Lv extends { type: "array"; arg: infer El extends SqlTypeShape }
+									? Nullable<El>
+									: SqlUnknown
 								: never
 							: never
 					: never

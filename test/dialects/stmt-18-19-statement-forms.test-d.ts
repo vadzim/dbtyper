@@ -25,8 +25,8 @@ expectType<PgM<`alter tabel users add column z int;`>>(
 	toBe<DbtyperError<1933, `Unknown statement ALTER tabel; did you mean ALTER TABLE${DidYouMean}`>>(),
 )
 expectType<PgM<`drop vew v;`>>(toBe<DbtyperError<1936, `Unknown statement DROP vew${Untyped}`>>())
-expectType<PgM<`create;`>>(toBe<DbtyperError<1934, "Expected what to CREATE (TABLE, VIEW, INDEX, …)">>())
-expectType<PgM<`drop;`>>(toBe<DbtyperError<1934, "Expected what to DROP (TABLE, VIEW, INDEX, …)">>())
+expectType<PgM<`create;`>>(toBe<DbtyperError<1934, "Expected what to create (TABLE, VIEW, INDEX, …)">>())
+expectType<PgM<`drop;`>>(toBe<DbtyperError<1934, "Expected what to drop (TABLE, VIEW, INDEX, …)">>())
 // DSEL-7: a form only the other engine has is the other-dialect error, not a typo
 type PgOnlyForm<Form extends string> = DbtyperError<1900, `${Form} is PostgreSQL-only; this database is SQLite`>
 type SqliteOnlyForm<Form extends string> = DbtyperError<1901, `${Form} is SQLite-only; this database is PostgreSQL`>

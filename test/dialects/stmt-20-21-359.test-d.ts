@@ -1,6 +1,5 @@
-// #359 CHECK FAILS STMT-20: stream of a skipped statement must say "; dbtyper does not type PRAGMA, use streamUntyped";
-// the type-level message is only "stream() requires a row-returning statement (SELECT or RETURNING clause)".
-// CHECK FAILS STMT-21: `create;` must be `Expected what to create (TABLE, VIEW, INDEX, …)`; dbtyper says "Expected what to CREATE (...)".
+// #359, #367: Check STMT-20: stream of a skipped statement says "; dbtyper does not type PRAGMA, use streamUntyped";
+// Check STMT-21: `create;` is `Expected what to create (TABLE, VIEW, INDEX, …)`.
 import { sqlMigrations, type GetQueryError, type GetStreamError } from "../../src/core/sql-database.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import { mockDriver, sqliteMockDriver } from "../test-utils/test-databases.ts"

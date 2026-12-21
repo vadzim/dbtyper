@@ -10,7 +10,7 @@ import type { ParseAlias } from "./parse-alias.ts"
 import type { IndexNamesOf } from "./parse-index.ts"
 import type { ParseTableRef, TableRefTarget } from "./parse-table-ref.ts"
 import type { ParserRefErrorThirdSentinel } from "./parser-ref-error-third-sentinel.ts"
-import type { CteDefsOnly, MergeScope, ScopeMap, TableScopeColumns } from "./parser-scope.ts"
+import type { CteDefsOnly, MergeFromItems, MergeScope, ScopeMap, TableScopeColumns } from "./parser-scope.ts"
 import type { ParseFromJoinScope } from "./parse-select-from.ts"
 import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expression.ts"
 
@@ -76,7 +76,7 @@ type ParseDeleteUsingClause<
 		? UsingErr extends DbtyperErrorShape
 			? [RUsing, Db, UsingErr]
 			: UsingScope extends ScopeMap
-				? MergeScope<Scope, UsingScope> extends infer MergedScope
+				? MergeFromItems<Scope, UsingScope> extends infer MergedScope
 					? MergedScope extends ScopeMap
 						? PeekToken<RUsing> extends TokenKey<"where">
 							? SkipToken<RUsing> extends infer Rw0 extends ParserMonad
