@@ -2,7 +2,7 @@
 
 <!-- Generated from src/dbtyper-error.ts by scripts/gen-error-codes.ts (npm run gen-error-codes). Do not edit by hand. -->
 
-dbtyper has **398 active error codes** and 74 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
+dbtyper has **404 active error codes** and 74 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
 
 A code is never reused. A removed error stays in the registry as `OBSOLETE_<code>_<name>` (see the end of this page), because codes are used in online help.
 
@@ -19,7 +19,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 1600-1699 | Parser/ALTER TABLE            |            7 |
 | 1700-1799 | Parser/DROP TABLE             |            4 |
 | 1800-1899 | Parser/CREATE/ALTER/DROP TYPE |           12 |
-| 1900-1999 | Other-dialect syntax          |           22 |
+| 1900-1999 | Other-dialect syntax          |           28 |
 | 2100-2199 | Validation/Statement          |           11 |
 | 2200-2299 | Resolution/Table-Schema       |            7 |
 | 2300-2399 | Resolution/Column             |            5 |
@@ -223,6 +223,12 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 1918 | `EXPECTED_CONFLICT_ACTION_AFTER_OR`          | Expected ABORT, FAIL, IGNORE, REPLACE or ROLLBACK after OR                                                                                                          |
 | 1919 | `TOO_MANY_STATEMENTS`                        | A script may have at most … statements; split it into several migrations                                                                                            |
 | 1920 | `UNKNOWN_CONFLICT_ACTION`                    | Expected ROLLBACK, ABORT, FAIL, IGNORE or REPLACE after ON CONFLICT                                                                                                 |
+| 1921 | `FTS5_BAD_COLUMN`                            | FTS5 column …: a column is a bare name, optionally followed by UNINDEXED, and may not be rank or rowid                                                              |
+| 1922 | `FTS5_UNKNOWN_OPTION`                        | Unknown FTS5 option …                                                                                                                                               |
+| 1923 | `FTS5_MATCH_NEEDS_FTS5_TABLE`                | MATCH needs an FTS5 table or one of its columns on the left, in WHERE or ON                                                                                         |
+| 1924 | `FTS5_AUX_NEEDS_FTS5_TABLE`                  | … needs an FTS5 table of the FROM clause as its first argument                                                                                                      |
+| 1925 | `FTS5_AUX_ARGUMENT_COUNT`                    | … takes … arguments                                                                                                                                                 |
+| 1926 | `FTS5_TABLE_COLUMN_MISUSE`                   | FTS5 table-name column … is only allowed with MATCH, as the first argument of bm25, highlight or snippet, or in an INSERT column list                               |
 | 1930 | `UNKNOWN_STATEMENT`                          | Unknown statement keyword …. If this is SQL dbtyper does not know, run it with queryUntyped or streamUntyped                                                        |
 | 1931 | `UNKNOWN_STATEMENT_DID_YOU_MEAN`             | Unknown statement keyword …; did you mean …? If this is SQL dbtyper does not know, run it with queryUntyped or streamUntyped                                        |
 | 1932 | `MULTIPLE_STATEMENTS_IN_QUERY`               | This driver takes one statement per query or stream call (a text with several statements fails or runs only its first); send each statement separately              |

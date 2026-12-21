@@ -32,6 +32,7 @@ import type {
 	ResolvePgRegexMatchAst,
 } from "./resolve-expression-compare.ts"
 import type { LookupParam, LookupPositionalParam, ResolveIdentChainValue } from "./resolve-expression-ident.ts"
+import type { ResolveFts5MatchAst } from "./resolve-fts5.ts"
 import type { CollectParamProbes } from "../core/param-probe.ts"
 import type { ApplyOperandNullability, LeafOperandResult, ParamProbeAt } from "./resolve-expression-params.ts"
 import type { NullTestedParam, ResolveNullTest, TruthTestError } from "./resolve-expression-dynamic.ts"
@@ -279,6 +280,7 @@ type ExpressionResolvers<
 	between: ResolveBetweenAst<Ast, Db, Scope, Params>
 	like: ResolveLikeAst<Ast, Db, Scope, Params>
 	pg_regex_match: ResolvePgRegexMatchAst<Ast, Db, Scope, Params>
+	fts5_match: ResolveFts5MatchAst<Ast, Db, Scope, Params>
 	case_simple: Ast extends {
 		kind: "case_simple"
 		discriminant: infer Dsc extends ScalarExprAst

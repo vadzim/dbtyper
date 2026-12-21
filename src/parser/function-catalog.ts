@@ -27,7 +27,9 @@ import type { DeclaredRowByCount, IsDeclaredFunction } from "./declared-function
  *   the `head` types, then the `cycle` types repeated, SQLT-75), `"peer"` (the type
  *   of another argument), or `null` (a parameter there is not typed).
  * - `args` (optional, #302, #334): the kind of value argument N must be, a key of `ArgKinds` (function-catalog-arg-types.ts),
- *   `null` for a position that is not checked; a row without it checks no argument type.
+ *   `null` for a position that is not checked; a row without it checks no argument type. `"fts5-table"` (SQLT-61) in
+ *   the first position is checked before the arguments are resolved: the table-name column of an FTS5 table
+ *   (resolve-fts5.ts).
  *
  * This file holds the row lookup and row predicates; the argument-count rules are in function-catalog-arity.ts and the
  * result codes and nullability names in function-catalog-result.ts.

@@ -285,13 +285,15 @@ const rows = await db.query("select settings ->> 'theme' as theme from users")
 
 These are valid SQL for SQLite that dbtyper does not accept, each with its own code:
 
-| SQL                                                                 | Code | Write instead                             |
-| ------------------------------------------------------------------- | ---- | ----------------------------------------- |
-| a `SERIAL` column type                                              | 1900 | `integer primary key`                     |
-| `create virtual table` of a module dbtyper does not model, `attach` | 1916 | an untyped migration step, `queryUntyped` |
-| `regexp` when no `regexp` function is declared                      | 1917 | `like`, `glob`, or declare the function   |
-| an output alias in `where` (`select id as x … where x = 1`)         | 2300 | repeat the expression, or use a subquery  |
-| a double-quoted word that is no identifier (`"nope"` as a string)   | 2300 | single quotes for strings                 |
+| SQL                                                                                                            | Code | Write instead                             |
+| -------------------------------------------------------------------------------------------------------------- | ---- | ----------------------------------------- |
+| a `SERIAL` column type                                                                                         | 1900 | `integer primary key`                     |
+| `create virtual table` of a module dbtyper does not model, `attach`                                            | 1916 | an untyped migration step, `queryUntyped` |
+| `alter table` of an FTS5 table (`rename to` too)                                                               | 1916 | drop it and create it again               |
+| the table-name column of an FTS5 table outside MATCH, `bm25`, `highlight`, `snippet` and an INSERT column list | 1926 | a declared column                         |
+| `regexp` when no `regexp` function is declared                                                                 | 1917 | `like`, `glob`, or declare the function   |
+| an output alias in `where` (`select id as x … where x = 1`)                                                    | 2300 | repeat the expression, or use a subquery  |
+| a double-quoted word that is no identifier (`"nope"` as a string)                                              | 2300 | single quotes for strings                 |
 
 <!-- SQLT-17, SQLT-24, SQLT-34, SEL-14, DSEL-Q1 -->
 

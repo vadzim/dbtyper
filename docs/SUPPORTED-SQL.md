@@ -6,14 +6,14 @@ SQL that is not listed is either skipped (see "Statements that are skipped") or 
 
 ## Statements
 
-| Statement                                                                                                                                                          | What the parser does                                                                                                              |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| `CREATE TABLE`, `CREATE VIEW`, `CREATE SCHEMA`, `CREATE TYPE`, `CREATE DOMAIN`, `ALTER TABLE`, `ALTER TYPE`, `DROP TABLE`, `DROP VIEW`, `DROP SCHEMA`, `DROP TYPE` | Parsed and checked; they change the schema of the chain (a statement passed to `query` is checked but changes nothing).           |
-| `CREATE OR REPLACE VIEW`, `CREATE MATERIALIZED VIEW`, `DROP MATERIALIZED VIEW`                                                                                     | PostgreSQL: parsed like a view. SQLite: error 1900.                                                                               |
-| `SELECT`, `WITH … SELECT`                                                                                                                                          | Parsed and checked; the result is the row type.                                                                                   |
-| `INSERT`, `UPDATE`, `DELETE`, also after `WITH …`                                                                                                                  | Parsed and checked; the result is `[]`, or the rows of `RETURNING`.                                                               |
-| `CREATE INDEX` (PostgreSQL), `GRANT`, `REVOKE`, `TRUNCATE`, `SET`, `BEGIN`, `COMMIT`, `COPY`, `PRAGMA` and the like                                                | Skipped up to the next `;` (brackets must balance); no check, no schema change. A `query` of such a statement is typed `unknown`. |
-| Any other first word (`selec`, `udpate`)                                                                                                                           | Compile error 1930 (1931 with a "did you mean" hint). `ATTACH`, `DETACH` and `CREATE VIRTUAL TABLE` in SQLite are error 1916.     |
+| Statement                                                                                                                                                          | What the parser does                                                                                                                                      |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CREATE TABLE`, `CREATE VIEW`, `CREATE SCHEMA`, `CREATE TYPE`, `CREATE DOMAIN`, `ALTER TABLE`, `ALTER TYPE`, `DROP TABLE`, `DROP VIEW`, `DROP SCHEMA`, `DROP TYPE` | Parsed and checked; they change the schema of the chain (a statement passed to `query` is checked but changes nothing).                                   |
+| `CREATE OR REPLACE VIEW`, `CREATE MATERIALIZED VIEW`, `DROP MATERIALIZED VIEW`                                                                                     | PostgreSQL: parsed like a view. SQLite: error 1900.                                                                                                       |
+| `SELECT`, `WITH … SELECT`                                                                                                                                          | Parsed and checked; the result is the row type.                                                                                                           |
+| `INSERT`, `UPDATE`, `DELETE`, also after `WITH …`                                                                                                                  | Parsed and checked; the result is `[]`, or the rows of `RETURNING`.                                                                                       |
+| `CREATE INDEX` (PostgreSQL), `GRANT`, `REVOKE`, `TRUNCATE`, `SET`, `BEGIN`, `COMMIT`, `COPY`, `PRAGMA` and the like                                                | Skipped up to the next `;` (brackets must balance); no check, no schema change. A `query` of such a statement is typed `unknown`.                         |
+| Any other first word (`selec`, `udpate`)                                                                                                                           | Compile error 1930 (1931 with a "did you mean" hint). `ATTACH`, `DETACH` and `CREATE VIRTUAL TABLE` of a module other than FTS5 in SQLite are error 1916. |
 
 A script may hold several statements. They are applied in order, each sees the schema changes of the ones before it. A syntax error is confined to its statement: the parser skips to the end of it and keeps parsing the later statements, but only the first error is reported. A statement ends with `;` or at the end of the text. A script may have at most 2500 statements (error 1919).
 
@@ -36,6 +36,17 @@ Keywords are case-insensitive. Unquoted identifiers are folded to lower case, qu
 - With `IF NOT EXISTS`, an existing table is kept as it is.
 - `CREATE VIEW [schema.]name [(column names)] AS SELECT …` (or `AS WITH … SELECT …`): the query is checked and its output columns become the view's columns.
 - PostgreSQL: enums (`CREATE TYPE … AS ENUM`, a column of it is the union of its labels), domains, arrays (`int[]`, `text[]`), `ALTER TYPE … ADD VALUE`. SQLite: `STRICT` and `WITHOUT ROWID` tables, `INTEGER PRIMARY KEY` as the rowid, type affinity names, a single-quoted column name (`'order' INTEGER`), a bare name as DEFAULT (`DEFAULT standard` is the text `'standard'`).
+
+## SQLite FTS5 tables
+
+<!-- SQLT-57…SQLT-64 -->
+
+- `CREATE VIRTUAL TABLE [IF NOT EXISTS] [schema.]t USING fts5(…)` creates a full-text table. An argument is a column (a bare name, optionally `UNINDEXED`) or an option `name = value` (`content`, `content_rowid`, `tokenize`, `prefix`, `columnsize`, `detail`, `contentless_delete`, `contentless_unindexed`, `locale`, `tokendata`; values are not checked). A column with a type or constraint, or named `rank` or `rowid`, is error 1921; another option name is 1922. `tokendata` needs SQLite 3.45 at run time, `locale` and `contentless_unindexed` 3.47.
+- Every column is `string | null`, also with `content=`; `*` gives the declared columns. The hidden `rowid` is a non-null integer, `rank` is `number | null`; neither is in `*`.
+- `x MATCH e` in a WHERE or ON condition, where `x` is the table (`t`, `alias.t`) or one of its columns, is an integer; a parameter for `e` is a `string`. MATCH on another column or outside WHERE and ON is error 1923.
+- `bm25(t [, weight …])` is a number; `highlight(t, col, open, close)` and `snippet(t, col, open, close, ellipsis, tokens)` are `string | null`. A first argument that is not an FTS5 table of the FROM clause is error 1924, a wrong argument count 1925.
+- The table-name column `t` may stand only on the left of MATCH, as the first argument of these functions and in an INSERT column list (`insert into t(t) values ('rebuild')`, also with `rank`); anywhere else it is error 1926.
+- INSERT, UPDATE, DELETE and RETURNING work as on a rowid table. The shadow tables (`t_data`, `t_idx`, …) are unknown tables. `DROP TABLE t` removes it; any `ALTER TABLE` of it is error 1916. Not typed: the query syntax inside the MATCH string, the table-valued form `from t('q')`, user auxiliary functions and tokenizers, the `fts5vocab` module.
 
 ## ALTER TABLE, DROP
 

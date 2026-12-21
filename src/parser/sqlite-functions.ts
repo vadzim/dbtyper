@@ -146,6 +146,17 @@ export type SqliteFunctions = {
 	// SQLT-69…SQLT-72 table-valued functions: FROM items only (the "table" kind), columns in SqliteTableFunctions
 	json_each: ["table", "non-null", "table", "jsonTable", [SqlText, SqlText]]
 	json_tree: ["table", "non-null", "table", "jsonTable", [SqlText, SqlText]]
+	// SQLT-61 FTS5 auxiliary functions: the first argument is the table-name column of an FTS5 table (resolve-fts5.ts)
+	bm25: ["real", "non-null", "scalar", "fts5Bm25", { head: [SqlText]; cycle: [SqlType<"real">] }, ["fts5-table"]]
+	highlight: ["text", "null", "scalar", "fts5Highlight", [SqlText, SqlInteger, SqlText, SqlText], ["fts5-table"]]
+	snippet: [
+		"text",
+		"null",
+		"scalar",
+		"fts5Snippet",
+		[SqlText, SqlInteger, SqlText, SqlText, SqlText, SqlInteger],
+		["fts5-table"],
+	]
 }
 
 /**
