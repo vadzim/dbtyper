@@ -88,6 +88,7 @@ function scanSqliteParams(sql: string): SqliteParamScan {
 
 /** The scans of the most recent texts: every call would otherwise read the same text again. */
 const scanCache = new Map<string, SqliteParamScan>()
+/** Enough for the statements of one application, small enough that a program building SQL texts never grows the map. */
 const CACHE_SIZE = 200
 
 function cached<V>(cache: Map<string, V>, key: string, make: () => V): V {
@@ -97,13 +98,20 @@ function cached<V>(cache: Map<string, V>, key: string, make: () => V): V {
 	}
 	const value = make()
 	if (cache.size >= CACHE_SIZE) {
-		cache.delete(cache.keys().next().value as string)
+		// A Map iterates in insertion order: the first key is the oldest scan.
+		const [oldest] = cache.keys()
+		if (oldest !== undefined) {
+			cache.delete(oldest)
+		}
 	}
 	cache.set(key, value)
 	return value
 }
 
-/** True when the SQL text has a numbered parameter `?NNN` outside string literals, quoted names and comments. */
+/**
+ * True when the SQL text has a numbered parameter `?NNN` outside string literals, quoted names and comments. Exported
+ * for test/runtime/sqlite-drivers.test.ts (SQLT-30); the drivers read the scan through `bindArgs`.
+ */
 export function usesNumberedParams(sql: string): boolean {
 	return cached(scanCache, sql, () => scanSqliteParams(sql)).numbered
 }
