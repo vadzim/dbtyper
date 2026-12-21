@@ -4,13 +4,12 @@ import type { TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
 import type { ExpressionParamsShape, ScalarExprAst } from "./parse-expression.ts"
-import type { MergeScope, ScopeMap } from "./parser-scope.ts"
+import type { ScopeMap } from "./parser-scope.ts"
 import type { SkipFailedExpression, SkipFailedStatement } from "./skip-statement.ts"
 import type { ParseWhereExpression } from "./parse-where-expression.ts"
 import type { AddViewReads, ViewReads } from "./parse-select-resolve.ts"
 import type { HavingTargetsOf, ParseOptionalGroupHaving, SelectGroupClauseMeta } from "./parse-select-group-by.ts"
-import type { GroupedColumnsOnly, GroupedProjKeys, GroupedProjValidationOutcome } from "./parse-select-grouped.ts"
-import type { ParseRawSelectList } from "./parse-select-list.ts"
+import type { GroupedProjValidationOutcome } from "./parse-select-grouped.ts"
 import type { ParseOptionalOrderByTokens, ParseOptionalPagingTokens } from "./parse-select-order-limit.ts"
 import type { ParseOptionalWindowClause, WindowDefs, WindowUsesError } from "./parse-select-window.ts"
 import type { HavingKeyTargets, NarrowSelect, ReadsOf, TargetsOf } from "./narrow-not-null.ts"
@@ -20,6 +19,25 @@ import type { ParseLockingClauses } from "./parse-select-locking.ts"
 import type { SelectItemsNeedGroupedProjRules } from "./parse-select-grouped-aggregate.ts"
 import type { GroupingContext } from "./parse-select-grouping.ts"
 import type { AddOneRowMark } from "./scalar-subquery-one-row.ts"
+import type { SubqueryGroupedCheck } from "./parse-select-regrouped.ts"
+
+/**
+ * The facts of one SELECT that the clauses after FROM read, one row (#372) in place of a parameter per feature:
+ * `items` the raw list, `trailing` (SEL-44: `"distinct"` for DISTINCT, `false` for an arm before a set operator),
+ * `grouping` (PGT-52: the text names `grouping`), `relist` (SEL-36: `{ kept, from, outer }` when the list holds a
+ * correlated subquery, else `null`).
+ */
+type SelectTail = {
+	items: readonly RawSelectItem[]
+	trailing: SelectTrailing
+	grouping: boolean
+	relist: unknown
+}
+
+/** PGT-52: the context a `grouping` call is checked in (`null` when the text never names the word). */
+type GroupingCtxOf<Sel extends SelectTail, Keys extends readonly ScalarExprAst[] | null> = Sel["grouping"] extends true
+	? readonly [Sel["items"], Keys]
+	: null
 
 type SelectAfterWhereAndGroupHaving<
 	Tokens extends ParserMonad,
@@ -27,102 +45,32 @@ type SelectAfterWhereAndGroupHaving<
 	Res0,
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
-	Items extends readonly RawSelectItem[],
-	Trailing extends SelectTrailing,
+	Sel extends SelectTail,
 	NFrom extends ScopeMap,
 	NScope extends ScopeMap,
-	Grouping extends boolean,
-	Relist,
 > =
-	ParseOptionalGroupHaving<Tokens, Db, Scope, Params, Items, Grouping> extends readonly [
+	ParseOptionalGroupHaving<Tokens, Db, Scope, Params, Sel["items"], Sel["grouping"]> extends readonly [
 		infer T1 extends ParserMonad,
 		infer Gh,
 		infer Meta extends SelectGroupClauseMeta,
 	]
 		? Gh extends DbtyperErrorShape
 			? [T1, Db, Gh]
-			: GroupedProjValidationOutcome<Db, Items, Meta, Scope, Grouping> extends infer V
+			: GroupedProjValidationOutcome<Db, Sel["items"], Meta, Scope, Sel["grouping"]> extends infer V
 				? V extends DbtyperErrorShape
 					? [T1, Db, V]
-					: // SEL-36: a correlated subquery of a grouped list reads only grouped columns of this level
-						Relist extends {
-								kept: infer Kept
-								from: infer From extends ScopeMap
-								outer: infer Outer extends ScopeMap
-						  }
-						? Kept extends [infer L extends ParserMonad]
-							? GroupedProjKeys<Db, Items, Meta, Scope> extends infer Keys extends
-									readonly ScalarExprAst[]
-								? ParseRawSelectList<
-										L,
-										Db,
-										Params,
-										MergeScope<GroupedColumnsOnly<From, Keys>, Outer>
-									> extends [infer _Rl extends ParserMonad, infer Regrouped]
-									? Regrouped extends DbtyperErrorShape
-										? [T1, Db, UngroupedInSubqueryError<Regrouped>]
-										: SelectAfterGroupClauses<
-												T1,
-												Db,
-												Res0,
-												Scope,
-												Params,
-												Items,
-												Trailing,
-												NFrom,
-												NScope,
-												Meta,
-												Gh,
-												Grouping
-											>
-									: never
-								: SelectAfterGroupClauses<
-										T1,
-										Db,
-										Res0,
-										Scope,
-										Params,
-										Items,
-										Trailing,
-										NFrom,
-										NScope,
-										Meta,
-										Gh,
-										Grouping
-									>
+					: Sel["relist"] extends null
+						? SelectAfterGroupClauses<T1, Db, Res0, Scope, Params, Sel, NFrom, NScope, Meta, Gh>
+						: SubqueryGroupedCheck<T1, Db, Params, Sel, Meta, Scope> extends [
+									infer T2 extends ParserMonad,
+									infer Se,
+							  ]
+							? Se extends DbtyperErrorShape
+								? [T2, Db, Se]
+								: SelectAfterGroupClauses<T2, Db, Res0, Scope, Params, Sel, NFrom, NScope, Meta, Gh>
 							: never
-						: SelectAfterGroupClauses<
-								T1,
-								Db,
-								Res0,
-								Scope,
-								Params,
-								Items,
-								Trailing,
-								NFrom,
-								NScope,
-								Meta,
-								Gh,
-								Grouping
-							>
 				: never
 		: never
-
-/**
- * SEL-36: 3403 for a select-list subquery that reads an ungrouped column of this level, naming the column when the
- * error of the regrouped parse names it. An aggregate inside the subquery is the subquery's own, so it does not group
- * an outer column (SEL-Q7: PostgreSQL treats an aggregate of outer columns only as the outer query's; here it is 3403).
- */
-type UngroupedInSubqueryError<E> = FormatError<
-	Errors["GROUPED_SELECT_REQUIRES_COLUMN_TO_APPEAR_IN_GROUP_BY_OR_INSIDE_AN_AGGREGATE"],
-	[
-		`: ${E extends { __sql_parser_error__: `Unknown qualified column ${infer Q}.${infer C}` }
-			? `${Q}.${C} is`
-			: E extends { __sql_parser_error__: `Unknown column ${infer C} in ${string}` }
-				? `${C} is`
-				: "a column of this query is"} read by a subquery in the SELECT list; an aggregate inside the subquery does not count, so add the column to GROUP BY or aggregate it outside the subquery`,
-	]
->
 
 /** After GROUP BY / HAVING and their checks: WINDOW, then ORDER BY and paging. */
 type SelectAfterGroupClauses<
@@ -131,25 +79,18 @@ type SelectAfterGroupClauses<
 	Res0,
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
-	Items extends readonly RawSelectItem[],
-	Trailing extends SelectTrailing,
+	Sel extends SelectTail,
 	NFrom extends ScopeMap,
 	NScope extends ScopeMap,
 	Meta extends SelectGroupClauseMeta,
 	Gh,
-	Grouping extends boolean,
+	Grp extends GroupingContext | null = GroupingCtxOf<Sel, Meta["group_key_asts"]>,
 > =
-	ParseOptionalWindowClause<
-		T1,
-		Db,
-		Scope,
-		Params,
-		Grouping extends true ? readonly [Items, Meta["group_key_asts"]] : null
-	> extends [infer Tw extends ParserMonad, infer Wc]
+	ParseOptionalWindowClause<T1, Db, Scope, Params, Grp> extends [infer Tw extends ParserMonad, infer Wc]
 		? Wc extends DbtyperErrorShape
 			? [Tw, Db, Wc]
 			: Wc extends { windows: infer Wins extends WindowDefs; reads: infer Wr }
-				? WindowUsesError<Items, Wins, Db> extends infer Ue extends DbtyperErrorShape
+				? WindowUsesError<Sel["items"], Wins, Db> extends infer Ue extends DbtyperErrorShape
 					? [Tw, Db, Ue]
 					: PeekToken<Tw> extends TokenKey<"where" | "group" | "having">
 						? SkipFailedStatement<Tw, Db, FormatError<Errors["WINDOW_CLAUSE_MISPLACED"], []>>
@@ -160,7 +101,7 @@ type SelectAfterGroupClauses<
 											// CORE-24: a HAVING test of a GROUP BY key column narrows it; CORE-30: grouped aggregates
 											GroupedSelectResult<
 												Res0,
-												Items,
+												Sel["items"],
 												Db,
 												NFrom,
 												NScope,
@@ -174,7 +115,7 @@ type SelectAfterGroupClauses<
 									>,
 									Wr
 							  > extends infer Res
-							? Trailing extends false
+							? Sel["trailing"] extends false
 								? [Tw, Db, Res] // an arm after a set operator: ORDER BY / paging belong to the whole compound
 								: ParseSelectTrailingClauses<
 											Tw,
@@ -183,8 +124,8 @@ type SelectAfterGroupClauses<
 											Params,
 											SelectOutputNames<Res>,
 											Wins,
-											[Db, Meta, Items, Trailing],
-											Grouping extends true ? readonly [Items, Meta["group_key_asts"]] : null
+											{ db: Db; meta: Meta; sel: Sel },
+											Grp
 									  > extends [infer Rt extends ParserMonad, infer Te, ...infer Rest]
 									? Te extends DbtyperErrorShape
 										? [Rt, Db, Te]
@@ -207,7 +148,16 @@ type SelectAfterGroupClauses<
 														Db,
 														FormatError<Errors["ORDER_OR_LIMIT_BEFORE_SET_OPERATOR"], []>
 													>
-												: [Rt, Db, AddOneRowMark<AddViewReads<Res, Te>, Items, Meta, Rest[0]>]
+												: [
+														Rt,
+														Db,
+														AddOneRowMark<
+															AddViewReads<Res, Te>,
+															Sel["items"],
+															Meta,
+															Rest[0]
+														>,
+													]
 									: never
 							: never
 				: never
@@ -229,7 +179,7 @@ export type ParseSelectTrailingClauses<
 	Params extends ExpressionParamsShape,
 	OutNames extends string,
 	Wins extends WindowDefs = {},
-	LockCtx = "",
+	LockCtx extends string | LockFacts = "",
 	Grp extends GroupingContext | null = null,
 > =
 	ParseOptionalOrderByTokens<Tokens, Db, Scope, Params, OutNames, Wins, Grp> extends [
@@ -285,15 +235,13 @@ type AfterTrailing<T extends ParserMonad, E1, Paged extends boolean> =
 		? SkipFailedExpression<T, FormatError<Errors["WINDOW_CLAUSE_MISPLACED"], []>> // FN-34
 		: [T, E1, Paged]
 
+/** The facts of a SELECT a locking clause reads ({@link LockBanOf}), handed over unread. */
+type LockFacts = { db: unknown; meta: SelectGroupClauseMeta; sel: SelectTail }
+
 type LockBanIn<LockCtx> = LockCtx extends string
 	? LockCtx
-	: LockCtx extends [
-				infer D,
-				infer M extends SelectGroupClauseMeta,
-				infer I extends readonly RawSelectItem[],
-				infer T,
-		  ]
-		? LockBanOf<D, M, I, T>
+	: LockCtx extends LockFacts
+		? LockBanOf<LockCtx["db"], LockCtx["meta"], LockCtx["sel"]["items"], LockCtx["sel"]["trailing"]>
 		: ""
 
 /**
@@ -336,22 +284,35 @@ export type FinishSelectStatement<
 	Grouping extends boolean = false,
 	/** SEL-36: `{ kept, from, outer }` when the list holds a correlated subquery (parse-select-correlated.ts), else `null`. */
 	Relist = null,
+> = SelectAfterWhere<
+	Tokens,
+	Db,
+	Res,
+	Scope,
+	Params,
+	{ items: Items; trailing: Trailing; grouping: Grouping; relist: Relist },
+	From
+>
+
+type SelectAfterWhere<
+	Tokens extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Res,
+	Scope extends ScopeMap,
+	Params extends ExpressionParamsShape,
+	Sel extends SelectTail,
+	From extends ScopeMap,
 > =
 	PeekToken<Tokens> extends TokenKey<"where">
 		? SkipToken<Tokens> extends infer Rw0 extends ParserMonad
-			? ParseWhereExpression<
-					Rw0,
-					Db,
-					Scope,
-					Params,
-					"WHERE",
-					true,
-					Grouping extends true ? readonly [Items, null] : null
-				> extends [infer Rw extends ParserMonad, infer We]
+			? ParseWhereExpression<Rw0, Db, Scope, Params, "WHERE", true, GroupingCtxOf<Sel, null>> extends [
+					infer Rw extends ParserMonad,
+					infer We,
+				]
 				? We extends DbtyperErrorShape
 					? [Rw, Db, We]
 					: // CORE-24: the WHERE's top-level tests narrow the FROM items' columns
-						NarrowSelect<Res, Items, Db, From, Scope, Params, TargetsOf<We>> extends [
+						NarrowSelect<Res, Sel["items"], Db, From, Scope, Params, TargetsOf<We>> extends [
 								infer Res1,
 								infer NFrom extends ScopeMap,
 								infer NScope extends ScopeMap,
@@ -362,14 +323,11 @@ export type FinishSelectStatement<
 								AddViewReads<Res1, ReadsOf<We>>,
 								Scope,
 								Params,
-								Items,
-								Trailing,
+								Sel,
 								NFrom,
-								NScope,
-								Grouping,
-								Relist
+								NScope
 							>
 						: never
 				: never
 			: never
-		: SelectAfterWhereAndGroupHaving<Tokens, Db, Res, Scope, Params, Items, Trailing, From, Scope, Grouping, Relist>
+		: SelectAfterWhereAndGroupHaving<Tokens, Db, Res, Scope, Params, Sel, From, Scope>

@@ -246,7 +246,7 @@ export type Dialects = {
 		skippedForms: PostgresSkippedForms
 		otherDialectForms: {
 			owner: "sqlite"
-			statements: "pragma"
+			statements: "pragma" | "attach" | "detach" // STMT-18, PGT-38 (#373): SQLite-only first words
 			create: never
 			alter: never
 			drop: never
