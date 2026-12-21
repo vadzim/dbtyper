@@ -80,20 +80,23 @@ export type ApplyStatements<
 		: never
 
 /**
- * ERR-25: an unknown column (UNKNOWN_COLUMN) the text wrote in double quotes gets the hint that double quotes are identifiers
- * (`values ("internal")` meant a string). Read on the error path only; SQLite folds quoted names, so case is ignored.
+ * ERR-25: an unknown column (UNKNOWN_COLUMN) the text wrote in double quotes gets the hint that double quotes are
+ * identifiers (`values ("internal")` meant a string). Read on the error path only, and past the code test only for
+ * that error; SQLite folds quoted names, so case is ignored.
  */
-type WithDoubleQuoteHint<Error, Text extends string> =
-	ErrorLeadArgs<Error, Errors["UNKNOWN_COLUMN"]> extends [infer Name extends string, string]
-		? Error extends { __sql_parser_error__: infer M extends string }
-			? Lowercase<Text> extends `${string}"${Lowercase<Name>}"${string}`
-				? DbtyperError<
-						Errors["UNKNOWN_COLUMN"]["code"],
-						`${M}; double quotes are identifiers; use single quotes for strings`
-					>
-				: Error
+type WithDoubleQuoteHint<Error, Text extends string> = Error extends {
+	__sql_parser_error_code__: Errors["UNKNOWN_COLUMN"]["code"]
+	__sql_parser_error__: infer M extends string
+}
+	? ErrorLeadArgs<Error, Errors["UNKNOWN_COLUMN"]> extends [infer Name extends string, string]
+		? Lowercase<Text> extends `${string}"${Lowercase<Name>}"${string}`
+			? DbtyperError<
+					Errors["UNKNOWN_COLUMN"]["code"],
+					`${M}; double quotes are identifiers; use single quotes for strings`
+				>
 			: Error
 		: Error
+	: Error
 
 /** PGT-42: the statements of a DO body (a stream of its own), applied as at the top level: `[rest, db, error, result]`. */
 export type ApplyDoBodyStatements<Tokens extends ParserMonad, Db extends JsqlDatabaseShape> = ApplyParsedStatements<

@@ -18,21 +18,18 @@ import type {
 } from "./sql-lexer.ts"
 import type { Whitespace } from "./sql-lexer-chars.ts"
 
-export type CreateParserMonad<Query extends string, Syntax extends string = LexerFeatures> = ReadToken<
-	Query,
-	ParserContext<Syntax, 0, [], null, MentionedGateWord<Lowercase<Query>>>
->
-
-/** The words `SkipToken<M, "mentions word">` tests for (PGT-52: `grouping`). */
-type GateWord = "grouping"
+export type CreateParserMonad<Query extends string, Syntax extends string = LexerFeatures> =
+	Lowercase<Query> extends `${string}${GateWord}${string}`
+		? ReadToken<Query, ParserContext<Syntax, 0, [], null, GateWord>>
+		: ReadToken<Query, ParserContext<Syntax, 0, [], null, "">>
 
 /**
- * The {@link GateWord} when the whole text names it in any letter case (`""`, no gate word, for none; `never` would
- * make two equal streams compare unequal), tested once per text (#372): the per-position test of
- * `SkipToken<M, "mentions word">` then runs only in a text that names the word, instead of lowercasing the rest of
- * the text at every condition of every statement.
+ * The word `SkipToken<M, "mentions word">` tests for (PGT-52: `grouping`). Whether the whole text names it (any letter
+ * case) is tested once per text, in the check position of {@link CreateParserMonad} (#372; as an alias argument the
+ * test is also instantiated where the text is still generic: +4.5% on the test suite): the per-position test then
+ * runs only in a text that names the word, instead of lowercasing the rest of the text at every condition.
  */
-type MentionedGateWord<Lower extends string> = Lower extends `${string}${GateWord}${string}` ? GateWord : ""
+type GateWord = "grouping"
 
 /**
  * What the token stream carries from token to token besides the text, in one slot handed on as it is by every token
@@ -42,7 +39,8 @@ type MentionedGateWord<Lower extends string> = Lower extends `${string}${GateWor
  * - `probes`: the parameter types the clauses read so far have given to their parameters (#234; `[key, type]` pairs
  *   in the order they were found, src/core/param-probe-once.ts);
  * - `recorded`: the first other-dialect or lexer error met so far (DSEL-5, DSEL-6, #116 item 25), or `null`;
- * - `mentions`: the {@link GateWord} when the text names it anywhere (`""` for none), fixed when the stream is made.
+ * - `mentions`: the {@link GateWord} when the text names it anywhere, else `""` (not `never`: with it two equal
+ *   streams compare unequal), fixed when the stream is made.
  */
 interface ParserContext<
 	Syntax extends string,

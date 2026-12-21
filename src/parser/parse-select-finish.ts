@@ -59,14 +59,16 @@ type SelectAfterWhereAndGroupHaving<
 			: GroupedProjValidationOutcome<Db, Sel["items"], Meta, Scope, Sel["grouping"]> extends infer V
 				? V extends DbtyperErrorShape
 					? [T1, Db, V]
-					: SubqueryGroupedCheck<T1, Db, Params, Sel, Meta, Scope> extends [
-								infer T2 extends ParserMonad,
-								infer Se,
-						  ]
-						? Se extends DbtyperErrorShape
-							? [T2, Db, Se]
-							: SelectAfterGroupClauses<T2, Db, Res0, Scope, Params, Sel, NFrom, NScope, Meta, Gh>
-						: never
+					: Sel["relist"] extends null
+						? SelectAfterGroupClauses<T1, Db, Res0, Scope, Params, Sel, NFrom, NScope, Meta, Gh>
+						: SubqueryGroupedCheck<T1, Db, Params, Sel, Meta, Scope> extends [
+									infer T2 extends ParserMonad,
+									infer Se,
+							  ]
+							? Se extends DbtyperErrorShape
+								? [T2, Db, Se]
+								: SelectAfterGroupClauses<T2, Db, Res0, Scope, Params, Sel, NFrom, NScope, Meta, Gh>
+							: never
 				: never
 		: never
 
