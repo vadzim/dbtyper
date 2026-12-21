@@ -78,7 +78,7 @@ type MapSignature<Name extends string, D> = D extends SqlFunctionDeclaration
 
 type MapNullable<N> = N extends true ? "always" : N extends false ? "never" : "args"
 
-/** FN-39: a declared aggregate is nullable by default (no rows give NULL, CORE-3), others follow their arguments. */
+/** FN-39: a declared aggregate is nullable by default (no rows give NULL, CORE-30), others follow their arguments. */
 type DefaultNullable<D> = D extends { kind: "aggregate" } ? "always" : "args"
 
 /** FN-36, FN-45: the `functions` map in the internal shape, keyed by the lower-case name. */
