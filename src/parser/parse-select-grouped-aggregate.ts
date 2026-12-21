@@ -15,7 +15,7 @@ export type KnownAggregateName<Db, N extends string, Args extends readonly unkno
 	Args["length"]
 >
 
-/** Whether `Ast` calls an aggregate outside a subquery (the arguments of a non-aggregate call are not searched). */
+/** Whether `Ast` calls an aggregate outside a subquery; the arguments of a non-aggregate call are searched too (CORE-30: `coalesce(max(x), 0)`). */
 export type AstContainsAggregateCall<Db, Ast extends ScalarExprAst> = Ast extends {
 	kind: "function_call"
 	name: infer N extends string
@@ -23,7 +23,9 @@ export type AstContainsAggregateCall<Db, Ast extends ScalarExprAst> = Ast extend
 }
 	? KnownAggregateName<Db, N, Args> extends true
 		? true
-		: false
+		: Args extends readonly ScalarExprAst[]
+			? ArrayCtorContainsAgg<Db, Args>
+			: false
 	: Ast extends {
 				kind: "add" | "sub" | "mul" | "exp" | "mod"
 				left: infer L extends ScalarExprAst
