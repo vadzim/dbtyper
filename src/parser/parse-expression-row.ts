@@ -41,6 +41,19 @@ export type ParseRowItems<
 		: never
 
 /**
+ * JSON-7: `ROW(a, b, …)` after `ROW`: the same node as `(a, b, …)`, also for one item and for none. Read only where an
+ * expression is expected and `row` is a keyword, so no other query pays for it.
+ */
+export type ParseRowCtor<Tokens extends ParserMonad, Env extends ExprParseEnv> =
+	PeekToken<Tokens> extends TokenKey<"(">
+		? SkipToken<Tokens> extends infer R1 extends ParserMonad
+			? PeekToken<R1> extends TokenKey<")">
+				? [SkipToken<R1>, AstRow<readonly []>, Env]
+				: ParseRowItems<R1, readonly [], Env>
+			: never
+		: SkipFailedExpressionWithEnv<Tokens, FormatError<Errors["UNEXPECTED_TOKEN"], ["ROW"]>, Env>
+
+/**
  * The row forms are written with the existing nodes, one node per item pair, so typing, parameters, nullability and
  * narrowing need nothing new and every item is resolved once (#281). The nodes are the typing form, not the meaning:
  * `(a, b) < (c, d)` is `a < c OR (a = c AND b < d)` in PostgreSQL

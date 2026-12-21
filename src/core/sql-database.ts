@@ -106,6 +106,8 @@ export type DataBaseAsync<Db extends JsqlDatabaseShape, Config extends DriverCon
 	): Promise<R>
 	migrations: readonly MigrationExport[]
 	defaultSchema: string
+	/** JSON-9: the `jsonTypes` object passed to `sqlMigrations`, as passed (`undefined` without one); dbtyper never reads it. */
+	readonly jsonTypes: unknown
 }
 
 /**
@@ -231,5 +233,7 @@ export type Queryable<D> = Transaction<D>
 export { createDriver } from "./sql-driver.ts"
 export type { DriverConfig, DriverTransactionOptions, SqlDriver, SqlDriverParams } from "./sql-driver.ts"
 export { migration, sqlMigrations } from "./sql-migrations.ts"
+export { jsonType, parseJsonText, type JsonText } from "./json-types.ts"
+export type { JsonValue } from "./json-value.ts"
 export type { CheckedSql, GetApplyError, GetQueryError, GetStreamError, QueryRow } from "./sql-query-types.ts"
 export type { GetEffectError } from "./sql-migrations-effect.ts"

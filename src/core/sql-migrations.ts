@@ -4,6 +4,7 @@ import type { ParsedSql } from "./sql-query-types.ts"
 import type { EmptyExpressionParams } from "../parser/parse-expression.ts"
 import type { ApplyStatements } from "../parser/parse-sql-statement.ts"
 import type { ParserSyntaxOf } from "./dialect.ts"
+import type { JsonTypesConfig, JsonTypesThis, WithJsonTypes } from "./json-types.ts"
 import type {
 	DriverConfig,
 	DriverConfigDraft,
@@ -69,16 +70,20 @@ export interface SqlMigrations<Db extends JsqlDatabaseShape, Config extends Driv
 	declare<Effect extends string>(
 		effect: Effect extends CheckEffect<Config, Db, Effect> ? Effect : CheckEffect<Config, Db, Effect>,
 	): SqlMigrations<EffectSchema<Config, Db, Effect>, Config>
-	database(): DataBase<FlattenedJsqlDatabase<Db>, Config>
+	/** JSON-10: a `jsonTypes` key that names no JSON column of the final schema makes this call an error (2408). */
+	database(this: JsonTypesThis<Db>): DataBase<FlattenedJsqlDatabase<Db>, Config>
 	getDefaultSchema(): string
+	/** JSON-9: the `jsonTypes` object passed to `sqlMigrations`, as passed; dbtyper never reads it. */
+	readonly jsonTypes: unknown
 }
 
 export function sqlMigrations<
 	D extends SqlDriver<DriverConfigDraft>,
 	const DS extends string = DefaultSchemaOf<GetDriverConfig<D>>,
+	J extends JsonTypesConfig = {},
 	const F extends SqlFunctionDeclarations = {},
 >(
-	config: SqlDatabaseConfig<D> & { defaultSchema?: DS; functions?: F } & RequireDriverDialect<D> &
+	config: SqlDatabaseConfig<D> & { defaultSchema?: DS; jsonTypes?: J; functions?: F } & RequireDriverDialect<D> &
 		RequireSqliteDefaultSchema<D, DS> &
 		RequireValidFunctionMap<D, F>,
 ) {
@@ -93,10 +98,11 @@ export function sqlMigrations<
 	}
 	// The driver names the schema its engine starts with (SQLite `main`, PostgreSQL `public`); the type level says the same.
 	const defaultSchema = config.defaultSchema ?? config.driver.defaultSchema ?? "public"
-	// RUN-50: the map is types only; it is never read at runtime
-	const migrations = new DBMigrations(defaultSchema, null, config.driver as SqlDriver<DriverConfig>)
+	// JSON-9, RUN-1: the `jsonTypes` map is kept as passed and never read (its type is all that matters); RUN-50: the
+	// `functions` map is types only, never read at runtime
+	const migrations = new DBMigrations(defaultSchema, null, config.driver as SqlDriver<DriverConfig>, config.jsonTypes)
 	const result = migrations as unknown as SqlMigrations<
-		FlattenedJsqlDatabase<InitialDatabase<GetDriverConfig<D>, DS> & WithFunctionMap<F>>,
+		WithJsonTypes<FlattenedJsqlDatabase<InitialDatabase<GetDriverConfig<D>, DS> & WithFunctionMap<F>>, J, DS>,
 		GetDriverConfig<D>
 	>
 	return result
@@ -208,11 +214,20 @@ type Migrations = {
 }
 
 class DBMigrations {
-	constructor(defaultSchema: string, migrations: Migrations | null = null, driver: SqlDriver<DriverConfig>) {
+	constructor(
+		defaultSchema: string,
+		migrations: Migrations | null = null,
+		driver: SqlDriver<DriverConfig>,
+		jsonTypes: unknown,
+	) {
 		this.#migrations = migrations
 		this.#defaultSchema = defaultSchema
 		this.#driver = driver
+		this.jsonTypes = jsonTypes
 	}
+
+	/** JSON-9: the `jsonTypes` object as passed to `sqlMigrations` (`undefined` without one); never read. */
+	readonly jsonTypes: unknown
 
 	#migrations: Migrations | null
 	#defaultSchema: string
@@ -223,6 +238,7 @@ class DBMigrations {
 			this.#defaultSchema,
 			{ last: { source: statement, path: name }, prev: this.#migrations },
 			this.#driver,
+			this.jsonTypes,
 		)
 	}
 
@@ -233,7 +249,7 @@ class DBMigrations {
 
 	// SCHEMA-36: types only; no entry in `migrations`.
 	declare(_effect: string): DBMigrations {
-		return new DBMigrations(this.#defaultSchema, this.#migrations, this.#driver)
+		return new DBMigrations(this.#defaultSchema, this.#migrations, this.#driver, this.jsonTypes)
 	}
 
 	getDefaultSchema(): string {
@@ -253,7 +269,7 @@ class DBMigrations {
 
 	database() {
 		const migrations = this.#getMigrations()
-		return new DataBaseImpl(migrations, this.#defaultSchema, this.#driver)
+		return new DataBaseImpl(migrations, this.#defaultSchema, this.#driver, this.jsonTypes)
 	}
 }
 
@@ -266,18 +282,23 @@ class DataBaseImpl {
 		written: readonly MigrationExport[],
 		defaultSchema: string,
 		dbInterface: SqlDriver<DriverConfig>,
+		jsonTypes: unknown,
 		schema: string | null = null,
 	) {
 		this.#written = written
 		this.defaultSchema = defaultSchema
 		this.dbInterface = dbInterface
 		this.#schema = schema
+		this.jsonTypes = jsonTypes
 		this.migrations = schema === null ? written : written.map(m => ({ ...m, source: this.#sent(m.source) }))
 		addSyncMethods(this, dbInterface, statement => {
 			assertNotInside(dbInterface) // RUN-37: a sync call throws
 			return this.#sent(statement)
 		}) // SQLT-83
 	}
+
+	/** JSON-9: the `jsonTypes` object of the chain, as passed; never read. */
+	readonly jsonTypes: unknown
 
 	#written: readonly MigrationExport[]
 	#schema: string | null
@@ -289,7 +310,13 @@ class DataBaseImpl {
 
 	/** RUN-53, RUN-55, RUN-56: a new database on the schema `name`; `this` is unchanged, a second call replaces the name. */
 	withSchema(name: string): DataBaseImpl {
-		return new DataBaseImpl(this.#written, this.defaultSchema, this.dbInterface, quoteSchemaName(name))
+		return new DataBaseImpl(
+			this.#written,
+			this.defaultSchema,
+			this.dbInterface,
+			this.jsonTypes,
+			quoteSchemaName(name),
+		)
 	}
 
 	async query(statement: string, params?: Record<string, unknown>): Promise<Array<unknown>> {

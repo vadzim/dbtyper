@@ -30,6 +30,7 @@ type NullableScopeEntry<E extends ScopeEntry> = {
 	}
 	hidden: HiddenColumnsOf<E>
 	using: NullableColumns<UsingColumnsOf<E>>
+	optional: E
 }
 
 /**

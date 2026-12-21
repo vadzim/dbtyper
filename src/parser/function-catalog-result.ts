@@ -1,5 +1,6 @@
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { FunctionCatalogFacts } from "../core/dialect-statement-facts.ts"
+import type { CoalesceJsonArgs } from "../core/json-shape-union.ts"
 import type { Nullable, SqlArray, SqlTypeShape, NonNull } from "../core/sql-type-shape.ts"
 import type { OperatorResult } from "./function-catalog-operators.ts"
 
@@ -88,7 +89,7 @@ type ResultShape<
 						? Shape<CommonType<C, Tail<Args>>>
 						: R extends "first-value"
 							? FirstValue<Args> extends infer F extends SqlTypeShape
-								? NonNull<F>
+								? CoalesceJsonArgs<NonNull<F>, Args> // JSON-8
 								: never
 							: R extends "numeric-or-double"
 								? Shape<"numeric" extends Args[number]["type"] ? "numeric" : "double precision">
