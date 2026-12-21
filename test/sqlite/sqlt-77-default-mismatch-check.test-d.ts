@@ -5,5 +5,5 @@ import { sqliteMockDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
 
 type Code<E> = E extends DbtyperError<infer C, string> ? C : E
-const m = sqlMigrations({ driver: sqliteMockDriver })
-expectType<Code<GetApplyError<typeof m, `create table n (c integer default 'x')`>>>(toBe<2510>())
+const _m = sqlMigrations({ driver: sqliteMockDriver })
+expectType<Code<GetApplyError<typeof _m, `create table n (c integer default 'x')`>>>(toBe<2510>())
