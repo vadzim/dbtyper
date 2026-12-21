@@ -73,8 +73,8 @@ expectType<M<`create type pair as (a int); create type pair as (b int);`>>(
 )
 expectType<M<`create type pair as (a int); create type if not exists pair as (b int); drop type pair;`>>(toBe<null>())
 
-// PGT-15: the whole Check line on its own table: `vector(3)` applies, selecting it is 3506, `vec::text` is a string
-const vecDb = base.apply(`create table t (id integer not null, vec vector(3) not null)`)
+// PGT-15: the whole Check line on its own table: `geometry` applies, selecting it is 3506, `vec::text` is a string
+const vecDb = base.apply(`create table t (id integer not null, vec geometry not null)`)
 const vecD = vecDb.database()
 const _vid = await vecD.query(`select id from t`)
 expectType<typeof _vid>(toBe<{ id: number }[]>())
@@ -82,7 +82,7 @@ expectType<GetQueryError<typeof vecD, `select vec from t`>>(
 	toBe<
 		DbtyperError<
 			3506,
-			"No TypeScript type for SQL type vector in the driver's type map; select it with a cast, e.g. `::text`"
+			"No TypeScript type for SQL type geometry in the driver's type map; select it with a cast, e.g. `::text`"
 		>
 	>(),
 )

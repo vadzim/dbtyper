@@ -55,6 +55,10 @@ export type PostgresTypeMap<Bigint extends boolean = false> = {
 	tsvector: string
 	tsquery: string
 	bit: string
+	// PGT-56: pgvector's text form (`[1,2,3]`, `{1:1.5,3:2}/5`); known only after CREATE EXTENSION vector (PGT-55)
+	vector: string
+	halfvec: string
+	sparsevec: string
 	"bit varying": string
 	varbit: string
 	// PGT-11

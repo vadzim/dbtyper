@@ -8,6 +8,7 @@ import type { SkipFailedExpression, SkipBracketedUntil } from "./skip-statement.
 import type { SqlTypeShape, SqlType, NonNull } from "../core/sql-type-shape.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { JsqlDbFindUserType } from "../core/jsql-utils.ts"
+import type { ExtensionNameError } from "../core/dialect-extensions.ts"
 import type { DialectFact } from "../core/dialect.ts"
 import type { DialectColumnTypeName, NormalizeSqlTypeName } from "../core/dialect-types.ts"
 
@@ -231,7 +232,9 @@ type ParseUnqualifiedSqlType<
 			? SkipFailedExpression<AfterWords, FormatError<Errors["EXPECTED_TYPE_NAME"], [""]>>
 			: WithoutIntervalFields<TypeWordsToString<Words>> extends infer TypeName extends string
 				? DialectColumnTypeName<Db, TypeName> extends infer NormalizedName extends string
-					? SqlTypeAfterName<AfterWords, Db, KeepDeclared, Schema, TypeName, NormalizedName>
+					? ExtensionNameError<Db, NormalizedName> extends infer ExtErr extends DbtyperErrorShape
+						? SkipFailedExpression<AfterWords, ExtErr> // PGT-55: pgvector's types need CREATE EXTENSION vector
+						: SqlTypeAfterName<AfterWords, Db, KeepDeclared, Schema, TypeName, NormalizedName>
 					: DialectColumnTypeName<Db, TypeName> extends infer TypeErr extends DbtyperErrorShape
 						? SkipFailedExpression<AfterWords, TypeErr>
 						: never
