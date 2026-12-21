@@ -378,10 +378,7 @@ export type ParseScalarExprUntypedNonIdent<Tokens extends ParserMonad, Env exten
 				: never
 		: never
 
-/**
- * PGT-38: `col[i]` (PostgreSQL; a SQLite lexer reads `[x]` as a name) is a subscript of the column, then a cast and
- * the arithmetic that follow it, as after a parenthesized operand.
- */
+/** PGT-38: `col[i]` (a SQLite lexer reads `[x]` as a name) is a subscript, then the cast and arithmetic after it. */
 type ColumnSubscriptTail<Tokens extends ParserMonad, Col extends ScalarExprAst, Env extends ExprParseEnv> =
 	ParsePostfixArrayIndexTail<Tokens, Col, Env> extends [
 		infer Ri extends ParserMonad,
