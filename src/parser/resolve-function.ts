@@ -57,13 +57,15 @@ type ResolveCatalogFunctionCall<
 	L extends string = Lowercase<Name>,
 	C extends FunctionCatalogFacts = FunctionCatalogOf<Db>,
 > =
-	IsCatalogFunction<C, L> extends true
-		? IsTableRow<CatalogRow<C, L, Args["length"]>> extends (Place extends "from" ? true : false)
-			? ResolveCatalogRowCall<Name, Args, Db, Scope, Params, Place, L, C>
-			: IsDeclaredFunction<C, L> extends true
-				? TableFunctionOutsideFrom<Name> // FN-42
-				: BuiltinOutsideItsPlace<Name, Args, Db, Scope, Params, L, C>
-		: UnknownFunction<Db, C, Name, L>
+	ExtensionNameError<Db, L, "function"> extends infer ExtErr extends DbtyperErrorShape
+		? ExtErr // PGT-55: a pgvector function before CREATE EXTENSION vector
+		: IsCatalogFunction<C, L> extends true
+			? IsTableRow<CatalogRow<C, L, Args["length"]>> extends (Place extends "from" ? true : false)
+				? ResolveCatalogRowCall<Name, Args, Db, Scope, Params, Place, L, C>
+				: IsDeclaredFunction<C, L> extends true
+					? TableFunctionOutsideFrom<Name> // FN-42
+					: BuiltinOutsideItsPlace<Name, Args, Db, Scope, Params, L, C>
+			: UnknownFunction<Db, C, Name, L>
 
 /**
  * A built-in called where its kind is not allowed (a table-valued function outside FROM, PGT-54, SQLT-72): unknown,

@@ -68,6 +68,11 @@ export type DialectOnlyConstructs = {
 	"pg-array-contained": { only: "postgres"; name: "`<@` operator"; hint: "Use json_each(…)" }
 	"pg-array-overlap": { only: "postgres"; name: "`&&` operator"; hint: "Use json_each(…)" }
 	"pg-text-search": { only: "postgres"; name: "`@@` / `!!` operators"; hint: "Use an FTS5 table and MATCH" }
+	"pg-vector-distance": {
+		only: "postgres"
+		name: "pgvector distance operators"
+		hint: "Compute the distance in the application"
+	}
 	"pg-similar-to": { only: "postgres"; name: "SIMILAR TO"; hint: "Use LIKE or GLOB" }
 	"pg-json-path": { only: "postgres"; name: "`#>` / `#>>` operators"; hint: "Use json_extract(x, path)" }
 	"pg-limit-all": { only: "postgres"; name: "LIMIT ALL"; hint: "Omit LIMIT" }
@@ -165,6 +170,12 @@ type DialectPhrases = {
 	"&&": "pg-array-overlap"
 	"@@": "pg-text-search"
 	"!!": "pg-text-search"
+	"<->": "pg-vector-distance"
+	"<#>": "pg-vector-distance"
+	"<=>": "pg-vector-distance"
+	"<+>": "pg-vector-distance"
+	"<~>": "pg-vector-distance"
+	"<%>": "pg-vector-distance"
 	"similar to": "pg-similar-to"
 	"limit all": "pg-limit-all"
 	"#>": "pg-json-path"

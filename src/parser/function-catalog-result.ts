@@ -61,7 +61,12 @@ type SumType<C extends FunctionCatalogFacts, T extends string> = T extends keyof
 	: C["sum"]["else"]
 
 /** PGT-27: `avg` over integers and numeric is numeric, over floats double precision. */
-type AvgType<T extends string> = T extends "real" | "double precision" ? "double precision" : "numeric"
+type AvgType<T extends string> = T extends "real" | "double precision"
+	? "double precision"
+	: T extends
+				"vector" | "halfvec" | "sparsevec" // PGT-59: pgvector's `avg` keeps its type
+		? T
+		: "numeric"
 
 type FirstArg<C extends FunctionCatalogFacts, Args extends readonly SqlTypeShape[]> = Args extends readonly [
 	infer A extends SqlTypeShape,
