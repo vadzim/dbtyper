@@ -20,13 +20,14 @@ type IsJson<T> = [T] extends [JsonValue] ? ([JsonValue] extends [T] ? true : fal
 // Check JSON-5: json_agg / jsonb_agg, nullability per CORE-30
 const _a1 = await db.query(`select json_agg(o.id) as ids from orders o`)
 expectType<typeof _a1>(toBe<{ ids: readonly number[] | null }[]>())
+const _a0 = await db.query(`select o.user_id, json_agg(o.id) as ids from orders o group by o.user_id`)
+expectType<typeof _a0>(toBe<{ user_id: number; ids: readonly number[] }[]>())
 const _a2 = await db.query(`select o.user_id, json_agg(o.id order by o.id) as ids from orders o group by o.user_id`)
 expectType<typeof _a2>(toBe<{ user_id: number; ids: readonly number[] }[]>())
 const _a3 = await db.query(
 	`select u.id, json_agg(o.id) as ids from users u left join orders o on o.user_id = u.id group by u.id`,
 )
 expectType<typeof _a3>(toBe<{ id: number; ids: readonly (number | null)[] }[]>())
-// `group by rollup (…)` is not accepted yet (3619): the CORE-30 case of Check JSON-5 waits for GROUPING SETS
 const _a5 = await db.query(`select coalesce(json_agg(id), '[]') as ids from orders`)
 expectType<typeof _a5>(toBe<{ ids: readonly number[] }[]>())
 const _a5cast = await db.query(
@@ -47,11 +48,17 @@ const _a9 = await db.query(
 	`select json_object_agg(u.name, json_build_object('id', u.id)) as m from users u group by u.id`,
 )
 expectType<typeof _a9>(toBe<{ m: { [key: string]: { id: number } } }[]>())
-// an aggregate nested in another call is still read as ungrouped (CORE-30 covers the bare aggregate only): nullable, sound
+// an aggregate nested in a JSON-building call is grouped too (CORE-30): non-null under a qualifying GROUP BY
 const _a10 = await db.query(
 	`select o.user_id, json_build_object('ids', json_agg(o.id), 'n', count(*)) as j from orders o group by o.user_id`,
 )
-expectType<typeof _a10>(toBe<{ user_id: number; j: { ids: readonly number[] | null; n: number } }[]>())
+expectType<typeof _a10>(toBe<{ user_id: number; j: { ids: readonly number[]; n: number } }[]>())
+const _a12 = await db.query(
+	`select o.user_id, max(o.total) as t, json_build_object('ids', json_agg(o.id)) as j from orders o group by o.user_id`,
+)
+expectType<typeof _a12>(toBe<{ user_id: number; t: string | null; j: { ids: readonly number[] } }[]>())
+const _a11 = await db.query(`select json_build_object('ids', json_agg(o.id)) as j from orders o`)
+expectType<typeof _a11>(toBe<{ j: { ids: readonly number[] | null } }[]>())
 
 // Check JSON-6: whole rows
 const _b1 = await db.query(`select to_json(u) as j from users u`)
