@@ -26,6 +26,7 @@ type ExtensionFunctionRows = {
 		| "jaccard_distance"
 		| "vector_dims"
 		| "vector_norm"
+		| "l2_norm"
 		| "l2_normalize"
 		| "binary_quantize"
 		| "subvector"
@@ -75,3 +76,15 @@ export type DbWithExtension<Db, Name extends string> = Name extends TypedExtensi
 		? R
 		: never
 	: Db
+
+/** PGT-55: the first word of a written cast type (`halfvec(3)`, `halfvec ( 3 )`, `vector[]`, `vector[3]`): its type name. */
+type CastTypeBaseName<N extends string> = N extends `${infer W}[${string}`
+	? CastTypeBaseName<W>
+	: N extends `${infer W}(${string}`
+		? CastTypeBaseName<W>
+		: N extends `${infer W} ${string}`
+			? W
+			: N
+
+/** PGT-55: the error of a cast to a written type name of an extension the chain has not created, else `null`. */
+export type CastExtensionError<Db, N extends string> = ExtensionNameError<Db, CastTypeBaseName<N>>

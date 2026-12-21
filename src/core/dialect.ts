@@ -232,6 +232,7 @@ export type Dialects = {
 		numberLiterals: { fraction: "numeric"; big: "bigint" }
 		booleanType: "boolean"
 		datetimeArithmetic: true
+		valuesDefault: true // PGT-63: DEFAULT as a VALUES cell, also for a generated column
 		isOperand: "truth"
 		rowNullTest: true
 		limitComma: false
@@ -331,6 +332,7 @@ export type Dialects = {
 		numberLiterals: { fraction: "real"; big: "integer" }
 		booleanType: "integer"
 		datetimeArithmetic: false
+		valuesDefault: false
 		isOperand: "value"
 		rowNullTest: false
 		limitComma: true

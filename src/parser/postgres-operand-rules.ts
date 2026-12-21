@@ -53,9 +53,7 @@ export type PostgresOperandRules = {
 		rows: [
 			["tsvector", "tsvector", "tsvector"],
 			["tsquery", "tsquery", "tsquery"],
-			["vector", "vector", "vector"],
-			["halfvec", "halfvec", "halfvec"],
-			["sparsevec", "sparsevec", "sparsevec"],
+			...VectorArithmeticRows, // PGT-59: two pgvector types give the wider one, as `+ - *` do
 		]
 	}
 	"&&": { strict: false; rows: [["tsquery", "tsquery", "tsquery"]] }

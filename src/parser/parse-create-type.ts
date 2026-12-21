@@ -4,7 +4,8 @@ import type { TokenEot } from "../lexer/sql-lexer.ts"
 import type { TokenString } from "../lexer/sql-lexer.ts"
 import type { TokenKey, TokenIdent, AsIdent } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
-import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
+import type { DbtyperError, DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
+import type { ParseSqlType } from "./parse-sql-type-words.ts"
 import type { SkipBracketedUntil, SkipFailedExpression, SkipFailedStatement } from "./skip-statement.ts"
 import type { ParseQualifiedName } from "./parse-qualified-name.ts"
 import type { JsqlDbGetSchema, JsqlDbGetType, JsqlDbReplaceEnum, JsqlDbReplaceType } from "../core/jsql-utils.ts"
@@ -225,10 +226,28 @@ type ParseCreateCompositeType<
 	SkipBracketedUntil<Tokens, TokenKey<")">> extends [infer R extends ParserMonad, infer Res]
 		? Res extends DbtyperErrorShape
 			? SkipFailedStatement<R, Db, Res>
-			: [IfNotExists, JsqlDbGetType<Db, Schema, TypeName>] extends [true, JsqlTypeShape]
-				? ParseCreateTypeCloseSemi<SkipToken<R>, Db>
-				: JsqlDbReplaceType<Db, Schema, TypeName, { kind: "composite" }> extends infer NewDb extends
-							JsqlDatabaseShape
-					? ParseCreateTypeCloseSemi<SkipToken<R>, NewDb>
-					: never
+			: CompositeExtensionError<Tokens, Db> extends infer ExtErr extends DbtyperErrorShape
+				? SkipFailedStatement<R, Db, ExtErr>
+				: [IfNotExists, JsqlDbGetType<Db, Schema, TypeName>] extends [true, JsqlTypeShape]
+					? ParseCreateTypeCloseSemi<SkipToken<R>, Db>
+					: JsqlDbReplaceType<Db, Schema, TypeName, { kind: "composite" }> extends infer NewDb extends
+								JsqlDatabaseShape
+						? ParseCreateTypeCloseSemi<SkipToken<R>, NewDb>
+						: never
 		: never
+
+/**
+ * PGT-55: the attributes are not typed, but the type of an attribute that is a pgvector type needs `CREATE EXTENSION
+ * vector` (`CREATE TYPE t AS (a vector(3))`): `dbtyper:3660`, `null` otherwise. Each attribute is `name type`; any
+ * other shape of the list (a type that does not parse, a COLLATE) ends the scan, as the attributes were never read.
+ */
+type CompositeExtensionError<Tokens extends ParserMonad, Db> =
+	PeekToken<Tokens> extends TokenIdent<string>
+		? ParseSqlType<SkipToken<Tokens>, Db> extends [infer R extends ParserMonad, infer Shape]
+			? Shape extends DbtyperError<3660, string>
+				? Shape
+				: PeekToken<R> extends TokenKey<",">
+					? CompositeExtensionError<SkipToken<R>, Db>
+					: null
+			: null
+		: null

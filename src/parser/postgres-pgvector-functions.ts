@@ -16,7 +16,7 @@ export type PostgresPgvectorFunctions = {
 	"inner_product/2": ["double precision", "args", "scalar", null, "peer"]
 	"cosine_distance/2": ["double precision", "args", "scalar", null, "peer"]
 	"l1_distance/2": ["double precision", "args", "scalar", null, "peer"]
-	"hamming_distance/2": ["double precision", "args", "scalar", null, "peer"]
+	"hamming_distance/2": ["double precision", "args", "scalar", null, "peer", ["bit", "bit"]]
 	"jaccard_distance/2": ["double precision", "args", "scalar", null, "peer"]
 	"vector_dims/1": ["integer", "args", "scalar", null, [SqlVector]]
 	"vector_norm/1": ["double precision", "args", "scalar", null, [SqlVector]]

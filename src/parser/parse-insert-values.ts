@@ -11,7 +11,12 @@ import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
 import type { ScopeMap } from "./parser-scope.ts"
-import type { ValidateMutationValueForColumn } from "./parser-validate-mutation-value.ts"
+import type { DialectFact } from "../core/dialect.ts"
+import type {
+	IsGeneratedColumn,
+	IsIdentityAlwaysColumn,
+	ValidateMutationValueForColumn,
+} from "./parser-validate-mutation-value.ts"
 import type { ExpressionParamsShape, ParseExpressionAST, ScalarExprAst } from "./parse-expression.ts"
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
 import type { SkipFailedExpression, SkipFailedStatement } from "./skip-statement.ts"
@@ -84,11 +89,36 @@ export type ParseInsertAfterValuesKeyword<
 		: never
 
 /**
- * The cells of one VALUES row. A cell whose parameter gets its type from the column (CORE-6) does not stop the row:
+ * The cells of one VALUES row, after the cell kinds that need no expression: PGT-63 `DEFAULT` (the dialect fact
+ * `valuesDefault`), which a generated column takes too, and a generated column's other value, `dbtyper:3512`.
+ */
+type ParseInsertValuesCells<
+	Tokens extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Scope extends ScopeMap,
+	Params extends ExpressionParamsShape,
+	Tbl extends JsqlDataShape,
+	Sch extends string,
+	Tab extends string,
+	Cols extends readonly string[],
+	ColsFull extends readonly string[] = Cols,
+	Found = null,
+> = Cols extends readonly [infer C0 extends string, ...infer CR extends readonly string[]]
+	? PeekToken<Tokens> extends TokenKey<"default">
+		? DialectFact<Db, "valuesDefault"> extends true
+			? ParseInsertValuesCellsNext<SkipToken<Tokens>, Db, Scope, Params, Tbl, Sch, Tab, Cols, CR, ColsFull, Found>
+			: ParseInsertValueCell<Tokens, Db, Scope, Params, Tbl, Sch, Tab, Cols, ColsFull, Found>
+		: [IsGeneratedColumn<Tbl, C0>, IsIdentityAlwaysColumn<Tbl, C0>] extends [true, false]
+			? SkipFailedStatement<Tokens, Db, FormatError<Errors["CANNOT_WRITE_GENERATED_COLUMN"], [C0, "INSERT"]>>
+			: ParseInsertValueCell<Tokens, Db, Scope, Params, Tbl, Sch, Tab, Cols, ColsFull, Found>
+	: never
+
+/**
+ * One cell of a VALUES row. A cell whose parameter gets its type from the column (CORE-6) does not stop the row:
  * the probes of the whole row are collected in `Found` and come out together at the end of the row, so a wide
  * INSERT binds a row of parameters per round.
  */
-type ParseInsertValuesCells<
+type ParseInsertValueCell<
 	Tokens extends ParserMonad,
 	Db extends JsqlDatabaseShape,
 	Scope extends ScopeMap,
