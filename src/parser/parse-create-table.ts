@@ -22,6 +22,8 @@ import type { ParseSelectExpression } from "./parse-select.ts"
 import type { ParseCreateTableBody } from "./parse-create-table-columns.ts"
 import type { UnionToStringTuple } from "./set-operation-types.ts"
 import type { WithoutPending } from "./parse-create-table-pending.ts"
+import type { JsqlSchemaConstraintNames } from "../core/jsql-utils.ts"
+import type { DefaultConstraintName } from "../core/jsql-constraint-names.ts"
 
 export type ParseCreateTable<
 	Tokens extends ParserMonad,
@@ -61,12 +63,27 @@ export type StackPrimaryKey<Stack extends readonly ColumnDef[], Acc extends stri
 	? StackPrimaryKey<R, H[5] extends false ? Acc : Acc | H[0]>
 	: Acc
 
-/** The PRIMARY KEY's constraint name: the one given with `CONSTRAINT n` (#207: inline too), else `<table>_pkey`. */
-export type PendingPkName<Db extends JsqlDatabaseShape, Table extends string> = Db extends {
+/**
+ * The PRIMARY KEY's constraint name: the one given with `CONSTRAINT n` (#207: inline too), else `<table>_pkey`, which
+ * on PostgreSQL gets the numeric suffix when the schema has the name already (PGT-40: `<table>_pkey1`).
+ */
+export type PendingPkName<Db extends JsqlDatabaseShape, Schema extends string, Table extends string> = Db extends {
 	pendingPkName: infer N extends string
 }
 	? N
-	: `${Table}_pkey`
+	: DefaultPkName<Db, Schema, Table>
+
+/** PGT-40: the name PostgreSQL gives an unnamed PRIMARY KEY of `Table` (the dialect fact `defaultConstraintNames`). */
+export type DefaultPkName<Db extends JsqlDatabaseShape, Schema extends string, Table extends string> =
+	DialectFact<Db, "defaultConstraintNames"> extends true
+		? DefaultConstraintName<
+				Table,
+				"",
+				"pkey",
+				| (Db extends { pendingConstraints: infer P extends string } ? P : never)
+				| JsqlSchemaConstraintNames<Db, Schema>
+			>
+		: `${Table}_pkey`
 
 /** The error of a second PRIMARY KEY in one CREATE TABLE. */
 export type MultiplePrimaryKeys<
