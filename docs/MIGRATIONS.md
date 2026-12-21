@@ -18,6 +18,8 @@ Migration modules may be TypeScript or JavaScript files; `migration()` returns i
 
 A migration dbtyper cannot parse yet (a partitioned table, an FTS5 virtual table, a PL/pgSQL `DO` block, a trigger) does not block the chain. Put it in an untyped step and state its schema effect as DDL dbtyper does parse:
 
+<!-- not-checked: fragment that needs setup from the page or the project; complete it and remove this mark -->
+
 ```ts
 sqlMigrations({ driver })
 	.apply(m001.generateSql())

@@ -4,6 +4,8 @@
 
 `dbtyper` is a compile-time SQL parser written in the TypeScript type system. It parses SQL string literals against a schema built from your migration chain and turns query results into TypeScript types.
 
+<!-- not-checked: fragment that needs setup from the page or the project; complete it and remove this mark -->
+
 ```typescript
 const rows = await db.query(`
     SELECT id, display_name as name, email FROM auth.users
@@ -21,8 +23,8 @@ What each tool needs before it can give you types for a query (from each tool's 
 
 | Tool            | Needs to produce types                                                                                                                                                                                                                                                            | Source                                                                                                                                                                        |
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Prisma TypedSQL | a running database, and `prisma generate --sql`                                                                                                                                                                                                                                   | [docs](https://www.prisma.io/docs/orm/prisma-client/using-raw-sql/typedsql), [prisma/orm#25124](https://github.com/prisma/orm/issues/25124) (open)                            |
-| sqlc            | a `sqlc generate` step over `.sql` files; TypeScript output comes from a plugin                                                                                                                                                                                                   | [README](https://github.com/sqlc-dev/sqlc#readme), [sqlc#296](https://github.com/sqlc-dev/sqlc/issues/296)                                                                    |
+| Prisma TypedSQL | a running database, and `prisma generate --sql`                                                                                                                                                                                                                                   | [docs](https://www.prisma.io/docs/orm/prisma-client/using-raw-sql/typedsql), [Prisma issue 25124](https://github.com/prisma/orm/issues/25124) (open)                          |
+| sqlc            | a `sqlc generate` step over `.sql` files; TypeScript output comes from a plugin                                                                                                                                                                                                   | [README](https://github.com/sqlc-dev/sqlc#readme), [sqlc issue 296](https://github.com/sqlc-dev/sqlc/issues/296)                                                              |
 | pgtyped         | a running Postgres as "the source of type information", plus its generator                                                                                                                                                                                                        | [README](https://github.com/adelsz/pgtyped#readme)                                                                                                                            |
 | SafeQL          | a Postgres server (`databaseUrl`, or a shadow database created from `migrationsDir`)                                                                                                                                                                                              | [docs](https://safeql.dev/guide/getting-started.html)                                                                                                                         |
 | TypeSQL         | only the TypeScript compiler (declares `typescript >=7.1.0-0` as a peer dependency); the `DB` schema type is written by hand, taken from Kysely, Drizzle or Prisma, generated from a live database (`typesql introspect`), or derived from migrations written as TypeScript calls | [docs](https://typesql.karsli.net/guide/introduction), [quick start](https://typesql.karsli.net/guide/quick-start), [migrations](https://typesql.karsli.net/guide/migrations) |
@@ -61,9 +63,9 @@ npm i better-sqlite3 @types/better-sqlite3  # or the SQLite driver (>=11); node:
 
 Both drivers are optional peer dependencies: install the one you use. `better-sqlite3` is a native module; npm 11 holds back install scripts, so if it fails to load run `npm install-scripts approve better-sqlite3`.
 
-- **SQLite** 3.44 or newer (SQLT-1), whichever driver you use.
-- **Node.js** 22.13 or newer (`engines`: `node:sqlite` is available without a flag from 22.13); the package is ESM-only. Developing dbtyper itself needs Node 26 (see [SETUP.md](./SETUP.md)).
-- **TypeScript** 5.4 or newer: the SQLite snippet below type-checks on 5.4, 5.9, 6.0 and 7.0 (tried on a fresh project against the packed build). CI type-checks the tests with TypeScript 7 and with 6.0.2, the oldest version `package.json` pins (job `oldest-typescript`). TypeScript 7 is the faster one ([Editor speed](#editor-speed)).
+- **SQLite** 3.44 or newer, whichever driver you use. <!-- SQLT-1 -->
+- **Node.js** 22.13 or newer (`engines`: `node:sqlite` is available without a flag from 22.13); the package is ESM-only.
+- **TypeScript** 6.0 or newer, or the native TypeScript 7 compiler (`tsgo`). TypeScript 7 is the faster one ([Editor speed](#editor-speed)). <!-- Q-5 -->
 - Use `"strict": true` and `"module": "nodenext"` in `tsconfig.json`.
 
 ### What `.apply()` does
@@ -73,6 +75,8 @@ Both drivers are optional peer dependencies: install the one you use. `better-sq
 ## Setup
 
 Define your database through migrations:
+
+<!-- not-checked: fragment that needs setup from the page or the project; complete it and remove this mark -->
 
 ```typescript
 import { sqlMigrations, type SqlDriver } from "dbtyper"
@@ -88,6 +92,8 @@ export async function exampleDb(driver: SqlDriver<PostgresDriver>) {
 ```
 
 `.apply()` only types these migrations; run the same SQL against the database with your migration runner (see [What `.apply()` does](#what-apply-does)). Connect with the Postgres adapter and query with plain SQL:
+
+<!-- not-checked: fragment that needs setup from the page or the project; complete it and remove this mark -->
 
 ```typescript
 import postgres from "postgres"
@@ -144,6 +150,8 @@ See [Supported SQL](./docs/SUPPORTED-SQL.md).
 
 A library whose user picks the schema writes the quoted placeholder `"$schema"` where the schema goes. It is typed as an ordinary schema, and `db.withSchema(name)` replaces it with the quoted name before the driver gets the SQL:
 
+<!-- not-checked: fragment that needs setup from the page or the project; complete it and remove this mark -->
+
 ```typescript
 const db = sqlMigrations({ driver })
 	.apply(`create schema if not exists "$schema"; create table "$schema".checkpoints (id integer not null)`)
@@ -157,6 +165,8 @@ const rows = await tenant.query(`select id from "$schema".checkpoints`) // sends
 Strings, comments and other quoted names are left alone. On `db` (no `withSchema`) such a query rejects with `dbtyper:6101`; an empty name, one over 63 bytes or one with U+0000 throws `dbtyper:6100`; `"$schema"` naming a table, column, alias or anything but a schema is compile error `dbtyper:2223`. SQLite has no `withSchema`.
 
 ### Transactions
+
+<!-- not-checked: fragment that needs setup from the page or the project; complete it and remove this mark -->
 
 ```typescript
 const id = await db.transaction(async tx => {
@@ -182,21 +192,19 @@ This keeps raw SQL readable while avoiding the usual abstraction stack around it
 
 ## Editor speed
 
-Editor speed (LIM-20): on a project with 40 tables, 200 migration files, a 30-line report query and 20 CRUD queries, hovering a query after editing it takes at most 2 s with TypeScript 7 (about 1.2-1.3 s measured) and at most 5 s with TypeScript 6 (about 2.8-3.1 s), and the editor server stays under 1.5 GB (0.9-1.4 GB). CI fails a change over these limits (job `editor-budget`, `npm run bench:editor -- --check`; its time limits scale with a calibration measured on the runner, see DECISIONS.md).
+<!-- LIM-20 -->
+
+On a project with 40 tables, 200 migration files, a 30-line report query and 20 CRUD queries, hovering a query after editing it takes at most 2 s with TypeScript 7 (about 1.2-1.3 s measured) and at most 5 s with TypeScript 6 (about 2.8-3.1 s), and the editor server stays under 1.5 GB (0.9-1.4 GB). CI fails a change over these limits (job `editor-budget`, `npm run bench:editor -- --check`).
 
 ## More
 
 - [Plain Postgres example](./examples/typed-postgres/README.md)
 - [NestJS example](./examples/nest-postgres/README.md)
 
-`queryUntyped` and `streamUntyped` are available for gradual adoption and SQL features the parser does not support yet. Their rows are `Record<string, unknown>` (RUN-62): narrow or cast a column before use, for example `row.id as number`.
+`queryUntyped` and `streamUntyped` are available for gradual adoption and SQL features the parser does not support yet. Their rows are `Record<string, unknown>`: narrow or cast a column before use, for example `row.id as number`.
 
-Not production ready yet. It is still alpha. The types shown in the PostgreSQL examples are the alpha's as-built types: they are
-checked against a real PostgreSQL through the `postgres` driver (PGT-35), and the few places where the alpha does not type a
-spec example yet are marked in that test. To run it, start a PostgreSQL and set `DBTYPER_PG_URL`:
+Not production ready yet. It is still alpha. The types shown in the PostgreSQL examples are the alpha's as-built types, checked against a real PostgreSQL; the few places where the alpha does not type an example yet are marked in the tests.
 
-```sh
-DBTYPER_PG_URL=postgres://postgres:pg@127.0.0.1:55432/postgres node --test test/runtime/pgt-35-checks-real-postgres.test.ts
-```
+## Contributing
 
-Without the variable the test is skipped.
+To develop dbtyper itself (Node 26), see [SETUP.md](./SETUP.md).

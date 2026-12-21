@@ -71,7 +71,7 @@ jobs:
               run: node --test "test/**/*.test.ts" && node --import tsx --test packages/dbtyper-nest/test/*.test.ts
               shell: bash
 
-    # The oldest supported compiler (the lowest version `typescript` in package.json allows, TypeScript 6.0.2).
+    # The oldest supported compiler (the lowest version the `typescript` peer range of package.json allows, TypeScript 6.0.2).
     # The main job above checks with the TypeScript 7 native compiler, so a 6.x-only regression shows up only here.
     oldest-typescript:
         runs-on: ubuntu-latest
@@ -144,6 +144,10 @@ jobs:
 
             - name: Run the tests against the PostgreSQL service
               run: npm run test:postgres
+              shell: bash
+
+            - name: Type-check the code blocks and links of the user docs
+              run: npm run docs:check
               shell: bash
 
     # LIM-20: the editor-speed budget (hover after an edit on the #219 fixture: <= 2 s with TypeScript 7, <= 5 s with
