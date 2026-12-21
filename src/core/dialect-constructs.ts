@@ -202,3 +202,21 @@ export type ThreeWordPhraseStarts = ThreeWordStart<keyof DialectPhrases>
 
 /** The construct of the phrase `P`, or `never` when `P` is no phrase. */
 export type DialectPhraseConstruct<P extends string> = P extends keyof DialectPhrases ? DialectPhrases[P] : never
+
+/**
+ * SQLT-57: the option names of an FTS5 table (`name = value` in `USING fts5(…)`; the values are not checked).
+ * `tokendata` needs SQLite 3.45, `locale` and `contentless_unindexed` 3.47, above the SQLT-1 floor: they are accepted
+ * as on a current SQLite, and an older one rejects the CREATE when the migration runs (as for the JSONB functions,
+ * SQLT-82).
+ */
+export type Fts5Options =
+	| "content"
+	| "content_rowid"
+	| "tokenize"
+	| "prefix"
+	| "columnsize"
+	| "detail"
+	| "contentless_delete"
+	| "contentless_unindexed"
+	| "locale"
+	| "tokendata"

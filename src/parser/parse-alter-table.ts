@@ -122,11 +122,18 @@ type ParseAlterAfterQualified<
 > = Err extends null
 	? JsqlDbGetTable<Db, Sch, Tab> extends object
 		? Sch extends keyof Db["schemas"]
-			? PeekToken<R> extends TokenKey<";"> | TokenEot
-				? // `alter table users;`: an ALTER TABLE needs at least one action
-					SkipFailedStatement<R, Db, FormatError<Errors["EXPECTED_ALTER_TABLE_ACTION"], []>>
-				: // PGT-49: the partitions of a partitioned table follow its change
-					ParseAlterFollowed<R, Db, Sch & string, Tab & string>
+			? JsqlDbGetTable<Db, Sch, Tab> extends { fts5: string }
+				? // SQLT-64: no ALTER TABLE of an FTS5 table, RENAME TO included (its shadow tables would follow it)
+					SkipFailedStatement<
+						R,
+						Db,
+						FormatError<Errors["SQLITE_UNSUPPORTED_STATEMENT"], ["ALTER TABLE on an FTS5 table"]>
+					>
+				: PeekToken<R> extends TokenKey<";"> | TokenEot
+					? // `alter table users;`: an ALTER TABLE needs at least one action
+						SkipFailedStatement<R, Db, FormatError<Errors["EXPECTED_ALTER_TABLE_ACTION"], []>>
+					: // PGT-49: the partitions of a partitioned table follow its change
+						ParseAlterFollowed<R, Db, Sch & string, Tab & string>
 			: never
 		: SkipFailedStatement<R, Db, FormatError<Errors["TABLE_DOES_NOT_EXIST"], []>>
 	: [R, Db, Err extends DbtyperErrorShape ? Err : FormatError<Errors["INVALID_ALTER_TABLE_NAME"], []>]

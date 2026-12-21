@@ -10,7 +10,7 @@ import type {
 	ScalarExprAst,
 } from "./parse-expression.ts"
 import type { AstContainsAggregateCall } from "./parse-select-grouped-aggregate.ts"
-import type { ExprEnvOf } from "./parse-expression-ast.ts"
+import type { ConditionEnvOf, ExprEnvOf } from "./parse-expression-ast.ts"
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
 import type { ConditionProbeOr, IsConditionType } from "./resolve-operators.ts"
 import type { WithErrorClause } from "./resolve-column-ref.ts"
@@ -51,11 +51,10 @@ type WhereExpression<
 	Narrow extends boolean,
 	Grp extends GroupingContext | null,
 > =
-	ParseExpressionAST<Tokens, ExprEnvOf<Db, Params, Scope>> extends [
-		infer Rw extends ParserMonad,
-		infer Ast,
-		infer _UpdatedEnv,
-	]
+	ParseExpressionAST<
+		Tokens,
+		Clause extends "HAVING" ? ExprEnvOf<Db, Params, Scope> : ConditionEnvOf<Db, Params, Scope>
+	> extends [infer Rw extends ParserMonad, infer Ast, infer _UpdatedEnv]
 		? Ast extends DbtyperErrorShape
 			? SkipFailedExpression<Rw, Ast>
 			: (

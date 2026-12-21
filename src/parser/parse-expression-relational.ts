@@ -278,7 +278,7 @@ export type ParseAfterAddScalarRelIsInUntyped<
 																? IsAfterPredicate<Rp, Ep, EnvP>
 																: [Rp, Ep, EnvP]
 															: never
-													: P extends TokenIdent<"glob" | "regexp">
+													: P extends TokenIdent<"glob" | "regexp" | "match">
 														? DialectFact<Env["db"], "globRegexp"> extends true
 															? ParseLikeAfterL<Tokens, L, false, Env> extends [
 																	infer Rp extends ParserMonad,

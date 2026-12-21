@@ -87,6 +87,8 @@ export type JsqlDataShape<Kind extends "table" | "view" = "table" | "view"> = {
 	partition_key?: unknown
 	/** A view: what each column reads, `schema.table.column` or `?` (SCHEMA-17, #315, src/core/jsql-view-lineage.ts). */
 	lineage?: unknown
+	/** SQLite: an FTS5 table (`CREATE VIRTUAL TABLE … USING fts5`, SQLT-57): the name of its table-name column (SQLT-58). */
+	fts5?: unknown
 }
 
 export type JsqlColumnFactsEntry = {

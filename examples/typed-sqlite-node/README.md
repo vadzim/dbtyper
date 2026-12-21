@@ -67,17 +67,17 @@ for await (const row of await app.stream("select id, name from users order by id
 
 ## An untyped migration (RUN-45)
 
-dbtyper does not parse `CREATE VIRTUAL TABLE`. `migrations/003.do.post_search.js` exports the real SQL as `generateSql()` (the runner runs it) and its schema effect as `effect()`; the chain reads both:
+dbtyper does not parse an R-Tree `CREATE VIRTUAL TABLE` (only FTS5 tables are typed). `migrations/003.do.spots.js` exports the real SQL as `generateSql()` (the runner runs it) and its schema effect as `effect()`; the chain reads both:
 
 ```ts
-.applyUntyped(postSearch.generateSql(), { effect: postSearch.effect(), name: "003" })
-// effect: create table post_search (title text, body text);
+.applyUntyped(spots.generateSql(), { effect: spots.effect(), name: "003" })
+// effect: create table spots (id integer, min_x real, max_x real);
 
-const rows = await app.query("select title from post_search")
-// rows: { title: string | null }[]
+const rows = await app.query("select min_x from spots")
+// rows: { min_x: number | null }[]
 ```
 
-The test inserts into the FTS5 table and checks the rows, so the declared effect matches the real table. See docs/MIGRATIONS.md "Untyped migration steps".
+The test inserts into the R-Tree table and checks the rows, so the declared effect matches the real table. See docs/MIGRATIONS.md "Untyped migration steps".
 
 ## Notes
 
