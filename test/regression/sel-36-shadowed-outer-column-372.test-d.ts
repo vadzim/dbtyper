@@ -7,9 +7,11 @@ import { expectType, toBe } from "../test-utils/type-test-utils.ts"
 
 type Code<E> = E extends { __sql_parser_error_code__: infer C } ? C : never
 const pg = sqlMigrations({ driver: mockDriver })
-	.apply(`create table t (a integer not null, v integer not null);
+	.apply(
+		`create table t (a integer not null, v integer not null);
 		create table g (k integer not null, v integer not null);
-		create table s (z integer not null);`)
+		create table s (z integer not null);`,
+	)
 	.database()
 
 const shadowed =
