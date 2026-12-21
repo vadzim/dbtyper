@@ -12,7 +12,7 @@ import type { NonNull, SqlTypeShape, SqlUnknown } from "../core/sql-type-shape.t
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { CreateParserMonad, ParserMonad, PeekToken } from "../lexer/parser-monad.ts"
 import type { TokenEot } from "../lexer/sql-lexer.ts"
-import type { IsKnownShape } from "./parse-function-params.ts"
+import type { IsKnownShape, TypeText } from "./parse-function-params.ts"
 import type { ParseSqlType } from "./parse-sql-type-words.ts"
 import type { SameComparisonClass } from "./resolve-expression-compare.ts"
 
@@ -274,14 +274,6 @@ type ArgsError<
 					>
 		: ArgsError<Sig, Params, T, Asts, Db, [...Count, 0]["length"], [...Count, 0]>
 	: null
-
-type TypeText<S> = S extends { type: "array"; arg: infer E }
-	? `${TypeText<E>}[]`
-	: S extends { type: "enum"; arg: readonly [infer N extends string, ...unknown[]] }
-		? N
-		: S extends { type: infer T extends string }
-			? T
-			: "unknown"
 
 type SigName<Row> = Row extends readonly [unknown, unknown, unknown, unknown, unknown, { name: infer N extends string }]
 	? N
