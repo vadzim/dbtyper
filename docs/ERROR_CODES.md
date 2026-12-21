@@ -2,7 +2,7 @@
 
 <!-- Generated from src/dbtyper-error.ts by scripts/gen-error-codes.ts (npm run gen-error-codes). Do not edit by hand. -->
 
-dbtyper has **375 active error codes** and 72 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
+dbtyper has **380 active error codes** and 72 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
 
 A code is never reused. A removed error stays in the registry as `OBSOLETE_<code>_<name>` (see the end of this page), because codes are used in online help.
 
@@ -22,9 +22,9 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 1900-1999 | Other-dialect syntax          |           21 |
 | 2100-2199 | Validation/Statement          |           11 |
 | 2200-2299 | Resolution/Table-Schema       |            7 |
-| 2300-2399 | Resolution/Column             |            4 |
-| 2400-2499 | Resolution/Other              |            6 |
-| 2500-2599 | Type/Compatibility            |           14 |
+| 2300-2399 | Resolution/Column             |            5 |
+| 2400-2499 | Resolution/Other              |            7 |
+| 2500-2599 | Type/Compatibility            |           15 |
 | 2600-2699 | Type/Boolean                  |            9 |
 | 2700-2799 | Type/NULL Handling            |            5 |
 | 2800-2899 | Type/Text Operations          |            5 |
@@ -35,7 +35,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 3300-3399 | Semantic/Constraint           |            9 |
 | 3400-3499 | Semantic/SELECT               |           18 |
 | 3500-3599 | Semantic/Statement            |           11 |
-| 3600-3699 | Semantic/Function             |           34 |
+| 3600-3699 | Semantic/Function             |           36 |
 | 3700-3799 | DDL/CREATE SCHEMA             |            3 |
 | 3800-3899 | DDL/DROP SCHEMA               |            2 |
 | 3900-3999 | DDL/CREATE VIEW               |            9 |
@@ -265,6 +265,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 2306 | `UNKNOWN_COLUMN_SCHEMA_TABLE_COLUMN` | Unknown column ….….…           |
 | 2307 | `UNKNOWN_QUALIFIED_COLUMN`           | Unknown qualified column ….…   |
 | 2308 | `UNKNOWN_ALIAS_IN_SELECT_STAR`       | Unknown alias in SELECT ... \* |
+| 2309 | `UNKNOWN_JSON_KEY`                   | Unknown JSON key … in …        |
 
 ## 2400-2499: Resolution/Other
 
@@ -276,6 +277,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 2405 | `CANNOT_INFER_PARAMETER_TYPE`         | cannot infer the type of parameter …; use CAST(… AS …)                                                      |
 | 2406 | `PARAMETER_PROBE_READ`                | internal: a parameter was read                                                                              |
 | 2407 | `TOO_MANY_PARAMETERS`                 | A statement may have at most … positional parameters; pass fewer values or split it into several statements |
+| 2408 | `JSON_TYPES_KEY_NAMES_NO_JSON_COLUMN` | jsonTypes key … names no … column                                                                           |
 
 ## 2500-2599: Type/Compatibility
 
@@ -295,6 +297,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 2512 | `PARAMETER_TAKES_ONE_VALUE_NOT_ARRAY`    | Parameter … takes one value, not an array; for a list use …                                                                    |
 | 2513 | `INCOMPATIBLE_TYPES_IN_CASE_WHEN_VALUE`  | Incompatible types in CASE WHEN value                                                                                          |
 | 2514 | `PARAMETER_IN_ORDER_BY`                  | A parameter in ORDER BY sorts by a constant value; to choose a column use CASE … WHEN 'name' THEN name END                     |
+| 2516 | `JSON_BLOB_VALUE`                        | … cannot hold a BLOB value                                                                                                     |
 
 ## 2600-2699: Type/Boolean
 
@@ -460,6 +463,8 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 3627 | `SIGNATURE_IS_NOT_TYPED`                      | Signature of … is not typed (…); declare … in the functions map                                        |
 | 3628 | `FUNCTION_ALREADY_EXISTS`                     | Function … already exists                                                                              |
 | 3629 | `FUNCTION_DOES_NOT_EXIST`                     | Function …                                                                                             |
+| 3630 | `JSON_OBJECT_ODD_ARGUMENTS`                   | … takes key/value pairs; got …                                                                         |
+| 3631 | `JSON_OBJECT_NULL_KEY`                        | … key must not be NULL                                                                                 |
 | 3640 | `UNKNOWN_NAMED_ARGUMENT`                      | \`…\` is no parameter name dbtyper knows for …(); pass the argument by position                        |
 | 3647 | `FUNCTION_TAKES_2_OR_3_ARGUMENTS`             | … takes 2 or 3 arguments                                                                               |
 | 3649 | `BUILTIN_SCHEMA_READ_ONLY`                    | … is built in and read-only                                                                            |

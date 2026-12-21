@@ -28,6 +28,13 @@ export type SqliteTypeMap<Integer extends number | bigint = number> = {
 	json_value: Integer | number | string
 	/** A value argument of a JSON function (SQLT-75): only a parameter has this type; it accepts `null` besides (see the parameter map). */
 	json_arg: Integer | number | string
+	/** `->>` of a number property of a declared JSON column (JSON-14): INTEGER or REAL. */
+	json_number: Integer | number
+	/**
+	 * JSON-13: rows type JSON text with a known shape (`arg: { json: S }` on TEXT) as `JsonText<S>`; the parameter map
+	 * has no such entry, so a parameter stays `string` (JSON-14).
+	 */
+	json_text: true
 	/** `type` of `json_each` / `json_tree` (SQLT-70). */
 	json_type: "null" | "true" | "false" | "integer" | "real" | "text" | "array" | "object"
 }
@@ -39,7 +46,16 @@ export type SqliteTypeMap<Integer extends number | bigint = number> = {
  */
 type SqliteParamTypeMap = Omit<
 	SqliteTypeMap,
-	"integer" | "boolean" | "bigint" | "any" | "numeric" | "json_key" | "json_value" | "json_arg"
+	| "integer"
+	| "boolean"
+	| "bigint"
+	| "any"
+	| "numeric"
+	| "json_key"
+	| "json_value"
+	| "json_arg"
+	| "json_number"
+	| "json_text"
 > & {
 	integer: number | bigint
 	numeric: number | bigint | string
@@ -48,6 +64,7 @@ type SqliteParamTypeMap = Omit<
 	any: number | bigint | string | Uint8Array
 	json_key: number | bigint | string
 	json_value: number | bigint | string
+	json_number: number | bigint
 	/** SQLT-75: any SQLite value but a blob; `null` is part of the type, the argument does not make a result nullable. */
 	json_arg: number | bigint | string | null
 }

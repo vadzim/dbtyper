@@ -1,5 +1,5 @@
 // Check CORE-30 (SQLite, better-sqlite3 without bigint mode): value aggregates are non-null under a qualifying GROUP BY
-import { sqlMigrations } from "../../src/core/sql-database.ts"
+import { sqlMigrations, type JsonText } from "../../src/core/sql-database.ts"
 import { sqliteDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
 
@@ -40,10 +40,12 @@ expectType<typeof _kept>(toBe<{ user_id: number; t: string | null; f: number | n
 const _view = await db.query(`select total from totals`)
 expectType<typeof _view>(toBe<{ total: number }[]>())
 
-// CORE-30, SQLT-49: json_group_array and json_group_object are never null, with or without GROUP BY
+// CORE-30, SQLT-49: json_group_array and json_group_object are never null, with or without GROUP BY (JSON-13: JsonText)
 const _json = await db.query(`select json_group_array(title) as j, json_group_object(title, id) as o from posts`)
-expectType<typeof _json>(toBe<{ j: string; o: string }[]>())
+expectType<typeof _json>(toBe<{ j: JsonText<readonly (string | null)[]>; o: JsonText<{ [key: string]: number }> }[]>())
 const _jsonGrouped = await db.query(
 	`select json_group_array(title) as j, json_group_object(title, id) as o from posts group by user_id`,
 )
-expectType<typeof _jsonGrouped>(toBe<{ j: string; o: string }[]>())
+expectType<typeof _jsonGrouped>(
+	toBe<{ j: JsonText<readonly (string | null)[]>; o: JsonText<{ [key: string]: number }> }[]>(),
+)

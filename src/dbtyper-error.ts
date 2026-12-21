@@ -1015,6 +1015,17 @@ const errors = {
 			" positional parameters; pass fewer values or split it into several statements",
 		],
 	},
+	// JSON-10: a `jsonTypes` key of `sqlMigrations` that names no json/jsonb (SQLite: JSON) column of the final schema
+	JSON_TYPES_KEY_NAMES_NO_JSON_COLUMN: {
+		code: 2408,
+		msg: ["jsonTypes key ", " names no ", " column"],
+	},
+
+	// JSON-12: a string-literal key that the object type of a typed JSON value does not have
+	UNKNOWN_JSON_KEY: {
+		code: 2309,
+		msg: ["Unknown JSON key ", " in ", ""],
+	},
 
 	// Type System Errors
 	// Type Compatibility
@@ -1087,6 +1098,11 @@ const errors = {
 			"A parameter in ORDER BY sorts by a constant value; to choose a column use CASE ",
 			" WHEN 'name' THEN name END",
 		],
+	},
+	// JSON-13 (SPEC-Q: the spec says 2500, which is the comparison error): SQLite's JSON functions reject a BLOB value
+	JSON_BLOB_VALUE: {
+		code: 2516,
+		msg: ["", " cannot hold a BLOB value"],
 	},
 
 	// Boolean Type Errors
@@ -1589,6 +1605,15 @@ const errors = {
 		msg: ["Function ", ""],
 	},
 	// 3621…3629 are taken by the user-functions branch (#224)
+	// JSON-3, JSON-13: PostgreSQL rejects both at run time
+	JSON_OBJECT_ODD_ARGUMENTS: {
+		code: 3630,
+		msg: ["", " takes key/value pairs; got ", ""],
+	},
+	JSON_OBJECT_NULL_KEY: {
+		code: 3631,
+		msg: ["", " key must not be NULL"],
+	},
 	UNKNOWN_NAMED_ARGUMENT: {
 		code: 3640,
 		msg: ["`", "` is no parameter name dbtyper knows for ", "(); pass the argument by position"],

@@ -11,7 +11,8 @@ import type { NarrowPair, NarrowScope, NarrowSelectByPairs, WithReturningOf } fr
  * GROUPING SETS, ROLLUP, CUBE and `()` are not accepted by the parser, so every accepted key list qualifies) every
  * group holds at least one input row, so a value aggregate can be non-null: the list is resolved again with
  * `groupedRows` on `Db` (read by `ResolveFunctionCall`) over the scope the HAVING narrowed (CORE-24). That second pass
- * runs only when it can change something: an item calls an aggregate and a column of the first pass is nullable.
+ * runs only when it can change something: an item calls an aggregate and a column of the first pass is nullable, or a
+ * column has a structural JSON type (an aggregate inside a JSON-building call, JSON-5).
  * Otherwise this is {@link NarrowSelectByPairs}.
  */
 export type GroupedSelectResult<
@@ -25,19 +26,23 @@ export type GroupedSelectResult<
 	Keys extends readonly ScalarExprAst[],
 > = Keys extends readonly []
 	? NarrowSelectByPairs<Res, Items, Db, From, Scope, Params, Pairs>
-	: HasNullableColumn<Res> extends true
-		? RawSelectItemsHaveAggregateCall<Db, Items> extends true
-			? WithReturningOf<
-					Res,
-					ResolveSelectListFrom<
-						Items,
-						Db & { groupedRows: true },
-						NarrowScope<From, Pairs>,
-						NarrowScope<Scope, Pairs>,
-						Params
-					>
+	: (
+				HasNullableColumn<Res> extends true
+					? RawSelectItemsHaveAggregateCall<Db, Items> extends true
+						? true
+						: HasJsonShapedColumn<Res>
+					: HasJsonShapedColumn<Res>
+		  ) extends true
+		? WithReturningOf<
+				Res,
+				ResolveSelectListFrom<
+					Items,
+					Db & { groupedRows: true },
+					NarrowScope<From, Pairs>,
+					NarrowScope<Scope, Pairs>,
+					Params
 				>
-			: NarrowSelectByPairs<Res, Items, Db, From, Scope, Params, Pairs>
+			>
 		: NarrowSelectByPairs<Res, Items, Db, From, Scope, Params, Pairs>
 
 /** Whether a column of the result is nullable. */
@@ -48,3 +53,16 @@ type HasNullableColumn<Res> = Res extends { returning: infer Ret }
 	: false
 
 type NullableFlags<C> = C extends { nullable: infer N } ? N : never
+
+/**
+ * JSON-5, CORE-30: whether a column has a structural JSON type. Such a column is non-null itself, but it can hold an
+ * aggregate (`json_build_object('ids', json_agg(x))`) that {@link RawSelectItemsHaveAggregateCall} does not see (it
+ * does not search the arguments of a non-aggregate call), so the grouped pass runs for it; only JSON queries pay.
+ */
+type HasJsonShapedColumn<Res> = Res extends { returning: infer Ret }
+	? true extends JsonShapedFlags<Ret[keyof Ret]>
+		? true
+		: false
+	: false
+
+type JsonShapedFlags<C> = C extends { arg: { json: unknown } } ? true : false

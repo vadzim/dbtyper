@@ -121,7 +121,7 @@ type MergeRows<
 	Names extends readonly string[],
 	Classes,
 > = Rest extends readonly [infer H extends Row, ...infer T extends readonly Row[]]
-	? MergeSetOperation<Acc, RowResult<H, Names>, "VALUES", Classes> extends infer M
+	? MergeSetOperation<Acc, RowResult<H, Names>, "VALUES", Classes, true> extends infer M
 		? M extends JsqlSelectStatementResult
 			? MergeRows<M, T, Names, Classes>
 			: M
