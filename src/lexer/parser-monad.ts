@@ -7,7 +7,7 @@ import type {
 	LongPhraseHeads,
 	ThreeWordPhraseStarts,
 } from "../core/dialect-constructs.ts"
-import type { DbtyperErrorShape, ErrorPlace, TokenPlace } from "../dbtyper-error.ts"
+import type { DbtyperErrorShape, ErrorPlace, ErrorPlaceFrom, TokenPlace } from "../dbtyper-error.ts"
 import type {
 	LexerFeatures,
 	ReadTokenFromString,
@@ -16,6 +16,7 @@ import type {
 	TokenKey,
 	TokenStreamHead,
 } from "./sql-lexer.ts"
+import type { LexerErrorAt } from "./sql-lexer-read.ts"
 import type { Whitespace } from "./sql-lexer-chars.ts"
 
 export type CreateParserMonad<Query extends string, Syntax extends string = LexerFeatures> =
@@ -75,27 +76,36 @@ export type EmptyTokenList = Buffer<TokenEot, "", AnyParserContext>
  * tokens already read. It is the one way to keep a position; check-monad counts a stream read by this reader as
  * not consumed, so the parser that keeps it must skip past it as it would past any other text.
  * `PeekToken<M, "place">` is where the current token is (EREG-5, {@link TokenPlace}), for an error: read on the error
- * path only.
+ * path only. `PeekToken<M, "recorded">` is the first other-dialect or lexer error read so far, or `null` (ERR-16: the
+ * statement of such an error, src/core/error-statement.ts; error path only).
  */
-export type PeekToken<M extends ParserMonad, Mode extends "token" | "stream" | "place" = "token"> = Mode extends "token"
+export type PeekToken<
+	M extends ParserMonad,
+	Mode extends "token" | "stream" | "place" | "recorded" = "token",
+> = Mode extends "token"
 	? M[typeof tokenKey]
 	: Mode extends "stream"
 		? [M]
-		: TokenPlace<
-				M[typeof restKey],
-				M[typeof tokenKey] extends TokenEot ? "end" : M[typeof tokenKey] extends TokenKey<";"> ? ";" : "token"
-			>
+		: Mode extends "place"
+			? TokenPlace<
+					M[typeof restKey],
+					M[typeof tokenKey] extends TokenEot
+						? "end"
+						: M[typeof tokenKey] extends TokenKey<";">
+							? ";"
+							: "token"
+				>
+			: M[typeof contextKey]["recorded"]
 
 /**
  * EREG-5: error `E` placed at the token of place `At`, the marker spanning to the end of the token of `End` (a phrase
  * or a qualified name; by default the token itself); places are read with `PeekToken<M, "place">`. An error that has
  * a place already keeps it (the first place found wins). Built on the error path only.
  */
-export type ErrorAt<
-	E extends DbtyperErrorShape,
-	At extends TokenPlace,
-	End extends TokenPlace = At,
-> = E extends ErrorPlace ? E : E & ErrorPlace<At["kind"] extends "end" ? null : At["after"], End["after"]>
+export type ErrorAt<E extends DbtyperErrorShape, At extends TokenPlace, End extends TokenPlace = At> = E extends
+	ErrorPlace | ErrorPlaceFrom
+	? E
+	: E & ErrorPlace<At["kind"] extends "end" ? null : At["after"], End["after"]>
 
 /**
  * Source spans (SQLT-67: a result key is the expression text as written). In a SQLite chain every token read carries
@@ -174,8 +184,8 @@ type QuestionKey = TokenKey<"?">
  */
 type SpecialToken = DbtyperErrorShape | TokenEot | TokenKey<"?" | DialectPhraseHeads>
 
-/** What the lexer returns for a {@link SpecialToken} or with a dialect tag (a third element). */
-type SpecialRead = readonly [SpecialToken, ...unknown[]] | readonly [unknown, unknown, unknown]
+/** What the lexer returns for a {@link SpecialToken} or with a dialect tag (a third element, and maybe its end). */
+type SpecialRead = readonly [SpecialToken, ...unknown[]] | readonly [unknown, unknown, unknown, ...unknown[]]
 
 /**
  * The stream at the next token of `_Rest`. Every token of every statement goes through here, so the common case (a
@@ -199,15 +209,24 @@ type ReadToken<_Rest extends string, Ctx extends AnyParserContext> =
 type ReadSpecialToken<Read, _Rest extends string, Ctx extends AnyParserContext> = Read extends [
 	infer Token extends TokenStreamHead,
 	infer Rest extends string,
-	...infer Tag extends DialectConstruct[],
+	...infer Tag extends [] | [DialectConstruct, ...string[]],
 ]
 	? Token extends DbtyperErrorShape
 		? // #117: this is the one place every parser's token read goes through, so a lexer error (1001-1004, 1008,
 			// 1009) reaches ApplyStatements from any position (WHERE, DDL, INSERT, ...) without per-parser handling;
 			// parsers that hit the truncated end-of-text give their own error, which ApplyStatements drops in favour
 			// of the lexer error. After a lexer error the rest of the text is dropped and the token is end-of-text,
-			// which carries the error; a lexer error is recorded like a dialect error: the root cause
-			TokenBuffer<TokenEot, "", _Rest, Ctx, Ctx["recorded"] extends DbtyperErrorShape ? Ctx["recorded"] : Token>
+			// which carries the error; a lexer error is recorded like a dialect error: the root cause. ERR-17: placed at
+			// the start of the broken construct
+			TokenBuffer<
+				TokenEot,
+				"",
+				_Rest,
+				Ctx,
+				Ctx["recorded"] extends DbtyperErrorShape
+					? Ctx["recorded"]
+					: LexerErrorAt<Token, _Rest, LexerFact<Ctx["syntax"], "nestedComments">>
+			>
 		: TokenBuffer<
 				Token,
 				Rest,
@@ -268,61 +287,75 @@ export type TokenEotWithDialectError<E extends DbtyperErrorShape = DbtyperErrorS
  * Other-dialect error of one token: a construct the lexer tagged, or a keyword phrase of `DialectPhrases` starting at
  * this token (src/core/dialect-constructs.ts); the longest phrase wins. Lookahead runs only for phrase heads, and reads
  * a word only where a longer phrase can still match (#235); the word after the phrase is read for the hint of an error.
+ * ERR-18: the error is placed at this token (`Rest`: the text after it), its marker spanning the whole construct;
+ * the place is built in the error branches only (a valid query pays nothing for it, ERR-21).
  */
 type TokenDialectError<
 	Token,
-	Tag extends DialectConstruct[],
+	Tag extends [] | [DialectConstruct, ...string[]],
 	Rest extends string,
 	Syntax extends string,
-> = Tag extends []
-	? Token extends TokenKey<DialectPhraseHeads>
+> = Tag extends [infer C extends DialectConstruct, ...infer End extends string[]]
+	? DialectOnlyError<Syntax, C> extends null
+		? null
+		: DialectOnlyError<Syntax, C> & ErrorPlace<Rest, End extends [infer E extends string] ? E : Rest>
+	: Token extends TokenKey<DialectPhraseHeads>
 		? PhraseError<Token["value"], Rest, Syntax>
 		: null
-	: DialectOnlyError<Syntax, Tag[0]>
 
 type PhraseError<K extends string, Rest extends string, Syntax extends string> = K extends LongPhraseHeads
-	? PhraseErrorAfter<K, NextWord<Rest, Syntax>, Syntax>
-	: PhraseErrorAt<DialectPhraseConstruct<K>, Rest, Syntax>
+	? PhraseErrorAfter<K, NextWord<Rest, Syntax>, Rest, Syntax>
+	: PhraseErrorAt<DialectPhraseConstruct<K>, Rest, Rest, Syntax>
 
-/** `Next`: the word after the head `K` and the text after it. */
-type PhraseErrorAfter<K extends string, Next, Syntax extends string> = Next extends [
+/** `Next`: the word after the head `K` and the text after it; `Head`: the text after `K`. */
+type PhraseErrorAfter<K extends string, Next, Head extends string, Syntax extends string> = Next extends [
 	infer W2 extends string,
 	infer Rest2 extends string,
 ]
 	? `${K} ${W2}` extends ThreeWordPhraseStarts
 		? NextWord<Rest2, Syntax> extends [infer W3 extends string, infer Rest3 extends string]
 			? [DialectPhraseConstruct<`${K} ${W2} ${W3}`>] extends [never]
-				? ShorterPhraseError<K, W2, W3, Syntax>
-				: PhraseErrorAt<DialectPhraseConstruct<`${K} ${W2} ${W3}`>, Rest3, Syntax>
+				? ShorterPhraseError<K, W2, W3, Head, Rest2, Syntax>
+				: PhraseErrorAt<DialectPhraseConstruct<`${K} ${W2} ${W3}`>, Head, Rest3, Syntax>
 			: null
 		: [DialectPhraseConstruct<`${K} ${W2}`>] extends [never]
-			? PhraseErrorWord<DialectPhraseConstruct<K>, W2, Syntax>
-			: PhraseErrorAt<DialectPhraseConstruct<`${K} ${W2}`>, Rest2, Syntax>
+			? PhraseErrorWord<DialectPhraseConstruct<K>, W2, Head, Head, Syntax>
+			: PhraseErrorAt<DialectPhraseConstruct<`${K} ${W2}`>, Head, Rest2, Syntax>
 	: null
 
-/** The phrase `K W2`, else `K`, when `K W2 W3` is none. */
-type ShorterPhraseError<K extends string, W2 extends string, W3 extends string, Syntax extends string> = [
-	DialectPhraseConstruct<`${K} ${W2}`>,
-] extends [never]
-	? PhraseErrorWord<DialectPhraseConstruct<K>, W2, Syntax>
-	: PhraseErrorWord<DialectPhraseConstruct<`${K} ${W2}`>, W3, Syntax>
+/** The phrase `K W2`, else `K`, when `K W2 W3` is none (`Rest2`: the text after `W2`). */
+type ShorterPhraseError<
+	K extends string,
+	W2 extends string,
+	W3 extends string,
+	Head extends string,
+	Rest2 extends string,
+	Syntax extends string,
+> = [DialectPhraseConstruct<`${K} ${W2}`>] extends [never]
+	? PhraseErrorWord<DialectPhraseConstruct<K>, W2, Head, Head, Syntax>
+	: PhraseErrorWord<DialectPhraseConstruct<`${K} ${W2}`>, W3, Head, Rest2, Syntax>
 
-/** The error of the phrase construct `C` (none for `never`), with the next word of `Rest` in its hint. */
-type PhraseErrorAt<C, Rest extends string, Syntax extends string> = [C] extends [never]
+/**
+ * The error of the phrase construct `C` (none for `never`), with the next word of `Rest` (the text after the phrase)
+ * in its hint, placed from the head (`Head`: the text after it) to the end of the phrase.
+ */
+type PhraseErrorAt<C, Head extends string, Rest extends string, Syntax extends string> = [C] extends [never]
 	? null
 	: C extends DialectConstruct
 		? DialectOnlyError<Syntax, C> extends null
 			? null
-			: DialectOnlyError<Syntax, C, NextWord<Rest, Syntax>[0]>
+			: DialectOnlyError<Syntax, C, NextWord<Rest, Syntax>[0]> & ErrorPlace<Head, Rest>
 		: null
 
-/** The error of the phrase construct `C` (none for `never`), with `Next` in its hint. */
-type PhraseErrorWord<C, Next extends string, Syntax extends string> = [C] extends [never]
+/** The error of the phrase construct `C` (none for `never`), with `Next` in its hint, placed as in {@link PhraseErrorAt}. */
+type PhraseErrorWord<C, Next extends string, Head extends string, Rest extends string, Syntax extends string> = [
+	C,
+] extends [never]
 	? null
 	: C extends DialectConstruct
 		? DialectOnlyError<Syntax, C> extends null
 			? null
-			: DialectOnlyError<Syntax, C, Next>
+			: DialectOnlyError<Syntax, C, Next> & ErrorPlace<Head, Rest>
 		: null
 
 /** The next word (keyword or identifier value, "" for anything else) and the text after it. */

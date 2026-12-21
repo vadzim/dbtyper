@@ -1,6 +1,12 @@
 // EREG-5, ERR-16, ERR-19: the statement an error is reported in, read again from the statement loop's cached parses
 // on the error path only (a valid query pays nothing for it, ERR-21), and the error text with its place.
-import type { PeekToken, SkipToken, CreateParserMonad, ParserMonad } from "../lexer/parser-monad.ts"
+import type {
+	PeekToken,
+	SkipToken,
+	CreateParserMonad,
+	ParserMonad,
+	TokenEotWithDialectError,
+} from "../lexer/parser-monad.ts"
 import type { EffectOnlyFlag, ParserSyntax, ParserSyntaxOf, SingleStatementFlag } from "./dialect.ts"
 import type { TokenEot, TokenKey } from "../lexer/sql-lexer.ts"
 import type { DbtyperErrorShape, StatementPlace } from "../dbtyper-error.ts"
@@ -14,7 +20,9 @@ import type { ErrorText } from "./error-place-text.ts"
 
 /**
  * ERR-16, ERR-19: the statement an error is reported in: the one the parser found it in, else, for an error found
- * after parsing that is about the last statement as a whole (`AboutLast`: 3501, CORE-14), the last one.
+ * after parsing that is about the last statement as a whole (`AboutLast`: 3501, CORE-14), the last one. An
+ * other-dialect or lexer error the token reader recorded is reported before every parser error (DSEL-5, DSEL-6), so
+ * its statement is the one it was read in (ERR-17, ERR-18), not the one of the first parser error.
  */
 type StatementOfError<
 	Db extends JsqlDatabaseShape,
@@ -23,11 +31,35 @@ type StatementOfError<
 	Syntax extends ParserSyntax,
 	AboutLast extends boolean,
 > =
-	ErrorStatement<Db, Stmt, Params, Syntax> extends infer S extends StatementPlace
-		? S
-		: AboutLast extends true
-			? LastStatement<Db, Stmt, Params, Syntax>
-			: null
+	ErrorStatement<Db, Stmt, Params, Syntax> extends [infer End, infer S]
+		? End extends TokenEotWithDialectError
+			? StatementWalk<
+					CreateParserMonad<Stmt, Syntax>,
+					Db,
+					LoopParams<Params>,
+					EffectOf<Syntax>,
+					"recorded"
+				> extends [infer _Rest extends ParserMonad, infer Found extends StatementPlace | null]
+				? Found
+				: null
+			: S extends StatementPlace
+				? S
+				: AboutLast extends true
+					? StatementWalk<
+							CreateParserMonad<Stmt, Syntax>,
+							Db,
+							LoopParams<Params>,
+							EffectOf<Syntax>,
+							"last"
+						> extends [infer _Rest extends ParserMonad, infer Found extends StatementPlace | null]
+						? Found
+						: null
+					: null
+		: null
+
+type LoopParams<Params extends ExpressionParamsShape | null> = Params extends null ? EmptyExpressionParams : Params
+
+type EffectOf<Syntax extends ParserSyntax> = [Extract<Syntax, EffectOnlyFlag>] extends [never] ? false : true
 
 /** ERR-13: the text of error `E` with its place (src/core/error-place-text.ts). */
 export type PlacedErrorText<
@@ -58,59 +90,54 @@ type ErrorStatement<
 		null,
 		[Extract<Syntax, SingleStatementFlag>] extends [never] ? false : true,
 		[Extract<Syntax, EffectOnlyFlag>] extends [never] ? false : true
-	> extends [infer _Rest extends ParserMonad, unknown, unknown, unknown, infer S extends StatementPlace | null]
-		? S
+	> extends [infer Rest extends ParserMonad, unknown, unknown, unknown, infer S extends StatementPlace | null]
+		? [PeekToken<Rest>, S]
 		: null
 
 /**
- * ERR-19: the last statement of the text, for an error found after parsing that is about it as a whole (3501,
- * CORE-14). The statements are walked again with the parses the loop made (cached), on the error path only; a text of
- * more than {@link LastStatementWalk} statements gets `null` (no place).
+ * ERR-19, ERR-16: a statement of the text found by walking the statements again with the parses the loop made
+ * (cached), on the error path only: with `Goal` `"last"` the last statement (an error found after parsing that is
+ * about it as a whole: 3501, CORE-14); with `"recorded"` the first statement whose tokens hold the recorded
+ * other-dialect or lexer error (ERR-17, ERR-18). A text of more than {@link StatementWalkLimit} statements gets `null`
+ * (no statement: the place of a recorded error is still found in the whole text).
  */
-type LastStatement<
-	Db extends JsqlDatabaseShape,
-	Text extends string,
-	Params extends ExpressionParamsShape | null,
-	Syntax extends ParserSyntax,
-> =
-	WalkToLastStatement<
-		CreateParserMonad<Text, Syntax>,
-		Db,
-		Params extends null ? EmptyExpressionParams : Params,
-		[Extract<Syntax, EffectOnlyFlag>] extends [never] ? false : true,
-		null
-	> extends [infer _Rest extends ParserMonad, infer S extends StatementPlace | null]
-		? S
-		: null
-
-/** Statements walked at most (`Inc` counts to 199). */
-type LastStatementWalk = 190
-
-/** `[the stream at the end, the last statement]`, walking the statements as the statement loop does. */
-type WalkToLastStatement<
+type StatementWalk<
 	Tokens extends ParserMonad,
 	Db extends JsqlDatabaseShape,
 	Params extends ExpressionParamsShape,
 	Effect extends boolean,
-	Last extends StatementPlace | null,
+	Goal extends "last" | "recorded",
+	Last extends StatementPlace | null = null,
 	Count extends number = 0,
-> = Count extends LastStatementWalk
+> = Count extends StatementWalkLimit
 	? [Tokens, null]
 	: PeekToken<Tokens> extends TokenEot
 		? [Tokens, Last]
 		: PeekToken<Tokens> extends TokenKey<";">
-			? WalkToLastStatement<SkipToken<Tokens>, Db, Params, Effect, Last, Count>
+			? StatementWalk<SkipToken<Tokens>, Db, Params, Effect, Goal, Last, Count>
 			: ParseStatementOrEffect<Tokens, Db, Params, Effect> extends [
 						infer Rest extends ParserMonad,
 						infer NewDB extends JsqlDatabaseShape,
 						unknown,
 				  ]
-				? WalkToLastStatement<
-						Rest,
-						NewDB,
-						Params,
-						Effect,
-						StatementPlace<PeekToken<Tokens, "place">["after"], PeekToken<Rest, "place">, [0, Count]>,
-						Inc<Count>
-					>
+				? StatementPlace<
+						PeekToken<Tokens, "place">["after"],
+						PeekToken<Rest, "place">,
+						[0, Count]
+					> extends infer S
+					? [Goal, PeekToken<Rest, "recorded">] extends ["recorded", DbtyperErrorShape]
+						? [Rest, S]
+						: StatementWalk<
+								Rest,
+								NewDB,
+								Params,
+								Effect,
+								Goal,
+								S extends StatementPlace ? S : null,
+								Inc<Count>
+							>
+					: never
 				: never
+
+/** Statements walked at most (`Inc` counts to 199). */
+type StatementWalkLimit = 190

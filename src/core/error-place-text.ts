@@ -1,4 +1,4 @@
-import type { DbtyperErrorShape, ErrorPlace, StatementPlace, TokenPlace } from "../dbtyper-error.ts"
+import type { DbtyperErrorShape, ErrorPlace, ErrorPlaceFrom, StatementPlace, TokenPlace } from "../dbtyper-error.ts"
 import type { LexerFact } from "./dialect.ts"
 import type { SkipSpaces, Whitespace } from "../lexer/sql-lexer-chars.ts"
 import type { ReadTokenFromString } from "../lexer/sql-lexer.ts"
@@ -36,7 +36,8 @@ export type ErrorText<E extends DbtyperErrorShape, Sql extends string, Syntax ex
 /**
  * The excerpt's parts `[marked, left, right]` as written, and `before`, the SQL text before the marked span (for the
  * line and column); `null` when the error has no place. The place is the error's own token when it is found in `Sql`
- * (a type or a DO body is parsed from a text of its own), else the first word of its statement (ERR-19).
+ * (a type or a DO body is parsed from a text of its own), else the first word of its statement (ERR-19); a lexer
+ * error carries the text from its construct's start (ERR-17, {@link ErrorPlaceFrom}).
  */
 type Spot<E, S, Sql extends string, Syntax extends string> =
 	StatementStart<S, Sql, Syntax> extends [infer StmtFrom extends string, infer Stmt extends string]
@@ -45,11 +46,15 @@ type Spot<E, S, Sql extends string, Syntax extends string> =
 				TrimEnd<Sql> extends infer Before extends string
 				? ["", LeftContext<TrimEnd<Stmt>, true>, "", Before]
 				: never
-			: E extends ErrorPlace<infer At extends string, infer After>
-				? TokenFrom<StmtFrom, At, Syntax> extends infer From extends string
-					? SpotAt<SkipSpaces<From, Nested<Syntax>>, After, Stmt, S, Sql, Syntax>
+			: E extends ErrorPlaceFrom<infer From, infer After>
+				? SpotAt<From, After, Stmt, S, Sql, Syntax> extends infer Found extends unknown[]
+					? Found
 					: FirstWordSpot<S, Stmt, Sql, Syntax>
-				: FirstWordSpot<S, Stmt, Sql, Syntax>
+				: E extends ErrorPlace<infer At extends string, infer After>
+					? TokenFrom<StmtFrom, At, Syntax> extends infer From extends string
+						? SpotAt<SkipSpaces<From, Nested<Syntax>>, After, Stmt, S, Sql, Syntax>
+						: FirstWordSpot<S, Stmt, Sql, Syntax>
+					: FirstWordSpot<S, Stmt, Sql, Syntax>
 		: null
 
 type Nested<Syntax extends string> = LexerFact<Syntax, "nestedComments">

@@ -66,8 +66,9 @@ const _parenFollow = await lite.query(
 expectType<typeof _parenFollow>(toBe<{ a: number; b: number; c: number | null; d: number }[]>())
 const _parenCast = await pg.query(`select (((c1)::text)) as a, ((s collate "C")) as b from t`)
 expectType<typeof _parenCast>(toBe<{ a: string; b: string }[]>())
+// ERR-17: a `(` never closed is 1008 at that `(`
 type MissingClose = GetQueryError<typeof lite, `select ((c1) + 1 as x from t`>
-expectType<MissingClose>(toBe<DbtyperError<5006, "Expected `)`">>())
+expectType<MissingClose>(toBe<DbtyperError<1008, "Closing bracket not found: )">>())
 
 // limits that remain: a dbtyper error, not TS2589
 type DeepParens = GetQueryError<

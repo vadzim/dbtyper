@@ -46,6 +46,15 @@ export type ErrorPlace<At extends string | null = string | null, After extends s
 }
 
 /**
+ * EREG-5, ERR-17: the place of a lexer error: `from`, the text from the start of the broken construct; `after`, the
+ * text after its opening (the quote, the tag), the marked span. The lexer has the text at the construct in hand but
+ * read no token there, so this place cannot be the text after a token as in {@link ErrorPlace}.
+ */
+export type ErrorPlaceFrom<From extends string = string, After extends string = string> = {
+	__sql_error_place__: { from: From; after: After }
+}
+
+/**
  * EREG-5: where a token is (`PeekToken<M, "place">`, src/lexer/parser-monad.ts): `after`, the text after it; `kind`,
  * whether it is the end of the text or a `;`.
  */

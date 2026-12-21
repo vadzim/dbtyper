@@ -27,7 +27,7 @@ import type {
 	TokenType,
 } from "../lexer/sql-lexer.ts"
 import type { ParseParenScalarSelect } from "./parse-select-subquery.ts"
-import type { SkipFailedExpressionWithEnv } from "./skip-statement.ts"
+import type { BracketErrorOr, SkipFailedExpressionWithEnv } from "./skip-statement.ts"
 import type { ParseCastKeywordOperand, ParsePgCastSuffixTail } from "./parse-expression-cast.ts"
 import type { ParseCaseAfterCaseKw } from "./parse-expression-predicates.ts"
 import type { ParseOrAfterOperand, ParseOrScalarUntyped } from "./parse-expression-bool.ts"
@@ -43,6 +43,8 @@ import type { ParseRowCtor, ParseRowItems } from "./parse-expression-row.ts"
  * Redundant parentheses `((x))` are read in one step and do not count.
  */
 type NestingLimit = 8
+
+type ExpectedCloseParen = FormatError<Errors["EXPECTED_CLOSE_PAREN"], []>
 
 /** EXPRESSION_NESTED_TOO_DEEP with the limit. */
 export type NestedTooDeepError = FormatError<Errors["EXPRESSION_NESTED_TOO_DEEP"], [`${NestingLimit}`]>
@@ -69,8 +71,8 @@ export type EnvDepthIsAtLimit<Env extends ExprParseEnv> = Env extends { depth: i
 		: false
 	: false
 
-/** `(` was skipped (`Ri` follows it, not `SELECT`/`WITH`): the expression, then `)`. */
-type ParseParenExprPlain<Ri extends ParserMonad, Env extends ExprParseEnv> =
+/** `(` was skipped (`Ri` follows it, not `SELECT`/`WITH`; `Open`: `PeekToken<M, "stream">` at it): the expression, then `)`. */
+type ParseParenExprPlain<Ri extends ParserMonad, Env extends ExprParseEnv, Open> =
 	EnvDepthIsAtLimit<Env> extends true
 		? SkipFailedExpressionWithEnv<Ri, NestedTooDeepError, Env>
 		: ParseOrScalarUntyped<Ri, NestedEnv<Env>> extends [infer Rj extends ParserMonad, infer Ej, infer _EnvJ]
@@ -84,7 +86,7 @@ type ParseParenExprPlain<Ri extends ParserMonad, Env extends ExprParseEnv> =
 								? Ej extends ScalarExprAst
 									? ParseRowItems<Rk2, readonly [Ej], Env>
 									: never
-								: SkipFailedExpressionWithEnv<Rk2, FormatError<Errors["EXPECTED_CLOSE_PAREN"], []>, Env>
+								: SkipFailedExpressionWithEnv<Rk2, BracketErrorOr<Open, ExpectedCloseParen>, Env>
 						: never
 					: never
 			: never
@@ -107,13 +109,14 @@ type ContinueAfterGroup<Tokens extends ParserMonad, Group extends ScalarExprAst,
 
 /**
  * Closes the parentheses that {@link ParseParenCollapsed} opened. `Pending` has one element for each open parenthesis
- * that is not closed yet; `Inner` is the expression of the innermost one.
+ * that is not closed yet; `Inner` is the expression of the innermost one; `Open`: `PeekToken<M, "stream">` at the outermost.
  */
 type CloseCollapsedParens<
 	Tokens extends ParserMonad,
 	Inner extends ScalarExprAst,
 	Pending extends readonly unknown[],
 	Env extends ExprParseEnv,
+	Open,
 > =
 	PeekToken<Tokens> extends TokenKey<")">
 		? SkipToken<Tokens> extends infer R1 extends ParserMonad
@@ -121,7 +124,7 @@ type CloseCollapsedParens<
 				? Rest extends readonly []
 					? [R1, Inner, Env]
 					: PeekToken<R1> extends TokenKey<")">
-						? CloseCollapsedParens<R1, Inner, Rest, Env>
+						? CloseCollapsedParens<R1, Inner, Rest, Env, Open>
 						: ContinueAfterGroup<R1, Inner, Env> extends [
 									infer R2 extends ParserMonad,
 									infer E2,
@@ -130,12 +133,12 @@ type CloseCollapsedParens<
 							? E2 extends DbtyperErrorShape
 								? SkipFailedExpressionWithEnv<R2, E2, EnvC>
 								: E2 extends ScalarExprAst
-									? CloseCollapsedParens<R2, E2, Rest, Env>
+									? CloseCollapsedParens<R2, E2, Rest, Env, Open>
 									: never
 							: never
 				: never
 			: never
-		: SkipFailedExpressionWithEnv<Tokens, FormatError<Errors["EXPECTED_CLOSE_PAREN"], []>, Env>
+		: SkipFailedExpressionWithEnv<Tokens, BracketErrorOr<Open, ExpectedCloseParen>, Env>
 
 /**
  * `((( expr )))`: the opening parentheses are counted in a loop and the expression is parsed once, so redundant
@@ -143,9 +146,14 @@ type CloseCollapsedParens<
  * loop too ({@link CloseCollapsedParens}), which also reads what follows a group inside another (`((a) + b)`).
  * The monad is not copied, so there is no way back: every case is handled in the one pass.
  */
-type ParseParenCollapsed<Tokens extends ParserMonad, Opened extends readonly unknown[], Env extends ExprParseEnv> =
+type ParseParenCollapsed<
+	Tokens extends ParserMonad,
+	Opened extends readonly unknown[],
+	Env extends ExprParseEnv,
+	Open,
+> =
 	PeekToken<Tokens> extends TokenKey<"(">
-		? ParseParenCollapsed<SkipToken<Tokens>, [...Opened, 0], Env>
+		? ParseParenCollapsed<SkipToken<Tokens>, [...Opened, 0], Env, Open>
 		: PeekToken<Tokens> extends TokenKey<"select" | "with">
 			? ParseParenScalarSelect<Tokens, Env["db"], Env["params"], Env["outerScope"]> extends [
 					infer Rk extends ParserMonad,
@@ -163,7 +171,7 @@ type ParseParenCollapsed<Tokens extends ParserMonad, Opened extends readonly unk
 								? E2 extends DbtyperErrorShape
 									? SkipFailedExpressionWithEnv<R2, E2, EnvC>
 									: E2 extends ScalarExprAst
-										? CloseCollapsedParens<R2, E2, Rest, Env>
+										? CloseCollapsedParens<R2, E2, Rest, Env, Open>
 										: never
 								: never
 							: never
@@ -177,7 +185,7 @@ type ParseParenCollapsed<Tokens extends ParserMonad, Opened extends readonly unk
 				? Ej extends DbtyperErrorShape
 					? SkipFailedExpressionWithEnv<Rj, Ej, EnvJ>
 					: Ej extends ScalarExprAst
-						? CloseCollapsedParens<Rj, Ej, Opened, Env>
+						? CloseCollapsedParens<Rj, Ej, Opened, Env, Open>
 						: never
 				: never
 
@@ -207,8 +215,8 @@ type TryParenOperandScalarUntyped<Tokens extends ParserMonad, Env extends ExprPa
 								: never
 						: never
 					: PeekToken<Ri> extends TokenKey<"(">
-						? ParseParenCollapsed<Ri, [0], Env>
-						: ParseParenExprPlain<Ri, Env>
+						? ParseParenCollapsed<Ri, [0], Env, PeekToken<Tokens, "stream">>
+						: ParseParenExprPlain<Ri, Env, PeekToken<Tokens, "stream">>
 			: never
 		: never
 
