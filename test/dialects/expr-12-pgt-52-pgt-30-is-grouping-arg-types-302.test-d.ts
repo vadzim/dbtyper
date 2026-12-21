@@ -86,7 +86,7 @@ expectType<
 
 // --- PGT-30 / PGT-52: argument types of the built-ins (3646) --------------------------------------------------------
 const _args = await db.query(
-	`select to_tsvector('english'::regconfig, name) as v, to_tsvector('english', name) as v2, pg_size_pretty(pg_database_size(current_database())) as s, extract(year from now()) as y, extract(epoch from now() - created) as e, extract(year from '2020-01-01') as z, extract(day from born) as d, pg_size_pretty(sum(age)) as t, pg_size_pretty(null) as n, pg_database_size(1) as o, starts_with(name, 'a') as w from users`,
+	`select to_tsvector('english'::regconfig, name) as v, to_tsvector('english', name) as v2, pg_size_pretty(pg_database_size(current_database())) as s, extract(year from now()) as y, extract(epoch from now() - created) as e, extract(year from '2020-01-01') as z, extract(day from born) as d, pg_size_pretty(null) as n, pg_database_size(1) as o, starts_with(name, 'a') as w from users`,
 )
 expectType<typeof _args>(
 	toBe<
@@ -98,13 +98,15 @@ expectType<typeof _args>(
 			e: string
 			z: string
 			d: string | null
-			t: string | null
 			n: string | null
 			o: string
 			w: boolean
 		}[]
 	>(),
 )
+// an aggregate in a call's argument makes the query an aggregate query (CORE-30, #368), so it cannot sit beside a bare column
+const _sumArg = await db.query(`select pg_size_pretty(sum(age)) as t from users`)
+expectType<typeof _sumArg>(toBe<{ t: string | null }[]>())
 expectType<GetQueryError<typeof db, `select pg_size_pretty(name) as x from users`>>(
 	toBe<{
 		__sql_parser_error_code__: 3646
