@@ -13,7 +13,6 @@ export type FunctionCatalogFacts = {
 	declared?: object
 	namedParams: object
 	fromFunctions: object
-	argTypes: object
 }
 
 /** Words that start a skipped statement of PostgreSQL only (STMT-18); in a SQLite chain they are the 1900 error (DSEL-7). */

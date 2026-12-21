@@ -12,7 +12,7 @@ const inUse = `drop type mood;` as const
 // @ts-expect-error
 base.apply(inUse)
 expectType<GetApplyError<typeof base, typeof inUse>>(
-	toBe<DbtyperError<3212, "Type is used by a column; drop the column first or use CASCADE (TYPE-18)">>(),
+	toBe<DbtyperError<3212, "Type is used by a column; drop the column first or use CASCADE">>(),
 )
 
 // RESTRICT is the default

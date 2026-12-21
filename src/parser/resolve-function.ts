@@ -20,86 +20,29 @@ import type {
 import type { CatalogArityError } from "./function-catalog-arity.ts"
 import type { CatalogArgTypeError } from "./function-catalog-arg-types.ts"
 import type { JsonLiteralArgs } from "../core/json-shape-union.ts"
-import type { ArgTypeCheck } from "./function-catalog-argtypes.ts"
 import type { CatalogRowResult } from "./function-catalog-result.ts"
 import type { EnumPeerCheck } from "./parse-enum-checks.ts"
 import type { EmptyExpressionParams, ExpressionParamsShape, ScalarExprAst } from "./parse-expression.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
 import type { JsonBuildResult } from "./resolve-json.ts"
-import type { JsonRowArg } from "./resolve-json-rows.ts"
+import type { ArgsTupleContainsStar, ResolveFunctionArgsList, ResolveJsonArgsList } from "./resolve-function-args.ts"
 
-/** A catalog row of a JSON-building call or JSON aggregate, whose arguments may be whole rows (JSON-6, JSON-7). */
 /** A PostgreSQL JSON call (base `json` / `jsonb`): it may take whole rows (JSON-6); SQLite's (base `text`) may not. */
 type JsonCallRow = readonly [`json${string}/${string}`, string, "json" | "json-aggregate", ...unknown[]]
 
 /**
- * {@link ResolveFunctionArgsList} for the arguments of a JSON call, tried when the plain list gave an error: an
- * argument that does not resolve as an expression may be a whole row (`u`, `u.*`, JSON-6) or `ROW(…)` (JSON-7). A
- * separate copy, entered after an error only: a parameter on the shared one would split its cache by function
- * name, and no other call may pay for JSON (JSON-16).
+ * Where a call stands, the one context the resolver reads: `value` an expression; `grouped` an aggregate in the select
+ * list of a SELECT with a qualifying GROUP BY, without FILTER (each group holds a row, CORE-30); `window` a call with
+ * an OVER clause; `from` a FROM item (a table-valued function, kind "table", is one only there, SQLT-72, PGT-54).
  */
-type ResolveJsonArgsList<
-	Args extends readonly (ScalarExprAst | { kind: "star" })[],
-	Db extends JsqlDatabaseShape,
-	Scope extends ScopeMap,
-	Params extends ExpressionParamsShape = EmptyExpressionParams,
-	Acc extends readonly SqlTypeShape[] = [],
-> = Args extends readonly [infer First, ...infer Rest extends readonly (ScalarExprAst | { kind: "star" })[]]
-	? First extends { kind: "star" }
-		? ResolveJsonArgsList<Rest, Db, Scope, Params, readonly [...Acc, SqlUnknown]>
-		: First extends ScalarExprAst
-			? ResolveExpressionAST<First, Db, Scope, Params> extends infer Res
-				? Res extends DbtyperErrorShape
-					? JsonRowArg<First, Res, Db, Scope, Params> extends infer Arg
-						? Arg extends DbtyperErrorShape
-							? Arg
-							: Arg extends SqlTypeShape
-								? ResolveJsonArgsList<Rest, Db, Scope, Params, readonly [...Acc, Arg]>
-								: never
-						: never
-					: Res extends SqlTypeShape
-						? ResolveJsonArgsList<Rest, Db, Scope, Params, readonly [...Acc, Res]>
-						: never
-				: never
-			: never
-	: Acc
-
-type ResolveFunctionArgsList<
-	Args extends readonly (ScalarExprAst | { kind: "star" })[],
-	Db extends JsqlDatabaseShape,
-	Scope extends ScopeMap,
-	Params extends ExpressionParamsShape = EmptyExpressionParams,
-	Acc extends readonly SqlTypeShape[] = [],
-> = Args extends readonly [infer First, ...infer Rest extends readonly (ScalarExprAst | { kind: "star" })[]]
-	? First extends { kind: "star" }
-		? ResolveFunctionArgsList<Rest, Db, Scope, Params, readonly [...Acc, SqlUnknown]>
-		: First extends ScalarExprAst
-			? ResolveExpressionAST<First, Db, Scope, Params> extends infer Res
-				? Res extends DbtyperErrorShape
-					? Res
-					: Res extends SqlTypeShape
-						? ResolveFunctionArgsList<Rest, Db, Scope, Params, readonly [...Acc, Res]>
-						: never
-				: never
-			: never
-	: Acc
-
-type ArgsTupleContainsStar<Args extends readonly (ScalarExprAst | { kind: "star" })[]> = Args extends readonly [
-	infer Head,
-	...infer Tail extends readonly (ScalarExprAst | { kind: "star" })[],
-]
-	? Head extends { kind: "star" }
-		? true
-		: ArgsTupleContainsStar<Tail>
-	: false
+type CallPlace = "value" | "grouped" | "window" | "from"
 
 /**
  * SQLT-44…SQLT-52, PGT-27…PGT-33, FN-19…FN-21: a call in a chain, typed from its row in the function catalog of the
- * dialect (`functionCatalog`, src/parser/function-catalog.ts): argument count, window rules, result type and
- * nullability are columns of the row. A name that is not in the catalog is FN-1 (with the other dialect's hint,
- * SQLT-52, PGT-34). `Windowed`: the call has an OVER clause. `InFrom`: the call is a FROM item; a table-valued
- * function (kind "table") is one only there, elsewhere it is unknown (SQLT-72); in FROM its result is no value
+ * dialect (`functionCatalog`, src/parser/function-catalog.ts): argument count, argument types, window rules, result
+ * type and nullability are columns of the row. A name that is not in the catalog is FN-1 (with the other dialect's
+ * hint, SQLT-52, PGT-34). A table-valued function outside FROM is unknown (SQLT-72); in FROM its result is no value
  * (`SqlUnknown`): the FROM parser takes its columns from the catalog's `tables`.
  */
 type ResolveCatalogFunctionCall<
@@ -108,15 +51,13 @@ type ResolveCatalogFunctionCall<
 	Db extends JsqlDatabaseShape,
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
-	Windowed extends boolean,
-	InFrom extends boolean,
-	Grouped extends boolean = false,
+	Place extends CallPlace,
 	L extends string = Lowercase<Name>,
 	C extends FunctionCatalogFacts = FunctionCatalogOf<Db>,
 > =
 	IsCatalogFunction<C, L> extends true
-		? IsTableRow<CatalogRow<C, L, Args["length"]>> extends InFrom
-			? ResolveCatalogRowCall<Name, Args, Db, Scope, Params, Windowed, Grouped, L, C>
+		? IsTableRow<CatalogRow<C, L, Args["length"]>> extends (Place extends "from" ? true : false)
+			? ResolveCatalogRowCall<Name, Args, Db, Scope, Params, Place, L, C>
 			: IsDeclaredFunction<C, L> extends true
 				? TableFunctionOutsideFrom<Name> // FN-42
 				: BuiltinOutsideItsPlace<Name, Args, Db, Scope, Params, L, C>
@@ -136,7 +77,8 @@ type BuiltinOutsideItsPlace<
 	C extends FunctionCatalogFacts,
 > =
 	ResolveFunctionArgsList<Args, Db, Scope, Params> extends infer ArgsRes extends readonly SqlTypeShape[]
-		? ArgTypeCheck<C, L, ArgsRes, Args> extends infer Typed extends DbtyperErrorShape
+		? CatalogArgTypeError<CatalogRow<C, L, Args["length"]>, ArgsRes, Args, Name> extends infer Typed extends
+				DbtyperErrorShape
 			? Typed
 			: UnknownFunction<Db, C, Name, L>
 		: UnknownFunction<Db, C, Name, L>
@@ -148,64 +90,77 @@ type ResolveCatalogRowCall<
 	Db extends JsqlDatabaseShape,
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
-	Windowed extends boolean,
-	Grouped extends boolean,
+	Place extends CallPlace,
 	L extends string,
 	C extends FunctionCatalogFacts,
 > =
 	ArgsTupleContainsStar<Args> extends true
 		? L extends "count"
-			? CatalogRowResult<C, CatalogRow<C, "count", 0>, [], Grouped>
+			? CatalogRowResult<C, CatalogRow<C, "count", 0>, [], Place extends "grouped" ? true : false>
 			: FormatError<Errors["STAR_IS_ONLY_ALLOWED_AS_COUNT_STAR_ARGUMENT"], []>
 		: ResolveFunctionArgsList<Args, Db, Scope, Params> extends infer ArgsRes
 			? ArgsRes extends DbtyperErrorShape
 				? CatalogRow<C, L, Args["length"]> extends JsonCallRow
-					? JsonCallWithRows<Name, Args, Db, Scope, Params, Windowed, Grouped, L, C, ArgsRes>
+					? JsonCallWithRows<Name, Args, Db, Scope, Params, Place, L, C, ArgsRes>
 					: ArgsRes
 				: ArgsRes extends readonly SqlTypeShape[]
 					? CallRow<C, L, ArgsRes, Args, Db> extends infer Row
 						? Row extends DbtyperErrorShape
 							? Row
-							: CatalogArityError<Row, ArgsRes, L> extends infer Arity
-								? Arity extends DbtyperErrorShape
-									? Arity
-									: CatalogArgTypeError<Row, ArgsRes, Args, Name> extends infer Ae extends
-												DbtyperErrorShape
-										? Ae // PGT-30, PGT-52 (#302)
-										: IsTableRow<Row> extends true
-											? ArgTypeCheck<C, L, ArgsRes, Args> extends infer Typed extends
-													DbtyperErrorShape
-												? Typed // PGT-45: json_each & co. check their argument in FROM too (3651)
-												: SqlUnknown
-											: EnumPeerCheck<Db, L, ArgsRes, Args> extends infer Peer extends
-														DbtyperErrorShape
-												? Peer
-												: ArgTypeCheck<C, L, ArgsRes, Args> extends infer Typed extends
-															DbtyperErrorShape
-													? Typed
-													: Windowed extends false
-														? Row extends WindowOrJsonRow // one test for both (JSON-16: no cost for other rows)
-															? IsWindowOnlyRow<Row> extends true
-																? FormatError<
-																		Errors["WINDOW_FUNCTION_REQUIRES_OVER_CLAUSE"],
-																		[Name]
-																	>
-																: CallResult<C, Row, ArgsRes, Grouped, Db, Name, Args>
-															: CatalogRowResult<C, Row, ArgsRes, Grouped>
-														: IsWindowCapableRow<Row> extends true
-															? Row extends readonly [
-																	unknown,
-																	string,
-																	"json-aggregate",
-																	...unknown[],
-																]
-																? CallResult<C, Row, ArgsRes, false, Db, Name, Args> // JSON-5 with OVER
-																: CatalogRowResult<C, Row, ArgsRes>
-															: UnknownFunction<Db, C, Name, L>
-								: never
+							: RowCheckError<Name, Row, ArgsRes, Args, Db, L> extends infer E extends DbtyperErrorShape
+								? E
+								: IsTableRow<Row> extends true
+									? SqlUnknown
+									: RowCallResult<Name, Row, ArgsRes, Args, Db, Place, L, C>
 						: never
 					: never
 			: never
+
+/**
+ * The checks of a row on resolved arguments, in order: the argument count (function-catalog-arity.ts), the argument
+ * types (PGT-30, PGT-52, PGT-45: the `args` column, also of a table-valued function in FROM), and for a value the enum
+ * peers (parse-enum-checks.ts). The first error, else `null`.
+ */
+type RowCheckError<
+	Name extends string,
+	Row,
+	ArgsRes extends readonly SqlTypeShape[],
+	Args extends readonly unknown[],
+	Db extends JsqlDatabaseShape,
+	L extends string,
+> =
+	CatalogArityError<Row, ArgsRes, L> extends infer Arity extends DbtyperErrorShape
+		? Arity
+		: CatalogArgTypeError<Row, ArgsRes, Args, Name> extends infer Typed extends DbtyperErrorShape
+			? Typed
+			: IsTableRow<Row> extends true
+				? null
+				: EnumPeerCheck<Db, L, ArgsRes, Args>
+
+/**
+ * The value of a checked row: without OVER a window-only row is an error; with OVER only a window-capable row is a
+ * call, and a JSON aggregate with OVER (JSON-5) is never grouped.
+ */
+type RowCallResult<
+	Name extends string,
+	Row,
+	ArgsRes extends readonly SqlTypeShape[],
+	Args extends readonly unknown[],
+	Db,
+	Place extends CallPlace,
+	L extends string,
+	C extends FunctionCatalogFacts,
+> = Place extends "window"
+	? IsWindowCapableRow<Row> extends true
+		? Row extends readonly [unknown, string, "json-aggregate", ...unknown[]]
+			? CallResult<C, Row, ArgsRes, false, Db, Name, Args>
+			: CatalogRowResult<C, Row, ArgsRes>
+		: UnknownFunction<Db, C, Name, L>
+	: Row extends WindowOrJsonRow // one test for both (JSON-16: no cost for other rows)
+		? IsWindowOnlyRow<Row> extends true
+			? FormatError<Errors["WINDOW_FUNCTION_REQUIRES_OVER_CLAUSE"], [Name]>
+			: CallResult<C, Row, ArgsRes, Place extends "grouped" ? true : false, Db, Name, Args>
+		: CatalogRowResult<C, Row, ArgsRes, Place extends "grouped" ? true : false>
 
 /**
  * A JSON call whose plain argument list gave the error `Err` (JSON-6, JSON-7): the arguments read again with whole
@@ -218,8 +173,7 @@ type JsonCallWithRows<
 	Db extends JsqlDatabaseShape,
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
-	Windowed extends boolean,
-	Grouped extends boolean,
+	Place extends CallPlace,
 	L extends string,
 	C extends FunctionCatalogFacts,
 	Err,
@@ -229,11 +183,11 @@ type JsonCallWithRows<
 			? Err
 			: Rows extends readonly SqlTypeShape[]
 				? CatalogRow<C, L, Args["length"]> extends infer Row
-					? Windowed extends false
-						? CallResult<C, Row, Rows, Grouped, Db, Name, Args>
-						: IsWindowCapableRow<Row> extends true
+					? Place extends "window"
+						? IsWindowCapableRow<Row> extends true
 							? CallResult<C, Row, Rows, false, Db, Name, Args>
 							: UnknownFunction<Db, C, Name, L>
+						: CallResult<C, Row, Rows, Place extends "grouped" ? true : false, Db, Name, Args>
 					: never
 				: never
 		: never
@@ -306,7 +260,14 @@ type UnknownFunction<
 /**
  * CORE-2, CORE-30: nullability of a function call on top of its base result type. An aggregate is resolved as grouped
  * (each group holds a row) in the select list of a SELECT with a qualifying GROUP BY (`groupedRows` on `Db`, set by
- * parse-select-finish.ts), unless the call has FILTER (`Filtered`); a windowed call never is.
+ * `GroupedSelectResult` in parse-select-grouped-rows.ts for its second pass over the list), unless the call has
+ * FILTER (`Filtered`); a windowed call never is.
+ *
+ * Why a flag on `Db` and not a parameter: the flag must reach every call of the list at any depth of the expression
+ * (`coalesce(max(a), 0)`, `json_build_object('m', max(a))`), and `Db`, `Scope` and `Params` are the only things the
+ * expression resolvers thread; a parameter would be one more on all of them (about 70 call sites), and their caches
+ * split on the second pass either way. A subquery of the list does not inherit it: subqueries are parsed with the
+ * environment of the list's parse, before this pass (test/dialects/core-30-grouped-rows-subquery-372.test-d.ts).
  */
 export type ResolveFunctionCall<
 	Name extends string,
@@ -322,9 +283,13 @@ export type ResolveFunctionCall<
 	Db,
 	Scope,
 	Params,
-	false,
-	InFrom,
-	Db extends { groupedRows: true } ? (Filtered extends true ? false : true) : false
+	InFrom extends true
+		? "from"
+		: Db extends { groupedRows: true }
+			? Filtered extends true
+				? "value"
+				: "grouped"
+			: "value"
 >
 
 export type ResolveWindowFunction<
@@ -333,7 +298,7 @@ export type ResolveWindowFunction<
 	Db extends JsqlDatabaseShape,
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape = EmptyExpressionParams,
-> = ResolveCatalogFunctionCall<Name, Args, Db, Scope, Params, true, false>
+> = ResolveCatalogFunctionCall<Name, Args, Db, Scope, Params, "window">
 
 /**
  * FN-30 (#216): the columns of an inline `OVER (PARTITION BY … ORDER BY … frame)` resolve against the FROM scope, as

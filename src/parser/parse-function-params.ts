@@ -50,7 +50,7 @@ type UntypedTypeNames =
 	| "any"
 
 /** The written form of a type shape (messages and overload keys, FN-52): `text`, `integer[]`, an enum's name. */
-type TypeText<S> = S extends { type: "array"; arg: infer E }
+export type TypeText<S> = S extends { type: "array"; arg: infer E }
 	? `${TypeText<E>}[]`
 	: S extends { type: "enum"; arg: readonly [infer N extends string, ...unknown[]] }
 		? N
