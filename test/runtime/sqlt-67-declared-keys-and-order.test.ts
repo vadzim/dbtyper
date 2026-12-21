@@ -1,4 +1,4 @@
-// SQLT-28 (#151) and #150 against both real SQLite drivers: the key of a column is its declared name whatever case the
+// SQLT-67 (#151) and #150 against both real SQLite drivers: the key of a column is its declared name whatever case the
 // query uses, and `INSERT … VALUES` / `INSERT … SELECT *` without a column list go by the CREATE TABLE order.
 // The type side of the same cases: test/full/schema-shape-175-batch1.test-d.ts.
 import assert from "node:assert/strict"
@@ -26,7 +26,7 @@ const engines: Array<[string, () => Db]> = [
 
 for (const [name, open] of engines) {
 	describe(name, () => {
-		test("SQLT-28: a column is keyed by its declared name", () => {
+		test("SQLT-67: a column is keyed by its declared name", () => {
 			const db = open()
 			db.exec(schema)
 			const [row] = db.prepare(`select MIXED, users.quoted, "ID", NAME from users`).all() as [object]

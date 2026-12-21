@@ -81,7 +81,7 @@ type IdentChainAfterDot<R2 extends ParserMonad, A extends string> =
 				: never
 			: never
 
-/** SQLite (SQLT-28): how an identifier token was written in the query; "" when the token does not say. */
+/** SQLite (SQLT-67): how an identifier token was written in the query; "" when the token does not say. */
 type WrittenOf<T> = T extends { written: infer W extends string } ? W : ""
 
 /** Resolve after `FROM` scope is known */

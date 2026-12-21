@@ -34,7 +34,7 @@ export type RawSelectItem =
 	| { kind: "param"; param: string; as?: string }
 	| { kind: "expr"; ast: ScalarExprAst; as?: string; key?: string }
 
-/** SQLT-28: an item's output name before the AST rules: the alias, else the source text kept for dialects with `exprKeys: "text"`. */
+/** SQLT-67: an item's output name before the AST rules: the alias, else the source text kept for dialects with `exprKeys: "text"`. */
 export type ItemAs<H> = H extends { as: infer A extends string }
 	? A
 	: H extends { key: infer K extends string }
