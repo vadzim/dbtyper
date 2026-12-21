@@ -18,6 +18,8 @@ import type { GroupedSelectResult } from "./parse-select-grouped-rows.ts"
 import type { RawSelectItem, SelectTrailing } from "./parse-select.ts"
 import type { ParseLockingClauses } from "./parse-select-locking.ts"
 import type { SelectItemsNeedGroupedProjRules } from "./parse-select-grouped-aggregate.ts"
+import type { GroupingContext } from "./parse-select-grouping.ts"
+import type { AddOneRowMark } from "./scalar-subquery-one-row.ts"
 
 type SelectAfterWhereAndGroupHaving<
 	Tokens extends ParserMonad,
@@ -29,16 +31,17 @@ type SelectAfterWhereAndGroupHaving<
 	Trailing extends SelectTrailing,
 	NFrom extends ScopeMap,
 	NScope extends ScopeMap,
+	Grouping extends boolean,
 	Relist,
 > =
-	ParseOptionalGroupHaving<Tokens, Db, Scope, Params, Items> extends readonly [
+	ParseOptionalGroupHaving<Tokens, Db, Scope, Params, Items, Grouping> extends readonly [
 		infer T1 extends ParserMonad,
 		infer Gh,
 		infer Meta extends SelectGroupClauseMeta,
 	]
 		? Gh extends DbtyperErrorShape
 			? [T1, Db, Gh]
-			: GroupedProjValidationOutcome<Db, Items, Meta, Scope> extends infer V
+			: GroupedProjValidationOutcome<Db, Items, Meta, Scope, Grouping> extends infer V
 				? V extends DbtyperErrorShape
 					? [T1, Db, V]
 					: // SEL-36: a correlated subquery of a grouped list reads only grouped columns of this level
@@ -69,7 +72,8 @@ type SelectAfterWhereAndGroupHaving<
 												NFrom,
 												NScope,
 												Meta,
-												Gh
+												Gh,
+												Grouping
 											>
 									: never
 								: SelectAfterGroupClauses<
@@ -83,10 +87,24 @@ type SelectAfterWhereAndGroupHaving<
 										NFrom,
 										NScope,
 										Meta,
-										Gh
+										Gh,
+										Grouping
 									>
 							: never
-						: SelectAfterGroupClauses<T1, Db, Res0, Scope, Params, Items, Trailing, NFrom, NScope, Meta, Gh>
+						: SelectAfterGroupClauses<
+								T1,
+								Db,
+								Res0,
+								Scope,
+								Params,
+								Items,
+								Trailing,
+								NFrom,
+								NScope,
+								Meta,
+								Gh,
+								Grouping
+							>
 				: never
 		: never
 
@@ -119,8 +137,15 @@ type SelectAfterGroupClauses<
 	NScope extends ScopeMap,
 	Meta extends SelectGroupClauseMeta,
 	Gh,
+	Grouping extends boolean,
 > =
-	ParseOptionalWindowClause<T1, Db, Scope, Params> extends [infer Tw extends ParserMonad, infer Wc]
+	ParseOptionalWindowClause<
+		T1,
+		Db,
+		Scope,
+		Params,
+		Grouping extends true ? readonly [Items, Meta["group_key_asts"]] : null
+	> extends [infer Tw extends ParserMonad, infer Wc]
 		? Wc extends DbtyperErrorShape
 			? [Tw, Db, Wc]
 			: Wc extends { windows: infer Wins extends WindowDefs; reads: infer Wr }
@@ -158,8 +183,9 @@ type SelectAfterGroupClauses<
 											Params,
 											SelectOutputNames<Res>,
 											Wins,
-											[Db, Meta, Items, Trailing]
-									  > extends [infer Rt extends ParserMonad, infer Te]
+											[Db, Meta, Items, Trailing],
+											Grouping extends true ? readonly [Items, Meta["group_key_asts"]] : null
+									  > extends [infer Rt extends ParserMonad, infer Te, ...infer Rest]
 									? Te extends DbtyperErrorShape
 										? [Rt, Db, Te]
 										: [PeekToken<Tw>, PeekToken<Rt>] extends [TokenIdent<"for">, SetOperationToken]
@@ -181,7 +207,7 @@ type SelectAfterGroupClauses<
 														Db,
 														FormatError<Errors["ORDER_OR_LIMIT_BEFORE_SET_OPERATOR"], []>
 													>
-												: [Rt, Db, AddViewReads<Res, Te>]
+												: [Rt, Db, AddOneRowMark<AddViewReads<Res, Te>, Items, Meta, Rest[0]>]
 									: never
 							: never
 				: never
@@ -204,8 +230,9 @@ export type ParseSelectTrailingClauses<
 	OutNames extends string,
 	Wins extends WindowDefs = {},
 	LockCtx = "",
+	Grp extends GroupingContext | null = null,
 > =
-	ParseOptionalOrderByTokens<Tokens, Db, Scope, Params, OutNames, Wins> extends [
+	ParseOptionalOrderByTokens<Tokens, Db, Scope, Params, OutNames, Wins, Grp> extends [
 		infer T1 extends ParserMonad,
 		infer E1,
 	]
@@ -224,7 +251,7 @@ export type ParseSelectTrailingClauses<
 								LockBanIn<LockCtx>,
 								PeekToken<T1> extends PagingToken ? true : false
 							>
-						: AfterTrailing<T2, E1>
+						: AfterTrailing<T2, E1, PeekToken<T1> extends PagingToken ? true : false>
 				: never
 		: never
 
@@ -242,20 +269,21 @@ type TrailingLocks<
 		? E3 extends DbtyperErrorShape
 			? [T3, E3]
 			: Paged extends true
-				? AfterTrailing<T3, E1>
+				? AfterTrailing<T3, E1, true>
 				: ParseOptionalPagingTokens<T3, Db, Scope, Params> extends [infer T4 extends ParserMonad, infer E4]
 					? E4 extends DbtyperErrorShape
 						? SkipFailedExpression<T4, E4>
-						: AfterTrailing<T4, E1>
+						: AfterTrailing<T4, E1, PeekToken<T3> extends PagingToken ? true : false>
 					: never
 		: never
 
 type PagingToken = TokenKey<"limit" | "offset" | "fetch">
 
-type AfterTrailing<T extends ParserMonad, E1> =
+/** E1: the user types a CREATE VIEW's ORDER BY reads (#212), else null; `Paged`: was there paging (CORE-31). */
+type AfterTrailing<T extends ParserMonad, E1, Paged extends boolean> =
 	PeekToken<T> extends TokenKey<"window">
 		? SkipFailedExpression<T, FormatError<Errors["WINDOW_CLAUSE_MISPLACED"], []>> // FN-34
-		: [T, E1] // E1: the user types a CREATE VIEW's ORDER BY reads (#212), else null
+		: [T, E1, Paged]
 
 type LockBanIn<LockCtx> = LockCtx extends string
 	? LockCtx
@@ -304,15 +332,22 @@ export type FinishSelectStatement<
 	Items extends readonly RawSelectItem[],
 	Trailing extends SelectTrailing,
 	From extends ScopeMap,
+	/** PGT-52: the text of the SELECT names `grouping` (parse-select-grouping.ts). */
+	Grouping extends boolean = false,
 	/** SEL-36: `{ kept, from, outer }` when the list holds a correlated subquery (parse-select-correlated.ts), else `null`. */
 	Relist = null,
 > =
 	PeekToken<Tokens> extends TokenKey<"where">
 		? SkipToken<Tokens> extends infer Rw0 extends ParserMonad
-			? ParseWhereExpression<Rw0, Db, Scope, Params, "WHERE", true> extends [
-					infer Rw extends ParserMonad,
-					infer We,
-				]
+			? ParseWhereExpression<
+					Rw0,
+					Db,
+					Scope,
+					Params,
+					"WHERE",
+					true,
+					Grouping extends true ? readonly [Items, null] : null
+				> extends [infer Rw extends ParserMonad, infer We]
 				? We extends DbtyperErrorShape
 					? [Rw, Db, We]
 					: // CORE-24: the WHERE's top-level tests narrow the FROM items' columns
@@ -331,9 +366,10 @@ export type FinishSelectStatement<
 								Trailing,
 								NFrom,
 								NScope,
+								Grouping,
 								Relist
 							>
 						: never
 				: never
 			: never
-		: SelectAfterWhereAndGroupHaving<Tokens, Db, Res, Scope, Params, Items, Trailing, From, Scope, Relist>
+		: SelectAfterWhereAndGroupHaving<Tokens, Db, Res, Scope, Params, Items, Trailing, From, Scope, Grouping, Relist>

@@ -35,7 +35,8 @@ import type { LookupParam, LookupPositionalParam, ResolveIdentChainValue } from 
 import type { CollectParamProbes } from "../core/param-probe.ts"
 import type { ApplyOperandNullability, LeafOperandResult, ParamProbeAt } from "./resolve-expression-params.ts"
 import type { NullTestedParam, ResolveNullTest, TruthTestError } from "./resolve-expression-dynamic.ts"
-import type { ResolveFunctionCall, ResolveWindowFunction, WindowSpecResolveError } from "./resolve-function.ts"
+import type { ResolveWindowFunction, WindowSpecResolveError } from "./resolve-function.ts"
+import type { ResolveCallTail, ResolveCallWithTail } from "./resolve-function-tail.ts"
 import type {
 	MergeBoolBinary,
 	MergeBoolNot,
@@ -123,15 +124,7 @@ type ExpressionResolvers<
 		name: infer FnName extends string
 		args: infer FArgs extends readonly (ScalarExprAst | { kind: "star" })[]
 	}
-		? ResolveFunctionCall<
-				FnName,
-				FArgs,
-				Db,
-				Scope,
-				Params,
-				Ast extends { from: true } ? true : false,
-				Ast extends { filter: true } ? true : false
-			>
+		? ResolveCallWithTail<Ast, FnName, FArgs, Db, Scope, Params>
 		: never
 	window_function: Ast extends {
 		kind: "window_function"
@@ -150,7 +143,7 @@ type ExpressionResolvers<
 				? R
 				: WindowSpecResolveError<Over, Db, Scope, Params> extends infer E extends DbtyperErrorShape
 					? E
-					: R
+					: ResolveCallTail<Ast, R, FnName, FArgs, Db, Scope, Params>
 			: never
 		: never
 	qualified_table_star: FormatError<Errors["QUALIFIED_TABLE_STAR_IS_ONLY_VALID_IN_SELECT_LISTS"], []>
@@ -314,7 +307,7 @@ type ExpressionResolvers<
 		kind: "scalar_subquery"
 		sel: infer Sel extends JsqlSelectStatementResult
 	}
-		? ResolveScalarSubquerySel<Sel>
+		? ResolveScalarSubquerySel<Sel, Db>
 		: never
 	array_subquery: Ast extends {
 		kind: "array_subquery"

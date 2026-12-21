@@ -15,6 +15,7 @@ import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
 import type { SkipFailedExpression, SkipFailedStatement } from "./skip-statement.ts"
+import type { PartitionGuard } from "./parse-alter-table-partition.ts"
 import type { ParseSqlType } from "./parse-sql-type-words.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
 import type {
@@ -42,31 +43,33 @@ type ParseAlterColumnTypeAfterTypeKw<
 	Tab extends string,
 	Col extends string,
 > =
-	ParseSqlType<R3, Db, true, Sch> extends [infer AfterType extends ParserMonad, infer TypeShape]
-		? TypeShape extends DbtyperErrorShape
-			? [AfterType, Db, TypeShape]
-			: TypeShape extends SqlTypeShape
-				? ParseAlterColumnUsing<
-						AfterType,
-						// #207: a column changed to or from a domain or composite type keeps `user_types` in step
-						JsqlDbChangeUserType<
-							JsqlDbReplaceColumnType<
-								Db,
+	PartitionGuard<Db, Sch, Tab, Col, "type"> extends infer PartErr extends DbtyperErrorShape
+		? SkipFailedStatement<R3, Db, PartErr>
+		: ParseSqlType<R3, Db, true, Sch> extends [infer AfterType extends ParserMonad, infer TypeShape]
+			? TypeShape extends DbtyperErrorShape
+				? [AfterType, Db, TypeShape]
+				: TypeShape extends SqlTypeShape
+					? ParseAlterColumnUsing<
+							AfterType,
+							// #207: a column changed to or from a domain or composite type keeps `user_types` in step
+							JsqlDbChangeUserType<
+								JsqlDbReplaceColumnType<
+									Db,
+									Sch,
+									Tab,
+									Col,
+									{ type: TypeShape["type"]; arg: TypeShape["arg"]; nullable: TypeShape["nullable"] }
+								>,
 								Sch,
 								Tab,
 								Col,
-								{ type: TypeShape["type"]; arg: TypeShape["arg"]; nullable: TypeShape["nullable"] }
+								TypeShape extends { declared: infer D extends `${string}.${string}` } ? D : never
 							>,
 							Sch,
-							Tab,
-							Col,
-							TypeShape extends { declared: infer D extends `${string}.${string}` } ? D : never
-						>,
-						Sch,
-						Tab
-					>
-				: [AfterType, Db, FormatError<Errors["EXPECTED_COLUMN_TYPE_IN_ALTER_TABLE"], []>]
-		: never
+							Tab
+						>
+					: [AfterType, Db, FormatError<Errors["EXPECTED_COLUMN_TYPE_IN_ALTER_TABLE"], []>]
+			: never
 
 type ParseAlterColumnTypeBranch<
 	R2 extends ParserMonad,
@@ -149,16 +152,18 @@ type ParseAlterColumnDropNotNullChain<
 		? SkipToken<Rd0> extends infer Rd1 extends ParserMonad
 			? PeekToken<Rd1> extends infer Tk2
 				? Tk2 extends TokenKey<"null">
-					? ParseAlterActions<
-							SkipToken<Rd1>,
-							// SCHEMA-17, #315: the views that read the column get NULL too
-							JsqlDbWidenViews<
-								JsqlDbReplaceColumnNullability<Db, Sch, Tab, Col, "nullable">,
-								`${Sch}.${Tab}.${Col}`
-							>,
-							Sch,
-							Tab
-						>
+					? PartitionGuard<Db, Sch, Tab, Col, "drop-not-null"> extends infer PartErr extends DbtyperErrorShape
+						? SkipFailedStatement<Rd1, Db, PartErr>
+						: ParseAlterActions<
+								SkipToken<Rd1>,
+								// SCHEMA-17, #315: the views that read the column get NULL too
+								JsqlDbWidenViews<
+									JsqlDbReplaceColumnNullability<Db, Sch, Tab, Col, "nullable">,
+									`${Sch}.${Tab}.${Col}`
+								>,
+								Sch,
+								Tab
+							>
 					: SkipFailedStatement<Rd1, Db, FormatError<Errors["EXPECTED_NULL_AFTER_DROP_NOT"], []>>
 				: never
 			: never

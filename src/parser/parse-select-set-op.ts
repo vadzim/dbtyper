@@ -98,6 +98,7 @@ export type ParseCompoundTrailing<
 	ParseSelectTrailingClauses<Tokens, Db, {}, Params, SelectOutputNames<Res>, {}, "UNION/INTERSECT/EXCEPT"> extends [
 		infer Rt extends ParserMonad,
 		infer Te,
+		...unknown[],
 	]
 		? Te extends DbtyperErrorShape
 			? [Rt, Db, CompoundOrderByError<Te>]

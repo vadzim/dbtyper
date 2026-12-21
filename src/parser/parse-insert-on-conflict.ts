@@ -129,7 +129,10 @@ type ParseInsertOnConflictAfterConflictCloseParen<
 > = [AfterWhere, PeekToken<R2>] extends [false, TokenKey<"where">]
 	? // SQLT-40: a partial-index conflict target `(cols) WHERE predicate`
 		SkipToken<R2> extends infer Rw0 extends ParserMonad
-		? ParseWhereExpression<Rw0, Db, Scope, Params> extends [infer Rw extends ParserMonad, infer We]
+		? ParseWhereExpression<Rw0, Db, Scope, Params, "WHERE", false, "none"> extends [
+				infer Rw extends ParserMonad,
+				infer We,
+			]
 			? We extends DbtyperErrorShape
 				? [Rw, Db, We]
 				: ParseInsertOnConflictAfterConflictCloseParen<Rw, Db, Scope, Params, Tbl, Sch, Tab, Cols, true>
@@ -290,7 +293,10 @@ type ParseInsertAfterUpsertSet<
 > =
 	PeekToken<Tokens> extends TokenKey<"where">
 		? SkipToken<Tokens> extends infer Rw0 extends ParserMonad
-			? ParseWhereExpression<Rw0, Db, UpsertScope, Params> extends [infer Rw extends ParserMonad, infer We]
+			? ParseWhereExpression<Rw0, Db, UpsertScope, Params, "WHERE", false, "none"> extends [
+					infer Rw extends ParserMonad,
+					infer We,
+				]
 				? We extends DbtyperErrorShape
 					? [Rw, Db, We]
 					: ParseInsertOptionalTail<Rw, Db, BaseScope, Params, Tbl, Sch, Tab, Cols, SetCols, undefined>

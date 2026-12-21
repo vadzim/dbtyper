@@ -23,9 +23,9 @@ const _l2 = await lite.query(
 expectType<typeof _l2>(toBe<Array<{ id: number }>>())
 
 const _p3 = await pg.query(`with c as (select id from t) select id, (select count(*) from c) as n from t;`)
-expectType<typeof _p3>(toBe<Array<{ id: number; n: string | null }>>())
+expectType<typeof _p3>(toBe<Array<{ id: number; n: string }>>()) // CORE-31 (#300)
 const _l3 = await lite.query(`with c as (select id from t) select id, (select count(*) from c) as n from t;`)
-expectType<typeof _l3>(toBe<Array<{ id: number; n: number | null }>>())
+expectType<typeof _l3>(toBe<Array<{ id: number; n: number }>>())
 
 const _p4 = await pg.query(
 	`with c as (select id from t) select x, count(*) as n from t group by x having count(*) > (select count(*) from c);`,

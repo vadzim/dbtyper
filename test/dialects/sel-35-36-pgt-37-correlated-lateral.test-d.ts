@@ -12,13 +12,13 @@ const ddl = `create table users (id integer not null, name text not null);
 const pg = sqlMigrations({ driver: mockDriver }).apply(ddl).database()
 const sl = sqlMigrations({ driver: sqliteMockDriver }).apply(ddl).database()
 
-// SEL-35: a scalar select-list subquery sees the FROM items of its SELECT; nullable (CORE-4)
+// SEL-35: a scalar select-list subquery sees the FROM items of its SELECT; an aggregate query without GROUP BY returns one row, so `count(*)` is non-null (CORE-31)
 const _sel35 = await pg.query(`select u.id, (select count(*) from orders o where o.user_id = u.id) as n from users u`)
-expectType<typeof _sel35>(toBe<{ id: number; n: string | null }[]>())
+expectType<typeof _sel35>(toBe<{ id: number; n: string }[]>())
 const _sel35sqlite = await sl.query(
 	`select u.id, (select count(*) from orders o where o.user_id = u.id) as n from users u`,
 )
-expectType<typeof _sel35sqlite>(toBe<{ id: number; n: number | null }[]>())
+expectType<typeof _sel35sqlite>(toBe<{ id: number; n: number }[]>())
 // SEL-35 with SEL-24: an unqualified name binds at the innermost level that has it (`id` is orders.id)
 const _sel35b = await pg.query(`select u.id, (select max(total) from orders where user_id = id) as m from users u`)
 expectType<typeof _sel35b>(toBe<{ id: number; m: number | null }[]>())
@@ -28,9 +28,9 @@ const _sel35c = await pg.query(
 )
 expectType<typeof _sel35c>(toBe<{ m: number }[]>())
 const _sel35d = await sl.query(`select (select count(*) from orders o where o.user_id = u.id) from users u`)
-expectType<typeof _sel35d>(toBe<{ "(select count(*) from orders o where o.user_id = u.id)": number | null }[]>())
+expectType<typeof _sel35d>(toBe<{ "(select count(*) from orders o where o.user_id = u.id)": number }[]>())
 const _sel35e = await pg.query(`select (select count(*) from orders) as n`)
-expectType<typeof _sel35e>(toBe<{ n: string | null }[]>())
+expectType<typeof _sel35e>(toBe<{ n: string }[]>())
 const _sel35f = await pg.query(
 	`select u.id from users u where exists (select (select 1 from orders o2 where o2.id = o.id and o2.user_id = u.id) from orders o where o.user_id = u.id)`,
 )
@@ -39,18 +39,18 @@ expectType<typeof _sel35f>(toBe<{ id: number }[]>())
 const _sel35g = await pg.query(
 	`with c as (select user_id from orders) select u.id, (select count(*) from c where c.user_id = u.id) as n from users u`,
 )
-expectType<typeof _sel35g>(toBe<{ id: number; n: string | null }[]>())
+expectType<typeof _sel35g>(toBe<{ id: number; n: string }[]>())
 // SEL-35: parameters inside a correlated subquery are typed (CORE-6)
 const _sel35h = await pg.query(
 	`select u.id, (select count(*) from orders o where o.user_id = u.id and o.total > $1) as n from users u`,
 	[1],
 )
-expectType<typeof _sel35h>(toBe<{ id: number; n: string | null }[]>())
+expectType<typeof _sel35h>(toBe<{ id: number; n: string }[]>())
 const _sel35i = await sl.query(
 	`select u.id, (select count(*) from orders o where o.user_id = u.id and o.total > ?) as n from users u`,
 	[1],
 )
-expectType<typeof _sel35i>(toBe<{ id: number; n: number | null }[]>())
+expectType<typeof _sel35i>(toBe<{ id: number; n: number }[]>())
 // SEL-35: `a IS DISTINCT FROM b` in the list does not end it
 const _sel35j = await pg.query(
 	`select u.id is distinct from (select max(o.user_id) from orders o where o.user_id = u.id) as d from users u`,
@@ -88,7 +88,7 @@ expectType<Code<GetQueryError<typeof pg, typeof q36b>>>(toBe<3403>())
 const _sel36 = await pg.query(
 	`select u.name, (select count(*) from orders o where o.user_id = u.id) as n from users u group by u.name, u.id`,
 )
-expectType<typeof _sel36>(toBe<{ name: string; n: string | null }[]>())
+expectType<typeof _sel36>(toBe<{ name: string; n: string }[]>())
 // SEL-36: the 3403 of a subquery names the column and says why
 expectType<GetQueryError<typeof pg, typeof q36>>(
 	toBe<
@@ -121,7 +121,7 @@ expectType<GetQueryError<typeof pg, typeof q36f>>(
 const _sel36b = await pg.query(
 	`select a.name, (select count(*) from orders o where o.user_id = a.id) as n from accounts a group by a.id`,
 )
-expectType<typeof _sel36b>(toBe<{ name: string; n: string | null }[]>())
+expectType<typeof _sel36b>(toBe<{ name: string; n: string }[]>())
 // SEL-36: the subquery's own columns are free; SQLite has no GROUP BY rule (SQLT-28)
 const _sel36c = await pg.query(
 	`select u.id, (select max(o.total) from orders o where o.user_id = u.id) as m, count(*) as c from users u group by u.id`,
@@ -130,7 +130,7 @@ expectType<typeof _sel36c>(toBe<{ id: number; m: number | null; c: string }[]>()
 const _sel36d = await sl.query(
 	`select u.name, (select count(*) from orders o where o.user_id = u.id) as n from users u group by u.name`,
 )
-expectType<typeof _sel36d>(toBe<{ name: string; n: number | null }[]>())
+expectType<typeof _sel36d>(toBe<{ name: string; n: number }[]>())
 
 // SEL-19: a plain derived table cannot see the FROM items before it; the message says why and what to use
 const q19 = `select u.id from users u join (select u.id from users) t on u.id = t.id;` as const

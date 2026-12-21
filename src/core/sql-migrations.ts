@@ -187,6 +187,14 @@ type FlattenedJsqlDatabase<Db extends JsqlDatabaseShape> = {
 													// SQLT-74: the index names (INDEXED BY)
 													(Table extends { indexes: infer Ix } ? { indexes: Ix } : {}) &
 													(Table extends { user_types: infer U } ? { user_types: U } : {}) &
+													// PGT-49: partitions
+													(Table extends { partitions: infer Pa } ? { partitions: Pa } : {}) &
+													(Table extends { partition_of: infer Po }
+														? { partition_of: Po }
+														: {}) &
+													(Table extends { partition_key: infer Pk2 }
+														? { partition_key: Pk2 }
+														: {}) &
 													// SCHEMA-17, #315: what each view column reads
 													(Table extends { lineage: infer L } ? { lineage: L } : {})
 											: never

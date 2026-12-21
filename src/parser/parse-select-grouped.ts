@@ -1,10 +1,11 @@
-import type { FormatError, Errors } from "../dbtyper-error.ts"
+import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
 import type { ScalarExprAst, ScalarIdentParts } from "./parse-expression.ts"
 import type { DialectFact } from "../core/dialect.ts"
 import type { RawSelectItem } from "./parse-select.ts"
 import type { SelectGroupClauseMeta } from "./parse-select-group-by.ts"
 import type { SelectItemsNeedGroupedProjRules } from "./parse-select-grouped-aggregate.ts"
 import type { ExprValidInsideGroupedSelection } from "./parse-select-grouped-valid.ts"
+import type { HasGroupingCall, ItemsWindowGroupingError, UngroupedGroupingError } from "./parse-select-grouping.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { JsqlDbGetTable, JsqlTablePrimaryKey } from "../core/jsql-utils.ts"
@@ -85,34 +86,97 @@ export type AstEqualsGroupKey<Ast extends ScalarExprAst, Keys extends readonly S
 	: false
 
 /** `true` when the item is allowed next to the group keys, the error otherwise. */
-type GroupedSelectItemOutcome<Db, Item, GroupKeys extends readonly ScalarExprAst[]> = Item extends {
+type GroupedSelectItemOutcome<
+	Db,
+	Item,
+	GroupKeys extends readonly ScalarExprAst[],
+	Scope extends ScopeMap,
+> = Item extends {
 	kind: "expr"
 	ast: infer Ast extends ScalarExprAst
 }
-	? ExprValidInsideGroupedSelection<Db, Ast, GroupKeys, false> extends true
-		? true
-		: FormatError<Errors["GROUPED_SELECT_REQUIRES_COLUMN_TO_APPEAR_IN_GROUP_BY_OR_INSIDE_AN_AGGREGATE"], [""]>
-	: Item extends { kind: "star" } | { kind: "param" }
-		? true
-		: never
+	? Ast extends { kind: "qualified_table_star" | "alias_table_star" }
+		? StarGroupedOutcome<StarColumnParts<Scope, Ast>, GroupKeys>
+		: ExprValidInsideGroupedSelection<Db, Ast, GroupKeys, false> extends true
+			? true
+			: HasGroupingCall<Ast> extends true
+				? FormatError<Errors["GROUPING_ARGUMENT_NOT_GROUP_KEY"], []> // PGT-52
+				: FormatError<
+						Errors["GROUPED_SELECT_REQUIRES_COLUMN_TO_APPEAR_IN_GROUP_BY_OR_INSIDE_AN_AGGREGATE"],
+						[""]
+					>
+	: Item extends { kind: "star" }
+		? StarGroupedOutcome<StarColumnParts<Scope, Item>, GroupKeys> // SEL-46, SEL-27
+		: Item extends { kind: "param" }
+			? true
+			: never
+
+/** SEL-46, SEL-27: the columns a `*` or `t.*` stands for, as column parts `[alias, column]` (`never` when none). */
+type StarColumnParts<Scope extends ScopeMap, Star> = {
+	[A in keyof Scope & string]: Star extends { kind: "alias_table_star"; alias: infer Al extends string }
+		? A extends Al
+			? StarAliasParts<A, keyof Scope[A]["columns"] & string>
+			: never
+		: Star extends { kind: "qualified_table_star"; schema: infer Sc extends string; table: infer T extends string }
+			? Scope[A]["schema"] extends Sc
+				? Scope[A]["table"] extends T
+					? StarAliasParts<A, keyof Scope[A]["columns"] & string>
+					: never
+				: never
+			: StarAliasParts<A, keyof Scope[A]["columns"] & string>
+}[keyof Scope & string]
+
+/** One part `[alias, column]` per column (a tuple of a column union would not be a member of the key parts). */
+type StarAliasParts<A extends string, C extends string> = C extends unknown ? readonly [A, C] : never
+
+/** The star columns that are no group key: `[alias, column]` or a bare `column` as the key (`never` when all are keys). */
+type StarUngroupedParts<Parts, GroupKeys extends readonly ScalarExprAst[]> = Parts extends readonly [
+	string,
+	infer C extends string,
+]
+	? GroupKeySetContainsColParts<Parts, GroupKeys> extends true
+		? never
+		: GroupKeySetContainsColParts<readonly [C], GroupKeys> extends true
+			? never
+			: Parts
+	: never
+
+/** A star next to a grouped select is fine only when each column it yields is a group key (a covered primary key counts). */
+type StarGroupedOutcome<Parts, GroupKeys extends readonly ScalarExprAst[]> = [
+	StarUngroupedParts<Parts, GroupKeys>,
+] extends [never]
+	? true
+	: FormatError<Errors["GROUPED_SELECT_REQUIRES_COLUMN_TO_APPEAR_IN_GROUP_BY_OR_INSIDE_AN_AGGREGATE"], [""]>
 
 /** Walks the items by index and hands each to a helper (splitting the tuple per step is quadratic, #208). */
 type ValidateGroupedSelectItemsAgainstKeys<
 	Db,
 	Items extends readonly RawSelectItem[],
 	GroupKeys extends readonly ScalarExprAst[],
+	Scope extends ScopeMap,
 	Before extends readonly 1[] = [],
 > = Before["length"] extends Items["length"]
 	? true
-	: GroupedSelectItemOutcome<Db, Items[Before["length"]], GroupKeys> extends infer R
+	: GroupedSelectItemOutcome<Db, Items[Before["length"]], GroupKeys, Scope> extends infer R
 		? [R] extends [never]
 			? never
 			: R extends true
-				? ValidateGroupedSelectItemsAgainstKeys<Db, Items, GroupKeys, [...Before, 1]>
+				? ValidateGroupedSelectItemsAgainstKeys<Db, Items, GroupKeys, Scope, [...Before, 1]>
 				: R
 		: never
 
-export type GroupedProjValidationOutcome<
+/** The GROUP BY keys as the select-list rule reads them: positions resolved, a covered primary key added. */
+export type GroupKeysForCheck<
+	Db,
+	Items extends readonly RawSelectItem[],
+	Scope extends ScopeMap,
+	Keys extends readonly ScalarExprAst[],
+> =
+	GroupKeysWithPositionsResolved<Keys, Items> extends infer K extends readonly ScalarExprAst[]
+		? WithPkGroupedColumns<Db, Scope, K>
+		: never
+
+type GroupedProjRulesOutcome<
 	Db,
 	Items extends readonly RawSelectItem[],
 	Meta extends SelectGroupClauseMeta,
@@ -123,9 +187,28 @@ export type GroupedProjValidationOutcome<
 		: SelectItemsNeedGroupedProjRules<Db, Meta, Items> extends true
 			? GroupKeysWithPositionsResolved<Meta["group_key_asts"], Items> extends infer Keys extends
 					readonly ScalarExprAst[]
-				? ValidateGroupedSelectItemsAgainstKeys<Db, Items, WithPkGroupedColumns<Db, Scope, Keys>>
+				? ValidateGroupedSelectItemsAgainstKeys<Db, Items, WithPkGroupedColumns<Db, Scope, Keys>, Scope>
 				: never
 			: true
+
+/**
+ * The error of the select list against the GROUP BY rules, `true` when it is fine. PGT-52: a `grouping` call in the list
+ * of a SELECT without GROUP BY is 3419 first (`Grouping`: the text of the select names the word).
+ */
+export type GroupedProjValidationOutcome<
+	Db,
+	Items extends readonly RawSelectItem[],
+	Meta extends SelectGroupClauseMeta,
+	Scope extends ScopeMap,
+	Grouping extends boolean,
+> = Grouping extends true
+	? UngroupedGroupingError<Items, Meta> extends infer E extends DbtyperErrorShape
+		? E
+		: ItemsWindowGroupingError<Db, Items, Scope, readonly [Items, Meta["group_key_asts"]]> extends infer W extends
+					DbtyperErrorShape
+			? W // PGT-52, #302: `grouping` in an OVER clause of a grouped SELECT
+			: GroupedProjRulesOutcome<Db, Items, Meta, Scope>
+	: GroupedProjRulesOutcome<Db, Items, Meta, Scope>
 
 /**
  * SEL-36: the GROUP BY keys a grouped SELECT list is checked against (`GroupedProjValidationOutcome`), or `null`

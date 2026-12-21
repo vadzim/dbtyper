@@ -79,6 +79,12 @@ export type JsqlDataShape<Kind extends "table" | "view" = "table" | "view"> = {
 	indexes?: unknown
 	/** The columns of a domain or composite type: name -> `schema.type` (TYPE-18, #179); absent when none. */
 	user_types?: unknown
+	/** A partitioned table: the partitions as a tuple of `schema.table` (PGT-49); absent when it has none. */
+	partitions?: unknown
+	/** A partition: its parent as `schema.table` (PGT-49). */
+	partition_of?: unknown
+	/** A partitioned table: the columns its key reads, a union (PGT-49, error 3218). */
+	partition_key?: unknown
 	/** A view: what each column reads, `schema.table.column` or `?` (SCHEMA-17, #315, src/core/jsql-view-lineage.ts). */
 	lineage?: unknown
 }

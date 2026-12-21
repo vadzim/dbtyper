@@ -7,7 +7,7 @@ import type { ParseNameParts } from "./parse-qualified-name.ts"
 type TableNameRow = {
 	name: FormatError<Errors["EXPECTED_TABLE_NAME"], ["in CREATE TABLE"]>
 	afterDot: FormatError<Errors["EXPECTED_NAME_AFTER_DOT_IN_QUALIFIED_NAME"], []>
-	ends: TokenKey<"("> | TokenKey<"as">
+	ends: TokenKey<"("> | TokenKey<"as"> | TokenKey<"partition">
 	plain: FormatError<Errors["EXPECTED_DOT_OR_OPEN_PAREN_AFTER_TABLE_NAME"], []>
 	qualified: FormatError<Errors["EXPECTED_OPEN_PAREN_AFTER_QUALIFIED_TABLE_NAME"], []>
 	skip: true

@@ -94,10 +94,13 @@ type TrimSpaces<S extends string> = S extends `${Whitespace}${infer Tail}`
  *   (src/core/param-probe-once.ts); the current token and the rest of the text stay as they are.
  * - `SkipToken<M, "probes">`: the same position with a token that carries the recorded parameter types
  *   ({@link TokenWithRecordedProbes}), for `ApplyStatements` at the end of the text.
+ * - `SkipToken<M, "mentions word">` (`word` lower case, PGT-52): the same position, the current token carries
+ *   `{ mentions: true }` when it is the word or the text after it contains the word in any letter case (one template
+ *   test: a cheap gate for a check that only a query naming the word can need), else it is unchanged.
  */
 export type SkipToken<
 	M extends ParserMonad,
-	Mode extends readonly unknown[] | "probes" | null = null,
+	Mode extends readonly unknown[] | "probes" | `mentions ${string}` | null = null,
 > = Mode extends null
 	? ReadToken<M[typeof restKey], M[typeof contextKey]>
 	: Mode extends readonly unknown[]
@@ -111,11 +114,21 @@ export type SkipToken<
 					M[typeof contextKey]["recorded"]
 				>
 			>
-		: Buffer<
-				M[typeof tokenKey] & TokenWithRecordedProbes<M[typeof contextKey]["probes"]>,
-				M[typeof restKey],
-				M[typeof contextKey]
-			>
+		: Mode extends `mentions ${infer Word}`
+			? Buffer<
+					M[typeof tokenKey] extends { value: Word }
+						? M[typeof tokenKey] & { mentions: true }
+						: Lowercase<M[typeof restKey]> extends `${string}${Word}${string}`
+							? M[typeof tokenKey] & { mentions: true }
+							: M[typeof tokenKey],
+					M[typeof restKey],
+					M[typeof contextKey]
+				>
+			: Buffer<
+					M[typeof tokenKey] & TokenWithRecordedProbes<M[typeof contextKey]["probes"]>,
+					M[typeof restKey],
+					M[typeof contextKey]
+				>
 
 type QuestionKey = TokenKey<"?">
 

@@ -178,10 +178,6 @@ export interface AstCall<Name, Args> {
 export interface AstFromCall<Name, Args> extends AstCall<Name, Args> {
 	from: true
 }
-/** An aggregate call with `FILTER (WHERE …)`: a group can have no matching row, so it stays nullable (CORE-30). */
-export interface AstFilteredCall<Name, Args> extends AstCall<Name, Args> {
-	filter: true
-}
 export interface AstWindowCall<Name, Args, Over> {
 	kind: "window_function"
 	name: Name
@@ -287,14 +283,19 @@ export type ScalarExprAst =
 			args: readonly (ScalarExprAst | { kind: "star" })[]
 			/** The call is a FROM item (a table-valued function, SQLT-69; set by parse-select-from.ts only). */
 			from?: true
-			/** The call has `FILTER (WHERE …)` (CORE-30). */
-			filter?: true
+			/** FN-54: the terms of an aggregate ORDER BY; FN-55: the FILTER condition. Resolved with the call. */
+			order?: readonly { expr: ScalarExprAst; direction: "asc" | "desc" | null }[]
+			/** PGT-51: the ORDER BY terms of WITHIN GROUP. */
+			within?: readonly { expr: ScalarExprAst; direction: "asc" | "desc" | null }[]
+			/** FN-55: the FILTER condition (CORE-30: a filtered aggregate stays nullable under GROUP BY). */
+			filter?: ScalarExprAst
 	  }
 	| {
 			kind: "window_function"
 			name: string
 			args: readonly (ScalarExprAst | { kind: "star" })[]
 			over: WindowSpecAst
+			filter?: ScalarExprAst
 	  }
 
 /**

@@ -62,7 +62,7 @@ export type ParseCreateTableBody<
 						>
 					> extends infer NewDb
 					? NewDb extends JsqlDatabaseShape
-						? ParseCreateTableCloseParenAndSemi<Tokens, NewDb>
+						? ParseCreateTableCloseParenAndSemi<Tokens, NewDb, Schema, Table>
 						: never
 					: never
 				: never

@@ -88,6 +88,10 @@ export type DialectOnlyConstructs = {
 	"pg-alter-table-only": { only: "postgres"; name: "ALTER TABLE ONLY"; hint: "Use ALTER TABLE" }
 	// #251: checked by the call parser (parse-function-call.ts)
 	"pg-named-arg": { only: "postgres"; name: "Named argument `name => value`"; hint: "Pass the argument by position" }
+	// PGT-51 (SQLT-53): checked by the call parser
+	"pg-within-group": { only: "postgres"; name: "WITHIN GROUP"; hint: "" }
+	// FN-56 (SQLT-53): `ARRAY(subquery)`
+	"pg-array-subquery": { only: "postgres"; name: "`ARRAY(subquery)`"; hint: "Use json_group_array in a subquery" }
 	// #250, #281: tagged by the lexer (`at time zone` where the lexer fact `atTimeZone` is false): `at` is no keyword
 	"pg-at-time-zone": {
 		only: "postgres"
@@ -96,6 +100,15 @@ export type DialectOnlyConstructs = {
 	}
 	"pg-alter-table-owner": { only: "postgres"; name: "OWNER TO / ROW LEVEL SECURITY"; hint: "" }
 	"pg-column-if-exists": { only: "postgres"; name: "IF [NOT] EXISTS on a column"; hint: "" }
+	// PGT-49, PGT-50 (SQLT-18, SQLT-53): partitioned tables and storage options
+	"pg-partition": { only: "postgres"; name: "PARTITION BY / PARTITION OF"; hint: "" }
+	"pg-attach-partition": { only: "postgres"; name: "ATTACH / DETACH PARTITION"; hint: "" }
+	"pg-table-storage": { only: "postgres"; name: "WITH (…) / WITHOUT OIDS / TABLESPACE"; hint: "" }
+	"pg-alter-table-set-options": {
+		only: "postgres"
+		name: "ALTER TABLE … SET (…) / RESET (…) / SET TABLESPACE"
+		hint: ""
+	}
 	"pg-default-expression": {
 		only: "postgres"
 		name: "DEFAULT expression without parentheses"
@@ -125,6 +138,7 @@ type DialectPhrases = {
 	"add check": "pg-add-constraint"
 	// SQLT-53 (#76). Constructs that need parser context (`ANY`, `DISTINCT ON`, `DELETE … USING`, type names) are checked by their parsers.
 	"array [": "pg-array-ctor"
+	"array (": "pg-array-subquery"
 	"[ ]": "pg-array-type"
 	ilike: "pg-ilike"
 	"@>": "pg-array-contains"

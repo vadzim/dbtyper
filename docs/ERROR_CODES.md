@@ -2,7 +2,7 @@
 
 <!-- Generated from src/dbtyper-error.ts by scripts/gen-error-codes.ts (npm run gen-error-codes). Do not edit by hand. -->
 
-dbtyper has **386 active error codes** and 72 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
+dbtyper has **396 active error codes** and 74 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
 
 A code is never reused. A removed error stays in the registry as `OBSOLETE_<code>_<name>` (see the end of this page), because codes are used in online help.
 
@@ -11,7 +11,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | Range     | Category                      | Active codes |
 | --------- | ----------------------------- | -----------: |
 | 1000-1099 | Lexer/Tokenization            |           11 |
-| 1100-1199 | Parser/SELECT Statement       |           27 |
+| 1100-1199 | Parser/SELECT Statement       |           28 |
 | 1200-1299 | Parser/INSERT Statement       |           19 |
 | 1300-1399 | Parser/UPDATE Statement       |            4 |
 | 1400-1499 | Parser/DELETE Statement       |            2 |
@@ -30,12 +30,12 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 2800-2899 | Type/Text Operations          |            5 |
 | 2900-2999 | Type/Numeric Operations       |            1 |
 | 3000-3099 | Type/Array Operations         |            2 |
-| 3100-3199 | Type/Subquery                 |            4 |
-| 3200-3299 | Semantic/Duplicate-Existence  |           17 |
+| 3100-3199 | Type/Subquery                 |            5 |
+| 3200-3299 | Semantic/Duplicate-Existence  |           19 |
 | 3300-3399 | Semantic/Constraint           |            9 |
 | 3400-3499 | Semantic/SELECT               |           19 |
 | 3500-3599 | Semantic/Statement            |           11 |
-| 3600-3699 | Semantic/Function             |           37 |
+| 3600-3699 | Semantic/Function             |           43 |
 | 3700-3799 | DDL/CREATE SCHEMA             |            3 |
 | 3800-3899 | DDL/DROP SCHEMA               |            2 |
 | 3900-3999 | DDL/CREATE VIEW               |            9 |
@@ -103,6 +103,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 1124 | `EXPECTED_COMMA_OR_CLOSE_PAREN_IN_VALUES_ROW`     | Expected \`,\` or \`)\` in a VALUES row                                                                                                         |
 | 1125 | `LATERAL_JOIN_TYPE_MUST_BE_INNER_OR_LEFT`         | LATERAL join type must be INNER or LEFT, not …                                                                                                  |
 | 1126 | `EXPECTED_LOCK_STRENGTH_AFTER_FOR`                | Expected … after …                                                                                                                              |
+| 1127 | `EXPECTED_FIRST_OR_LAST_AFTER_NULLS`              | Expected FIRST or LAST after NULLS                                                                                                              |
 
 ## 1200-1299: Parser/INSERT Statement
 
@@ -358,6 +359,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 3101 | `IN_SUBQUERY_MUST_PROJECT_EXACTLY_ONE_COLUMN`     | IN subquery must project exactly one column                                                                                |
 | 3102 | `SCALAR_SUBQUERY_COLUMN_INFERENCE_FAILED`         | Cannot infer the column of this scalar subquery; select exactly one column, or cast the result (internal inference failed) |
 | 3103 | `IN_SUBQUERY_COLUMN_INFERENCE_FAILED`             | Cannot infer the column of this IN subquery; select exactly one column, or cast the result (internal inference failed)     |
+| 3104 | `ARRAY_SUBQUERY_ONE_COLUMN`                       | ARRAY subquery must project exactly one column                                                                             |
 
 ## 3200-3299: Semantic/Duplicate-Existence
 
@@ -380,6 +382,8 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 3214 | `TABLE_IS_REFERENCED_BY_A_FOREIGN_KEY`                | Table … is referenced by the foreign key …; drop the constraint first or use CASCADE (SCHEMA-32) |
 | 3215 | `TYPE_ALREADY_EXISTS`                                 | Type … already exists; pick another name or drop that type first                                 |
 | 3216 | `ALTER_TYPE_OF_A_TYPE_THAT_IS_NO_ENUM`                | Type … is not an enum; ALTER TYPE changes enums only here: drop the type and create it again     |
+| 3217 | `PARTITION_INHERITED_COLUMN_CHANGE`                   | Cannot change inherited column … of partition …; change it on the parent table                   |
+| 3218 | `PARTITION_KEY_COLUMN_CHANGE`                         | Column … is part of the partition key of …                                                       |
 
 ## 3300-3399: Semantic/Constraint
 
@@ -399,7 +403,6 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 
 | Code | Name                                                                          | Message                                                                                                                   |
 | ---- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| 3400 | `SELECT_STAR_MUST_BE_THE_ONLY_PROJECTION_IN_THE_LIST`                         | SELECT \* must be the only projection in the list                                                                         |
 | 3401 | `SELECT_STAR_REQUIRES_A_SINGLE_FROM_TABLE`                                    | SELECT \* requires a single FROM table                                                                                    |
 | 3402 | `SCALAR_EXPRESSION_IN_SELECT_REQUIRES_AS_ALIAS`                               | Scalar expression in SELECT requires AS alias                                                                             |
 | 3403 | `GROUPED_SELECT_REQUIRES_COLUMN_TO_APPEAR_IN_GROUP_BY_OR_INSIDE_AN_AGGREGATE` | Grouped SELECT requires column to appear in GROUP BY or inside an aggregate…                                              |
@@ -417,6 +420,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 3416 | `ORDER_OR_LIMIT_BEFORE_SET_OPERATOR`                                          | ORDER BY, LIMIT, OFFSET and FETCH go after the last SELECT of a UNION, INTERSECT or EXCEPT, not before it                 |
 | 3417 | `VALUES_ROW_LENGTH_MISMATCH`                                                  | All VALUES rows must have the same number of values                                                                       |
 | 3418 | `LOCKING_CLAUSE_NOT_ALLOWED`                                                  | … is not allowed with …                                                                                                   |
+| 3419 | `GROUPING_ARGUMENT_NOT_GROUP_KEY`                                             | Arguments of GROUPING must be GROUP BY keys                                                                               |
 | 3420 | `AGGREGATE_NOT_ALLOWED_IN_CLAUSE`                                             | Aggregate functions are not allowed in …                                                                                  |
 
 ## 3500-3599: Semantic/Statement
@@ -471,6 +475,12 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 3630 | `JSON_OBJECT_ODD_ARGUMENTS`                   | … takes key/value pairs; got …                                                                         |
 | 3631 | `JSON_OBJECT_NULL_KEY`                        | … key must not be NULL                                                                                 |
 | 3640 | `UNKNOWN_NAMED_ARGUMENT`                      | \`…\` is no parameter name dbtyper knows for …(); pass the argument by position                        |
+| 3641 | `WITHIN_GROUP_NOT_ORDERED_SET`                | WITHIN GROUP is only for percentile\_cont, percentile\_disc and mode                                   |
+| 3642 | `ORDERED_SET_AGGREGATE_NEEDS_WITHIN_GROUP`    | … needs WITHIN GROUP (ORDER BY \<one expression\>) and takes no OVER                                   |
+| 3643 | `NOT_AN_AGGREGATE_FUNCTION`                   | … is not an aggregate function                                                                         |
+| 3644 | `ORDERED_SET_AGGREGATE_ARGUMENT_TYPE`         | …: …                                                                                                   |
+| 3645 | `AGGREGATE_ORDER_BY_IN_WINDOW_CALL`           | Aggregate ORDER BY is not allowed with OVER; order inside the window                                   |
+| 3646 | `FUNCTION_ARGUMENT_TYPE`                      | …() argument … must be …, got …                                                                        |
 | 3647 | `FUNCTION_TAKES_2_OR_3_ARGUMENTS`             | … takes 2 or 3 arguments                                                                               |
 | 3648 | `TOO_MANY_COLUMN_ALIASES_FOR_FUNCTION`        | Too many column aliases for function …: it has … columns                                               |
 | 3649 | `BUILTIN_SCHEMA_READ_ONLY`                    | … is built in and read-only                                                                            |
@@ -729,9 +739,11 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 2305 | `UNKNOWN_COLUMN_IN_ON_CONFLICT_DO_UPDATE_SET`                 |
 | 2402 | `UNKNOWN_WINDOW_FUNCTION`                                     |
 | 2506 | `INCOMPATIBLE_TYPES_IN_JOIN_ON`                               |
+| 2609 | `IS_TRUE_NEEDS_BOOLEAN`                                       |
 | 2804 | `CANNOT_CONCATENATE_TEXT_WITH_TYPE`                           |
 | 2805 | `CANNOT_CONCATENATE_TYPE_WITH_TEXT`                           |
 | 2807 | `FUNCTION_EXPECTS_TEXT_ARGUMENT`                              |
+| 3400 | `SELECT_STAR_MUST_BE_THE_ONLY_PROJECTION_IN_THE_LIST`         |
 | 3606 | `INVALID_LAG_LEAD_ARGUMENTS`                                  |
 | 3701 | `EXPECTED_SEMICOLON_AFTER_SCHEMA_NAME_IN_CREATE_SCHEMA`       |
 | 3801 | `EXPECTED_SEMICOLON_AFTER_DROP_SCHEMA`                        |

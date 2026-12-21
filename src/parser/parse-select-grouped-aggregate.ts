@@ -63,7 +63,10 @@ export type AstContainsAggregateCall<Db, Ast extends ScalarExprAst> = Ast extend
 							? AstContainsAggregateCall<Db, Ex> extends true
 								? true
 								: AstContainsAggregateCall<Db, Pat>
-							: Ast extends { kind: "is_null" | "is_not_null"; expr: infer En extends ScalarExprAst }
+							: Ast extends {
+										kind: "is_null" | "is_not_null"
+										expr: infer En extends ScalarExprAst
+								  }
 								? AstContainsAggregateCall<Db, En>
 								: Ast extends {
 											kind: "in_list"

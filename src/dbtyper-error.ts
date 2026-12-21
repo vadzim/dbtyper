@@ -384,6 +384,10 @@ const errors = {
 		code: 1124,
 		msg: ["Expected `,` or `)` in a VALUES row"],
 	},
+	EXPECTED_FIRST_OR_LAST_AFTER_NULLS: {
+		code: 1127,
+		msg: ["Expected FIRST or LAST after NULLS"],
+	},
 	// PGT-37: PostgreSQL "the combining JOIN type must be INNER or LEFT for a LATERAL reference"
 	LATERAL_JOIN_TYPE_MUST_BE_INNER_OR_LEFT: {
 		code: 1125,
@@ -1167,6 +1171,10 @@ const errors = {
 		code: 2608,
 		msg: ["Row values in a comparison must have the same number of elements: ", " and ", ""],
 	},
+	OBSOLETE_2609_IS_TRUE_NEEDS_BOOLEAN: {
+		code: 2609,
+		msg: ["IS TRUE needs a boolean operand (EXPR-12: a non-boolean operand of IS TRUE is 5002 / 5003)"],
+	},
 
 	// NULL Handling
 	NULL_NOT_ALLOWED_NOT_NULL_COLUMN: {
@@ -1245,6 +1253,11 @@ const errors = {
 	SCALAR_SUBQUERY_MUST_PROJECT_EXACTLY_ONE_COLUMN: {
 		code: 3100,
 		msg: ["Scalar subquery must project exactly one column"],
+	},
+	// FN-56
+	ARRAY_SUBQUERY_ONE_COLUMN: {
+		code: 3104,
+		msg: ["ARRAY subquery must project exactly one column"],
 	},
 	IN_SUBQUERY_MUST_PROJECT_EXACTLY_ONE_COLUMN: {
 		code: 3101,
@@ -1333,6 +1346,15 @@ const errors = {
 		code: 3216,
 		msg: ["Type ", " is not an enum; ALTER TYPE changes enums only here: drop the type and create it again"],
 	},
+	// PGT-49: partitioned tables
+	PARTITION_INHERITED_COLUMN_CHANGE: {
+		code: 3217,
+		msg: ["Cannot change inherited column ", " of partition ", "; change it on the parent table"],
+	},
+	PARTITION_KEY_COLUMN_CHANGE: {
+		code: 3218,
+		msg: ["Column ", " is part of the partition key of ", ""],
+	},
 
 	// Constraint Violations
 	MISSING_NOT_NULL_COLUMN_IN_INSERT: {
@@ -1374,7 +1396,7 @@ const errors = {
 	},
 
 	// SELECT Constraints
-	SELECT_STAR_MUST_BE_THE_ONLY_PROJECTION_IN_THE_LIST: {
+	OBSOLETE_3400_SELECT_STAR_MUST_BE_THE_ONLY_PROJECTION_IN_THE_LIST: {
 		code: 3400,
 		msg: ["SELECT * must be the only projection in the list"],
 	},
@@ -1450,6 +1472,12 @@ const errors = {
 	AGGREGATE_NOT_ALLOWED_IN_CLAUSE: {
 		code: 3420,
 		msg: ["Aggregate functions are not allowed in ", ""],
+	},
+
+	// PGT-52
+	GROUPING_ARGUMENT_NOT_GROUP_KEY: {
+		code: 3419,
+		msg: ["Arguments of GROUPING must be GROUP BY keys"],
 	},
 
 	COMPOUND_ORDER_BY_NOT_AN_OUTPUT_COLUMN: {
@@ -1646,6 +1674,31 @@ const errors = {
 		code: 3640,
 		msg: ["`", "` is no parameter name dbtyper knows for ", "(); pass the argument by position"],
 	},
+	NOT_AN_AGGREGATE_FUNCTION: {
+		code: 3643,
+		msg: ["", " is not an aggregate function"],
+	},
+	AGGREGATE_ORDER_BY_IN_WINDOW_CALL: {
+		code: 3645,
+		msg: ["Aggregate ORDER BY is not allowed with OVER; order inside the window"],
+	},
+	WITHIN_GROUP_NOT_ORDERED_SET: {
+		code: 3641,
+		msg: ["WITHIN GROUP is only for percentile_cont, percentile_disc and mode"],
+	},
+	ORDERED_SET_AGGREGATE_NEEDS_WITHIN_GROUP: {
+		code: 3642,
+		msg: ["", " needs WITHIN GROUP (ORDER BY <one expression>) and takes no OVER"],
+	},
+	ORDERED_SET_AGGREGATE_ARGUMENT_TYPE: {
+		code: 3644,
+		msg: ["", ": ", ""],
+	},
+	FUNCTION_ARGUMENT_TYPE: {
+		code: 3646,
+		msg: ["", "() argument ", " must be ", ", got ", ""],
+	},
+
 	// #310: substr / substring with an argument count the engine rejects (3641…3646 are taken by a held branch)
 	FUNCTION_TAKES_2_OR_3_ARGUMENTS: {
 		code: 3647,

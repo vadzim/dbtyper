@@ -48,6 +48,7 @@ export type PostgresOperators = {
 	"&&": ["boolean", "non-null"]
 	"||": ["op-concat", "non-null"]
 	"-": ["op-jsonb-delete", "non-null"]
+	"@@": ["op-text-search", "non-null"] // PGT-52
 }
 
 export type PostgresFunctions = {
@@ -66,6 +67,10 @@ export type PostgresFunctions = {
 	jsonb_agg: ["jsonb/agg", "agg-rows", "json-aggregate", null, null]
 	json_object_agg: ["json/object-agg", "agg-rows", "json-aggregate", null, null]
 	jsonb_object_agg: ["jsonb/object-agg", "agg-rows", "json-aggregate", null, null]
+	// PGT-51: ordered-set aggregates; the result comes from the WITHIN GROUP term (ResolveCallTail), `f` is a double
+	percentile_cont: ["arg", "agg-values", "aggregate", null, [SqlType<"double precision">]]
+	percentile_disc: ["arg", "agg-values", "aggregate", null, [SqlType<"double precision">]]
+	mode: ["arg", "agg-values", "aggregate", null, null]
 	// PGT-28 text
 	length: ["integer", "args", "scalar", null, [SqlText]]
 	char_length: ["integer", "args", "scalar", null, [SqlText]]
@@ -128,7 +133,7 @@ export type PostgresFunctions = {
 	current_date: ["date", "non-null", "scalar", null, null]
 	current_time: ["time with time zone", "non-null", "scalar", null, null]
 	date_trunc: ["arg2", "args", "scalar", null, null]
-	extract: ["numeric", "args", "scalar", null, null]
+	extract: ["numeric", "args", "scalar", null, null, [null, "datetime"]]
 	date_part: ["double precision", "args", "scalar", null, null]
 	age: ["interval", "args", "scalar", null, null]
 	to_timestamp: ["timestamp with time zone", "args", "scalar", null, null]
@@ -219,6 +224,26 @@ export type PostgresFunctions = {
 	quote_literal: ["text", "args", "scalar", null, null]
 	to_number: ["numeric", "args", "scalar", null, [SqlText, SqlText]]
 	to_date: ["date", "args", "scalar", null, [SqlText, SqlText]]
+	// PGT-52 (PostgreSQL's documented signatures; PGT-45, PGT-Q10). The tsvector / tsquery functions take an optional
+	// regconfig first (a string literal fits it); `localtime` and `localtimestamp` also stand without parentheses
+	localtimestamp: ["timestamp", "non-null", "scalar", "bareOpt", null]
+	localtime: ["time", "non-null", "scalar", "bareOpt", null]
+	starts_with: ["boolean", "args", "scalar", null, [SqlText, SqlText], ["text", "text"]]
+	hashtext: ["integer", "args", "scalar", null, [SqlText], ["text"]]
+	pg_notify: ["void", "non-null", "scalar", null, [SqlText, SqlText], ["text", "text"]] // not strict: a NULL argument gives void
+	"to_tsvector/1": ["tsvector", "args", "scalar", null, [SqlText], ["text"]]
+	"to_tsvector/2": ["tsvector", "args", "scalar", null, [SqlText, SqlText], ["regconfig", "text"]]
+	"to_tsquery/1": ["tsquery", "args", "scalar", null, [SqlText], ["text"]]
+	"to_tsquery/2": ["tsquery", "args", "scalar", null, [SqlText, SqlText], ["regconfig", "text"]]
+	"plainto_tsquery/1": ["tsquery", "args", "scalar", null, [SqlText], ["text"]]
+	"plainto_tsquery/2": ["tsquery", "args", "scalar", null, [SqlText, SqlText], ["regconfig", "text"]]
+	"phraseto_tsquery/1": ["tsquery", "args", "scalar", null, [SqlText], ["text"]]
+	"phraseto_tsquery/2": ["tsquery", "args", "scalar", null, [SqlText, SqlText], ["regconfig", "text"]]
+	"websearch_to_tsquery/1": ["tsquery", "args", "scalar", null, [SqlText], ["text"]]
+	"websearch_to_tsquery/2": ["tsquery", "args", "scalar", null, [SqlText, SqlText], ["regconfig", "text"]]
+	pg_size_pretty: ["text", "args", "scalar", null, null, ["number"]]
+	pg_database_size: ["bigint", "args", "scalar", null, null, ["name-or-oid"]]
+	grouping: ["integer", "non-null", "scalar", "atLeastOne", null]
 	// FN-19…FN-21: own errors in the result and the arity
 	// #308, FN-Q2 (for now A): NULL for an empty array or a dimension the array lacks
 	array_length: ["array-length", "null", "scalar", "arrayLength", null]

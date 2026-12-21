@@ -10,8 +10,8 @@ import type {
 	JoinScopeOnly,
 	RawSelectItem,
 	SelectAfterFromItems,
+	ListMentionsGrouping,
 	SelectListAndRest,
-	SelectListStarError,
 	SelectTrailing,
 } from "./parse-select.ts"
 
@@ -106,24 +106,23 @@ type CorrelatedSelectList<
 					? [AfterList, Db, Items]
 					: PeekToken<AfterList> extends TokenKey<"from">
 						? Items extends readonly RawSelectItem[]
-							? SelectListStarError<Items> extends infer StarErr extends DbtyperErrorShape
-								? [R, Db, StarErr]
-								: SelectAfterFromItems<
-										R,
-										Db,
-										Params,
-										CteBase,
-										OuterScope,
-										OnAsts,
-										Trailing,
-										Items,
-										Tail,
-										{
-											kept: Kept
-											from: FromItemsOnly<JoinScopeOnly<Tail>>
-											outer: MergedOuterScope
-										}
-									>
+							? SelectAfterFromItems<
+									R,
+									Db,
+									Params,
+									CteBase,
+									OuterScope,
+									OnAsts,
+									Trailing,
+									Items,
+									Tail,
+									ListMentionsGrouping<PeekToken<Again>>,
+									{
+										kept: Kept
+										from: FromItemsOnly<JoinScopeOnly<Tail>>
+										outer: MergedOuterScope
+									}
+								>
 							: never
 						: // the look-ahead stopped where the list does not end: read it the one-pass way
 							Kept extends [infer Again2 extends ParserMonad]
