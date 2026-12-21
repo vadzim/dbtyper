@@ -26,6 +26,7 @@ import type {
 	WithoutPending,
 } from "./parse-create-table-pending.ts"
 import type { ParseRowidTableEnd, TableConstraintStart } from "./parse-create-table-sqlite-end.ts"
+import type { CheckPendingGenerated } from "./parse-column-generated-expr.ts"
 import type { ColumnsFromStack } from "./parse-create-table-merge.ts"
 import type { ParseTableConstraint } from "./parse-table-constraints.ts"
 import type { ParseColumnConstraints, SerialName } from "./parse-column-constraints.ts"
@@ -62,7 +63,12 @@ export type ParseCreateTableBody<
 						>
 					> extends infer NewDb
 					? NewDb extends JsqlDatabaseShape
-						? ParseCreateTableCloseParenAndSemi<Tokens, NewDb, Schema, Table>
+						? // PGT-63: generated tsvector expressions are typed over the whole table
+							CheckPendingGenerated<Db["pendingGenerated"], NewDb, Schema, Table> extends infer GenErr
+							? GenErr extends DbtyperErrorShape
+								? SkipFailedStatement<Tokens, WithoutPending<Db>, GenErr>
+								: ParseCreateTableCloseParenAndSemi<Tokens, NewDb, Schema, Table>
+							: never
 						: never
 					: never
 				: never
