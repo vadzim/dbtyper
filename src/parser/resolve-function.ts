@@ -4,6 +4,7 @@ import type { FunctionCatalogFacts } from "../core/dialect-statement-facts.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { SqlTypeShape, SqlUnknown } from "../core/sql-type-shape.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
+import type { ExtensionNameError } from "../core/dialect-extensions.ts"
 import type {
 	CatalogRow,
 	IsBuiltinFunction,
@@ -262,19 +263,17 @@ type CallRow<
 type PgHint<Hint extends string> = Hint extends "" ? "" : `; ${Hint}`
 
 /** FN-1; SQLT-52, PGT-34: a name of the other dialect's catalog names its replacement. */
-type UnknownFunction<
-	Db,
-	C extends FunctionCatalogFacts,
-	Name extends string,
-	L extends string,
-> = L extends keyof C["hints"]
-	? C["hints"][L] extends infer Hint extends string
-		? FormatError<
-				Errors["UNKNOWN_FUNCTION"],
-				[Hint extends "" ? Name : `${Name}. ${Name}() is ${OtherDialectTitle<Db>}-only${PgHint<Hint>}`]
-			>
-		: never
-	: FormatError<Errors["UNKNOWN_FUNCTION"], [Name]>
+type UnknownFunction<Db, C extends FunctionCatalogFacts, Name extends string, L extends string> =
+	ExtensionNameError<Db, L, "function"> extends infer ExtErr extends DbtyperErrorShape
+		? ExtErr // PGT-55: a pgvector function before CREATE EXTENSION vector
+		: L extends keyof C["hints"]
+			? C["hints"][L] extends infer Hint extends string
+				? FormatError<
+						Errors["UNKNOWN_FUNCTION"],
+						[Hint extends "" ? Name : `${Name}. ${Name}() is ${OtherDialectTitle<Db>}-only${PgHint<Hint>}`]
+					>
+				: never
+			: FormatError<Errors["UNKNOWN_FUNCTION"], [Name]>
 
 /**
  * CORE-2, CORE-30: nullability of a function call on top of its base result type. An aggregate is resolved as grouped

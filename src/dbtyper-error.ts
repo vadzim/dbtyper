@@ -1741,7 +1741,17 @@ const errors = {
 		msg: ["Too many column aliases for function ", ": it has ", " columns"],
 	},
 
-	// #328 (PGT-29): 3660, 3661 are reserved by held designs
+	// #328 (PGT-29)
+	// #376 (PGT-55): a pgvector type or function used before `CREATE EXTENSION vector`. Arg: the name.
+	EXTENSION_NEEDED_PGVECTOR: {
+		code: 3660,
+		msg: ["", " comes from the pgvector extension; add CREATE EXTENSION vector to an earlier migration"],
+	},
+	// #376 (PGT-57): a pgvector operator whose operands it does not take. Args: operator, left type, right type.
+	PGVECTOR_OPERATOR_OPERANDS: {
+		code: 3661,
+		msg: ["Operator ", " does not take ", " and ", ""],
+	},
 	// #364 (PGT-68): a statement that would change a built-in schema (PostgreSQL's information_schema). Arg: the schema.
 	BUILTIN_SCHEMA_READ_ONLY: {
 		code: 3649,

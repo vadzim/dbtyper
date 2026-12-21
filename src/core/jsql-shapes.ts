@@ -9,6 +9,8 @@ export type JsqlDatabaseShape = {
 	functionMap?: object
 	/** FN-47: the functions `CREATE FUNCTION` declared, in the same shape; the map wins per name (FN-53). */
 	functions?: object
+	/** PGT-55: the extensions `CREATE EXTENSION` made known (a union of names; only `vector`); absent without any. */
+	extensions?: string
 	/** Constraint names seen while a CREATE TABLE is parsed (PGT-25); never in a finished state. */
 	pendingConstraints?: string
 	/** Set while the INSERT / UPDATE / DELETE of a data-modifying CTE is parsed: it ends at `)` (PGT-26). */

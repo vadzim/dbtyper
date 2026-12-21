@@ -10,6 +10,7 @@ import type { DeclareJsonColumns } from "../core/json-types.ts"
 import type { ParseAlterTable } from "./parse-alter-table.ts"
 import type { ParseAlterType } from "./parse-alter-type.ts"
 import type { ParseCreateDomain } from "./parse-create-domain.ts"
+import type { ParseCreateExtension } from "./parse-create-extension.ts"
 import type { ParseCreateFunction } from "./parse-create-function.ts"
 import type { ParseAlterFunction, ParseDropFunction } from "./parse-drop-function.ts"
 import type { ParseCreateSchema } from "./parse-create-schema.ts"
@@ -219,11 +220,13 @@ type ParseCreateNamedForm<
 						? ParseCreateTable<SkipToken<R1>, Db, Params>
 						: UnknownTwoWordForm<R1, Db, "create", "unlogged">
 					: never
-				: PeekToken<Tokens> extends TokenKey<"index" | "unique">
-					? ParseCreateIndex<Tokens, Db> // SQLT-74: index names are kept for INDEXED BY (`trackedIndexes`)
-					: IsFunctionWord<Db, PeekToken<Tokens>> extends true
-						? ParseCreateFunction<SkipToken<Tokens>, Db, false> // FN-47
-						: SkipStatementForm<Tokens, Db, "create">
+				: PeekToken<Tokens> extends TokenKey<"extension"> | TokenIdent<"extension">
+					? ParseCreateExtension<SkipToken<Tokens>, Db> // PGT-55: `vector` makes pgvector's types known
+					: PeekToken<Tokens> extends TokenKey<"index" | "unique">
+						? ParseCreateIndex<Tokens, Db> // SQLT-74: index names are kept for INDEXED BY (`trackedIndexes`)
+						: IsFunctionWord<Db, PeekToken<Tokens>> extends true
+							? ParseCreateFunction<SkipToken<Tokens>, Db, false> // FN-47
+							: SkipStatementForm<Tokens, Db, "create">
 
 /** `CREATE MATERIALIZED <not VIEW>` and the like: `Tokens` is at the word after `First`. */
 type UnknownTwoWordForm<
