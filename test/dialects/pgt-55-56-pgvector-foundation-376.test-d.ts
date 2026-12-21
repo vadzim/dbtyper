@@ -1,4 +1,5 @@
 // PGT-55, PGT-56, PGT-64 (types only), #376: `CREATE EXTENSION vector` makes pgvector's types known; they are `string`.
+import type { DbtyperError, Errors, FormatError } from "../../src/dbtyper-error.ts"
 import { sqlMigrations, type GetApplyError } from "../../src/core/sql-database.ts"
 import { mockDriver, sqliteDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
@@ -31,3 +32,8 @@ expectType<GetApplyError<typeof withExt, `create table c (h halfvec(2))`>>(toBe<
 const sl = sqlMigrations({ driver: sqliteDriver }).apply(`create table v (e vector(3), q tsquery)`).database()
 const _s = await sl.query(`select e, q from v`)
 expectType<typeof _s>(toBe<{ e: number | string | null; q: number | string | null }[]>())
+
+// PGT-57: the message of 3661 (used by the operators of #377 and #379)
+expectType<FormatError<Errors["PGVECTOR_OPERATOR_OPERANDS"], ["<=>", "vector", "text"]>>(
+	toBe<DbtyperError<3661, "Operator <=> does not take vector and text">>(),
+)
