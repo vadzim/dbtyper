@@ -7,7 +7,7 @@ import type {
 	LongPhraseHeads,
 	ThreeWordPhraseStarts,
 } from "../core/dialect-constructs.ts"
-import type { DbtyperErrorShape } from "../dbtyper-error.ts"
+import type { DbtyperErrorShape, ErrorPlace, TokenPlace } from "../dbtyper-error.ts"
 import type {
 	LexerFeatures,
 	ReadTokenFromString,
@@ -74,10 +74,28 @@ export type EmptyTokenList = Buffer<TokenEot, "", AnyParserContext>
  * read is the instantiation `SkipToken<M>`, which TypeScript caches by its argument, so the second parse finds the
  * tokens already read. It is the one way to keep a position; check-monad counts a stream read by this reader as
  * not consumed, so the parser that keeps it must skip past it as it would past any other text.
+ * `PeekToken<M, "place">` is where the current token is (EREG-5, {@link TokenPlace}), for an error: read on the error
+ * path only.
  */
-export type PeekToken<M extends ParserMonad, Mode extends "token" | "stream" = "token"> = Mode extends "token"
+export type PeekToken<M extends ParserMonad, Mode extends "token" | "stream" | "place" = "token"> = Mode extends "token"
 	? M[typeof tokenKey]
-	: [M]
+	: Mode extends "stream"
+		? [M]
+		: TokenPlace<
+				M[typeof restKey],
+				M[typeof tokenKey] extends TokenEot ? "end" : M[typeof tokenKey] extends TokenKey<";"> ? ";" : "token"
+			>
+
+/**
+ * EREG-5: error `E` placed at the token of place `At`, the marker spanning to the end of the token of `End` (a phrase
+ * or a qualified name; by default the token itself); places are read with `PeekToken<M, "place">`. An error that has
+ * a place already keeps it (the first place found wins). Built on the error path only.
+ */
+export type ErrorAt<
+	E extends DbtyperErrorShape,
+	At extends TokenPlace,
+	End extends TokenPlace = At,
+> = E extends ErrorPlace ? E : E & ErrorPlace<At["kind"] extends "end" ? null : At["after"], End["after"]>
 
 /**
  * Source spans (SQLT-67: a result key is the expression text as written). In a SQLite chain every token read carries

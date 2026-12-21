@@ -1,10 +1,10 @@
-import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAt, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { AsIdent, TokenEot, TokenIdent } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { TokenType } from "../lexer/sql-lexer.ts"
 import type { TokenKind } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
-import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
+import type { DbtyperErrorShape, FormatError, Errors, TokenPlace } from "../dbtyper-error.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 
 type SkippedStatement<Token extends TokenType<TokenKind, string> = TokenType<TokenKind, string>> = {
@@ -44,13 +44,27 @@ type SkipTriggerBody<Tokens extends ParserMonad, DB extends JsqlDatabaseShape, C
 					: ParseSkipStatement<SkipToken<Tokens>, DB>
 				: SkipTriggerBody<SkipToken<Tokens>, DB, CaseDepth>
 
+/**
+ * ERR-14, ERR-19: a syntax error (codes 1000-1899: lexer, parser and statement-form errors) points at the token where
+ * the parser stopped, the token a failed parse is skipped from: at the end of the text that is an empty marker just
+ * after the last token. Other errors (names, types: their own token, #384, #385) take the statement's first word.
+ */
+type SyntaxErrorAt<
+	At extends TokenPlace,
+	Error extends DbtyperErrorShape,
+> = `${Error["__sql_parser_error_code__"]}` extends `1${Exclude<Digit, "9">}${Digit}${Digit}`
+	? ErrorAt<Error, At>
+	: Error
+
+type Digit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"
+
 export type SkipFailedExpression<
 	Tokens extends ParserMonad,
 	Error extends DbtyperErrorShape,
 	EndToken extends TokenType<TokenKind, string> = TokenEot | TokenKey<";">,
 > =
 	SkipBracketedUntil<Tokens, EndToken> extends [infer Rest extends ParserMonad, unknown]
-		? [SkipToken<Rest>, Error]
+		? [SkipToken<Rest>, SyntaxErrorAt<PeekToken<Tokens, "place">, Error>]
 		: never
 
 export type SkipFailedExpressionWithEnv<
@@ -60,7 +74,7 @@ export type SkipFailedExpressionWithEnv<
 	EndToken extends TokenType<TokenKind, string> = TokenEot | TokenKey<";">,
 > =
 	SkipBracketedUntil<Tokens, EndToken> extends [infer Rest extends ParserMonad, unknown]
-		? [SkipToken<Rest>, Error, Env]
+		? [SkipToken<Rest>, SyntaxErrorAt<PeekToken<Tokens, "place">, Error>, Env]
 		: never
 
 export type SkipFailedStatement<
@@ -70,7 +84,7 @@ export type SkipFailedStatement<
 	EndToken extends TokenType<TokenKind, string> = TokenEot | TokenKey<";">,
 > =
 	SkipBracketedUntil<Tokens, EndToken> extends [infer Rest extends ParserMonad, unknown]
-		? [SkipToken<Rest>, Db, Error]
+		? [SkipToken<Rest>, Db, SyntaxErrorAt<PeekToken<Tokens, "place">, Error>]
 		: never
 
 export type SkipFailedQualifiedName<
@@ -79,7 +93,7 @@ export type SkipFailedQualifiedName<
 	EndToken extends TokenType<TokenKind, string> = TokenEot | TokenKey<";">,
 > =
 	SkipBracketedUntil<Tokens, EndToken> extends [infer Rest extends ParserMonad, unknown]
-		? [SkipToken<Rest>, Error, never, never]
+		? [SkipToken<Rest>, SyntaxErrorAt<PeekToken<Tokens, "place">, Error>, never, never]
 		: never
 
 export type SkipBracketedUntil<

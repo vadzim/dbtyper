@@ -204,6 +204,7 @@ type Derive<
 		infer Err,
 		unknown,
 		infer Rec extends readonly unknown[],
+		...unknown[],
 	]
 		? IsParamProbeFound<Err> extends true
 			? BindProbes<Params, ProbeBindingsOf<Err>> extends infer Next extends ExpressionParamsShape

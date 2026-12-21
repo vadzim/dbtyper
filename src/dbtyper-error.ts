@@ -36,6 +36,38 @@ export type DbtyperErrorShape = {
 	__sql_parser_error__: string
 }
 
+/**
+ * EREG-5: where an error is in the SQL text, carried as suffixes of it, never as a counted offset (counting would cost
+ * every token of every valid query, P-12): `at`, the text after the first token of the marked span (`null`: the end
+ * of the text); `after`, the text after the span. src/core/error-place-text.ts turns it into ERR-13's place.
+ */
+export type ErrorPlace<At extends string | null = string | null, After extends string = string> = {
+	__sql_error_place__: { at: At; after: After }
+}
+
+/**
+ * EREG-5: where a token is (`PeekToken<M, "place">`, src/lexer/parser-monad.ts): `after`, the text after it; `kind`,
+ * whether it is the end of the text or a `;`.
+ */
+export type TokenPlace<After extends string = string, Kind extends "token" | "end" | ";" = "token" | "end" | ";"> = {
+	after: After
+	kind: Kind
+}
+
+/**
+ * EREG-5, ERR-16, ERR-19: a statement of the SQL text: `at`, the text after its first word; `next`, the place of the
+ * token after the statement (the next statement's first word, a `;` the statement stopped before, or the end);
+ * `index`, `[batch, statement]` of the statement loop (src/parser/parse-sql-statement.ts).
+ */
+export type StatementPlace<
+	At extends string = string,
+	Next extends TokenPlace = TokenPlace,
+	Index extends readonly [number, number] = readonly [number, number],
+> = { at: At; next: Next; index: Index }
+
+/** `E` as code and message only, without its place (ERR-19: an error with no place in the SQL text). */
+export type WithoutPlace<E> = E extends DbtyperError<infer Code, infer Msg> ? DbtyperError<Code, Msg> : E
+
 type ErrorDescription = {
 	code: number
 	msg: [string, ...string[]]
