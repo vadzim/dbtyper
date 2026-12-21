@@ -116,7 +116,7 @@ type CorrelatedSelectList<
 									Trailing,
 									Items,
 									Tail,
-									ListMentionsGrouping<Again>,
+									ListMentionsGrouping<PeekToken<Again>>,
 									{
 										kept: Kept
 										from: FromItemsOnly<JoinScopeOnly<Tail>>

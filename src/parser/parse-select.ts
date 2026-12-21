@@ -334,7 +334,7 @@ export type SelectListAndRest<
 							OnAsts,
 							Trailing,
 							Items,
-							ListMentionsGrouping<Tokens>
+							ListMentionsGrouping<PeekToken<Tokens>>
 						>
 					: PeekToken<AfterList> extends
 								| TokenKey<";">
@@ -369,7 +369,7 @@ export type SelectListAndRest<
 												Items,
 												Trailing,
 												{},
-												ListMentionsGrouping<Tokens>
+												ListMentionsGrouping<PeekToken<Tokens>>
 											>
 								: never
 							: never
@@ -379,5 +379,4 @@ export type SelectListAndRest<
 	: never
 
 /** PGT-52: the SELECT list starts at a token tagged by `SkipToken<…, "mentions grouping">` when its text names the word. */
-export type ListMentionsGrouping<Tokens extends ParserMonad> =
-	PeekToken<Tokens> extends { mentions: true } ? true : false
+export type ListMentionsGrouping<Token> = Token extends { mentions: true } ? true : false
