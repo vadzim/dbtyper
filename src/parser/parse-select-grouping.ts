@@ -5,6 +5,7 @@ import type { GroupKeysForCheck } from "./parse-select-grouped.ts"
 import type { ExprValidInsideGroupedSelection } from "./parse-select-grouped-valid.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { WindowSpecAst } from "./parse-expression-ast.ts"
+import type { AstChildren } from "./ast-children.ts"
 
 /**
  * PGT-52: `grouping(e, …)` in the select list of a grouped SELECT needs every argument to be a GROUP BY key. The general
@@ -19,10 +20,7 @@ import type { WindowSpecAst } from "./parse-expression-ast.ts"
  * {@link NoGroupingClause}; window definitions are checked by {@link WindowGroupingError} (#302).
  */
 
-/** The fields of a node that hold no sub-expression (a subquery is another query level, with its own GROUPING). */
-type LeafKeys = "kind" | "parts" | "name" | "raw" | "value" | "op" | "written" | "type_parts" | "sel" | "sub"
-
-/** The argument lists of the `grouping` calls inside `T` (a parsed expression; any node is an object). */
+/** The argument lists of the `grouping` calls inside `T` (a subquery is another query level, with its own GROUPING). */
 type GroupingArgsIn<T> = T extends {
 	kind: "function_call"
 	name: infer N extends string
@@ -30,7 +28,7 @@ type GroupingArgsIn<T> = T extends {
 }
 	? (Lowercase<N> extends "grouping" ? A : never) | GroupingArgsIn<A[number]>
 	: T extends object
-		? GroupingArgsIn<T[Exclude<keyof T, LeafKeys>]>
+		? GroupingArgsIn<AstChildren<T>>
 		: never
 
 /** Does the expression contain a call of `grouping`. */
@@ -108,7 +106,7 @@ export type NoGroupingClause<Token> = Token extends { mentions: true } ? readonl
 type WindowSpecsIn<T> = T extends { kind: "window_function"; over: infer O }
 	? O
 	: T extends object
-		? WindowSpecsIn<T[Exclude<keyof T, LeafKeys>]>
+		? WindowSpecsIn<AstChildren<T>>
 		: never
 
 /**
