@@ -18,7 +18,6 @@ import type {
 import type { SyncMethodsOf } from "./sql-database-sync.ts"
 import type { TransactionOptionsOf } from "./transaction-options.ts"
 
-/** Configuration for {@link sqlMigrations}: logical schema name (default `public`) plus the runtime {@link SqlDriver}. */
 /**
  * A parameter value that is a primitive. `query` and `stream` take it as a type parameter of its own (`V`) so that
  * TypeScript keeps a literal value as written (`{ sort: "name" }`, not `{ sort: string }`): PARAM-24 types a CASE sort
@@ -26,6 +25,7 @@ import type { TransactionOptionsOf } from "./transaction-options.ts"
  */
 export type ParamPrimitive = string | number | bigint | boolean | null | undefined
 
+/** Configuration for {@link sqlMigrations}: logical schema name (default `public`) plus the runtime {@link SqlDriver}. */
 export type SqlDatabaseConfig<Driver extends SqlDriver<DriverConfigDraft> = SqlDriver<DriverConfig>> = {
 	defaultSchema?: string
 	driver: Driver
