@@ -4,9 +4,20 @@
 
 `dbtyper` is a compile-time SQL parser written in the TypeScript type system. It parses SQL string literals against a schema built from your migration chain and turns query results into TypeScript types.
 
-<!-- not-checked: fragment that needs setup from the page or the project; complete it and remove this mark -->
-
 ```typescript
+import postgres from "postgres"
+import { sqlMigrations } from "dbtyper"
+import { postgresSqlDriver } from "dbtyper/postgres"
+
+const db = sqlMigrations({ driver: postgresSqlDriver({ sql: postgres("postgres://localhost/app") }) })
+	.apply(
+		`
+		create schema auth;
+		create table auth.users (id uuid primary key, display_name text, email text not null);
+	`,
+	)
+	.database()
+
 const rows = await db.query(`
     SELECT id, display_name as name, email FROM auth.users
 `)
@@ -15,7 +26,7 @@ const rows = await db.query(`
 
 `name` is `string | null` because `auth.users.display_name` is declared without `NOT NULL` in the migration; `id` and `email` are `NOT NULL`, so they are plain `string`.
 
-The SQL string stays the source of truth for which columns appear in the result. Rename a column in a migration and stale query/result usage becomes a TypeScript type error before you run the app.
+The SQL string stays the source of truth for which columns appear in the result. Rename a column in a migration and stale query/result usage becomes a TypeScript type error before you run the app. Why this is worth doing: [Why dbtyper](./docs/WHY.md).
 
 ## How it compares
 
@@ -40,6 +51,29 @@ We ran both on one Postgres schema (15 tables, 2 enums, 2 views), 43 queries and
 - **Query coverage: TypeSQL typed more.** It typed 30/30 main queries and 13/13 soundness traps; dbtyper typed 28/30 and 12/13. dbtyper does not yet support correlated subqueries in the select list or `LEFT JOIN LATERAL` (it reports an error), and types `json_build_object` and `json_agg` as `JsonValue` where TypeSQL gives the object or array shape. TypeSQL's types were exact on 79 of 80 columns, dbtyper's on 70 of 76; the rest were wider, never unsound.
 - **Speed: TypeSQL was faster.** On TypeScript 7.1 the whole benchmark checked in 0.21 s (TypeSQL) against 0.30 s (dbtyper), the median of 5 runs of `tsc --extendedDiagnostics` ("Check time"; TypeScript 7.1.0-beta, TypeSQL 9.2.1, dbtyper track A at `dc27482c`; the runs of one tool spanned about 0.20–0.22 s and 0.30–0.32 s, and the same laptop varies by ±20–30% between sessions: an earlier session measured 0.23 s and 0.33 s on `8c2c442`), and 0.64 million type instantiations against 0.90 million, and a warm editor hover took 85 ms against 140 ms (scripted client, not VS Code; measured earlier on `59c3988`, not re-run).
 - **Other: TypeSQL** also covers MySQL and MariaDB, has a VS Code extension with completions, and ships adapters for pg, postgres.js, SQLite and Effect. dbtyper covers PostgreSQL and SQLite, and has been run on a real 189-migration schema (Signal Desktop's).
+
+The two mistakes TypeSQL accepted, as dbtyper reports them:
+
+```typescript
+import postgres from "postgres"
+import { sqlMigrations } from "dbtyper"
+import { postgresSqlDriver } from "dbtyper/postgres"
+
+const db = sqlMigrations({ driver: postgresSqlDriver({ sql: postgres("postgres://localhost/app") }) })
+	.apply(
+		`
+		create type invoice_status as enum ('draft', 'paid');
+		create table invoices (id integer primary key, status invoice_status not null, customer text not null);
+	`,
+	)
+	.database()
+
+// @ts-expect-error dbtyper:2511
+await db.query("select id from invoices where status = 'sent'")
+
+// @ts-expect-error dbtyper:3403
+await db.query("select customer, status, count(*) from invoices group by customer")
+```
 
 The benchmark was written by the dbtyper side; its limits are one schema, PostgreSQL only, one machine and 43 queries.
 
@@ -68,49 +102,46 @@ Both drivers are optional peer dependencies: install the one you use. `better-sq
 - **TypeScript** 6.0 or newer, or the native TypeScript 7 compiler (`tsgo`). TypeScript 7 is the faster one ([Editor speed](#editor-speed)). <!-- Q-5 -->
 - Use `"strict": true` and `"module": "nodenext"` in `tsconfig.json`.
 
+Step by step, from an empty folder to a typed row, for each driver: [Quick start](./docs/QUICK-START.md).
+
 ### What `.apply()` does
 
-`.apply(sql)` only adds the migration to the **type** of the schema. It never touches a database: no `CREATE TABLE` is run. Running the migrations is your job (a migration runner, or `exec` of the same SQL, as in the SQLite snippet below); the examples keep one list of migration modules that feeds both the type chain and the runner ([typed-postgres](./examples/typed-postgres/README.md), `examples/typed-sqlite-better/src/migrate.ts`). If you apply a migration to the type but do not run it, the queries compile and fail at run time (`no such table: users`).
+`.apply(sql)` only adds the migration to the **type** of the schema. It never touches a database: no `CREATE TABLE` is run. Running the migrations is your job (a migration runner, or `exec` of the same SQL, as in the SQLite snippet below; `db.migrations` lists the SQL of the chain, in order). If you apply a migration to the type but do not run it, the queries compile and fail at run time (`no such table: users`). [Migrations](./docs/MIGRATIONS.md) shows how one list of migration modules feeds both the chain and the runner.
 
 ## Setup
 
-Define your database through migrations:
+### PostgreSQL
 
-<!-- not-checked: fragment that needs setup from the page or the project; complete it and remove this mark -->
-
-```typescript
-import { sqlMigrations, type SqlDriver } from "dbtyper"
-import type { PostgresDriver } from "dbtyper/postgres"
-
-export async function exampleDb(driver: SqlDriver<PostgresDriver>) {
-	return sqlMigrations({ driver })
-		.apply((await import("../migrations/001.do.schemas.js")).generateSql())
-		.apply((await import("../migrations/002.do.users.js")).generateSql())
-		.apply((await import("../migrations/003.do.agenda.js")).generateSql())
-		.database()
-}
-```
-
-`.apply()` only types these migrations; run the same SQL against the database with your migration runner (see [What `.apply()` does](#what-apply-does)). Connect with the Postgres adapter and query with plain SQL:
-
-<!-- not-checked: fragment that needs setup from the page or the project; complete it and remove this mark -->
+The chain is the migrations your application runs; the first statement of a PostgreSQL chain may be a plain `create table`, because the schema `public` exists from the start. Connect with the Postgres driver and query with plain SQL:
 
 ```typescript
 import postgres from "postgres"
+import { sqlMigrations } from "dbtyper"
 import { postgresSqlDriver } from "dbtyper/postgres"
 
-const db = await exampleDb(postgresSqlDriver({ sql: postgres(connectionString) }))
+const sql = postgres("postgres://user:password@localhost:5432/app")
+
+// The SQL of each migration: in a project, one module per migration (see Migrations).
+const createUsers = `create table users (id serial primary key, email text not null, display_name text)`
+const createAgenda = `create table agenda (id serial primary key, user_id integer not null references users (id), title text not null)`
+
+const db = sqlMigrations({ driver: postgresSqlDriver({ sql }) })
+	.apply(createUsers)
+	.apply(createAgenda)
+	.database()
+
+// Types only: run the same SQL with your migration runner (see "What `.apply()` does").
+for (const migration of db.migrations) await sql.unsafe(migration.source)
 
 const rows = await db.query(`
-    SELECT
-        public.agenda.*,
-        email,
-        display_name
-    FROM auth.users
-    LEFT JOIN public.agenda
-        ON auth.users.id = public.agenda.user_id
+    SELECT agenda.*, email, display_name
+    FROM users
+    LEFT JOIN agenda ON users.id = agenda.user_id
     ORDER BY email
 `)
+// rows: Array<{ id: number | null; user_id: number | null; title: string | null; email: string; display_name: string | null }>
+
+await sql.end()
 ```
 
 ### SQLite
@@ -140,7 +171,7 @@ const rows = await db.query(`select id, email from users`)
 // rows: Array<{ id: number; email: string }>
 ```
 
-`nodeSqliteDriver` does the same for `node:sqlite`; there, more than one statement in a `query` or `stream` is a compile error (`node:sqlite` runs only the first). The default schema of a SQLite chain is `main`. Syntax of the other engine is a compile error with its own code (1900, 1901).
+`nodeSqliteDriver` does the same for `node:sqlite`; there, as with `better-sqlite3`, more than one statement in a `query` or `stream` is a compile error (both drivers run only the first). The default schema of a SQLite chain is `main`. Syntax of the other engine is a compile error with its own code (1900, 1901): [PostgreSQL and SQLite](./docs/DIALECTS.md).
 
 Both SQLite drivers are synchronous, so a SQLite database also has `querySync` and `streamSync`: the same checks, types and parameters as `query` and `stream`, without promises (`const rows = db.querySync("select id from users")`, `for (const row of db.streamSync(…))`). A PostgreSQL database has neither; a `createDriver` driver gets them by declaring `synchronous: true` in its config and passing `querySync` (and optionally `streamSync`).
 
@@ -150,25 +181,40 @@ See [Supported SQL](./docs/SUPPORTED-SQL.md).
 
 A library whose user picks the schema writes the quoted placeholder `"$schema"` where the schema goes. It is typed as an ordinary schema, and `db.withSchema(name)` replaces it with the quoted name before the driver gets the SQL:
 
-<!-- not-checked: fragment that needs setup from the page or the project; complete it and remove this mark -->
-
 ```typescript
-const db = sqlMigrations({ driver })
+import postgres from "postgres"
+import { sqlMigrations } from "dbtyper"
+import { postgresSqlDriver } from "dbtyper/postgres"
+
+const sql = postgres("postgres://user:password@localhost:5432/app")
+const tenantName = "tenant_a"
+
+const db = sqlMigrations({ driver: postgresSqlDriver({ sql }) })
 	.apply(`create schema if not exists "$schema"; create table "$schema".checkpoints (id integer not null)`)
 	.database()
 
 const tenant = db.withSchema(tenantName) // any string; `db` itself is unchanged
 for (const m of tenant.migrations) await sql.unsafe(m.source) // sources with "tenant_a" in place of "$schema"
 const rows = await tenant.query(`select id from "$schema".checkpoints`) // sends: select id from "tenant_a".checkpoints
+// rows: Array<{ id: number }>
 ```
 
 Strings, comments and other quoted names are left alone. On `db` (no `withSchema`) such a query rejects with `dbtyper:6101`; an empty name, one over 63 bytes or one with U+0000 throws `dbtyper:6100`; `"$schema"` naming a table, column, alias or anything but a schema is compile error `dbtyper:2223`. SQLite has no `withSchema`.
 
 ### Transactions
 
-<!-- not-checked: fragment that needs setup from the page or the project; complete it and remove this mark -->
-
 ```typescript
+import postgres from "postgres"
+import { sqlMigrations } from "dbtyper"
+import { postgresSqlDriver } from "dbtyper/postgres"
+
+const db = sqlMigrations({
+	driver: postgresSqlDriver({ sql: postgres("postgres://user:password@localhost:5432/app") }),
+})
+	.apply(`create table users (id serial primary key, name text not null)`)
+	.database()
+const name = "ann"
+
 const id = await db.transaction(async tx => {
 	const [user] = await tx.query("insert into users (name) values (:name) returning id;", { name })
 	await tx.transaction(t2 => t2.query("update users set name = upper(name);")).catch(() => {}) // a savepoint
@@ -184,24 +230,26 @@ const id = await db.transaction(async tx => {
 - `stream` of a statement that returns no rows rejects, on every driver; use `query` for it.
 - better-sqlite3 runs one statement at a time per connection: calling `db.query(…)` while a `stream` is still being read (inside `for await (… of await db.stream(…))`) throws "This database connection is busy executing a query". Read the stream to its end first, or use `node:sqlite`, which allows it.
 
-## Why
-
-The database boundary is usually a hole in TypeScript's type system. Migrations run, columns change, and string SQL only fails at runtime unless you have enough tests. With `dbtyper`, the schema lives in the type system, so migration changes propagate into query errors during the normal TypeScript feedback loop.
-
-This keeps raw SQL readable while avoiding the usual abstraction stack around it: no ORM model layer, no query-builder DSL, no code generation step.
-
 ## Editor speed
 
 <!-- LIM-20 -->
 
 On a project with 40 tables, 200 migration files, a 30-line report query and 20 CRUD queries, hovering a query after editing it takes at most 2 s with TypeScript 7 (about 1.2-1.3 s measured) and at most 5 s with TypeScript 6 (about 2.8-3.1 s), and the editor server stays under 1.5 GB (0.9-1.4 GB). CI fails a change over these limits (job `editor-budget`, `npm run bench:editor -- --check`).
 
-## More
+## Documentation
 
-- [Plain Postgres example](./examples/typed-postgres/README.md)
-- [NestJS example](./examples/nest-postgres/README.md)
+- [Why dbtyper](./docs/WHY.md): the problem and the approach.
+- [Quick start](./docs/QUICK-START.md): one per driver, from an empty folder to a typed row.
+- [What is typed, and what is not](./docs/TYPING.md): what is checked at compile time, the type map per driver, the deliberate lints.
+- [Reading a dbtyper error](./docs/ERRORS.md) and the list of every [error code](./docs/ERROR_CODES.md).
+- [Untyped SQL](./docs/UNTYPED.md): `queryUntyped` and `applyUntyped`, for SQL dbtyper does not support yet and for gradual adoption.
+- [PostgreSQL and SQLite](./docs/DIALECTS.md): how the dialect is chosen and where the engines differ.
+- [Migrations](./docs/MIGRATIONS.md): the migration chain and recipes for migration runners.
+- [Dynamic queries](./docs/DYNAMIC-QUERIES.md): optional filters, id lists, sorting and limits in plain SQL.
+- [Supported SQL](./docs/SUPPORTED-SQL.md): what is typed, skipped or an error, per statement and construct.
+- [NestJS package](./packages/dbtyper-nest/README.md), and the examples: [plain Postgres](./examples/typed-postgres/README.md), [SQLite with better-sqlite3](./examples/typed-sqlite-better/README.md), [SQLite with node:sqlite](./examples/typed-sqlite-node/README.md), [NestJS](./examples/nest-postgres/README.md).
 
-`queryUntyped` and `streamUntyped` are available for gradual adoption and SQL features the parser does not support yet. Their rows are `Record<string, unknown>`: narrow or cast a column before use, for example `row.id as number`.
+`queryUntyped` and `streamUntyped` are available for gradual adoption and SQL features the parser does not support yet.
 
 Not production ready yet. It is still alpha. The types shown in the PostgreSQL examples are the alpha's as-built types, checked against a real PostgreSQL; the few places where the alpha does not type an example yet are marked in the tests.
 

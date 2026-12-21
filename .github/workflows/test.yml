@@ -150,6 +150,11 @@ jobs:
               run: npm run docs:check
               shell: bash
 
+            # DOC-5: the packed packages, installed into an empty folder per quick start, run as the page says
+            - name: Run the quick starts against the packed packages
+              run: npm run docs:quick-start
+              shell: bash
+
     # LIM-20: the editor-speed budget (hover after an edit on the #219 fixture: <= 2 s with TypeScript 7, <= 5 s with
     # TypeScript 6, peak memory <= 1.5 GB, median of 5). Its own job and timeout: the main job stays fast. The time
     # limits are scaled by a calibration factor measured in the same job (scripts/bench-editor-budget.ts).
