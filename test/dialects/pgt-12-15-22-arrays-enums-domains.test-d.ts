@@ -14,7 +14,7 @@ const db = sqlMigrations({ driver: mockDriver })
 			tags text[] not null, grid integer[][] not null, ids uuid[], moods mood[] not null,
 			v mood not null, w mood, o other not null,
 			p pos, l label, q pos[] not null,
-			vec vector(3) not null
+			vec geometry not null
 		);`,
 	)
 	.apply(`alter type mood add value 'happy';`)
@@ -94,7 +94,7 @@ expectType<GetQueryError<typeof db, typeof useVec>>(
 	toBe<
 		DbtyperError<
 			3506,
-			"No TypeScript type for SQL type vector in the driver's type map; select it with a cast, e.g. `::text`"
+			"No TypeScript type for SQL type geometry in the driver's type map; select it with a cast, e.g. `::text`"
 		>
 	>(),
 )
