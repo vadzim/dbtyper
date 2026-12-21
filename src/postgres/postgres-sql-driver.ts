@@ -98,6 +98,21 @@ function beginOptions(options: DriverTransactionOptions): string {
 	return `${words}${readOnly === undefined ? "" : readOnly ? " read only" : " read write"}`.trim()
 }
 
+/**
+ * PGT-36 (#141, PGT-Q4 A): `postgres` 4 defaults to `infer: false`, so it types no parameter itself (the server
+ * decides): `Date`/boolean/array parameters then fail where PostgreSQL cannot type the position, and `timestamp`
+ * values are read as UTC, which breaks the types of PGT-7. `postgres` 3 has no `infer` option (`undefined`), so only
+ * an explicit `false` is rejected. The client's options are read once, here, at driver creation.
+ */
+function rejectPostgres4WithoutInfer(sql: ReturnType<typeof postgres>): void {
+	const infer: unknown = (sql.options as { infer?: unknown } | undefined)?.infer
+	if (infer === false) {
+		throw new TypeError(
+			"dbtyper: the `postgres` 4 client must be created with `infer: true`: postgres(url, { infer: true }) (PGT-36)",
+		)
+	}
+}
+
 /** The client, a transaction of it (`sql.begin`) or a savepoint (`savepoint`): the queries go the same way (RUN-40). */
 type PostgresClient = Pick<ReturnType<typeof postgres>, "unsafe">
 
@@ -175,6 +190,7 @@ export function postgresSqlDriver(config: PostgresSqlDriverConfig): SqlDriver<Po
 export function postgresSqlDriver(
 	config: PostgresSqlDriverConfig,
 ): SqlDriver<PostgresDriverConfig> | SqlDriver<PostgresDriverConfig<true>> {
+	rejectPostgres4WithoutInfer(config.sql)
 	const pageSize = config.pageSize ?? 50
 	const sql = config.sql
 	return createConnectedPostgresDriver(sql, pageSize, (options, fn) => sql.begin(beginOptions(options), fn))
