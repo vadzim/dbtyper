@@ -314,7 +314,6 @@ export type WindowSpecAst = {
 	empty_frame?: boolean
 }
 
-/** Lowercase joined SQL type name for cast resolution (e.g. `["double","precision"]` → `"double precision"`). */
 /** PGT-14: both bounds of `BETWEEN` against an enum operand. */
 export type EnumBetweenCheck<
 	Db,
