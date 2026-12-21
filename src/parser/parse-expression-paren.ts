@@ -47,10 +47,18 @@ type NestingLimit = 8
 /** EXPRESSION_NESTED_TOO_DEEP with the limit. */
 export type NestedTooDeepError = FormatError<Errors["EXPRESSION_NESTED_TOO_DEEP"], [`${NestingLimit}`]>
 
-/** `Env` one nesting level deeper (see {@link NestingLimit}). */
+/** `Env` one nesting level deeper (see {@link NestingLimit}); a condition stays one (SQLT-59: `where (t match ?)`). */
 export type NestedEnv<Env extends ExprParseEnv> = Env extends { noPostfixNot: true }
 	? { db: Env["db"]; params: Env["params"]; outerScope: Env["outerScope"]; noPostfixNot: true; depth: NextDepth<Env> }
-	: { db: Env["db"]; params: Env["params"]; outerScope: Env["outerScope"]; depth: NextDepth<Env> }
+	: Env extends { condition: true }
+		? {
+				db: Env["db"]
+				params: Env["params"]
+				outerScope: Env["outerScope"]
+				condition: true
+				depth: NextDepth<Env>
+			}
+		: { db: Env["db"]; params: Env["params"]; outerScope: Env["outerScope"]; depth: NextDepth<Env> }
 
 type NextDepth<Env extends ExprParseEnv> = Env extends { depth: infer D extends readonly unknown[] } ? [...D, 0] : [0]
 

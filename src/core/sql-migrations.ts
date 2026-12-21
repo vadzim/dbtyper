@@ -196,7 +196,9 @@ type FlattenedJsqlDatabase<Db extends JsqlDatabaseShape> = {
 														? { partition_key: Pk2 }
 														: {}) &
 													// SCHEMA-17, #315: what each view column reads
-													(Table extends { lineage: infer L } ? { lineage: L } : {})
+													(Table extends { lineage: infer L } ? { lineage: L } : {}) &
+													// SQLT-58: an FTS5 table and the name of its table-name column
+													(Table extends { fts5: infer F } ? { fts5: F } : {})
 											: never
 									}
 								: never

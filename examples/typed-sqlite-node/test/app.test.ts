@@ -72,11 +72,11 @@ test("RUN-25: stream over a temp-file database that migrates once", async () => 
 	}
 })
 
-test("RUN-45: the untyped FTS5 migration runs, its declared effect types the table", async () => {
+test("RUN-45: the untyped R-Tree migration runs, its declared effect types the table", async () => {
 	const { app, sqlite } = await createExampleApp()
-	await app.query("insert into post_search (title, body) values (?, ?)", ["hello", "full-text search"])
-	const rows = await app.query("select title from post_search")
-	assertType<Equal<typeof rows, Array<{ title: string | null }>>>()
-	assert.deepEqual(plain(rows), [{ title: "hello" }])
+	await app.query("insert into spots (id, min_x, max_x) values (?, ?, ?)", [1, 1.5, 2.5])
+	const rows = await app.query("select min_x from spots")
+	assertType<Equal<typeof rows, Array<{ min_x: number | null }>>>()
+	assert.deepEqual(plain(rows), [{ min_x: 1.5 }])
 	sqlite.close()
 })

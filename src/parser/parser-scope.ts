@@ -51,26 +51,57 @@ type RowidColumnShape<Key extends string> = { type: "integer"; arg: null; nullab
  * table with a rowid, unless a real column has that name (SQLT-15).
  */
 export type TableScopeColumns<Tbl extends JsqlDataShape> = Tbl extends { rowid_table: true }
-	? Tbl["columns"] & {
-			[N in SqliteRowidNames as N extends keyof Tbl["columns"] ? never : N]: RowidColumnShape<
-				Tbl extends { rowid_alias: infer A extends string } ? A : N
-			>
-		}
+	? Tbl extends { fts5: infer Name extends string }
+		? Tbl["columns"] & { [N in SqliteRowidNames]: RowidColumnShape<N> } & Fts5HiddenColumns<Name>
+		: Tbl["columns"] & {
+				[N in SqliteRowidNames as N extends keyof Tbl["columns"] ? never : N]: RowidColumnShape<
+					Tbl extends { rowid_alias: infer A extends string } ? A : N
+				>
+			}
 	: Tbl["columns"]
 
+/**
+ * SQLT-58, SQLT-60: the hidden columns of an FTS5 table: `rank` (NULL without a MATCH) and the table-name column, which
+ * is TEXT only where it may stand (an INSERT column list, src/parser/parse-insert-table.ts); MATCH and the auxiliary
+ * functions read it by its `fts5Table` mark, every other reference is 1926 (src/parser/resolve-expression-ident.ts).
+ * Neither is in `*` ({@link VisibleColumnsOf}). An FTS5 column cannot be named like them (1921), nor like a rowid.
+ */
+type Fts5HiddenColumns<Name extends string> = {
+	[N in Name | "rank"]: N extends "rank"
+		? { type: "real"; arg: null; nullable: true; pseudo: true }
+		: { type: "text"; arg: null; nullable: true; pseudo: true; fts5Table: Name }
+}
+
+/**
+ * SQLT-62: the columns an INSERT column list may name: the scope's, where for an FTS5 table the table-name column and
+ * `rank` each take a string, so FTS5 commands (`insert into t(t) values ('rebuild')`) are accepted.
+ */
+export type InsertTargetColumns<Tbl extends JsqlDataShape> = Tbl extends { fts5: infer Name extends string }
+	? Tbl["columns"] & { [N in SqliteRowidNames]: RowidColumnShape<N> } & {
+			[N in Name | "rank"]: { type: "text"; arg: null; nullable: true; pseudo: true }
+		}
+	: TableScopeColumns<Tbl>
+
 /** Columns of an entry as `alias.*` and a bare `*` expand them (CORE-9: merged join columns appear once). */
-export type VisibleColumnsOf<E extends ScopeEntry> = [HiddenColumnsOf<E> | RowidNamesIn<E["columns"]>] extends [never]
+export type VisibleColumnsOf<E extends ScopeEntry> = [
+	HiddenColumnsOf<E> | PseudoNamesIn<E["columns"], E["table"]>,
+] extends [never]
 	? E["columns"]
 	: {
 			[
-				C in keyof E["columns"] as C extends HiddenColumnsOf<E> | RowidNamesIn<E["columns"]> ? never : C
+				C in keyof E["columns"] as C extends HiddenColumnsOf<E> | PseudoNamesIn<E["columns"], E["table"]>
+					? never
+					: C
 			]: E["columns"][C]
 		}
 
-/** The rowid pseudo-column names among `Cols` (`never` for any table without them: a cheap key test). */
-type RowidNamesIn<Cols> = {
-	[N in Extract<keyof Cols, SqliteRowidNames>]: Cols[N] extends { pseudo: true } ? N : never
-}[Extract<keyof Cols, SqliteRowidNames>]
+/**
+ * The pseudo-column names among `Cols`: the rowid names (SQLT-15) and an FTS5 table's `rank` and table-name column
+ * `Table` (SQLT-58); `never` for any table without them: a cheap key test.
+ */
+type PseudoNamesIn<Cols, Table extends string> = {
+	[N in Extract<keyof Cols, SqliteRowidNames | "rank" | Table>]: Cols[N] extends { pseudo: true } ? N : never
+}[Extract<keyof Cols, SqliteRowidNames | "rank" | Table>]
 
 /**
  * Map alias → scope entry (one lexical layer: merge scopes as parsing descends).

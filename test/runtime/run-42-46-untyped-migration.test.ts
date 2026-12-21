@@ -9,7 +9,7 @@ import { createDriver, sqlMigrations } from "../../src/core/sql-database.ts"
 import { nodeSqliteDriver } from "../../src/sqlite/index.ts"
 import type { MockDriverConfig } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
-import * as search from "./migration-modules/003.do.search.js"
+import * as spots from "./migration-modules/003.do.spots.js"
 
 function spy() {
 	const calls: string[] = []
@@ -74,37 +74,42 @@ describe("RUN-42 … RUN-44 untyped migration steps", () => {
 
 	it("Check RUN-44: an untyped migration module feeds applyUntyped; its effect types the table", async () => {
 		const db = sqlMigrations({ driver: spy().driver })
-			.applyUntyped(search.generateSql(), { effect: search.effect(), name: "003" })
+			.applyUntyped(spots.generateSql(), { effect: spots.effect(), name: "003" })
 			.database()
-		const _rows = await db.query("select title from post_search")
-		expectType<typeof _rows>(toBe<{ title: string | null }[]>())
-		assert.deepEqual(db.migrations, [{ source: search.generateSql(), path: "003" }])
+		const _rows = await db.query("select min_x from spots")
+		expectType<typeof _rows>(toBe<{ min_x: number | null }[]>())
+		assert.deepEqual(db.migrations, [{ source: spots.generateSql(), path: "003" }])
 	})
 
 	it("Check RUN-44, RUN-4: the same module as a .ts file gives the same SQL and effect", async () => {
-		const ts = await import("./migration-modules/003.do.search-in-ts.ts")
-		assert.equal(ts.generateSql(), search.generateSql())
-		assert.equal(ts.effect(), search.effect())
+		const ts = await import("./migration-modules/003.do.spots-in-ts.ts")
+		assert.equal(ts.generateSql(), spots.generateSql())
+		assert.equal(ts.effect(), spots.effect())
+		const db = sqlMigrations({ driver: spy().driver })
+			.applyUntyped(ts.generateSql(), { effect: ts.effect(), name: "003" })
+			.database()
+		const _rows = await db.query("select min_x from spots")
+		expectType<typeof _rows>(toBe<{ min_x: number | null }[]>())
 	})
 })
 
 describe("SCHEMA-33, SCHEMA-34, SCHEMA-38 on a real SQLite", () => {
-	it("Check SCHEMA-34: the runner runs the FTS5 SQL, the declared table is queried with its declared types", async () => {
+	it("Check SCHEMA-34: the runner runs the R-Tree SQL, the declared table is queried with its declared types", async () => {
 		const sqlite = new DatabaseSync(":memory:")
 		const chain = sqlMigrations({ driver: nodeSqliteDriver(sqlite) })
 			.apply("create table t (id integer not null);")
 			.applyUntyped("create trigger tr after insert on t begin select 1; end;")
-			.applyUntyped(search.generateSql(), { effect: search.effect(), name: "003" })
+			.applyUntyped(spots.generateSql(), { effect: spots.effect(), name: "003" })
 			.apply("alter table t add column n integer;")
 		const db = chain.database()
 		for (const m of db.migrations) sqlite.exec(m.source)
-		await db.query("insert into post_search (title, body) values (:title, :body)", { title: "a", body: "b" })
+		await db.query("insert into spots (id, min_x, max_x) values (:id, :lo, :hi)", { id: 1, lo: 1.5, hi: 2.5 })
 		await db.query("insert into t (id, n) values (1, null)")
-		const titles = await db.query("select title from post_search")
-		expectType<typeof titles>(toBe<{ title: string | null }[]>())
+		const spotRows = await db.query("select min_x from spots")
+		expectType<typeof spotRows>(toBe<{ min_x: number | null }[]>())
 		assert.deepEqual(
-			titles.map(r => ({ ...r })),
-			[{ title: "a" }],
+			spotRows.map(r => ({ ...r })),
+			[{ min_x: 1.5 }],
 		)
 		const rows = await db.query("select id, n from t")
 		expectType<typeof rows>(toBe<{ id: number; n: number | null }[]>())
