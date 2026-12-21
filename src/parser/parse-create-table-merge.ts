@@ -39,7 +39,7 @@ type MergeColPair<A extends ColPair, B extends ColPair> = {
 /**
  * Batched merge (chunks of 4) to keep conditional-type depth bounded on wide tables. Found by trial: merging one
  * column at a time made the recursion too deep ("Type instantiation is excessively deep") at about 100 columns;
- * the 4 comes from the unrolled shapes below, a bigger chunk only repeats more code (#105, #48).
+ * the 4 comes from the unrolled shapes below, a bigger chunk only repeats more code (#105, #48). `{ 79: ColumnDef }` holds from the 80th column on: the threshold of WideColumnsFromStack below.
  */
 export type ColumnsFromStack<S extends readonly ColumnDef[]> = S extends { 79: ColumnDef }
 	? WideColumnsFromStack<S>

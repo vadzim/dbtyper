@@ -68,8 +68,10 @@ export type WithJsonTypes<Db extends JsqlDatabaseShape, J, DS extends string> = 
 	? Db
 	: JsqlDbSetProp<Db, "json_types", NormalizeJsonTypes<J, DS>>
 
-/** The `arg` of a declared column: its TS type, marked so that it is declared once and found again (2408). */
-/** `column` is the key as written (`users.settings`): JSON-12 names it in 2309. */
+/**
+ * The `arg` of a declared column: its TS type, marked so that it is declared once and found again (2408). `column` is
+ * the key as written (`users.settings`): JSON-12 names it in 2309.
+ */
 type DeclaredArg<X, Name extends string> = { json: X; declared: true; column: Name }
 
 /** The column a declaration names: its shape, or `null` when no table of the chain has it. */

@@ -33,12 +33,12 @@ export type SyntaxWithoutLexerFact<Syntax extends string, K extends keyof Dialec
 	DialectFlag<{ [D in DialectName]: Dialects[D]["lexer"][K] extends true ? D : never }[DialectName]>
 >
 
-/** Everything the lexer/parser `Syntax` union may hold: driver lexer features plus the dialect flag. */
 /** `single-statement`: the driver runs only the first statement of a text, so a second statement is an error (STMT-Q5, #156). */
 export type SingleStatementFlag = "single-statement"
 
 /** `effect-only`: the text is the declared effect of an untyped migration step, so a row or data statement is an error (SCHEMA-35). */
 export type EffectOnlyFlag = "effect-only"
+/** Everything the lexer/parser `Syntax` union may hold: driver lexer features plus the dialect flag. */
 export type ParserSyntax = LexerFeatures | DialectFlags | SingleStatementFlag | EffectOnlyFlag
 
 /**

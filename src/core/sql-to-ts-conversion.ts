@@ -64,7 +64,7 @@ type SqlTypeShapeToTsNonNull<
 
 /**
  * Maps a single SQL type string to its corresponding TypeScript type using the scalarTypes map.
- * DEPRECATED: Use SqlTypeShapeToTs instead. This is kept for backward compatibility.
+ * Only for a column given as a bare type name; a column that is a SqlTypeShape goes through SqlTypeShapeToTs.
  *
  * @example
  * SqlTypeToTs<"text", { text: string }> // => string
