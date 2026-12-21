@@ -2,7 +2,8 @@ import type { SqlComparisonClass } from "../core/comparison-classes.ts"
 import type { DialectFact } from "../core/dialect.ts"
 import type { ParamProbeFound, ParamUnresolved } from "../core/param-probe.ts"
 import type { Nullable, SqlType, SqlTypeShape } from "../core/sql-type-shape.ts"
-import type { Errors, FormatError } from "../dbtyper-error.ts"
+import type { ExtensionNameError } from "../core/dialect-extensions.ts"
+import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 
 /**
  * PGT-60, PGT-61 (#377): an operator typed by its operands, from the dialect's `operandRules` fact
@@ -11,6 +12,17 @@ import type { Errors, FormatError } from "../dbtyper-error.ts"
  * CORE-2: the result is nullable when an operand is.
  */
 export type TypedOperator<
+	Db,
+	Op extends string,
+	Lv extends SqlTypeShape,
+	Rv extends SqlTypeShape,
+> = Op extends keyof DialectFact<Db, "operandRules">
+	? ExtensionNameError<Db, Op, "operator"> extends infer ExtErr extends DbtyperErrorShape
+		? ExtErr // PGT-55: a pgvector operator before CREATE EXTENSION vector
+		: TypedByRows<Db, Op, Lv, Rv>
+	: never
+
+type TypedByRows<
 	Db,
 	Op extends string,
 	Lv extends SqlTypeShape,
@@ -84,7 +96,7 @@ type ProbeRight<
 	K extends string | number,
 	S,
 > = Rows extends readonly [infer H extends Row, ...infer T extends readonly Row[]]
-	? Fit<H[0], Lv> extends "exact"
+	? "exact" extends Fit<H[0], Lv>
 		? ParamProbeFound<K, SqlType<H[1]>>
 		: ProbeRight<T, Lv, K, S>
 	: S extends true
@@ -98,7 +110,7 @@ type ProbeLeft<
 	K extends string | number,
 	S,
 > = Rows extends readonly [infer H extends Row, ...infer T extends readonly Row[]]
-	? Fit<H[1], Rv> extends "exact"
+	? "exact" extends Fit<H[1], Rv>
 		? H[0] extends "prefix"
 			? never
 			: ParamProbeFound<K, SqlType<H[0]>>

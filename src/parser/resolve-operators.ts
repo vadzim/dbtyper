@@ -259,19 +259,29 @@ export type ResolveScalarExprAstPair<
 									: IsSqlNumericType<Lv["type"]> extends true
 										? IsSqlNumericType<Rv["type"]> extends true
 											? ArithmeticResult<Db, Lv, Rv>
-											: DatetimeArithmeticOr<Db, Op, Lv, Rv>
-										: DatetimeArithmeticOr<Db, Op, Lv, Rv>
+											: DatetimeArithmeticOr<Db, Op, L, R, Lv, Rv>
+										: DatetimeArithmeticOr<Db, Op, L, R, Lv, Rv>
 							: never
 						: never
 				: never
 		: never
 
-type DatetimeArithmeticOr<Db, Op extends string, Lv extends SqlTypeShape, Rv extends SqlTypeShape> =
+type DatetimeArithmeticOr<Db, Op extends string, L, R, Lv extends SqlTypeShape, Rv extends SqlTypeShape> =
 	PgDatetimeArithmetic<Db, Op, Lv, Rv> extends infer Dt
 		? [Dt] extends [never]
-			? MinusRowOr2501<Db, Op, Lv, Rv>
+			? VectorArithmetic<Db, Op, OperandArg<L, Lv>, OperandArg<R, Rv>> extends infer Vec
+				? [Vec] extends [never]
+					? MinusRowOr2501<Db, Op, Lv, Rv>
+					: Vec
+				: never
 			: Dt
 		: never
+
+/** PGT-59 (#379): `+ - *` between pgvector values, from the dialect's `operandRules` rows of those symbols. `never` for any other operands. */
+type VectorArithmetic<Db, Op extends string, Lv extends SqlTypeShape, Rv extends SqlTypeShape> = Op extends
+	"add" | "sub" | "mul"
+	? TypedOperator<Db, Op extends "add" ? "+" : Op extends "sub" ? "-" : "*", Lv, Rv>
+	: never
 
 /**
  * `a - b` that is neither numeric nor datetime: the dialect's `-` operator row (PostgreSQL: jsonb deletion, #242,

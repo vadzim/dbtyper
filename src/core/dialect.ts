@@ -28,7 +28,9 @@
 
 import type { Errors } from "../dbtyper-error.ts"
 import type { PostgresOperandRules, SqliteOperandRules } from "../parser/postgres-operand-rules.ts"
+import type { PostgresPgvectorFunctions } from "../parser/postgres-pgvector-functions.ts"
 import type { PostgresTextSearchFunctions } from "../parser/postgres-text-search-functions.ts"
+import type { SqlitePgvectorHints } from "../parser/sqlite-pgvector-hints.ts"
 import type { SqliteTextSearchHints } from "../parser/sqlite-text-search-hints.ts"
 import type {
 	PostgresFromFunctions,
@@ -201,7 +203,7 @@ export type Dialects = {
 		commaJoinScope: "group"
 		returningFromItems: true
 		functionCatalog: {
-			rows: PostgresFunctions & PostgresTextSearchFunctions
+			rows: PostgresFunctions & PostgresTextSearchFunctions & PostgresPgvectorFunctions
 			tables: PostgresTableFunctions
 			hints: PostgresSqliteOnlyFunctions
 			anyType: "unknown"
@@ -211,6 +213,9 @@ export type Dialects = {
 				integer: "bigint"
 				real: "real"
 				"double precision": "double precision"
+				vector: "vector" // PGT-59: pgvector's `sum` keeps its type
+				halfvec: "halfvec"
+				sparsevec: "sparsevec"
 				else: "numeric"
 			}
 			numericOrder: PostgresNumericOrder
@@ -308,7 +313,7 @@ export type Dialects = {
 		functionCatalog: {
 			rows: SqliteFunctions
 			tables: SqliteTableFunctions
-			hints: SqlitePgOnlyFunctions & SqliteTextSearchHints
+			hints: SqlitePgOnlyFunctions & SqliteTextSearchHints & SqlitePgvectorHints
 			anyType: "any"
 			unlikeTypes: "any"
 			sum: { integer: "integer"; bigint: "integer"; else: "real" }
