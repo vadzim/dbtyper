@@ -8,7 +8,7 @@ import type { DialectFact } from "./dialect.ts"
 import type { ReplaceProp } from "./type-utils.ts"
 
 /** The extensions that are typed: the name `CREATE EXTENSION` gives. */
-export type TypedExtensions = "vector"
+type TypedExtensions = "vector"
 
 /** PGT-55: the type names (lower case, as read) each typed extension brings, and the error naming the extension. */
 type ExtensionTypeRows = {
