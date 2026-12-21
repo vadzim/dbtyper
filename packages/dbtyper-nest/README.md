@@ -2,8 +2,6 @@
 
 NestJS integration for [dbtyper](../../README.md): registers a compiled logical database by id and exposes a matching injection decorator.
 
-See [DESIGN.md](./DESIGN.md) for boundaries and lifecycle.
-
 ## Install
 
 Node >= 22.13 (`engines`). Developing this package needs Node 26.
@@ -15,6 +13,8 @@ npm install dbtyper-nest @nestjs/common dbtyper postgres
 ```
 
 ## Usage
+
+<!-- not-checked: fragment that needs setup from the page or the project; complete it and remove this mark -->
 
 ```typescript
 import { Module } from "@nestjs/common"
@@ -40,6 +40,8 @@ Create and close the `postgres` client in your app module or a dedicated provide
 If you omit `id`, the module and decorator use the built-in default id internally.
 
 Inject the database:
+
+<!-- not-checked: fragment that needs setup from the page or the project; complete it and remove this mark -->
 
 ```typescript
 import { InjectDbtyper } from "dbtyper-nest"
