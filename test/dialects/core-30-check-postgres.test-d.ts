@@ -36,6 +36,10 @@ const _kept = await db.query(
 )
 expectType<typeof _kept>(toBe<{ user_id: number; t: string | null; f: number | null; w: string | null }[]>())
 
+// CORE-30: an argument narrowed by WHERE (CORE-24) is non-null
+const _narrowed = await db.query(`select user_id, max(title) as t from posts where title is not null group by user_id`)
+expectType<typeof _narrowed>(toBe<{ user_id: number; t: string }[]>())
+
 // CORE-30: HAVING alone is no GROUP BY
 const _having = await db.query(`select max(id) as m from users having count(*) > 0`)
 expectType<typeof _having>(toBe<{ m: number | null }[]>())

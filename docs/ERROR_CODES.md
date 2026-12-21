@@ -2,7 +2,7 @@
 
 <!-- Generated from src/dbtyper-error.ts by scripts/gen-error-codes.ts (npm run gen-error-codes). Do not edit by hand. -->
 
-dbtyper has **364 active error codes** and 72 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
+dbtyper has **379 active error codes** and 72 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
 
 A code is never reused. A removed error stays in the registry as `OBSOLETE_<code>_<name>` (see the end of this page), because codes are used in online help.
 
@@ -21,7 +21,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 1800-1899 | Parser/CREATE/ALTER/DROP TYPE |           12 |
 | 1900-1999 | Other-dialect syntax          |           21 |
 | 2100-2199 | Validation/Statement          |           11 |
-| 2200-2299 | Resolution/Table-Schema       |            6 |
+| 2200-2299 | Resolution/Table-Schema       |            7 |
 | 2300-2399 | Resolution/Column             |            5 |
 | 2400-2499 | Resolution/Other              |            7 |
 | 2500-2599 | Type/Compatibility            |           15 |
@@ -35,7 +35,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 3300-3399 | Semantic/Constraint           |            9 |
 | 3400-3499 | Semantic/SELECT               |           18 |
 | 3500-3599 | Semantic/Statement            |           11 |
-| 3600-3699 | Semantic/Function             |           26 |
+| 3600-3699 | Semantic/Function             |           35 |
 | 3700-3799 | DDL/CREATE SCHEMA             |            3 |
 | 3800-3899 | DDL/DROP SCHEMA               |            2 |
 | 3900-3999 | DDL/CREATE VIEW               |            9 |
@@ -53,6 +53,8 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 5100-5199 | Type-Data/VARCHAR-NUMERIC     |            6 |
 | 5300-5399 | Type-Data/FETCH-LIMIT         |            4 |
 | 5400-5499 | Type-Data/Misc                |           11 |
+| 6000-6099 | Migration/Untyped step        |            3 |
+| 6100-6199 | Runtime/Database object       |            2 |
 
 ## 1000-1099: Lexer/Tokenization
 
@@ -245,14 +247,15 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 
 ## 2200-2299: Resolution/Table-Schema
 
-| Code | Name                                   | Message                               |
-| ---- | -------------------------------------- | ------------------------------------- |
-| 2200 | `UNKNOWN_TABLE`                        | Unknown table … in …                  |
-| 2207 | `UNKNOWN_SCHEMA_OR_TABLE`              | Unknown schema or table … in …        |
-| 2214 | `UNKNOWN_SCHEMA`                       | Unknown schema … for …                |
-| 2220 | `UNKNOWN_CONSTRAINT`                   | Unknown constraint … on table …       |
-| 2221 | `UNKNOWN_INDEX`                        | Unknown index … on table …            |
-| 2222 | `UNKNOWN_TABLE_IN_SCHEMA_DID_YOU_MEAN` | Unknown table … in …; did you mean …? |
+| Code | Name                                     | Message                                                        |
+| ---- | ---------------------------------------- | -------------------------------------------------------------- |
+| 2200 | `UNKNOWN_TABLE`                          | Unknown table … in …                                           |
+| 2207 | `UNKNOWN_SCHEMA_OR_TABLE`                | Unknown schema or table … in …                                 |
+| 2214 | `UNKNOWN_SCHEMA`                         | Unknown schema … for …                                         |
+| 2220 | `UNKNOWN_CONSTRAINT`                     | Unknown constraint … on table …                                |
+| 2221 | `UNKNOWN_INDEX`                          | Unknown index … on table …                                     |
+| 2222 | `UNKNOWN_TABLE_IN_SCHEMA_DID_YOU_MEAN`   | Unknown table … in …; did you mean …?                          |
+| 2223 | `SCHEMA_PLACEHOLDER_NAMES_ONLY_A_SCHEMA` | "$schema" is the schema placeholder and may only name a schema |
 
 ## 2300-2399: Resolution/Column
 
@@ -451,6 +454,15 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 3618 | `STAR_IS_ONLY_ALLOWED_AS_COUNT_STAR_ARGUMENT` | \`\*\` is only allowed as COUNT(\*) argument                                                           |
 | 3619 | `UNKNOWN_FUNCTION`                            | Unknown function: …                                                                                    |
 | 3620 | `WINDOW_FUNCTION_REQUIRES_OVER_CLAUSE`        | Window function \`…\` needs an OVER clause                                                             |
+| 3621 | `DECLARED_FUNCTION_ARGUMENT_COUNT`            | Function … takes …, got …                                                                              |
+| 3622 | `DECLARED_FUNCTION_ARGUMENT_TYPE`             | Argument … of … must be …, got …                                                                       |
+| 3623 | `TABLE_FUNCTION_OUTSIDE_FROM`                 | … returns a table; use it in FROM                                                                      |
+| 3624 | `DECLARED_FUNCTION_IS_BUILT_IN`               | … is a built-in … function; a declaration cannot replace it                                            |
+| 3625 | `UNKNOWN_TYPE_IN_FUNCTION_DECLARATION`        | Unknown type … in the declaration of …                                                                 |
+| 3626 | `DECLARED_OVERLOADS_DIFFER`                   | Overloads of … must have the same kind and result form                                                 |
+| 3627 | `SIGNATURE_IS_NOT_TYPED`                      | Signature of … is not typed (…); declare … in the functions map                                        |
+| 3628 | `FUNCTION_ALREADY_EXISTS`                     | Function … already exists                                                                              |
+| 3629 | `FUNCTION_DOES_NOT_EXIST`                     | Function …                                                                                             |
 | 3630 | `JSON_OBJECT_ODD_ARGUMENTS`                   | … takes key/value pairs; got …                                                                         |
 | 3631 | `JSON_OBJECT_NULL_KEY`                        | … key must not be NULL                                                                                 |
 | 3640 | `UNKNOWN_NAMED_ARGUMENT`                      | \`…\` is no parameter name dbtyper knows for …(); pass the argument by position                        |
@@ -632,6 +644,21 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 5408 | `EXPECTED_COMMA_WHERE_OR_END_AFTER_ON_CONFLICT_SET`  | Expected \`,\`, WHERE, or end after ON CONFLICT SET                  |
 | 5409 | `EXPECTED_CONSTRAINT_NAME_IN_RENAME_CONSTRAINT`      | Expected constraint name … in RENAME CONSTRAINT                      |
 | 5410 | `EXPECTED_TO_IN_RENAME_CONSTRAINT`                   | Expected TO in RENAME CONSTRAINT                                     |
+
+## 6000-6099: Migration/Untyped step
+
+| Code | Name                            | Message                                                                                                              |
+| ---- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| 6000 | `UNTYPED_EFFECT_DATA_STATEMENT` | The effect of an untyped migration states schema changes only; … is not one. Put data changes in the migration's SQL |
+| 6001 | `UNTYPED_EFFECT_NOT_LITERAL`    | The effect of an untyped migration must be a string literal or migration(...), so that dbtyper can read it           |
+| 6002 | `UNTYPED_EFFECT_EMPTY`          | The effect of an untyped migration has no statements; leave it out if the migration changes no schema                |
+
+## 6100-6199: Runtime/Database object
+
+| Code | Name                                     | Message                                                                    |
+| ---- | ---------------------------------------- | -------------------------------------------------------------------------- |
+| 6100 | `INVALID_SCHEMA_NAME_FOR_WITH_SCHEMA`    | Invalid schema name for withSchema: …                                      |
+| 6101 | `SCHEMA_PLACEHOLDER_WITHOUT_WITH_SCHEMA` | The SQL uses the schema placeholder "$schema"; call withSchema(name) first |
 
 ## Internal error
 

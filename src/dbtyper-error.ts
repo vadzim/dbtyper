@@ -93,6 +93,8 @@ type ErrorDescription = {
  * - 5200-5299: Type-Data/DEFAULT Value Errors
  * - 5300-5399: Type-Data/FETCH-LIMIT Errors
  * - 5400-5499: Type-Data/Misc Errors
+ * - 6000-6099: Migration/Untyped step Errors
+ * - 6100-6199: Runtime/Database object Errors
  *
  * Guidelines for adding new error codes:
  * 1. Choose appropriate code range based on error category
@@ -876,6 +878,11 @@ const errors = {
 		code: 2222,
 		msg: ["Unknown table ", " in ", "; did you mean ", "?"],
 	},
+	// RUN-58: the PostgreSQL schema placeholder names something other than a schema
+	SCHEMA_PLACEHOLDER_NAMES_ONLY_A_SCHEMA: {
+		code: 2223,
+		msg: ['"$schema" is the schema placeholder and may only name a schema'],
+	},
 	OBSOLETE_2201_UNKNOWN_TABLE_UPDATE: {
 		code: 2201,
 		msg: ["Use UNKNOWN_TABLE with context parameter"],
@@ -1557,6 +1564,46 @@ const errors = {
 		code: 3620,
 		msg: ["Window function `", "` needs an OVER clause"],
 	},
+	// FN-38, FN-40: argument count and types of a declared function (`functions` of sqlMigrations, FN-36)
+	DECLARED_FUNCTION_ARGUMENT_COUNT: {
+		code: 3621,
+		msg: ["Function ", " takes ", ", got ", ""],
+	},
+	DECLARED_FUNCTION_ARGUMENT_TYPE: {
+		code: 3622,
+		msg: ["Argument ", " of ", " must be ", ", got ", ""],
+	},
+	// FN-42
+	TABLE_FUNCTION_OUTSIDE_FROM: {
+		code: 3623,
+		msg: ["", " returns a table; use it in FROM"],
+	},
+	// FN-44
+	DECLARED_FUNCTION_IS_BUILT_IN: {
+		code: 3624,
+		msg: ["", " is a built-in ", " function; a declaration cannot replace it"],
+	},
+	UNKNOWN_TYPE_IN_FUNCTION_DECLARATION: {
+		code: 3625,
+		msg: ["Unknown type ", " in the declaration of ", ""],
+	},
+	DECLARED_OVERLOADS_DIFFER: {
+		code: 3626,
+		msg: ["Overloads of ", " must have the same kind and result form"],
+	},
+	// FN-51, FN-52: CREATE / DROP / ALTER FUNCTION on PostgreSQL
+	SIGNATURE_IS_NOT_TYPED: {
+		code: 3627,
+		msg: ["Signature of ", " is not typed (", "); declare ", " in the functions map"],
+	},
+	FUNCTION_ALREADY_EXISTS: {
+		code: 3628,
+		msg: ["Function ", " already exists"],
+	},
+	FUNCTION_DOES_NOT_EXIST: {
+		code: 3629,
+		msg: ["Function ", ""],
+	},
 	// 3621…3629 are taken by the user-functions branch (#224)
 	// JSON-3, JSON-13: PostgreSQL rejects both at run time
 	JSON_OBJECT_ODD_ARGUMENTS: {
@@ -2050,6 +2097,35 @@ const errors = {
 		msg: ["Expected TO in RENAME CONSTRAINT"],
 	},
 
+	// Migration/Untyped step Errors (SCHEMA-35)
+	UNTYPED_EFFECT_DATA_STATEMENT: {
+		code: 6000,
+		msg: [
+			"The effect of an untyped migration states schema changes only; ",
+			" is not one. Put data changes in the migration's SQL",
+		],
+	},
+	UNTYPED_EFFECT_NOT_LITERAL: {
+		code: 6001,
+		msg: [
+			"The effect of an untyped migration must be a string literal or migration(...), so that dbtyper can read it",
+		],
+	},
+	UNTYPED_EFFECT_EMPTY: {
+		code: 6002,
+		msg: ["The effect of an untyped migration has no statements; leave it out if the migration changes no schema"],
+	},
+
+	// Runtime/Database object Errors: thrown by the database object at run time (src/core/runtime-schema.ts)
+	INVALID_SCHEMA_NAME_FOR_WITH_SCHEMA: {
+		code: 6100,
+		msg: ["Invalid schema name for withSchema: ", ""],
+	},
+	SCHEMA_PLACEHOLDER_WITHOUT_WITH_SCHEMA: {
+		code: 6101,
+		msg: ['The SQL uses the schema placeholder "$schema"; call withSchema(name) first'],
+	},
+
 	// Internal error. Usage: FormatError<Errors["INTERNAL_ERROR"], [42]>
 	// Internal error code is unique for every usage of INTERNAL_ERROR for debug purpose.
 	INTERNAL_ERROR: { code: 9999, msg: ["INTERNAL_ERROR", ""] },
@@ -2076,14 +2152,13 @@ type JoinWithArgs<Msg extends readonly string[], Args extends (string | number |
 			: `${First}${JoinWithArgs<Rest, []>}`
 	: ""
 
-const duplicateCodes = Map.groupBy(Object.entries(errors), ([, e]) => e.code)
-	.entries()
+// Array.from, not iterator helpers: the shipped lib is ES2024 (tsconfig.build.json, #348).
+const duplicateCodes = Array.from(Map.groupBy(Object.entries(errors), ([, e]) => e.code))
 	.map(
 		([code, entries]) =>
 			entries.length > 1 && `Error codes ${entries.map(([id]) => id).join(", ")} have the same id "${code}"`,
 	)
 	.filter(Boolean)
-	.toArray()
 	.join("; ")
 
 if (duplicateCodes) {

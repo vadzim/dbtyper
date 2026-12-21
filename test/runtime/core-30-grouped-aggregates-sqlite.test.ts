@@ -2,16 +2,12 @@
 // NULLs in every nullable column, every column the query's type gives as non-null holds no NULL in any returned row.
 // The type side: test/sqlite/core-30-check-sqlite.test-d.ts.
 import assert from "node:assert/strict"
-import { createRequire } from "node:module"
 import { describe, test } from "node:test"
 
 import { sqlMigrations } from "../../src/core/sql-database.ts"
 import { betterSqlite3Driver } from "../../src/sqlite/index.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
-import type BetterSqlite3Database from "better-sqlite3"
-
-const require = createRequire(import.meta.url)
-const BetterSqlite3 = require("better-sqlite3") as new (path: string) => BetterSqlite3Database.Database
+import BetterSqlite3 from "better-sqlite3"
 
 const schema = `create table users (id integer not null, name text not null, email text);
 create table posts (id integer not null, user_id integer not null, title text);

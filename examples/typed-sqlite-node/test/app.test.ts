@@ -1,9 +1,10 @@
 // RUN-25: migrate a real SQLite (node:sqlite), run typed query and stream, check the rows.
 import assert from "node:assert/strict"
-import { mkdtempSync, rmSync } from "node:fs"
+import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
+import * as z from "zod"
 
 import { createExampleApp } from "../src/sample-app.ts"
 
@@ -25,7 +26,7 @@ test("RUN-25: insert returning with ? parameters, nullable and JSON columns", as
 	const [user] = await app.query("select id, name, email, profile from users where id = :id", { id: 1 })
 	assertType<Equal<typeof user, { id: number; name: string; email: string | null; profile: string } | undefined>>()
 	assert.equal(user?.email, null)
-	assert.deepEqual(JSON.parse(user?.profile ?? ""), { theme: "dark" })
+	assert.deepEqual(z.strictObject({ theme: z.string() }).parse(JSON.parse(user?.profile ?? "")), { theme: "dark" })
 	sqlite.close()
 })
 
@@ -49,7 +50,7 @@ test("RUN-25: :name and @name parameters, rowid, update returning", async () => 
 })
 
 test("RUN-25: stream over a temp-file database that migrates once", async () => {
-	const dir = mkdtempSync(join(tmpdir(), "dbtyper-sqlite-"))
+	const dir = await mkdtemp(join(tmpdir(), "dbtyper-sqlite-"))
 	try {
 		const file = join(dir, "app.db")
 		const first = await createExampleApp(file)
@@ -67,6 +68,15 @@ test("RUN-25: stream over a temp-file database that migrates once", async () => 
 		assert.deepEqual(names, ["a", "b", "c"])
 		second.sqlite.close()
 	} finally {
-		rmSync(dir, { recursive: true, force: true })
+		await rm(dir, { recursive: true, force: true })
 	}
+})
+
+test("RUN-45: the untyped FTS5 migration runs, its declared effect types the table", async () => {
+	const { app, sqlite } = await createExampleApp()
+	await app.query("insert into post_search (title, body) values (?, ?)", ["hello", "full-text search"])
+	const rows = await app.query("select title from post_search")
+	assertType<Equal<typeof rows, Array<{ title: string | null }>>>()
+	assert.deepEqual(plain(rows), [{ title: "hello" }])
+	sqlite.close()
 })

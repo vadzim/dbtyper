@@ -1,14 +1,22 @@
-import type { DialectFact, FunctionCatalogFacts, OtherDialectTitle } from "../core/dialect.ts"
+import type { OtherDialectTitle } from "../core/dialect.ts"
+import type { FunctionCatalogFacts } from "../core/dialect-statement-facts.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { SqlTypeShape, SqlUnknown } from "../core/sql-type-shape.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type {
 	CatalogRow,
+	IsBuiltinFunction,
 	IsCatalogFunction,
 	IsTableRow,
 	IsWindowCapableRow,
 	IsWindowOnlyRow,
 } from "./function-catalog.ts"
+import type {
+	FunctionCatalogOf,
+	IsDeclaredFunction,
+	PickDeclaredRow,
+	TableFunctionOutsideFrom,
+} from "./declared-functions.ts"
 import type { CatalogArityError } from "./function-catalog-arity.ts"
 import type { JsonLiteralArgs } from "../core/json-shape-union.ts"
 import type { ArgTypeCheck } from "./function-catalog-argtypes.ts"
@@ -103,12 +111,14 @@ type ResolveCatalogFunctionCall<
 	InFrom extends boolean,
 	Grouped extends boolean = false,
 	L extends string = Lowercase<Name>,
-	C extends FunctionCatalogFacts = DialectFact<Db, "functionCatalog">,
+	C extends FunctionCatalogFacts = FunctionCatalogOf<Db>,
 > =
 	IsCatalogFunction<C, L> extends true
 		? IsTableRow<CatalogRow<C, L, Args["length"]>> extends InFrom
 			? ResolveCatalogRowCall<Name, Args, Db, Scope, Params, Windowed, Grouped, L, C>
-			: UnknownFunction<Db, C, Name, L>
+			: IsDeclaredFunction<C, L> extends true
+				? TableFunctionOutsideFrom<Name> // FN-42
+				: UnknownFunction<Db, C, Name, L>
 		: UnknownFunction<Db, C, Name, L>
 
 /** {@link ResolveCatalogFunctionCall} of a name that is in the catalog, in a position its kind allows. */
@@ -133,37 +143,40 @@ type ResolveCatalogRowCall<
 					? JsonCallWithRows<Name, Args, Db, Scope, Params, Windowed, Grouped, L, C, ArgsRes>
 					: ArgsRes
 				: ArgsRes extends readonly SqlTypeShape[]
-					? CatalogRow<C, L, ArgsRes["length"]> extends infer Row
-						? CatalogArityError<Row, ArgsRes, L> extends infer Arity
-							? Arity extends DbtyperErrorShape
-								? Arity
-								: IsTableRow<Row> extends true
-									? SqlUnknown
-									: EnumPeerCheck<Db, L, ArgsRes, Args> extends infer Peer extends DbtyperErrorShape
-										? Peer
-										: ArgTypeCheck<C, L, ArgsRes, Args> extends infer Typed extends
+					? CallRow<C, L, ArgsRes, Args, Db> extends infer Row
+						? Row extends DbtyperErrorShape
+							? Row
+							: CatalogArityError<Row, ArgsRes, L> extends infer Arity
+								? Arity extends DbtyperErrorShape
+									? Arity
+									: IsTableRow<Row> extends true
+										? SqlUnknown
+										: EnumPeerCheck<Db, L, ArgsRes, Args> extends infer Peer extends
 													DbtyperErrorShape
-											? Typed
-											: Windowed extends false
-												? Row extends WindowOrJsonRow // one test for both (JSON-16: no cost for other rows)
-													? IsWindowOnlyRow<Row> extends true
-														? FormatError<
-																Errors["WINDOW_FUNCTION_REQUIRES_OVER_CLAUSE"],
-																[Name]
-															>
-														: CallResult<C, Row, ArgsRes, Grouped, Db, Name, Args>
-													: CatalogRowResult<C, Row, ArgsRes, Grouped>
-												: IsWindowCapableRow<Row> extends true
-													? Row extends readonly [
-															string,
-															string,
-															"json-aggregate",
-															...unknown[],
-														]
-														? CallResult<C, Row, ArgsRes, false, Db, Name, Args> // JSON-5 with OVER
-														: CatalogRowResult<C, Row, ArgsRes>
-													: UnknownFunction<Db, C, Name, L>
-							: never
+											? Peer
+											: ArgTypeCheck<C, L, ArgsRes, Args> extends infer Typed extends
+														DbtyperErrorShape
+												? Typed
+												: Windowed extends false
+													? Row extends WindowOrJsonRow // one test for both (JSON-16: no cost for other rows)
+														? IsWindowOnlyRow<Row> extends true
+															? FormatError<
+																	Errors["WINDOW_FUNCTION_REQUIRES_OVER_CLAUSE"],
+																	[Name]
+																>
+															: CallResult<C, Row, ArgsRes, Grouped, Db, Name, Args>
+														: CatalogRowResult<C, Row, ArgsRes, Grouped>
+													: IsWindowCapableRow<Row> extends true
+														? Row extends readonly [
+																unknown,
+																string,
+																"json-aggregate",
+																...unknown[],
+															]
+															? CallResult<C, Row, ArgsRes, false, Db, Name, Args> // JSON-5 with OVER
+															: CatalogRowResult<C, Row, ArgsRes>
+														: UnknownFunction<Db, C, Name, L>
+								: never
 						: never
 					: never
 			: never
@@ -204,7 +217,7 @@ type JsonCallWithRows<
  * (`json-aggregate`) or COALESCE (`first-value`: its string literals are JSON values when it gives json, JSON-8).
  */
 type WindowOrJsonRow =
-	| readonly [string, string, "window" | "json" | "json-aggregate", ...unknown[]]
+	| readonly [unknown, string, "window" | "json" | "json-aggregate", ...unknown[]]
 	| readonly ["first-value", ...unknown[]]
 
 /**
@@ -230,6 +243,22 @@ type CallResult<
 				: R
 			: R
 		: never
+
+/** The row a call uses: a built-in's row by its argument count; a declared function's overload by its arguments (FN-40). */
+type CallRow<
+	C extends FunctionCatalogFacts,
+	L extends string,
+	ArgsRes extends readonly SqlTypeShape[],
+	Args extends readonly unknown[],
+	Db,
+> =
+	IsBuiltinFunction<C, L> extends true
+		? CatalogRow<C, L, ArgsRes["length"]>
+		: C extends { declared: infer D }
+			? L extends keyof D
+				? PickDeclaredRow<D[L], ArgsRes, Args, Db>
+				: never
+			: never
 
 type PgHint<Hint extends string> = Hint extends "" ? "" : `; ${Hint}`
 

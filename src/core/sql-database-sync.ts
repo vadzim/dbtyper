@@ -113,15 +113,20 @@ type DataBaseSync<Db extends JsqlDatabaseShape, Config extends DriverConfig> = {
  * (`synchronous: true` in the driver config), so a PostgreSQL database has neither. Without `streamSync` on the driver
  * the rows of `querySync` are iterated, with the RUN-12 check of `stream`'s fallback.
  */
-export function addSyncMethods(database: object, driver: SqlDriver<DriverConfig>): void {
+export function addSyncMethods(
+	database: object,
+	driver: SqlDriver<DriverConfig>,
+	sent: (statement: string) => string = statement => statement,
+): void {
 	const querySync = driver.querySync?.bind(driver)
 	if (querySync === undefined) {
 		return
 	}
 	const streamSync = driver.streamSync?.bind(driver)
 	Object.assign(database, {
-		querySync: (statement: string, params?: Record<string, unknown>) => querySync(statement, params),
-		streamSync: (statement: string, params?: Record<string, unknown>): Iterable<unknown> => {
+		querySync: (statement: string, params?: Record<string, unknown>) => querySync(sent(statement), params),
+		streamSync: (original: string, params?: Record<string, unknown>): Iterable<unknown> => {
+			const statement = sent(original) // RUN-54, RUN-57 (`sent` of the database)
 			if (streamSync !== undefined) {
 				return streamSync(statement, params)
 			}

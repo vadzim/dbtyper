@@ -7,7 +7,7 @@
 - **Catalog + scope**: `SELECT` / `DELETE` / `UPDATE` resolve columns against `JsqlDatabaseShape` and `ScopeMap` (including joins).
 - **Expressions**: `ParseExpressionAST` + `ResolveExpressionAST` for scalars and booleans; `WHERE` on `DELETE` / `UPDATE` uses `ParseWhereExpression`.
 - **DML checks**: `INSERT` / `UPDATE` value expressions checked against column types; `SELECT` projections and `:param` bindings.
-- **Parser rules**: token-driven parsers, errors as `DbtyperError<Code, Message>` built with `FormatError` from the registry in `src/dbtyper-error.ts` (see `docs/ERROR_CODES.md` and `ARCHITECTURE.md`).
+- **Parser rules**: token-driven parsers, errors as `DbtyperError<Code, Message>` built with `FormatError` from the registry in `src/dbtyper-error.ts` (see `docs/ERROR_CODES.md`).
 
 ## Implemented in this review (gap closed)
 

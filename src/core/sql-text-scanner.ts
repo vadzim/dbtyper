@@ -6,7 +6,7 @@
  */
 
 /** Which kinds of non-code text a dialect has (one row per dialect, like the lexer facts in src/core/dialect.ts). */
-type SqlScanRules = {
+export type SqlScanRules = {
 	/** Characters that open a quoted name closed by the same character, doubled to escape (`"x"`, SQLite also `` `x` ``). */
 	readonly quotedNames: string
 	/** `[x]` quoted names (SQLite). */
@@ -17,6 +17,8 @@ type SqlScanRules = {
 	readonly dollarBodies: boolean
 	/** `E'…'` strings: a backslash escapes the next character, so `E'it\'s'` is one string (PostgreSQL). */
 	readonly escapeStrings: boolean
+	/** The quoted name that stands for the schema chosen at run time (`"$schema"`, PostgreSQL, RUN-52), or `null`. */
+	readonly schemaPlaceholder: string | null
 }
 
 export const POSTGRES_SCAN_RULES: SqlScanRules = {
@@ -25,6 +27,7 @@ export const POSTGRES_SCAN_RULES: SqlScanRules = {
 	nestedBlockComments: true,
 	dollarBodies: true,
 	escapeStrings: true,
+	schemaPlaceholder: '"$schema"',
 }
 
 export const SQLITE_SCAN_RULES: SqlScanRules = {
@@ -33,7 +36,15 @@ export const SQLITE_SCAN_RULES: SqlScanRules = {
 	nestedBlockComments: false,
 	dollarBodies: false,
 	escapeStrings: false,
+	schemaPlaceholder: null,
 }
+
+/**
+ * A character that continues an identifier in PostgreSQL: letters, digits, `_`, `$` and any non-ASCII character
+ * (https://www.postgresql.org/docs/current/sql-syntax-lexical.html#SQL-SYNTAX-IDENTIFIERS). A `$` right after one is part of
+ * that identifier (`a$b$`), not the start of a dollar-quote tag: a dollar quote starts only where a token can start.
+ */
+const IDENTIFIER_PART = /[A-Za-z0-9_$\u0080-\uFFFF]/
 
 /** A dollar tag has no length limit: `$` + optional identifier + `$`. */
 const DOLLAR_TAG = /\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$/y
@@ -53,7 +64,7 @@ function endOfEscapeString(sql: string, i: number): number {
 
 /** True when the quote at `i` opens an `E'…'` string: an `E` (not the end of a longer word) comes right before it. */
 function opensEscapeString(sql: string, i: number): boolean {
-	return (sql[i - 1] === "E" || sql[i - 1] === "e") && !/[A-Za-z0-9_$]/.test(sql[i - 2] ?? " ")
+	return (sql[i - 1] === "E" || sql[i - 1] === "e") && !IDENTIFIER_PART.test(sql[i - 2] ?? " ")
 }
 
 /** The end of a `close`-terminated run opened at `i`, where a doubled `close` is an escape; the end of text when unterminated. */
@@ -102,7 +113,7 @@ export function skipNonCode(sql: string, i: number, rules: SqlScanRules): number
 		return nl < 0 ? sql.length : nl
 	}
 	if (ch === "/" && sql[i + 1] === "*") return endOfBlockComment(sql, i, rules.nestedBlockComments)
-	if (ch === "$" && rules.dollarBodies) {
+	if (ch === "$" && rules.dollarBodies && !IDENTIFIER_PART.test(sql[i - 1] ?? " ")) {
 		DOLLAR_TAG.lastIndex = i
 		const m = DOLLAR_TAG.exec(sql)
 		if (m !== null) {

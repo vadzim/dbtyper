@@ -3,7 +3,7 @@ import type { ExprParseEnv } from "./parse-expression-ast.ts"
 import type { ParseOrScalarUntyped as ParseOrImpl } from "./parse-expression-bool.ts"
 import type { ParseOtherOpScalarUntyped as ParseOtherOpImpl } from "./parse-expression-other-op.ts"
 
-/** Scalar expression parser: the entry file. The grammar lives in the `parse-expression-*.ts` files (see ARCHITECTURE.md). */
+/** Scalar expression parser: the entry file. The grammar lives in the `parse-expression-*.ts` files (the module map is in the spec, codebase/modules.md). */
 export type {
 	ExpressionParamsShape,
 	EmptyExpressionParams,

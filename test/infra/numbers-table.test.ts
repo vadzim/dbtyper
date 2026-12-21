@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { readFileSync } from "node:fs"
+import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { test } from "node:test"
 import type { NumbersTable } from "../../src/core/numbers-table.ts"
@@ -15,8 +15,8 @@ const last: NumbersTable[199] = 199
 // @ts-expect-error TLVL-4: the tuple ends at 199
 type _Past = NumbersTable[200]
 
-test("#267, TLVL-4: the numbers table is 0..199 in order", () => {
-	const text = readFileSync(join(import.meta.dirname, "../../src/core/numbers-table.ts"), "utf8")
+test("#267, TLVL-4: the numbers table is 0..199 in order", async () => {
+	const text = await readFile(join(import.meta.dirname, "../../src/core/numbers-table.ts"), "utf8")
 	const body = text.slice(text.indexOf("= [") + 3, text.lastIndexOf("]"))
 	const numbers = body
 		.split(",")

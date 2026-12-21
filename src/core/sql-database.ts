@@ -2,7 +2,8 @@ import type { JsqlDatabaseShape } from "./jsql-shapes.ts"
 import type { EmptyExpressionParams } from "../parser/parse-expression.ts"
 import type { Dialects } from "./dialect.ts"
 import type { JsqlCreateSchema } from "./jsql-utils.ts"
-import type { Errors, FormatError } from "../dbtyper-error.ts"
+import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
+import type { FunctionMapError } from "./sql-functions.ts"
 import type { MigrationExport } from "./sql-migrations.ts"
 import type { DriverConfig, DriverConfigDraft, ParamsDriverConfig, SqlDriver } from "./sql-driver.ts"
 import type {
@@ -15,6 +16,7 @@ import type {
 	SqlSelectRowObject,
 } from "./sql-query-types.ts"
 import type { SyncMethodsOf } from "./sql-database-sync.ts"
+import type { TransactionOptionsOf } from "./transaction-options.ts"
 
 /** Configuration for {@link sqlMigrations}: logical schema name (default `public`) plus the runtime {@link SqlDriver}. */
 /**
@@ -69,12 +71,51 @@ export type RequireSqliteDefaultSchema<D, DS extends string> =
 			: {}
 		: {}
 
+/** FN-44: a wrong declaration of the `functions` map is an error on that property. */
+export type RequireValidFunctionMap<D, F> =
+	D extends SqlDriver<infer Config extends DriverConfig>
+		? FunctionMapError<F, Config["dialect"]> extends infer E extends DbtyperErrorShape
+			? { functions: E }
+			: {}
+		: {}
+
 /** The database of a chain: `query` / `stream` always, `querySync` / `streamSync` with a synchronous driver (SQLT-83). */
 export type DataBase<Db extends JsqlDatabaseShape, Config extends DriverConfig> = DataBaseAsync<Db, Config> &
-	SyncMethodsOf<Db, Config>
+	SyncMethodsOf<Db, Config> &
+	WithSchemaOf<Db, Config>
 
-/** The part of {@link DataBase} every database has; exported so a declaration emit can name it (#312). */
-export type DataBaseAsync<Db extends JsqlDatabaseShape, Config extends DriverConfig> = {
+/**
+ * RUN-53, RUN-59: `withSchema` exists where the dialect has a schema placeholder (PostgreSQL): a database of the same
+ * type whose SQL addresses the schema `name` (src/core/runtime-schema.ts); without one (SQLite) there is no such property.
+ */
+type WithSchemaOf<Db extends JsqlDatabaseShape, Config extends DriverConfig> = [
+	Dialects[Config["dialect"]]["schemaPlaceholder"],
+] extends [never]
+	? {}
+	: { withSchema(name: string): DataBase<Db, Config> }
+
+/**
+ * The part of {@link DataBase} every database has; exported so a declaration emit can name it (#312). RUN-26, RUN-33,
+ * RUN-34: `transaction(options, fn)` with the options of the chain's dialect; `transaction(fn)` comes from
+ * {@link TransactionOf}, which a database also is (RUN-28).
+ */
+export type DataBaseAsync<Db extends JsqlDatabaseShape, Config extends DriverConfig> = TransactionOf<Db, Config> & {
+	transaction<R>(
+		options: TransactionOptionsOf<Config>,
+		fn: (tx: TransactionOf<Db, Config>) => R | PromiseLike<R>,
+	): Promise<R>
+	migrations: readonly MigrationExport[]
+	defaultSchema: string
+	/** JSON-9: the `jsonTypes` object passed to `sqlMigrations`, as passed (`undefined` without one); dbtyper never reads it. */
+	readonly jsonTypes: unknown
+}
+
+/**
+ * RUN-27: the `tx` of `db.transaction(fn)`: `query`, `stream`, `queryUntyped`, `streamUntyped` typed exactly as on the
+ * database, and `transaction(fn)`, a nested transaction (a savepoint) without options (RUN-31). Every database is one
+ * too, so code taking it runs inside or outside a transaction (RUN-28: `Queryable`, `Transaction` of src/index.ts).
+ */
+export type TransactionOf<Db extends JsqlDatabaseShape, Config extends DriverConfig> = {
 	__db(): { [K in keyof Db]: Db[K] }
 	__config(): { [K in keyof Config]: Config[K] }
 
@@ -125,7 +166,7 @@ export type DataBaseAsync<Db extends JsqlDatabaseShape, Config extends DriverCon
 		>
 	>
 
-	queryUntyped(statement: string, params?: Record<string, unknown>): Promise<Array<any>>
+	queryUntyped(statement: string, params?: Record<string, unknown>): Promise<Array<Record<string, unknown>>>
 
 	/**
 	 * Row-by-row iteration. Requires SELECT or RETURNING statements.
@@ -176,18 +217,23 @@ export type DataBaseAsync<Db extends JsqlDatabaseShape, Config extends DriverCon
 		>
 	>
 
-	streamUntyped(statement: string, params?: Record<string, unknown>): Promise<AsyncIterable<any>>
+	streamUntyped(statement: string, params?: Record<string, unknown>): Promise<AsyncIterable<Record<string, unknown>>>
 
-	migrations: readonly MigrationExport[]
-	defaultSchema: string
-	/** JSON-9: the `jsonTypes` object passed to `sqlMigrations`, as passed (`undefined` without one); dbtyper never reads it. */
-	readonly jsonTypes: unknown
+	/** RUN-26, RUN-31: `fn(tx)` in a transaction (on a `tx`: in a savepoint); resolves to what `fn` resolves to. */
+	transaction<R>(fn: (tx: TransactionOf<Db, Config>) => R | PromiseLike<R>): Promise<R>
 }
+
+/** RUN-28: the type of the `tx` of `db.transaction` (`Transaction<typeof db>`). */
+export type Transaction<D> = D extends DataBase<infer Db, infer Config> ? TransactionOf<Db, Config> : never
+
+/** RUN-28: what both `db` and each of its transactions satisfy (`Queryable<typeof db>`). */
+export type Queryable<D> = Transaction<D>
 
 // Public entry of the database API; the parts live in sql-driver.ts, sql-migrations.ts and sql-query-types.ts.
 export { createDriver } from "./sql-driver.ts"
-export type { DriverConfig, SqlDriver, SqlDriverParams } from "./sql-driver.ts"
+export type { DriverConfig, DriverTransactionOptions, SqlDriver, SqlDriverParams } from "./sql-driver.ts"
 export { migration, sqlMigrations } from "./sql-migrations.ts"
 export { jsonType, parseJsonText, type JsonText } from "./json-types.ts"
 export type { JsonValue } from "./json-value.ts"
 export type { CheckedSql, GetApplyError, GetQueryError, GetStreamError, QueryRow } from "./sql-query-types.ts"
+export type { GetEffectError } from "./sql-migrations-effect.ts"

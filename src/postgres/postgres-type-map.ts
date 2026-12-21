@@ -42,7 +42,7 @@ export type PostgresTypeMap<Bigint extends boolean = false> = {
 	"time with time zone": string
 	"time without time zone": string
 	interval: string
-	// #249: a `void` result (pg_advisory_xact_lock) arrives as an empty string
+	// #249, FN-49: a `void` result (pg_advisory_xact_lock, a declared `RETURNS void`) arrives as an empty string
 	void: string
 	// PGT-9
 	bytea: Uint8Array

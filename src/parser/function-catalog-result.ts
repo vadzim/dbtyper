@@ -1,5 +1,5 @@
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
-import type { FunctionCatalogFacts } from "../core/dialect.ts"
+import type { FunctionCatalogFacts } from "../core/dialect-statement-facts.ts"
 import type { CoalesceJsonArgs } from "../core/json-shape-union.ts"
 import type { Nullable, SqlArray, SqlTypeShape, NonNull } from "../core/sql-type-shape.ts"
 import type { OperatorResult } from "./function-catalog-operators.ts"
@@ -72,43 +72,51 @@ type FirstArg<C extends FunctionCatalogFacts, Args extends readonly SqlTypeShape
 
 type ResultShape<
 	C extends FunctionCatalogFacts,
-	R extends string,
+	R extends string | SqlTypeShape,
 	Args extends readonly SqlTypeShape[],
-> = R extends "arg"
-	? NonNull<FirstArg<C, Args>>
-	: R extends "arg2"
-		? Args extends readonly [unknown, infer A extends SqlTypeShape, ...unknown[]]
-			? NonNull<A>
-			: Shape<C["anyType"]>
-		: R extends "common"
-			? Shape<CommonType<C, Args>>
-			: R extends "common-tail"
-				? Shape<CommonType<C, Tail<Args>>>
-				: R extends "first-value"
-					? FirstValue<Args> extends infer F extends SqlTypeShape
-						? CoalesceJsonArgs<NonNull<F>, Args> // JSON-8
-						: never
-					: R extends "numeric-or-double"
-						? Shape<"numeric" extends Args[number]["type"] ? "numeric" : "double precision">
-						: R extends "sum"
-							? Shape<SumType<C, FirstArg<C, Args>["type"]> & string>
-							: R extends "avg"
-								? Shape<AvgType<FirstArg<C, Args>["type"]>>
-								: R extends "numeric-cast-float" // #328 (PGT-29): numeric, but a float first argument is an error
-									? FirstArg<C, Args>["type"] extends "real" | "double precision"
-										? FormatError<Errors["ROUND_TRUNC_NEEDS_NUMERIC"], []>
-										: Shape<"numeric">
-									: R extends "array-of-arg" // PGT-27 (PGT-Q14 B): elements as nullable as the argument
-										? SqlArray<FirstArg<C, Args>>
-										: R extends "text[]"
-											? SqlArray<Shape<"text">>
-											: R extends "at-time-zone"
-												? Shape<AtTimeZoneType<Arg2Type<Args>>>
-												: R extends "array-length" | "array-append" | "array-prepend" | "unnest"
-													? PgArrayFunctionResult<R, Args>
-													: R extends `op-${string}`
-														? OperatorResult<R, Args>
-														: Shape<R>
+> = R extends SqlTypeShape
+	? R // a declared function's result, already read (FN-37)
+	: R extends string
+		? R extends "arg"
+			? NonNull<FirstArg<C, Args>>
+			: R extends "arg2"
+				? Args extends readonly [unknown, infer A extends SqlTypeShape, ...unknown[]]
+					? NonNull<A>
+					: Shape<C["anyType"]>
+				: R extends "common"
+					? Shape<CommonType<C, Args>>
+					: R extends "common-tail"
+						? Shape<CommonType<C, Tail<Args>>>
+						: R extends "first-value"
+							? FirstValue<Args> extends infer F extends SqlTypeShape
+								? CoalesceJsonArgs<NonNull<F>, Args> // JSON-8
+								: never
+							: R extends "numeric-or-double"
+								? Shape<"numeric" extends Args[number]["type"] ? "numeric" : "double precision">
+								: R extends "sum"
+									? Shape<SumType<C, FirstArg<C, Args>["type"]> & string>
+									: R extends "avg"
+										? Shape<AvgType<FirstArg<C, Args>["type"]>>
+										: R extends "numeric-cast-float" // #328 (PGT-29): numeric, but a float first argument is an error
+											? FirstArg<C, Args>["type"] extends "real" | "double precision"
+												? FormatError<Errors["ROUND_TRUNC_NEEDS_NUMERIC"], []>
+												: Shape<"numeric">
+											: R extends "array-of-arg" // PGT-27 (PGT-Q14 B): elements as nullable as the argument
+												? SqlArray<FirstArg<C, Args>>
+												: R extends "text[]"
+													? SqlArray<Shape<"text">>
+													: R extends "at-time-zone"
+														? Shape<AtTimeZoneType<Arg2Type<Args>>>
+														: R extends
+																	| "array-length"
+																	| "array-append"
+																	| "array-prepend"
+																	| "unnest"
+															? PgArrayFunctionResult<R, Args>
+															: R extends `op-${string}`
+																? OperatorResult<R, Args>
+																: Shape<R>
+		: never
 
 type Arg2Type<Args extends readonly SqlTypeShape[]> = Args extends readonly [
 	unknown,
@@ -138,7 +146,7 @@ export type CatalogRowResult<
 	Row,
 	Args extends readonly SqlTypeShape[],
 	Grouped extends boolean = false,
-> = Row extends readonly [infer R extends string, infer N extends string, ...unknown[]]
+> = Row extends readonly [infer R extends string | SqlTypeShape, infer N extends string, ...unknown[]]
 	? ResultShape<C, R, Args> extends infer S
 		? S extends DbtyperErrorShape
 			? S
