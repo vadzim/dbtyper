@@ -33,11 +33,27 @@ type StatementOfError<
 > =
 	ErrorStatement<Db, Stmt, Params, Syntax> extends [infer End, infer S]
 		? End extends TokenEotWithDialectError
-			? StatementWalk<CreateParserMonad<Stmt, Syntax>, Db, LoopParams<Params>, EffectOf<Syntax>, "recorded">
+			? StatementWalk<
+					CreateParserMonad<Stmt, Syntax>,
+					Db,
+					LoopParams<Params>,
+					EffectOf<Syntax>,
+					"recorded"
+				> extends [infer _Rest extends ParserMonad, infer Found extends StatementPlace | null]
+				? Found
+				: null
 			: S extends StatementPlace
 				? S
 				: AboutLast extends true
-					? StatementWalk<CreateParserMonad<Stmt, Syntax>, Db, LoopParams<Params>, EffectOf<Syntax>, "last">
+					? StatementWalk<
+							CreateParserMonad<Stmt, Syntax>,
+							Db,
+							LoopParams<Params>,
+							EffectOf<Syntax>,
+							"last"
+						> extends [infer _Rest extends ParserMonad, infer Found extends StatementPlace | null]
+						? Found
+						: null
 					: null
 		: null
 
@@ -94,9 +110,9 @@ type StatementWalk<
 	Last extends StatementPlace | null = null,
 	Count extends number = 0,
 > = Count extends StatementWalkLimit
-	? null
+	? [Tokens, null]
 	: PeekToken<Tokens> extends TokenEot
-		? Last
+		? [Tokens, Last]
 		: PeekToken<Tokens> extends TokenKey<";">
 			? StatementWalk<SkipToken<Tokens>, Db, Params, Effect, Goal, Last, Count>
 			: ParseStatementOrEffect<Tokens, Db, Params, Effect> extends [
@@ -110,7 +126,7 @@ type StatementWalk<
 						[0, Count]
 					> extends infer S
 					? [Goal, PeekToken<Rest, "recorded">] extends ["recorded", DbtyperErrorShape]
-						? S
+						? [Rest, S]
 						: StatementWalk<
 								Rest,
 								NewDB,

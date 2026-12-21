@@ -109,25 +109,34 @@ export type SkipBracketedUntil<
 	Names extends string = never,
 > =
 	PeekToken<Tokens> extends TokenKey<"(">
-		? SkipBracketedUntil<SkipToken<Tokens>, EndToken, [[")", Tokens], ...ClosingBracketsStack], Collect, Names>
+		? SkipBracketedUntil<
+				SkipToken<Tokens>,
+				EndToken,
+				[[")", PeekToken<Tokens, "place">], ...ClosingBracketsStack],
+				Collect,
+				Names
+			>
 		: PeekToken<Tokens> extends TokenKey<"[">
-			? SkipBracketedUntil<SkipToken<Tokens>, EndToken, [["]", Tokens], ...ClosingBracketsStack], Collect, Names>
+			? SkipBracketedUntil<
+					SkipToken<Tokens>,
+					EndToken,
+					[["]", PeekToken<Tokens, "place">], ...ClosingBracketsStack],
+					Collect,
+					Names
+				>
 			: ClosingBracketsStack extends [
-						[infer CurrentClosingBracket extends ClosingBrackets, infer Opening extends ParserMonad],
+						[infer CurrentClosingBracket extends ClosingBrackets, infer Opening extends TokenPlace],
 						...infer Tail extends OpenBracket[],
 				  ]
 				? PeekToken<Tokens> extends TokenEot
 					? [
 							Tokens,
-							ErrorAt<
-								FormatError<Errors["CLOSING_BRACKET_NOT_FOUND"], [CurrentClosingBracket]>,
-								PeekToken<Opening, "place">
-							>,
+							ErrorAt<FormatError<Errors["CLOSING_BRACKET_NOT_FOUND"], [CurrentClosingBracket]>, Opening>,
 						]
 					: PeekToken<Tokens> extends TokenKey<CurrentClosingBracket>
 						? SkipBracketedUntil<SkipToken<Tokens>, EndToken, Tail, Collect, Names>
 						: PeekToken<Tokens> extends TokenKey<ClosingBrackets>
-							? [Tokens, UnmatchedClosingBracket<Tokens, PeekToken<Tokens>["value"]>]
+							? [Tokens, UnmatchedClosingBracket<PeekToken<Tokens, "place">, PeekToken<Tokens>["value"]>]
 							: SkipBracketedUntil<
 									SkipToken<Tokens>,
 									EndToken,
@@ -143,7 +152,10 @@ export type SkipBracketedUntil<
 						: PeekToken<Tokens> extends TokenEot
 							? [Tokens, FormatError<Errors["TOKEN_NOT_FOUND"], []>]
 							: PeekToken<Tokens> extends TokenKey<ClosingBrackets>
-								? [Tokens, UnmatchedClosingBracket<Tokens, PeekToken<Tokens>["value"]>]
+								? [
+										Tokens,
+										UnmatchedClosingBracket<PeekToken<Tokens, "place">, PeekToken<Tokens>["value"]>,
+									]
 								: SkipBracketedUntil<
 										SkipToken<Tokens>,
 										EndToken,
@@ -153,27 +165,30 @@ export type SkipBracketedUntil<
 									>
 					: never
 
-/** ERR-17: UNBALANCED_PARENTHESES (1005) at the `(` of `Tokens`, which is not closed. */
-export type UnbalancedParenAt<Tokens extends ParserMonad> = ErrorAt<
-	FormatError<Errors["UNBALANCED_PARENTHESES"], []>,
-	PeekToken<Tokens, "place">
->
+/** ERR-17: UNBALANCED_PARENTHESES (1005) at the `(` at `At`, which is not closed. */
+export type UnbalancedParenAt<At extends TokenPlace> = ErrorAt<FormatError<Errors["UNBALANCED_PARENTHESES"], []>, At>
 
 /**
  * ERR-17: the error of a bracketed part that does not close where its parser expected: when the bracket at `Open`
+ * (`PeekToken<M, "stream">` at it)
  * is never closed in its statement, or a bracket in it is mismatched, that bracket error (1008 at the unclosed
  * bracket, 1009 at the mismatched one), else `E`. On the error path only.
  */
-export type BracketErrorOr<Open extends ParserMonad, E extends DbtyperErrorShape> =
-	SkipBracketedUntil<Open> extends [unknown, infer B extends DbtyperErrorShape] ? B : E
+export type BracketErrorOr<Open, E extends DbtyperErrorShape> = Open extends [infer O extends ParserMonad]
+	? SkipBracketedUntil<O> extends [infer _Rest extends ParserMonad, infer B]
+		? B extends DbtyperErrorShape
+			? B
+			: E
+		: E
+	: E
 
-/** An open bracket: its closing bracket and the stream at it. */
-type OpenBracket = [ClosingBrackets, ParserMonad]
+/** An open bracket: its closing bracket and the place of the opening one. */
+type OpenBracket = [ClosingBrackets, TokenPlace]
 
-/** ERR-17: 1009 at the closing bracket `Value` of `Tokens`. */
-type UnmatchedClosingBracket<Tokens extends ParserMonad, Value extends string> = ErrorAt<
+/** ERR-17: 1009 at the closing bracket `Value` at `At`. */
+type UnmatchedClosingBracket<At extends TokenPlace, Value extends string> = ErrorAt<
 	FormatError<Errors["UNMATCHED_CLOSING_BRACKET"], [Value]>,
-	PeekToken<Tokens, "place">
+	At
 >
 
 /** With `Collect` (a named CHECK, #179): the names the skipped tokens hold. */

@@ -286,7 +286,7 @@ type ParseIdentChainTail<
 	? PeekToken<Rm> extends TokenKey<"(">
 		? SkipBracketedUntil<SkipToken<Rm>, TokenKey<")">> extends [infer After extends ParserMonad, infer Rs]
 			? Rs extends DbtyperErrorShape
-				? SkipFailedExpressionWithEnv<After, UnbalancedParenAt<Rm>, Env>
+				? SkipFailedExpressionWithEnv<After, UnbalancedParenAt<PeekToken<Rm, "place">>, Env>
 				: SkipFailedExpressionWithEnv<
 						SkipToken<After>,
 						FormatError<Errors["UNSUPPORTED_PARENTHESIZED_EXPRESSION"], []>,
@@ -298,7 +298,7 @@ type ParseIdentChainTail<
 		? PeekToken<Rm> extends TokenKey<"(">
 			? SkipBracketedUntil<SkipToken<Rm>, TokenKey<")">> extends [infer After extends ParserMonad, infer Rs]
 				? Rs extends DbtyperErrorShape
-					? SkipFailedExpressionWithEnv<After, UnbalancedParenAt<Rm>, Env>
+					? SkipFailedExpressionWithEnv<After, UnbalancedParenAt<PeekToken<Rm, "place">>, Env>
 					: SkipFailedExpressionWithEnv<
 							SkipToken<After>,
 							FormatError<Errors["UNSUPPORTED_PARENTHESIZED_EXPRESSION"], []>,

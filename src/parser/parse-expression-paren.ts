@@ -71,8 +71,8 @@ export type EnvDepthIsAtLimit<Env extends ExprParseEnv> = Env extends { depth: i
 		: false
 	: false
 
-/** `(` was skipped (`Ri` follows it, not `SELECT`/`WITH`; `Open`: the stream at it): the expression, then `)`. */
-type ParseParenExprPlain<Ri extends ParserMonad, Env extends ExprParseEnv, Open extends ParserMonad> =
+/** `(` was skipped (`Ri` follows it, not `SELECT`/`WITH`; `Open`: `PeekToken<M, "stream">` at it): the expression, then `)`. */
+type ParseParenExprPlain<Ri extends ParserMonad, Env extends ExprParseEnv, Open> =
 	EnvDepthIsAtLimit<Env> extends true
 		? SkipFailedExpressionWithEnv<Ri, NestedTooDeepError, Env>
 		: ParseOrScalarUntyped<Ri, NestedEnv<Env>> extends [infer Rj extends ParserMonad, infer Ej, infer _EnvJ]
@@ -109,14 +109,14 @@ type ContinueAfterGroup<Tokens extends ParserMonad, Group extends ScalarExprAst,
 
 /**
  * Closes the parentheses that {@link ParseParenCollapsed} opened. `Pending` has one element for each open parenthesis
- * that is not closed yet; `Inner` is the expression of the innermost one; `Open`: the stream at the outermost.
+ * that is not closed yet; `Inner` is the expression of the innermost one; `Open`: `PeekToken<M, "stream">` at the outermost.
  */
 type CloseCollapsedParens<
 	Tokens extends ParserMonad,
 	Inner extends ScalarExprAst,
 	Pending extends readonly unknown[],
 	Env extends ExprParseEnv,
-	Open extends ParserMonad,
+	Open,
 > =
 	PeekToken<Tokens> extends TokenKey<")">
 		? SkipToken<Tokens> extends infer R1 extends ParserMonad
@@ -150,7 +150,7 @@ type ParseParenCollapsed<
 	Tokens extends ParserMonad,
 	Opened extends readonly unknown[],
 	Env extends ExprParseEnv,
-	Open extends ParserMonad,
+	Open,
 > =
 	PeekToken<Tokens> extends TokenKey<"(">
 		? ParseParenCollapsed<SkipToken<Tokens>, [...Opened, 0], Env, Open>
@@ -215,8 +215,8 @@ type TryParenOperandScalarUntyped<Tokens extends ParserMonad, Env extends ExprPa
 								: never
 						: never
 					: PeekToken<Ri> extends TokenKey<"(">
-						? ParseParenCollapsed<Ri, [0], Env, Tokens>
-						: ParseParenExprPlain<Ri, Env, Tokens>
+						? ParseParenCollapsed<Ri, [0], Env, PeekToken<Tokens, "stream">>
+						: ParseParenExprPlain<Ri, Env, PeekToken<Tokens, "stream">>
 			: never
 		: never
 
