@@ -64,9 +64,9 @@ export type CatalogRow<C extends FunctionCatalogFacts, L extends string, N exten
 /** Whether `L` is a built-in function of the catalog `C` (with any argument count). */
 export type IsBuiltinFunction<C extends FunctionCatalogFacts, L extends string> = L extends keyof C["rows"]
 	? true
-	: `${L}/1` extends keyof C["rows"]
-		? true
-		: false
+	: [Extract<keyof C["rows"], `${L}/${number}`>] extends [never] // a `name/N` row for any N (PGT-62: `ts_rank/2…4`)
+		? false
+		: true
 
 /** Whether `L` is a function of the catalog `C`: a built-in, or declared by the chain (FN-36, FN-47). */
 export type IsCatalogFunction<C extends FunctionCatalogFacts, L extends string> =

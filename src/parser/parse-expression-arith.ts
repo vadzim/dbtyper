@@ -2,6 +2,7 @@ import type {
 	AstBinary,
 	AstCast,
 	AstCol,
+	AstCustomOp,
 	AstString,
 	AstUnary,
 	ExprParseEnv,
@@ -69,9 +70,10 @@ export type TryColumnOperandScalarUntyped<Tokens extends ParserMonad, Env extend
 		: never
 
 type ParseUnaryScalarUntyped<Tokens extends ParserMonad, Env extends ExprParseEnv> =
-	PeekToken<Tokens> extends TokenKey<"-">
+	PeekToken<Tokens> extends TokenKey<"!!">
 		? SkipToken<Tokens> extends infer Rn extends ParserMonad
-			? ParseUnaryScalarUntyped<Rn, Env> extends [
+			? // PGT-61: prefix `!! tsquery`, a custom operator over a TRUE left side (postgres-operand-rules.ts)
+				ParseUnaryScalarUntyped<Rn, Env> extends [
 					infer Ru extends ParserMonad,
 					infer U,
 					infer EnvU extends ExprParseEnv,
@@ -79,26 +81,40 @@ type ParseUnaryScalarUntyped<Tokens extends ParserMonad, Env extends ExprParseEn
 				? U extends DbtyperErrorShape
 					? SkipFailedExpressionWithEnv<Ru, U, EnvU>
 					: U extends ScalarExprAst
-						? [Ru, AstUnary<"neg", U>, EnvU]
+						? [Ru, AstCustomOp<"!!", { kind: "true" }, U>, EnvU]
 						: never
 				: never
 			: never
-		: TryOperandScalarUntyped<Tokens, Env> extends [
-					infer Tu extends ParserMonad,
-					infer Bu,
-					infer EnvB extends ExprParseEnv,
-			  ]
-			? Bu extends DbtyperErrorShape
-				? SkipFailedExpressionWithEnv<Tu, Bu, EnvB>
-				: Bu extends ScalarExprAst
-					? ParsePgCastSuffixTail<Tu, Bu, EnvB["db"]> extends [
-							infer Tp extends ParserMonad,
-							infer Bp extends ScalarExprAst,
-						]
-						? ParsePostfixArrayIndexTail<Tp, Bp, EnvB>
-						: never
+		: PeekToken<Tokens> extends TokenKey<"-">
+			? SkipToken<Tokens> extends infer Rn extends ParserMonad
+				? ParseUnaryScalarUntyped<Rn, Env> extends [
+						infer Ru extends ParserMonad,
+						infer U,
+						infer EnvU extends ExprParseEnv,
+					]
+					? U extends DbtyperErrorShape
+						? SkipFailedExpressionWithEnv<Ru, U, EnvU>
+						: U extends ScalarExprAst
+							? [Ru, AstUnary<"neg", U>, EnvU]
+							: never
 					: never
-			: never
+				: never
+			: TryOperandScalarUntyped<Tokens, Env> extends [
+						infer Tu extends ParserMonad,
+						infer Bu,
+						infer EnvB extends ExprParseEnv,
+				  ]
+				? Bu extends DbtyperErrorShape
+					? SkipFailedExpressionWithEnv<Tu, Bu, EnvB>
+					: Bu extends ScalarExprAst
+						? ParsePgCastSuffixTail<Tu, Bu, EnvB["db"]> extends [
+								infer Tp extends ParserMonad,
+								infer Bp extends ScalarExprAst,
+							]
+							? ParsePostfixArrayIndexTail<Tp, Bp, EnvB>
+							: never
+						: never
+				: never
 
 type ParseMulLoopAfterFirstScalarUntyped<
 	Tokens extends ParserMonad,

@@ -15,7 +15,6 @@ import type { IsSqlTextType, PgNullableIfEither } from "./resolve-operators.ts"
  * - `op-key-test` (`?`, `?|`, `?&`, PGT-24): for json, boolean nullable when an operand is; unknown elsewhere.
  * - `op-concat` (`||`): jsonb with jsonb (#242: a string literal counts as jsonb), an array with its element or an
  *   array, text with anything else (EXPR-Q6).
- * - `op-text-search` (`@@`, PGT-52): boolean, nullable when an operand is.
  * - `op-jsonb-delete` (`-` after the numeric and datetime rules, #242): `jsonb - text | integer | text[]` is jsonb.
  */
 export type OperatorResult<R extends string, Args extends readonly SqlTypeShape[]> = Args extends readonly [
@@ -36,9 +35,7 @@ export type OperatorResult<R extends string, Args extends readonly SqlTypeShape[
 					: SqlUnknown
 				: R extends "op-concat"
 					? Concat<Lv, Rv>
-					: R extends "op-text-search"
-						? PgNullableIfEither<Lv, Rv, SqlBoolean>
-						: JsonbDelete<Lv, Rv>
+					: JsonbDelete<Lv, Rv>
 	: never
 
 type PgJsonTypes = "json" | "jsonb"

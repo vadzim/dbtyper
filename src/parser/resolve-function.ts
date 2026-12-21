@@ -248,10 +248,16 @@ type UnknownFunction<Db, C extends FunctionCatalogFacts, Name extends string, L 
 	ExtensionNameError<Db, L, "function"> extends infer ExtErr extends DbtyperErrorShape
 		? ExtErr // PGT-55: a pgvector function before CREATE EXTENSION vector
 		: L extends keyof C["hints"]
-			? C["hints"][L] extends infer Hint extends string
+			? C["hints"][L] extends infer Hint extends string | { note: string }
 				? FormatError<
 						Errors["UNKNOWN_FUNCTION"],
-						[Hint extends "" ? Name : `${Name}. ${Name}() is ${OtherDialectTitle<Db>}-only${PgHint<Hint>}`]
+						[
+							Hint extends { note: infer Note extends string }
+								? `${Name}. ${Note}` // PGT-64: a sentence of its own
+								: Hint extends ""
+									? Name
+									: `${Name}. ${Name}() is ${OtherDialectTitle<Db>}-only${PgHint<Hint & string>}`,
+						]
 					>
 				: never
 			: FormatError<Errors["UNKNOWN_FUNCTION"], [Name]>

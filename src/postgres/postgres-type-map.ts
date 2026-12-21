@@ -54,6 +54,8 @@ export type PostgresTypeMap<Bigint extends boolean = false> = {
 	xml: string
 	tsvector: string
 	tsquery: string
+	// PGT-62: a text search configuration (`get_current_ts_config()`, `$1::regconfig`) arrives as its name
+	regconfig: string
 	bit: string
 	// PGT-56: pgvector's text form (`[1,2,3]`, `{1:1.5,3:2}/5`); known only after CREATE EXTENSION vector (PGT-55)
 	vector: string

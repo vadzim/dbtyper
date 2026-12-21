@@ -48,7 +48,6 @@ export type PostgresOperators = {
 	"&&": ["boolean", "non-null"]
 	"||": ["op-concat", "non-null"]
 	"-": ["op-jsonb-delete", "non-null"]
-	"@@": ["op-text-search", "non-null"] // PGT-52
 }
 
 export type PostgresFunctions = {
