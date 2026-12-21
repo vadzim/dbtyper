@@ -11,8 +11,8 @@ const withExt = sqlMigrations({ driver: mockDriver }).apply(`create extension if
 const withSchema = sqlMigrations({ driver: mockDriver })
 	.apply(`create extension vector with schema extensions version '0.7.0' cascade;`)
 	.apply(table)
-const noExt = sqlMigrations({ driver: mockDriver }).apply(`create table t (id int);`)
-const otherExt = sqlMigrations({ driver: mockDriver }).apply(`create extension pgcrypto;`)
+const _noExt = sqlMigrations({ driver: mockDriver }).apply(`create table t (id int);`)
+const _otherExt = sqlMigrations({ driver: mockDriver }).apply(`create extension pgcrypto;`)
 
 const _q = await withExt.database().query(`select v, h, s, vs, bits from items`)
 expectType<typeof _q>(
@@ -22,10 +22,10 @@ const _q2 = await withSchema.database().query(`select v from items`)
 expectType<typeof _q2>(toBe<{ v: string }[]>())
 
 // PGT-55: without the statement the type is 3660, a cast too, and another extension does not count
-expectType<Code<GetApplyError<typeof noExt, typeof table>>>(toBe<3660>())
-expectType<Code<GetApplyError<typeof otherExt, typeof table>>>(toBe<3660>())
-expectType<Code<GetApplyError<typeof noExt, `create table c (h halfvec(2))`>>>(toBe<3660>())
-expectType<Code<GetApplyError<typeof noExt, `create table c (s sparsevec)`>>>(toBe<3660>())
+expectType<Code<GetApplyError<typeof _noExt, typeof table>>>(toBe<3660>())
+expectType<Code<GetApplyError<typeof _otherExt, typeof table>>>(toBe<3660>())
+expectType<Code<GetApplyError<typeof _noExt, `create table c (h halfvec(2))`>>>(toBe<3660>())
+expectType<Code<GetApplyError<typeof _noExt, `create table c (s sparsevec)`>>>(toBe<3660>())
 expectType<GetApplyError<typeof withExt, `create table c (h halfvec(2))`>>(toBe<null>())
 
 // PGT-64: in a SQLite chain the names get their affinity (NUMERIC)
