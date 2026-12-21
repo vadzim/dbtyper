@@ -41,8 +41,8 @@ expectType<Code<GetQueryError<typeof fts, `select strip(body) as x from d`>>>(to
 expectType<Code<GetQueryError<typeof fts, `select setweight(tsv, 1) as x from d`>>>(toBe<3646>())
 
 // PGT-63: DEFAULT is accepted for a generated column, any other value stays 3512
-const ins = `insert into d (id, body, tsv, ra) values (1, 'x', default, '{}')`
-expectType<Code<GetQueryError<typeof fts, typeof ins>>>(toBe<null>())
+const _ins = `insert into d (id, body, tsv, ra) values (1, 'x', default, '{}')`
+expectType<Code<GetQueryError<typeof fts, typeof _ins>>>(toBe<null>())
 expectType<
 	Code<GetQueryError<typeof fts, `insert into d (id, body, tsv, ra) values (1, 'x', to_tsvector('x'), '{}')`>>
 >(toBe<3512>())
@@ -58,14 +58,14 @@ const _cat = await vec.query(
 expectType<typeof _cat>(toBe<{ ah: string; ha: string; as_: string; sa: string; hs: string; sh: string }[]>())
 
 // PGT-55: a cast or composite attribute of a pgvector type needs CREATE EXTENSION vector (3660); l2_norm too
-const noExt = sqlMigrations({ driver: mockDriver })
+const _noExt = sqlMigrations({ driver: mockDriver })
 	.apply(`create table n (t text not null, ra real[] not null)`)
 	.database()
-expectType<Code<GetQueryError<typeof noExt, `select t::vector as x from n`>>>(toBe<3660>())
-expectType<Code<GetQueryError<typeof noExt, `select ra::halfvec(3) as x from n`>>>(toBe<3660>())
-expectType<Code<GetQueryError<typeof noExt, `select cast(t as sparsevec(5)) as x from n`>>>(toBe<3660>())
-expectType<Code<GetQueryError<typeof noExt, `select ra::vector[] as x from n`>>>(toBe<3660>())
-expectType<Code<GetQueryError<typeof noExt, `select l2_norm(t) as x from n`>>>(toBe<3660>())
+expectType<Code<GetQueryError<typeof _noExt, `select t::vector as x from n`>>>(toBe<3660>())
+expectType<Code<GetQueryError<typeof _noExt, `select ra::halfvec(3) as x from n`>>>(toBe<3660>())
+expectType<Code<GetQueryError<typeof _noExt, `select cast(t as sparsevec(5)) as x from n`>>>(toBe<3660>())
+expectType<Code<GetQueryError<typeof _noExt, `select ra::vector[] as x from n`>>>(toBe<3660>())
+expectType<Code<GetQueryError<typeof _noExt, `select l2_norm(t) as x from n`>>>(toBe<3660>())
 const _ct = sqlMigrations({ driver: mockDriver }).apply(`create type tt as (a text)`)
 expectType<Code<GetApplyError<typeof _ct, `create type t2 as (a vector(3))`>>>(toBe<3660>())
 
