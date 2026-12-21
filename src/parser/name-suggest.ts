@@ -2,6 +2,7 @@ import type { JsqlDatabaseShape, JsqlSchemaShape } from "../core/jsql-shapes.ts"
 import type { JsqlDbGetSchema } from "../core/jsql-utils.ts"
 import type { LastOf } from "../core/type-utils.ts"
 import type { FormatError, Errors } from "../dbtyper-error.ts"
+import type { BuiltinSchemaName } from "./builtin-schema.ts"
 
 /**
  * Name hints of the error messages: a word one edit away from a known name (STMT-19's statement keywords, #311's
@@ -59,7 +60,9 @@ export type MissingQualifiedTableError<
 	Ctx extends string,
 	Written extends string = Sch,
 > = [JsqlDbGetSchema<Db, Sch>] extends [null]
-	? FormatError<Errors["UNKNOWN_SCHEMA_OR_TABLE"], [Written, Ctx]>
+	? Sch extends BuiltinSchemaName<Db>
+		? FormatError<Errors["UNKNOWN_TABLE"], [`${Sch}.${Tab}`, Ctx]> // PGT-68: an untyped view of a built-in schema
+		: FormatError<Errors["UNKNOWN_SCHEMA_OR_TABLE"], [Written, Ctx]>
 	: NearTableNames<Db, Sch, Tab> extends infer N extends string
 		? [N] extends [never]
 			? FormatError<Errors["UNKNOWN_TABLE"], [`${Sch}.${Tab}`, Ctx]>

@@ -27,6 +27,7 @@ type AlterTableNameRow = {
 	qualified: null
 	skip: false
 	home: "lookup"
+	changes: true
 }
 
 /** `[rest, null, schema, table]`, or `[rest, error, never, never]`. */
