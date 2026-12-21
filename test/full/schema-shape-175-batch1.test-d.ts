@@ -1,4 +1,4 @@
-// Review #175 batch 1: declaration order (#150), declared result keys (SQLT-28, #151), CREATE TABLE IF NOT EXISTS reads
+// Review #175 batch 1: declaration order (#150), declared result keys (SQLT-67, #151), CREATE TABLE IF NOT EXISTS reads
 // the statement (#172), a trailing comma and a second PRIMARY KEY in CREATE TABLE, duplicate view column names, and the
 // lexer: non-ASCII and `$` in identifiers, an unclosed block comment, form feed as whitespace.
 import { sqlMigrations, type GetApplyError, type GetQueryError } from "../../src/core/sql-database.ts"
@@ -43,7 +43,7 @@ await pgViews.query(`insert into c select * from v`)
 // @ts-expect-error 2508: `select *` from the view is (title, id)
 await pgViews.query(`insert into y (id, title) select * from v`)
 
-// SQLT-28, #151: SQLite returns the declared name of a column, whatever case the query uses
+// SQLT-67, #151: SQLite returns the declared name of a column, whatever case the query uses
 const mixed = sqlMigrations({ driver: sqliteDriver })
 	.apply(`create table users (id integer primary key, name text not null, Mixed text, "Quoted" integer);`)
 	.apply(`alter table users add column LateAdd text; alter table users rename column name to FullName;`)

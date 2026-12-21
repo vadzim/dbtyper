@@ -113,7 +113,7 @@ export type JsqlCreateView<
 		: { kind: "view"; columns: Columns; order: Order; spelled: Spelled; lineage: Lineage }
 	: { kind: "view"; columns: Columns; order: Order; user_types: UserTypes; lineage: Lineage }
 
-/** The result key of column `Key` of `Data`: its declared spelling in SQLite (SQLT-28, #151), else the key. */
+/** The result key of column `Key` of `Data`: its declared spelling in SQLite (SQLT-67, #151), else the key. */
 export type JsqlColumnResultKey<Data, Key extends string> = Data extends { spelled: infer S }
 	? Key extends keyof S
 		? S[Key] & string

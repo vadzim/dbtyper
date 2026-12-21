@@ -117,7 +117,7 @@ export type DialectName = keyof Dialects
  * ("null" = only NULL as in the shared parser, "truth" = NULL, TRUE, FALSE or UNKNOWN (CORE-27), "value" = any value or `DISTINCT FROM`, null-safe, SQLT-33); `rowNullTest`:
  * a row value may be tested with `IS [NOT] NULL` (#281; SQLite: "row value misused"); `limitComma`:
  * `LIMIT offset, count` (SQLT-37); `bareDmlAlias`: the alias of an UPDATE / DELETE target may omit `AS` (SQLite: needs it, error 1309; DML-ALIAS).
- * Query facts (SQLT-28, #101): `groupByRule`: a grouped SELECT may only use grouped columns or aggregates outside
+ * Query facts (SQLT-67, #101): `groupByRule`: a grouped SELECT may only use grouped columns or aggregates outside
  * aggregates (PostgreSQL; SQLite allows bare columns next to an aggregate); `exprKeys` "name" = an unaliased function
  * call is keyed by its function name (SEL-8), "text" = every unaliased expression is keyed by its source text.
  * `copyFramedWindow`: a parenthesised window spec may start from a named window that has a frame clause (`OVER (w)`,
@@ -144,7 +144,7 @@ export type DialectName = keyof Dialects
  * `bracketIdents`: `[name]` is a quoted identifier; `atParams`: `@name` and `$name` are named parameters (SQLT-30); `questionParams`: `?` / `?NNN` are positional parameters (SQLT-30; DSEL-4, #196: elsewhere `?` is no parameter even if the driver's `syntax` lists `question-params`, see {@link ParserSyntaxOf});
  * `blobLiterals`: `X'..'` is a blob literal (SQLT-29); `foldQuoted`: quoted names match case-insensitively, so they are
  * lower-cased (SQLT-27); `joinStrings`: adjacent string literals `'a' 'b'` are one string (SQLite: they are not);
- * `keepWritten`: an identifier remembers how it was written, and every token its source text (SQLT-28, result keys);
+ * `keepWritten`: an identifier remembers how it was written, and every token its source text (SQLT-67, result keys);
  * `callableJoinWords`: `left(`/`right(` are function calls, not join keywords (PGT-28); `dollarStrings`: `$$…$$` strings exist; `nestedComments`: a block comment may hold another (PostgreSQL), else it ends at the first close (SQLite);
  * `escapeStrings`: `E'…'` strings exist, where a backslash escapes the next character (#246);
  * `atTimeZone`: `at time zone` and `at local` are one key token each (#250); without it `at` is always a word, and
