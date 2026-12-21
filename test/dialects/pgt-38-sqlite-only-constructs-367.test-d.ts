@@ -8,9 +8,9 @@ import { expectType, toBe } from "../test-utils/type-test-utils.ts"
 const pg = sqlMigrations({ driver: mockDriver })
 	.apply(`create table users (id text not null, name text not null); create table t2 (tags text[] not null);`)
 	.database()
-const migrations = sqlMigrations({ driver: mockDriver })
+const _migrations = sqlMigrations({ driver: mockDriver })
 type Err<S extends string> = GetQueryError<typeof pg, S>
-type Mig<S extends string> = GetApplyError<typeof migrations, S>
+type Mig<S extends string> = GetApplyError<typeof _migrations, S>
 
 expectType<Mig<"create virtual table ft using fts5(body)">>(
 	toBe<DbtyperError<1901, "CREATE VIRTUAL TABLE is SQLite-only; this database is PostgreSQL">>(),
