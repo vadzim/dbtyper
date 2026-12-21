@@ -93,7 +93,7 @@ Pairwise conflicts between them: `lead/held-conflicts.md`. Error codes they take
 
 - 2026-12-21: personal email removed from both package.json author fields on main-track (99afc6da; code-keeper review). Owner (via code-keeper): an email in package.json author is ok, so main and npm stay as they are; the main-track change stays.
 
-- 2026-12-21: queue: #269 aggregate-nullability delivering (agent); then feat/typed-json (spec #41 already merged, all IDs on spec main; local refresh in wt/rf-typed-json 8df9d05b, re-run lint); then feat/corpus-gaps after spec #37. #360 and #359 agents running.
+- 2026-12-21: queue: #269 aggregate-nullability delivering (agent); then feat/typed-json (spec #41 already merged, all IDs on spec main; local refresh in wt/rf-typed-json 8df9d05b, re-run lint); then feat/corpus-gaps (spec #37 merged 246e3d6: renames EXPR-23→EXPR-32, SQLT-78→SQLT-79; SEL-43 any FROM item after a comma, SQLT-72 changed, PG json_each after a comma is 2200). Serial: corpus-gaps conflicts with aggregate/typed-json in parse-select-finish.ts. Spec next: #8 limits (feat/lim3-check), #38 editor (feat/vscode-highlight). #360 and #359 agents running.
 
 ## Delivery and gates (agents)
 - Agents follow `lead/brief-a.txt`: start from a fresh origin/sqlite-pg/main-track, full gate (`npm run build`, then `npm run test:ci` through heavy), --no-ff merge, re-gate if main-track moved, close their issue after the push, remove worktrees, stop their shells.
