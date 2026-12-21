@@ -337,6 +337,7 @@ export type {
 	JsqlDbDropConstraintName,
 	JsqlDbSetConstraintColumns,
 	JsqlSchemaConstraintNames,
+	DefaultPrimaryKeyName,
 } from "./jsql-constraints.ts"
 
 export type {

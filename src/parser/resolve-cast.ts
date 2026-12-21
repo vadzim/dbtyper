@@ -1,4 +1,4 @@
-import type { DialectCastRow } from "../core/dialect-types.ts"
+import type { DialectCastRow, NoBooleanCastTypes } from "../core/dialect-types.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type {
 	NonNull,
@@ -126,17 +126,17 @@ type DefaultSchemaOf<Db> = Db extends { defaultSchema: infer D extends string } 
 
 /** The built-in cast of a value to a written type name: the row of the dialect's table, its guard against the value. */
 type ResolveCastFromShape<Db, Ev extends SqlTypeShape, N extends string> = Ev["type"] extends "null"
-	? DialectCastRow<Db, N> extends [infer T extends string, string]
+	? DialectCastRow<Db, N> extends [infer T extends string, string, string]
 		? Nullable<SqlType<T>> // #290: `NULL::T` is a NULL of type T
 		: never
-	: DialectCastRow<Db, N> extends [infer T extends string, infer Guard extends string]
+	: DialectCastRow<Db, N> extends [infer T extends string, infer Guard extends string, infer Name extends string]
 		? Guard extends "no-boolean"
 			? Ev["type"] extends "boolean"
-				? FormatError<Errors["CANNOT_CAST_BOOLEAN_TO_INTEGER"], []>
+				? FormatError<Errors["CANNOT_CAST_BOOLEAN_TO_INTEGER"], [Name]>
 				: SqlType<T>
 			: Guard extends "no-number"
-				? Ev["type"] extends "integer" | "bigint" | "numeric"
-					? FormatError<Errors["CANNOT_CAST_INTEGER_TO_BOOLEAN"], []>
+				? Ev["type"] extends NoBooleanCastTypes
+					? FormatError<Errors["CANNOT_CAST_INTEGER_TO_BOOLEAN"], [Ev["type"]]>
 					: SqlType<T>
 				: Ev["arg"] extends { json: unknown }
 					? CastKeepsJson<Ev, T>

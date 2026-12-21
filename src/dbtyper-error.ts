@@ -242,6 +242,14 @@ const errors = {
 		code: 1937,
 		msg: ["", " takes 1 or 2 arguments: json [, path]"],
 	},
+	// PGT-43: a DO block (not of the PGT-42 shape) with schema DDL; applyUntyped / declare come with #32
+	DO_BLOCK_CHANGES_SCHEMA: {
+		code: 1938,
+		msg: [
+			"DO block changes the schema (",
+			"); dbtyper cannot follow it. Run it with applyUntyped(sql, { effect }) and state its effect, or state the schema with declare(effect)",
+		],
+	},
 	UNKNOWN_STATEMENT_FORM_DID_YOU_MEAN: {
 		code: 1933,
 		msg: [
@@ -375,6 +383,11 @@ const errors = {
 	EXPECTED_COMMA_OR_CLOSE_PAREN_IN_VALUES_ROW: {
 		code: 1124,
 		msg: ["Expected `,` or `)` in a VALUES row"],
+	},
+	// SEL-44: a malformed locking clause (1125 is PGT-37's, on the held branch feat/correlated-subqueries)
+	EXPECTED_LOCK_STRENGTH_AFTER_FOR: {
+		code: 1126,
+		msg: ["Expected ", " after ", ""],
 	},
 
 	// INSERT Statement
@@ -1091,6 +1104,11 @@ const errors = {
 		code: 2513,
 		msg: ["Incompatible types in CASE WHEN value"],
 	},
+	// PGT-41: a string literal against a boolean that PostgreSQL's boolean input rejects
+	BOOLEAN_LITERAL_INVALID: {
+		code: 2515,
+		msg: ["'", "' is not a boolean value; use true or false"],
+	},
 	// SEL-41: `ORDER BY :col` sorts by the parameter's value, not by a column
 	PARAMETER_IN_ORDER_BY: {
 		code: 2514,
@@ -1417,6 +1435,11 @@ const errors = {
 	VALUES_ROW_LENGTH_MISMATCH: {
 		code: 3417,
 		msg: ["All VALUES rows must have the same number of values"],
+	},
+	// SEL-44: PostgreSQL rejects a locking clause with GROUP BY, HAVING, DISTINCT, aggregates, window functions, set operations
+	LOCKING_CLAUSE_NOT_ALLOWED: {
+		code: 3418,
+		msg: ["", " is not allowed with ", ""],
 	},
 	// #310: an aggregate call in WHERE or JOIN ON (both engines reject it; HAVING and subqueries may hold one)
 	AGGREGATE_NOT_ALLOWED_IN_CLAUSE: {
@@ -1854,13 +1877,15 @@ const errors = {
 		code: 4502,
 		msg: ["Expected AS in CAST"],
 	},
+	// EXPR-32: boolean to smallint, bigint, numeric or a float type (canonical name); `integer` casts are accepted
 	CANNOT_CAST_BOOLEAN_TO_INTEGER: {
 		code: 4503,
-		msg: ["Cannot cast boolean to integer"],
+		msg: ["Cannot cast boolean to ", ""],
 	},
+	// EXPR-32: smallint, bigint, numeric or a float type to boolean
 	CANNOT_CAST_INTEGER_TO_BOOLEAN: {
 		code: 4504,
-		msg: ["Cannot cast integer to boolean"],
+		msg: ["Cannot cast ", " to boolean"],
 	},
 
 	// Window Functions

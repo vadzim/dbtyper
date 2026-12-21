@@ -56,7 +56,7 @@ export type ParseCreateTableBody<
 								StackOrder<Stack>,
 								PendingSpelled<Db, Stack[number][0]>,
 								StackPrimaryKey<Stack>,
-								PendingPkName<Db, Table>
+								PendingPkName<Db, Schema, Table>
 							>,
 							Db
 						>

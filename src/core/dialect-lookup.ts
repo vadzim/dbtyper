@@ -11,7 +11,7 @@ type DialectFlag<D extends DialectName> = `dialect:${D}`
 
 type DialectFlags = DialectFlag<DialectName>
 
-/** The lexer `Syntax` flag of a database state's dialect: to read a text (a declared type name, FN-37) as the chain does. */
+/** The lexer `Syntax` flag of a database state's dialect: to read a text (a declared type name, FN-37; a DO body, PGT-42) as the chain does. */
 export type DbDialectSyntax<Db> = DialectFlag<DialectOf<Db>>
 
 /** The dialect a lexer `Syntax` names; without a dialect flag (low-level tests) the lexer reads PostgreSQL. */
@@ -117,7 +117,7 @@ export type IsSingle<U, All = U> = [U] extends [never]
 
 /**
  * `null` when `Construct` may be used under `Syntax`, otherwise the other-dialect error (DSEL-5, DSEL-6, DSEL-7).
- * `NextWord` fills `<next>` in the hint.
+ * `NextWord` fills `<next>` in the name and the hint.
  */
 export type DialectOnlyError<Syntax extends string, Construct extends DialectConstruct, NextWord extends string = ""> =
 	SyntaxDialect<Syntax> extends infer Current extends DialectName
@@ -130,7 +130,10 @@ export type DialectOnlyError<Syntax extends string, Construct extends DialectCon
 				? Owner extends Current
 					? null
 					: Dialects[Owner]["onlyError"] extends infer OnlyError extends OtherDialectErrors
-						? FormatErrorOf<OnlyError, [Name, Dialects[Current]["title"], FormatHint<Hint, NextWord>]>
+						? FormatErrorOf<
+								OnlyError,
+								[FormatName<Name, NextWord>, Dialects[Current]["title"], FormatHint<Hint, NextWord>]
+							>
 						: null
 				: null
 			: null
@@ -148,6 +151,11 @@ export type DbDialectOnlyError<Db, Construct extends DialectConstruct, NextWord 
 
 /** All other-dialect error descriptions; they share one message shape: construct, this chain's dialect, hint. */
 type OtherDialectErrors = Dialects[DialectName]["onlyError"]
+
+/** `<next>` in a construct's name is the word as written, upper-cased (SQLT-17: `BIGSERIAL is PostgreSQL-only`). */
+type FormatName<Name extends string, NextWord extends string> = Name extends `${infer Before}<next>${infer After}`
+	? `${Before}${Uppercase<NextWord>}${After}`
+	: Name
 
 type FormatHint<Hint extends string, NextWord extends string> = Hint extends ""
 	? ""
