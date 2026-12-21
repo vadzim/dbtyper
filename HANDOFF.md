@@ -91,7 +91,7 @@ Pairwise conflicts between them: `lead/held-conflicts.md`. Error codes they take
 
 - 2026-12-15: dbtyper-spec now merges design PRs itself (owner queue A), order #26, #19, #22, #24, #39, #37, then #8/#38. On each "spec pushed" for one: deliver its held branch (refresh onto main-track first). Cites of their IDs in code stay until they merge (architector criterion 12). arch/cleanup publish gate (architector): after #19 #22 #24 #39 #8 #38 merge, run the cited-ID check vs spec main (must be 0 unresolved) and report the count to architector; plus owner OK for CLAUDE.local.md and owner go to push.
 
-- 2026-12-21: personal email removed from both package.json author fields on main-track (99afc6da; code-keeper review). The frozen public main still has it: needs the owner. npm republish: owner.
+- 2026-12-21: personal email removed from both package.json author fields on main-track (99afc6da; code-keeper review). Owner (via code-keeper): an email in package.json author is ok, so main and npm stay as they are; the main-track change stays.
 
 ## Delivery and gates (agents)
 - Agents follow `lead/brief-a.txt`: start from a fresh origin/sqlite-pg/main-track, full gate (`npm run build`, then `npm run test:ci` through heavy), --no-ff merge, re-gate if main-track moved, close their issue after the push, remove worktrees, stop their shells.
