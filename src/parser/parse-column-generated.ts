@@ -5,6 +5,7 @@ import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
 import type { ColumnFail, ColumnStateWith } from "./parse-column-constraint-clauses.ts"
 import type { FullAddColumn } from "./parse-column-alter-end.ts"
+import type { ParseGeneratedTsvector } from "./parse-column-generated-expr.ts"
 import type { SkipParenGroup } from "./parse-column-constraints.ts"
 import type { ColumnCtx, ColumnState, ParseColumnConstraints } from "./parse-column-constraints.ts"
 
@@ -63,7 +64,11 @@ type ColumnGeneratedOrIdentity<
 
 /** `(expr) [STORED | VIRTUAL]` after `AS`. */
 export type ColumnGeneratedBody<Tokens extends ParserMonad, C extends ColumnCtx, S extends ColumnState> =
-	SkipParenGroup<Tokens> extends [infer R2 extends ParserMonad, infer E]
+	// PGT-63: the expression of a tsvector column is typed; the others are only skipped
+	(C["type"]["type"] extends "tsvector" ? ParseGeneratedTsvector<Tokens, C> : SkipParenGroup<Tokens>) extends [
+		infer R2 extends ParserMonad,
+		infer E,
+	]
 		? E extends DbtyperErrorShape
 			? [R2, C["db"], E]
 			: PeekToken<R2> extends TokenKey<"stored">
