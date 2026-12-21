@@ -45,10 +45,16 @@
 		"dist",
 		"!dist/**/*.map",
 		"README.md",
+		"docs/WHY.md",
+		"docs/QUICK-START.md",
+		"docs/TYPING.md",
+		"docs/ERRORS.md",
 		"docs/ERROR_CODES.md",
-		"docs/SUPPORTED-SQL.md",
+		"docs/UNTYPED.md",
+		"docs/DIALECTS.md",
+		"docs/MIGRATIONS.md",
 		"docs/DYNAMIC-QUERIES.md",
-		"docs/MIGRATIONS.md"
+		"docs/SUPPORTED-SQL.md"
 	],
 	"scripts": {
 		"setup": "npm install && npm run build",
@@ -80,6 +86,7 @@
 		"typecheck:oldest-ts": "npx --yes -p @typescript/typescript6@6.0.2 tsc6 --noEmit -p tsconfig.test.json",
 		"check:packaging": "node scripts/check-packaging.ts",
 		"docs:check": "node scripts/docs-check.ts",
+		"docs:quick-start": "node scripts/docs-quick-start.ts",
 		"typecheck:watch": "nodemon -w src -w test -w tsconfig.json -w package.json -e ts,tsx,json -x \"sh -c 'clear && MI=1 npm run --silent typecheck:full || exit 1'\"",
 		"test:watch": "nodemon -w src -w test -w tsconfig.json -w package.json -e ts,tsx,json -x \"sh -c 'clear && MI=1 npm run --silent test || exit 1'\"",
 		"test:verbose": "npm run --silent test:ci && npm run --silent test -w @dbtyper/example-postgres && npm run --silent test -w @dbtyper/example-nest-postgres",

@@ -25,10 +25,21 @@ const manifest = z
 	.object({ exports: z.record(z.string(), z.union([z.string(), z.record(z.string(), z.string())])) })
 	.parse(JSON.parse(await readFile("package.json", "utf-8")))
 const docsShipped = [...shipped].filter(path => path.startsWith("docs/")).sort()
-const docsExpected = ["docs/DYNAMIC-QUERIES.md", "docs/ERROR_CODES.md", "docs/MIGRATIONS.md", "docs/SUPPORTED-SQL.md"]
+const docsExpected = [
+	"docs/DIALECTS.md",
+	"docs/DYNAMIC-QUERIES.md",
+	"docs/ERRORS.md",
+	"docs/ERROR_CODES.md",
+	"docs/MIGRATIONS.md",
+	"docs/QUICK-START.md",
+	"docs/SUPPORTED-SQL.md",
+	"docs/TYPING.md",
+	"docs/UNTYPED.md",
+	"docs/WHY.md",
+]
 if (docsShipped.join() !== docsExpected.join())
 	problems.push(
-		`docs shipped: ${docsShipped.join(", ")}; expected only the docs README links: ${docsExpected.join(", ")}`,
+		`docs shipped: ${docsShipped.join(", ")}; expected only the pages of the user documentation: ${docsExpected.join(", ")}`,
 	)
 if (manifest.exports["./package.json"] !== "./package.json") problems.push(`exports["./package.json"] is missing`)
 for (const [subpath, conditions] of Object.entries(manifest.exports)) {
