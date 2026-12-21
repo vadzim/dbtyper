@@ -62,21 +62,31 @@ type ColumnGeneratedOrIdentity<
 			? ColumnGeneratedBody<Tokens, C, S>
 			: ColumnFail<Tokens, C, FormatError<Errors["EXPECTED_AS_AFTER_GENERATED_ALWAYS"], []>>
 
-/** `(expr) [STORED | VIRTUAL]` after `AS`. */
-export type ColumnGeneratedBody<Tokens extends ParserMonad, C extends ColumnCtx, S extends ColumnState> =
-	// PGT-63: the expression of a tsvector column is typed; the others are only skipped
-	(C["type"]["type"] extends "tsvector" ? ParseGeneratedTsvector<Tokens, C> : SkipParenGroup<Tokens>) extends [
-		infer R2 extends ParserMonad,
-		infer E,
-	]
-		? E extends DbtyperErrorShape
-			? [R2, C["db"], E]
-			: PeekToken<R2> extends TokenKey<"stored">
-				? // SQLite: "cannot add a STORED column" (#202)
-					[C["alter"], FullAddColumn<C>] extends [true, never]
-					? ColumnFail<R2, C, FormatError<Errors["SQLITE_ADD_COLUMN_RESTRICTED"], ["STORED"]>>
-					: ParseColumnConstraints<SkipToken<R2>, C, ColumnStateWith<S, { gen: true }>>
-				: PeekToken<R2> extends TokenKey<"virtual">
-					? ParseColumnConstraints<SkipToken<R2>, C, ColumnStateWith<S, { gen: true }>>
-					: ParseColumnConstraints<R2, C, ColumnStateWith<S, { gen: true }>>
+/** `(expr) [STORED | VIRTUAL]` after `AS`; PGT-63: the expression of a tsvector column is typed, the others are skipped. */
+export type ColumnGeneratedBody<
+	Tokens extends ParserMonad,
+	C extends ColumnCtx,
+	S extends ColumnState,
+> = C["type"]["type"] extends "tsvector"
+	? ParseGeneratedTsvector<Tokens, C> extends [infer R2 extends ParserMonad, infer E]
+		? ColumnGeneratedEnd<R2, C, S, E>
 		: never
+	: SkipParenGroup<Tokens> extends [infer R2 extends ParserMonad, infer E]
+		? ColumnGeneratedEnd<R2, C, S, E>
+		: never
+
+type ColumnGeneratedEnd<
+	R2 extends ParserMonad,
+	C extends ColumnCtx,
+	S extends ColumnState,
+	E,
+> = E extends DbtyperErrorShape
+	? [R2, C["db"], E]
+	: PeekToken<R2> extends TokenKey<"stored">
+		? // SQLite: "cannot add a STORED column" (#202)
+			[C["alter"], FullAddColumn<C>] extends [true, never]
+			? ColumnFail<R2, C, FormatError<Errors["SQLITE_ADD_COLUMN_RESTRICTED"], ["STORED"]>>
+			: ParseColumnConstraints<SkipToken<R2>, C, ColumnStateWith<S, { gen: true }>>
+		: PeekToken<R2> extends TokenKey<"virtual">
+			? ParseColumnConstraints<SkipToken<R2>, C, ColumnStateWith<S, { gen: true }>>
+			: ParseColumnConstraints<R2, C, ColumnStateWith<S, { gen: true }>>
