@@ -1,10 +1,12 @@
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
-import type { DbtyperErrorShape } from "../dbtyper-error.ts"
+import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { TokenKey } from "../lexer/sql-lexer.ts"
+import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
 import type { ExpressionParamsShape } from "./parse-expression.ts"
 import type { ParserRefErrorThirdSentinel } from "./parser-ref-error-third-sentinel.ts"
 import type { FromItemsOnly, MergeScope, ScopeMap } from "./parser-scope.ts"
-import type { ParseFromTableRef } from "./parse-select-from.ts"
+import type { IsFromFunctionName, ParseFromTableRef } from "./parse-select-from.ts"
 import type { JoinScopeOnly } from "./parse-select.ts"
 import type { ParseJoinChain } from "./parse-select-join.ts"
 import type { NarrowPair, NarrowScope } from "./narrow-not-null.ts"
@@ -23,7 +25,28 @@ export type ParseCommaGroup<
 	Narrowed extends NarrowPair,
 	Enclosing extends ScopeMap,
 > =
-	ParseFromTableRef<AfterComma, Db, Scope, Params, true, Enclosing> extends [
+	PeekToken<AfterComma> extends TokenKey<"lateral">
+		? IsFromFunctionName<Db, PeekToken<SkipToken<AfterComma>>> extends true
+			? ParseCommaGroupItem<AfterComma, Db, Scope, Params, Narrowed, Enclosing> // PGT-53: a LATERAL function
+			: CommaLateralError<SkipToken<AfterComma>>
+		: ParseCommaGroupItem<AfterComma, Db, Scope, Params, Narrowed, Enclosing>
+
+/** PGT-37: `, LATERAL (select …)` is not typed (product Non-goals): the comma-list error. */
+type CommaLateralError<R extends ParserMonad> = [
+	R,
+	FormatError<Errors["EXPECTED_ALIAS_OR_JOIN_CLAUSE_AFTER_TABLE"], []>,
+	ParserRefErrorThirdSentinel,
+]
+
+type ParseCommaGroupItem<
+	AfterComma extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Scope extends ScopeMap,
+	Params extends ExpressionParamsShape,
+	Narrowed extends NarrowPair,
+	Enclosing extends ScopeMap,
+> =
+	ParseFromTableRef<AfterComma, Db, Scope, Params, Enclosing> extends [
 		infer R0 extends ParserMonad,
 		infer Mid,
 		infer Third,
