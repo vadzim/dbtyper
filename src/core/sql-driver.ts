@@ -6,12 +6,19 @@ import type {
 } from "../lexer/sql-lexer.ts"
 import type { DialectName, IsSingle } from "./dialect.ts"
 import type { LastOf } from "./type-utils.ts"
+import type { SqlScanRules } from "./sql-text-scanner.ts"
 
 /**
  * Positional PostgreSQL parameters (`$1`, `$2`, …), or a `:name` map — interpreted by drivers such as
  * `postgresSqlDriver`.
  */
 export type SqlDriverParams = readonly unknown[] | Record<string, unknown>
+
+/**
+ * The `options` a driver's `transaction` gets: exactly what the user passed to `db.transaction` (RUN-33, RUN-34),
+ * `undefined` when none (RUN-40), and always `undefined` for a savepoint.
+ */
+export type DriverTransactionOptions = Readonly<Record<string, unknown>> | undefined
 
 /**
  * Type-level description of a driver. `dialect` decides how every migration and query of a chain is parsed
@@ -72,12 +79,20 @@ export type SqlDriver<Config extends DriverConfigDraft> = {
 	readonly __config?: Config
 	/** The schema a chain starts with when `sqlMigrations` gets no `defaultSchema` (SQLT-25: SQLite `main`; absent: `public`). */
 	readonly defaultSchema?: string
+	/** The lexical rules of the driver's SQL text (src/core/sql-text-scanner.ts; RUN-54); absent: PostgreSQL's. */
+	readonly scanRules?: SqlScanRules
 	query(sql: string, params?: SqlDriverParams): Promise<Array<unknown>>
 	stream?(sql: string, params?: SqlDriverParams): Promise<AsyncIterable<unknown>>
 	/** SQLT-83: runs the statement at once and returns its rows (`[]` for a statement without rows). */
 	querySync?(sql: string, params?: SqlDriverParams): Array<unknown>
 	/** SQLT-83: row-by-row iteration without promises; without it `streamSync` iterates the rows of `querySync`. */
 	streamSync?(sql: string, params?: SqlDriverParams): Iterable<unknown>
+	/**
+	 * RUN-40: runs `fn(txDriver)` in a transaction of the client: commits when `fn` resolves, rolls back when it rejects,
+	 * and settles as `fn` did (or with the error of BEGIN / COMMIT). `txDriver` is bound to that transaction; its own
+	 * `transaction(undefined, fn)` makes a savepoint. Without it `db.transaction` rejects (RUN-Q9).
+	 */
+	transaction?<R>(options: DriverTransactionOptions, fn: (txDriver: SqlDriver<Config>) => Promise<R>): Promise<R>
 }
 
 /** The sync methods a driver whose config says `synchronous: true` must have (SQLT-83). */
@@ -125,12 +140,15 @@ export type RequireDriverDialect<D> =
  * Wraps query/stream functions as a {@link SqlDriver}. `Config` declares the driver's `dialect`
  * (`"postgres"` or `"sqlite"`, DSEL-8), its lexer `syntax` features and its `scalarTypes` map. A config with
  * `synchronous: true` also needs `querySync` (and may give `streamSync`): the database then has them (SQLT-83).
+ * A driver that gives `transaction` makes `db.transaction` work (RUN-40).
  */
 export function createDriver<Config extends DriverConfigDraft>(
 	methods: {
 		readonly defaultSchema?: string
+		readonly scanRules?: SqlScanRules
 		query(sql: string, params?: SqlDriverParams): Promise<Array<unknown>>
 		stream?(sql: string, params?: SqlDriverParams): Promise<AsyncIterable<unknown>>
+		transaction?<R>(options: DriverTransactionOptions, fn: (txDriver: SqlDriver<Config>) => Promise<R>): Promise<R>
 	} & SyncDriverMethods<Config>,
 ) {
 	return methods as SqlDriver<Config>

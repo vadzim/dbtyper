@@ -9,6 +9,8 @@ export {
 	type CheckedSql,
 	type QueryRow,
 	type GetQueryError,
+	type Queryable,
+	type Transaction,
 } from "./core/sql-database.ts"
 
 // Types an inferred public type can reach (#312): with `declaration: true`, a consumer's `export const db = …` emits a
@@ -16,6 +18,8 @@ export {
 // a stable API, only their reachability is.
 export type { SqlMigrations } from "./core/sql-migrations.ts"
 export type { DataBaseAsync } from "./core/sql-database.ts" // a database without sync methods prints as this (SQLT-83)
+export type { TransactionOf } from "./core/sql-database.ts" // the `tx` of a transaction prints as this (RUN-27)
+export type { PostgresTransactionOptions, SqliteTransactionOptions } from "./core/transaction-options.ts"
 export type { NonNull, SqlTypeOf } from "./core/sql-type-shape.ts"
 export type { NotNullType } from "./parser/parse-create-table.ts"
 export type { FromEntries, MergeRecords, ObjectOf } from "./core/type-utils.ts"
@@ -25,3 +29,5 @@ export type { JsqlColumnFactsOf } from "./core/jsql-add-column.ts"
 
 // RUN-61, ERR-Q5: the error type `GetQueryError` yields, to read a code and message.
 export type { DbtyperError } from "./dbtyper-error.ts"
+
+export type { SqlFunctionDeclarations } from "./core/sql-functions.ts"

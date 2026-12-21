@@ -1,4 +1,4 @@
-// SQLT-25, SQLT-26, SQLT-27, SQLT-28, SQLT-29: main/temp, no schemas, quoting and case, result keys, blob literals.
+// SQLT-25, SQLT-26, SQLT-27, SQLT-67, SQLT-29: main/temp, no schemas, quoting and case, result keys, blob literals.
 import { sqlMigrations, type GetApplyError } from "../../src/core/sql-database.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import { sqliteDriver } from "../test-utils/test-databases.ts"
@@ -48,11 +48,11 @@ const users = migrations
 const _quoted = await users.query('select [Name], `email`, "ID" from USERS')
 expectType<typeof _quoted>(toBe<Array<{ name: string; email: string | null; id: number }>>())
 
-// SQLT-28 (#151): a result key is the alias, else the declared column name, as the drivers return it
+// SQLT-67 (#151): a result key is the alias, else the declared column name, as the drivers return it
 const _keys = await users.query(`select Name, id as Ident, USERS.Email from users`)
 expectType<typeof _keys>(toBe<Array<{ name: string; Ident: number; email: string | null }>>())
 
-// SQLT-28: any other expression is keyed by its text as written; SQLite has no GROUP BY rule for bare columns
+// SQLT-67: any other expression is keyed by its text as written; SQLite has no GROUP BY rule for bare columns
 const _exprKeys = await users.query(`select Name, count(*) from users`)
 expectType<typeof _exprKeys>(toBe<Array<{ name: string; "count(*)": number }>>())
 const _exprText = await users.query(`select id + 1,  upper( Name ) , id*2 as dbl, cast(id as text) from users`)

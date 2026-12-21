@@ -11,6 +11,9 @@ type DialectFlag<D extends DialectName> = `dialect:${D}`
 
 type DialectFlags = DialectFlag<DialectName>
 
+/** The lexer `Syntax` flag of a database state's dialect: to read a text (a declared type name, FN-37) as the chain does. */
+export type DbDialectSyntax<Db> = DialectFlag<DialectOf<Db>>
+
 /** The dialect a lexer `Syntax` names; without a dialect flag (low-level tests) the lexer reads PostgreSQL. */
 type LexerDialectOf<Syntax extends string> = [Extract<Syntax, DialectFlags>] extends [never]
 	? DefaultDialect
@@ -34,7 +37,9 @@ export type SyntaxWithoutLexerFact<Syntax extends string, K extends keyof Dialec
 /** `single-statement`: the driver runs only the first statement of a text, so a second statement is an error (STMT-Q5, #156). */
 export type SingleStatementFlag = "single-statement"
 
-export type ParserSyntax = LexerFeatures | DialectFlags | SingleStatementFlag
+/** `effect-only`: the text is the declared effect of an untyped migration step, so a row or data statement is an error (SCHEMA-35). */
+export type EffectOnlyFlag = "effect-only"
+export type ParserSyntax = LexerFeatures | DialectFlags | SingleStatementFlag | EffectOnlyFlag
 
 /**
  * The parser syntax of a driver config: its lexer features plus its dialect flag (DSEL-1, DSEL-3).
@@ -92,7 +97,13 @@ export type DialectFact<Db, Fact extends keyof Dialects[DialectName]> = Dialects
  */
 export type OtherDialectFormError<Db, Phrase extends string> = FormatErrorOf<
 	Dialects[DialectFact<Db, "otherDialectForms">["owner"]]["onlyError"],
-	[Phrase, DialectFact<Db, "title">, ""]
+	[
+		Phrase,
+		DialectFact<Db, "title">,
+		Phrase extends keyof DialectFact<Db, "otherDialectForms">["hints"]
+			? FormatHint<DialectFact<Db, "otherDialectForms">["hints"][Phrase] & string, "">
+			: "",
+	]
 >
 
 /** `true` for exactly one member, `false` for `never` or a union. */

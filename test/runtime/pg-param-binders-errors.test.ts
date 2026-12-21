@@ -13,6 +13,11 @@ describe("pg param binders (fake values, no client)", () => {
 		assert.equal(r.text, `select ':x', a::text from t where a = $1 or b = $2 or c = $1`)
 		assert.deepEqual(r.values, [1, 2])
 	})
+	it("PARAM-15 (#355): :name after an identifier that contains $ is still bound; a real $tag$ body is still skipped", () => {
+		const r = bindColonNamedParamsForPg(`select a$b$, $t$ :x $t$, :real from t$x$y where c = :real`, { real: 7 })
+		assert.equal(r.text, `select a$b$, $t$ :x $t$, $1 from t$x$y where c = $1`)
+		assert.deepEqual(r.values, [7])
+	})
 	it("PARAM-16: a missing :name throws before anything is sent", () => {
 		assert.throws(() => bindColonNamedParamsForPg(`select :a`, {}), /Missing SQL parameter :a/)
 	})

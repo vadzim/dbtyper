@@ -12,13 +12,19 @@ import type {
 	RequireDriverDialect,
 	SqlDriver,
 } from "./sql-driver.ts"
-import { isStatementWithoutRows, STREAM_REQUIRES_ROWS_MESSAGE } from "./stream-requires-rows.ts"
+import type { SqlFunctionDeclarations, WithFunctionMap } from "./sql-functions.ts"
+import { driverStream } from "./stream-requires-rows.ts"
+import { assertNotInside, databaseTransaction, type TransactionImpl } from "./transaction.ts"
+import { quoteSchemaName, replaceSchemaPlaceholder } from "./runtime-schema.ts"
+import { POSTGRES_SCAN_RULES } from "./sql-text-scanner.ts"
 import type { CheckSqlValid, RequireLiteralSql } from "./sql-query-types.ts"
+import type { CheckEffect, EffectSchema } from "./sql-migrations-effect.ts"
 import type {
 	DataBase,
 	DefaultSchemaOf,
 	InitialDatabase,
 	RequireSqliteDefaultSchema,
+	RequireValidFunctionMap,
 	SqlDatabaseConfig,
 } from "./sql-database.ts"
 
@@ -44,6 +50,25 @@ export interface SqlMigrations<Db extends JsqlDatabaseShape, Config extends Driv
 		>[0],
 		Config
 	>
+	/**
+	 * SCHEMA-33, RUN-42: an untyped migration step: `statement` (any string) is never parsed and goes to the runner
+	 * unchanged (RUN-43); the schema changes only by `effect`, DDL in the chain's dialect that is parsed and never run
+	 * (SCHEMA-34, SCHEMA-35); without `effect` it stays as it is.
+	 */
+	applyUntyped<Effect extends string = never>(
+		statement: string,
+		options?: {
+			effect?: Effect extends CheckEffect<Config, Db, Effect> ? Effect : CheckEffect<Config, Db, Effect>
+			name?: string
+		},
+	): SqlMigrations<EffectSchema<Config, Db, Effect>, Config>
+	/**
+	 * SCHEMA-36, RUN-42: a types-only step: `effect` changes the schema as in `applyUntyped`, and no SQL is recorded
+	 * or run; a chain that starts with one starts from a declared current schema (adopting from a dump).
+	 */
+	declare<Effect extends string>(
+		effect: Effect extends CheckEffect<Config, Db, Effect> ? Effect : CheckEffect<Config, Db, Effect>,
+	): SqlMigrations<EffectSchema<Config, Db, Effect>, Config>
 	database(): DataBase<FlattenedJsqlDatabase<Db>, Config>
 	getDefaultSchema(): string
 }
@@ -51,7 +76,12 @@ export interface SqlMigrations<Db extends JsqlDatabaseShape, Config extends Driv
 export function sqlMigrations<
 	D extends SqlDriver<DriverConfigDraft>,
 	const DS extends string = DefaultSchemaOf<GetDriverConfig<D>>,
->(config: SqlDatabaseConfig<D> & { defaultSchema?: DS } & RequireDriverDialect<D> & RequireSqliteDefaultSchema<D, DS>) {
+	const F extends SqlFunctionDeclarations = {},
+>(
+	config: SqlDatabaseConfig<D> & { defaultSchema?: DS; functions?: F } & RequireDriverDialect<D> &
+		RequireSqliteDefaultSchema<D, DS> &
+		RequireValidFunctionMap<D, F>,
+) {
 	// SQLT-25: the type level rejects it; a caller that got past it fails here instead of running on a schema SQLite lacks
 	if (
 		config.driver.defaultSchema === "main" &&
@@ -63,9 +93,10 @@ export function sqlMigrations<
 	}
 	// The driver names the schema its engine starts with (SQLite `main`, PostgreSQL `public`); the type level says the same.
 	const defaultSchema = config.defaultSchema ?? config.driver.defaultSchema ?? "public"
+	// RUN-50: the map is types only; it is never read at runtime
 	const migrations = new DBMigrations(defaultSchema, null, config.driver as SqlDriver<DriverConfig>)
 	const result = migrations as unknown as SqlMigrations<
-		FlattenedJsqlDatabase<InitialDatabase<GetDriverConfig<D>, DS>>,
+		FlattenedJsqlDatabase<InitialDatabase<GetDriverConfig<D>, DS> & WithFunctionMap<F>>,
 		GetDriverConfig<D>
 	>
 	return result
@@ -164,7 +195,10 @@ type FlattenedJsqlDatabase<Db extends JsqlDatabaseShape> = {
 					: never
 			}
 		: never
-} & (Db extends { dialect: infer D } ? { dialect: D } : {})
+} & (Db extends { dialect: infer D } ? { dialect: D } : {}) &
+	// FN-36, FN-47: the declared functions (the map, and those CREATE FUNCTION declared)
+	(Db extends { functionMap: infer M } ? { functionMap: M } : {}) &
+	(Db extends { functions: infer Fns } ? { functions: Fns } : {})
 
 // use SqlStatementsRecovering instead of SqlStatements to run checks and find errors on syntactically correct sqls, like absent tables
 
@@ -192,6 +226,16 @@ class DBMigrations {
 		)
 	}
 
+	// RUN-43: the SQL goes to the runner unchanged; the effect is types only and is never listed or run.
+	applyUntyped(statement: string, options: { name?: string } = {}): DBMigrations {
+		return this.apply(statement, options.name)
+	}
+
+	// SCHEMA-36: types only; no entry in `migrations`.
+	declare(_effect: string): DBMigrations {
+		return new DBMigrations(this.#defaultSchema, this.#migrations, this.#driver)
+	}
+
 	getDefaultSchema(): string {
 		return this.#defaultSchema
 	}
@@ -209,47 +253,69 @@ class DBMigrations {
 
 	database() {
 		const migrations = this.#getMigrations()
-		const database = new DataBaseImpl(migrations, this.#defaultSchema, this.#driver)
-		addSyncMethods(database, this.#driver) // SQLT-83
-		return database
+		return new DataBaseImpl(migrations, this.#defaultSchema, this.#driver)
 	}
 }
 
 class DataBaseImpl {
-	constructor(migrations: readonly MigrationExport[], defaultSchema: string, dbInterface: SqlDriver<DriverConfig>) {
-		this.migrations = migrations
+	/**
+	 * `written`: the migrations as written (with the placeholder); `schema`: the quoted name of `withSchema` (RUN-53),
+	 * `null` on a database not from `withSchema`. `migrations` are `written` with the name in place (RUN-55).
+	 */
+	constructor(
+		written: readonly MigrationExport[],
+		defaultSchema: string,
+		dbInterface: SqlDriver<DriverConfig>,
+		schema: string | null = null,
+	) {
+		this.#written = written
 		this.defaultSchema = defaultSchema
 		this.dbInterface = dbInterface
+		this.#schema = schema
+		this.migrations = schema === null ? written : written.map(m => ({ ...m, source: this.#sent(m.source) }))
+		addSyncMethods(this, dbInterface, statement => {
+			assertNotInside(dbInterface) // RUN-37: a sync call throws
+			return this.#sent(statement)
+		}) // SQLT-83
 	}
 
-	query(statement: string, params?: Record<string, unknown>): Promise<Array<unknown>> {
-		return this.dbInterface.query(statement, params)
+	#written: readonly MigrationExport[]
+	#schema: string | null
+
+	/** RUN-54, RUN-57: the SQL as the driver gets it (UX-9: unchanged unless it has the schema placeholder). */
+	#sent(statement: string): string {
+		return replaceSchemaPlaceholder(statement, this.dbInterface.scanRules ?? POSTGRES_SCAN_RULES, this.#schema)
+	}
+
+	/** RUN-53, RUN-55, RUN-56: a new database on the schema `name`; `this` is unchanged, a second call replaces the name. */
+	withSchema(name: string): DataBaseImpl {
+		return new DataBaseImpl(this.#written, this.defaultSchema, this.dbInterface, quoteSchemaName(name))
+	}
+
+	async query(statement: string, params?: Record<string, unknown>): Promise<Array<unknown>> {
+		assertNotInside(this.dbInterface) // RUN-37
+		return await this.dbInterface.query(this.#sent(statement), params)
 	}
 
 	async stream(statement: string, params?: Record<string, unknown>): Promise<AsyncIterable<unknown>> {
-		const db = this.dbInterface
-
-		if (db.stream !== undefined) {
-			return await db.stream(statement, params)
-		}
-
-		const rows = await db.query(statement, params)
-
-		if (!Array.isArray(rows) || (rows.length === 0 && isStatementWithoutRows(statement))) {
-			throw new Error(STREAM_REQUIRES_ROWS_MESSAGE)
-		}
-
-		return (async function* () {
-			yield* rows
-		})()
+		assertNotInside(this.dbInterface) // RUN-37
+		return await driverStream(this.dbInterface, this.#sent(statement), params)
 	}
 
-	queryUntyped(statement: string, params?: Record<string, unknown>): Promise<Array<unknown>> {
-		return this.query(statement, params)
+	/** RUN-26, RUN-33, RUN-34, RUN-40: src/core/transaction.ts; `tx` replaces the placeholder as this database (RUN-27). */
+	transaction(optionsOrFn: unknown, fn?: (tx: TransactionImpl) => unknown): Promise<unknown> {
+		return databaseTransaction(this.dbInterface, statement => this.#sent(statement), optionsOrFn, fn)
 	}
 
-	async streamUntyped(statement: string, params?: Record<string, unknown>): Promise<AsyncIterable<unknown>> {
-		return await this.stream(statement, params)
+	queryUntyped(statement: string, params?: Record<string, unknown>): Promise<Array<Record<string, unknown>>> {
+		return this.query(statement, params) as Promise<Array<Record<string, unknown>>> // driver rows are row objects
+	}
+
+	async streamUntyped(
+		statement: string,
+		params?: Record<string, unknown>,
+	): Promise<AsyncIterable<Record<string, unknown>>> {
+		return (await this.stream(statement, params)) as AsyncIterable<Record<string, unknown>>
 	}
 
 	migrations: readonly MigrationExport[]

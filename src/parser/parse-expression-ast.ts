@@ -70,6 +70,11 @@ export interface AstCustomOp<Op, L, R> {
 export interface AstLeaf<K> {
 	kind: K
 }
+/** CORE-27: the right side of PostgreSQL `IS [NOT] TRUE | FALSE | UNKNOWN` (`sql_null` for UNKNOWN); `truth` for 5002 / 5003. */
+export interface AstTruth<K, Not> {
+	kind: K
+	truth: Not
+}
 export interface AstString<V> {
 	kind: "string"
 	value: V
@@ -293,7 +298,7 @@ export type ScalarExprAst =
 	  }
 
 /**
- * The content of an OVER clause or of a `WINDOW w AS (…)` definition (FN-11, FN-30, FN-31). `ref`: the named window
+ * The content of an OVER clause or of a `WINDOW w AS (…)` definition (FN-27, FN-30, FN-31). `ref`: the named window
  * it starts from (`OVER w` is `bare`, `OVER (w …)` is not); `partition_by` empty = none; `frame`: the offset
  * expressions of a frame clause (`ROWS 2 PRECEDING` → `[2]`), `null` = no frame. `empty_frame` (#320): the frame may
  * hold no row, as it may not reach the current row (a start bound `FOLLOWING`, an end bound `PRECEDING`) or it

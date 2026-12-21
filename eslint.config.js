@@ -261,13 +261,21 @@ export default [
 		},
 	},
 	{
-		// Exception (#347): test/stress holds type-assertion files of thousands of generated lines (no run-time values
-		// to check). A program over them does not fit in memory: tsc itself checks them in two halves (#215,
-		// tsconfig.test-stress-*.json) and type-aware lint over the whole tree aborted (heap out of memory after
-		// 119 s). They are linted without type information: the syntactic rules (no-explicit-any, no-eval,
+		// Exception (#347, #353): type-assertion files hold no run-time values, so the type-aware rules have nothing to
+		// find in them, yet a typed program over them makes eslint repeat the whole type-level test check, the most
+		// expensive thing in the repo (`npm run lint` peaked near Node's 4 GB heap). test/stress adds thousands of
+		// generated lines: a program over them aborted (heap out of memory after 119 s) and tsc itself checks them in
+		// two halves (#215, tsconfig.test-stress-*.json). These files are out of tsconfig.eslint.json and linted
+		// without type information: the syntactic rules (no-explicit-any, the fs/Node-API bans, no-eval,
 		// no-new-func) stay on, the rules that need types are off.
-		files: ["test/stress/**/*.ts"],
-		languageOptions: { parserOptions: { project: null } },
+		files: [
+			"test/stress/**/*.ts",
+			"**/*.test-d.ts",
+			"**/*.test-d.skip.ts",
+			"test/test-utils/query-param-types.ts",
+			"test/test-utils/sql-type-helpers.ts",
+		],
+		languageOptions: { parserOptions: { project: null, projectService: false } },
 		rules: {
 			"@typescript-eslint/no-unsafe-assignment": "off",
 			"@typescript-eslint/no-unsafe-member-access": "off",
@@ -276,12 +284,6 @@ export default [
 			"@typescript-eslint/no-unsafe-argument": "off",
 			"@typescript-eslint/no-implied-eval": "off",
 		},
-	},
-	{
-		// Exception (#347): the spec says `queryUntyped` / `streamUntyped` return `any` rows (DRV-3, the escape hatch of
-		// the glossary), so their declarations name `any`. No other `any` is in the file.
-		files: ["src/core/sql-database.ts"],
-		rules: { "@typescript-eslint/no-explicit-any": "off" },
 	},
 	{
 		// Exception (#347): this file tests that expectType / toBe reject `any` at any depth, so it has to write one.
