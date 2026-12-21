@@ -1,5 +1,5 @@
 // #249: common PostgreSQL built-ins in the function catalog (FN-1 was `dbtyper:3619`; PGT-27…PGT-32 row grammar).
-// SPEC-Q FN-26: no FN line names these; PostgreSQL's documented signatures are the rows.
+// PGT-45: PostgreSQL's documented signatures are the rows.
 import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import type { JsonValue } from "../../src/postgres/postgres-type-map.ts"

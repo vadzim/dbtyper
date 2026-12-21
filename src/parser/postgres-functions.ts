@@ -173,7 +173,7 @@ export type PostgresFunctions = {
 	string_to_array: ["text[]", "args", "scalar", null, null]
 	array_to_string: ["text", "args", "scalar", null, null]
 	generate_series: ["common", "args", "scalar", null, null] // #321: generate_series(1, bigint) is bigint
-	// #249 (FN-1, SPEC-Q FN-26: PostgreSQL's documented signatures) sequences, session, advisory locks
+	// #249 (FN-1, PGT-45: PostgreSQL's documented signatures) sequences, session, advisory locks
 	nextval: ["bigint", "args", "scalar", null, [SqlText]]
 	currval: ["bigint", "args", "scalar", null, [SqlText]]
 	setval: ["bigint", "args", "scalar", null, null]
