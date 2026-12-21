@@ -8,28 +8,26 @@ import type { DbWithExtension } from "../core/dialect-extensions.ts"
 import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { ParseSkipStatement } from "./skip-statement.ts"
 
-/** At the token after `EXTENSION`. */
+/** At the token after `EXTENSION`: past `IF NOT EXISTS`, then the name. */
 export type ParseCreateExtension<Tokens extends ParserMonad, Db extends JsqlDatabaseShape> =
-	ExtensionNameStart<Tokens> extends infer R extends ParserMonad
-		? PeekToken<R> extends { kind: "ident" | "key"; value: infer Name extends string }
-			? ParseSkipStatement<R, Db> extends [infer After, infer _, infer Res]
-				? DbWithExtension<Db, Lowercase<Name>> extends infer NewDb extends JsqlDatabaseShape
-					? [After, NewDb, Res]
-					: never
-				: never
-			: ParseSkipStatement<R, Db>
-		: never
-
-/** Past `IF NOT EXISTS`. */
-type ExtensionNameStart<Tokens extends ParserMonad> =
 	PeekToken<Tokens> extends { value: "if" }
 		? SkipToken<Tokens> extends infer R1 extends ParserMonad
 			? PeekToken<R1> extends { value: "not" }
 				? SkipToken<R1> extends infer R2 extends ParserMonad
 					? PeekToken<R2> extends { value: "exists" }
-						? SkipToken<R2>
-						: Tokens
+						? ExtensionName<SkipToken<R2>, Db>
+						: ExtensionName<R2, Db>
 					: never
-				: Tokens
+				: ExtensionName<R1, Db>
 			: never
-		: Tokens
+		: ExtensionName<Tokens, Db>
+
+/** At the extension's name: the rest of the statement is skipped. */
+type ExtensionName<Tokens extends ParserMonad, Db extends JsqlDatabaseShape> =
+	PeekToken<Tokens> extends { kind: "ident" | "key"; value: infer Name extends string }
+		? ParseSkipStatement<Tokens, Db> extends [infer After extends ParserMonad, infer _, infer Res]
+			? DbWithExtension<Db, Lowercase<Name>> extends infer NewDb extends JsqlDatabaseShape
+				? [After, NewDb, Res]
+				: never
+			: never
+		: ParseSkipStatement<Tokens, Db>
