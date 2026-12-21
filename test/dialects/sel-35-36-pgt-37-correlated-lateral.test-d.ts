@@ -122,7 +122,7 @@ const _sel36b = await pg.query(
 	`select a.name, (select count(*) from orders o where o.user_id = a.id) as n from accounts a group by a.id`,
 )
 expectType<typeof _sel36b>(toBe<{ name: string; n: string }[]>())
-// SEL-36: the subquery's own columns are free; SQLite has no GROUP BY rule (SQLT-28)
+// SEL-36: the subquery's own columns are free; SQLite has no GROUP BY rule (SQLT-67)
 const _sel36c = await pg.query(
 	`select u.id, (select max(o.total) from orders o where o.user_id = u.id) as m, count(*) as c from users u group by u.id`,
 )
