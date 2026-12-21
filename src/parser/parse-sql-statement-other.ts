@@ -30,7 +30,7 @@ import type { RenameUntracked, StatementVerb, UnknownFormError, UnknownStatement
 export type DdlMarker = { returning: null; ddl: true }
 
 /** STMT-20: a skipped statement keeps its first word, so `stream` of it can name it in the 3501 message. */
-export type SkippedMarker<Keyword extends string> = DdlMarker & { skipped: Keyword }
+type SkippedMarker<Keyword extends string> = DdlMarker & { skipped: Keyword }
 
 /**
  * SCHEMA-6, STMT-Q5: DDL and skipped statements return no rows and no row list: a `query` of one is `unknown`, unlike
