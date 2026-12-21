@@ -1328,7 +1328,7 @@ const errors = {
 	},
 	TYPE_IS_IN_USE_BY_A_COLUMN: {
 		code: 3212,
-		msg: ["Type is used by a column; drop the column first or use CASCADE (TYPE-18)"],
+		msg: ["Type is used by a column; drop the column first or use CASCADE"],
 	},
 	COLUMN_IS_REFERENCED_BY_A_FOREIGN_KEY: {
 		code: 3213,
@@ -1336,7 +1336,7 @@ const errors = {
 	},
 	TABLE_IS_REFERENCED_BY_A_FOREIGN_KEY: {
 		code: 3214,
-		msg: ["Table ", " is referenced by the foreign key ", "; drop the constraint first or use CASCADE (SCHEMA-32)"],
+		msg: ["Table ", " is referenced by the foreign key ", "; drop the constraint first or use CASCADE"],
 	},
 	TYPE_ALREADY_EXISTS: {
 		code: 3215,
@@ -1674,14 +1674,6 @@ const errors = {
 		code: 3640,
 		msg: ["`", "` is no parameter name dbtyper knows for ", "(); pass the argument by position"],
 	},
-	NOT_AN_AGGREGATE_FUNCTION: {
-		code: 3643,
-		msg: ["", " is not an aggregate function"],
-	},
-	AGGREGATE_ORDER_BY_IN_WINDOW_CALL: {
-		code: 3645,
-		msg: ["Aggregate ORDER BY is not allowed with OVER; order inside the window"],
-	},
 	WITHIN_GROUP_NOT_ORDERED_SET: {
 		code: 3641,
 		msg: ["WITHIN GROUP is only for percentile_cont, percentile_disc and mode"],
@@ -1690,16 +1682,24 @@ const errors = {
 		code: 3642,
 		msg: ["", " needs WITHIN GROUP (ORDER BY <one expression>) and takes no OVER"],
 	},
+	NOT_AN_AGGREGATE_FUNCTION: {
+		code: 3643,
+		msg: ["", " is not an aggregate function"],
+	},
 	ORDERED_SET_AGGREGATE_ARGUMENT_TYPE: {
 		code: 3644,
 		msg: ["", ": ", ""],
+	},
+	AGGREGATE_ORDER_BY_IN_WINDOW_CALL: {
+		code: 3645,
+		msg: ["Aggregate ORDER BY is not allowed with OVER; order inside the window"],
 	},
 	FUNCTION_ARGUMENT_TYPE: {
 		code: 3646,
 		msg: ["", "() argument ", " must be ", ", got ", ""],
 	},
 
-	// #310: substr / substring with an argument count the engine rejects (3641…3646 are taken by a held branch)
+	// #310: substr / substring with an argument count the engine rejects
 	FUNCTION_TAKES_2_OR_3_ARGUMENTS: {
 		code: 3647,
 		msg: ["", " takes 2 or 3 arguments"],

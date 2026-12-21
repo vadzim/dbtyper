@@ -190,19 +190,20 @@ export type PostgresFunctions = {
 	pg_advisory_unlock: ["boolean", "non-null", "scalar", null, [SqlBigint, SqlBigint]]
 	pg_try_advisory_lock: ["boolean", "non-null", "scalar", null, [SqlBigint, SqlBigint]]
 	pg_try_advisory_xact_lock: ["boolean", "non-null", "scalar", null, [SqlBigint, SqlBigint]]
-	// PGT-54: FROM items only (the "table" kind), columns in PostgresTableFunctions
-	jsonb_each: ["table", "non-null", "table", null, [SqlType<"jsonb">]]
-	json_each: ["table", "non-null", "table", null, [SqlType<"json">]]
-	jsonb_each_text: ["table", "non-null", "table", null, [SqlType<"jsonb">]]
-	json_each_text: ["table", "non-null", "table", null, [SqlType<"json">]]
+	// PGT-54: FROM items only (the "table" kind), columns in PostgresTableFunctions. PGT-45 (#334): the last column of
+	// these and the set-returning JSON rows below is the type the first argument must have (PGT-Q23: no json/jsonb cast).
+	jsonb_each: ["table", "non-null", "table", null, [SqlType<"jsonb">], ["jsonb"]]
+	json_each: ["table", "non-null", "table", null, [SqlType<"json">], ["json"]]
+	jsonb_each_text: ["table", "non-null", "table", null, [SqlType<"jsonb">], ["jsonb"]]
+	json_each_text: ["table", "non-null", "table", null, [SqlType<"json">], ["json"]]
 	// #249 JSON paths and set-returning JSON functions (typed in the select list like generate_series)
-	jsonb_array_elements: ["jsonb", "non-null", "scalar", null, [SqlType<"jsonb">]]
-	json_array_elements: ["json", "non-null", "scalar", null, [SqlType<"json">]]
+	jsonb_array_elements: ["jsonb", "non-null", "scalar", null, [SqlType<"jsonb">], ["jsonb"]]
+	json_array_elements: ["json", "non-null", "scalar", null, [SqlType<"json">], ["json"]]
 	// #281: a JSON `null` element is SQL NULL
-	jsonb_array_elements_text: ["text", "null", "scalar", null, [SqlType<"jsonb">]]
-	json_array_elements_text: ["text", "null", "scalar", null, [SqlType<"json">]]
-	jsonb_object_keys: ["text", "non-null", "scalar", null, [SqlType<"jsonb">]]
-	json_object_keys: ["text", "non-null", "scalar", null, [SqlType<"json">]]
+	jsonb_array_elements_text: ["text", "null", "scalar", null, [SqlType<"jsonb">], ["jsonb"]]
+	json_array_elements_text: ["text", "null", "scalar", null, [SqlType<"json">], ["json"]]
+	jsonb_object_keys: ["text", "non-null", "scalar", null, [SqlType<"jsonb">], ["jsonb"]]
+	json_object_keys: ["text", "non-null", "scalar", null, [SqlType<"json">], ["json"]]
 	jsonb_path_exists: ["boolean", "args", "scalar", null, null]
 	jsonb_path_match: ["boolean", "args", "scalar", null, null]
 	jsonb_path_query: ["jsonb", "non-null", "scalar", null, null]
@@ -326,24 +327,6 @@ export type PostgresFromFunctions = {
 	json_each: ["key", "value"]
 	jsonb_each_text: ["key", "value"]
 	json_each_text: ["key", "value"]
-}
-
-/**
- * #334 (PGT-45): the type the first argument of a set-returning JSON function must have (`function
- * jsonb_array_elements(text) does not exist`); other functions are not listed. Read by function-catalog-argtypes.ts.
- */
-export type PostgresArgTypes = {
-	jsonb_array_elements: "jsonb"
-	json_array_elements: "json"
-	jsonb_array_elements_text: "jsonb"
-	json_array_elements_text: "json"
-	jsonb_object_keys: "jsonb"
-	json_object_keys: "json"
-	// PGT-53: the table-valued forms
-	jsonb_each: "jsonb"
-	json_each: "json"
-	jsonb_each_text: "jsonb"
-	json_each_text: "json"
 }
 
 /**
