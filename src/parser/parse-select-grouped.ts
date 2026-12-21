@@ -79,11 +79,7 @@ type GroupKeysWithPositionsResolved<
  * (quadratic, #208). The keys are parsed trees, so a tree assignable to a key is that key; only the SEL-27 key (its
  * column parts a union) is wider, and a column of it is valid either way (`GroupKeySetContainsColParts`).
  */
-export type AstEqualsGroupKey<Ast extends ScalarExprAst, Keys extends readonly ScalarExprAst[]> = [Ast] extends [
-	Keys[number],
-]
-	? true
-	: false
+export type AstEqualsGroupKey<Ast, Keys extends readonly ScalarExprAst[]> = [Ast] extends [Keys[number]] ? true : false
 
 /** `true` when the item is allowed next to the group keys, the error otherwise. */
 type GroupedSelectItemOutcome<
@@ -182,14 +178,9 @@ type GroupedProjRulesOutcome<
 	Meta extends SelectGroupClauseMeta,
 	Scope extends ScopeMap,
 > =
-	DialectFact<Db, "groupByRule"> extends false
-		? true // SQLT-67: SQLite allows bare columns next to an aggregate
-		: SelectItemsNeedGroupedProjRules<Db, Meta, Items> extends true
-			? GroupKeysWithPositionsResolved<Meta["group_key_asts"], Items> extends infer Keys extends
-					readonly ScalarExprAst[]
-				? ValidateGroupedSelectItemsAgainstKeys<Db, Items, WithPkGroupedColumns<Db, Scope, Keys>, Scope>
-				: never
-			: true
+	GroupedProjKeys<Db, Items, Meta, Scope> extends infer Keys extends readonly ScalarExprAst[]
+		? ValidateGroupedSelectItemsAgainstKeys<Db, Items, Keys, Scope>
+		: true // SQLT-67: SQLite allows bare columns next to an aggregate; or the list is not grouped
 
 /**
  * The error of the select list against the GROUP BY rules, `true` when it is fine. PGT-52: a `grouping` call in the list
@@ -223,10 +214,7 @@ export type GroupedProjKeys<
 	DialectFact<Db, "groupByRule"> extends false
 		? null
 		: SelectItemsNeedGroupedProjRules<Db, Meta, Items> extends true
-			? GroupKeysWithPositionsResolved<Meta["group_key_asts"], Items> extends infer Keys extends
-					readonly ScalarExprAst[]
-				? WithPkGroupedColumns<Db, Scope, Keys>
-				: never
+			? GroupKeysForCheck<Db, Items, Scope, Meta["group_key_asts"]>
 			: null
 
 /**
