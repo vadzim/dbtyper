@@ -59,26 +59,25 @@ export type ParseSelectListLookahead<
 								MergedOuterScope,
 								Tail
 							>
-						: Kept extends [infer Again extends ParserMonad]
-							? SelectListAndRest<
-									Again,
-									Db,
-									Params,
-									CteBase,
-									OuterScope,
-									OnAsts,
-									Trailing,
-									MergedOuterScope
-								>
-							: never
+						: OnePassList<Kept, Db, Params, CteBase, OuterScope, OnAsts, Trailing, MergedOuterScope>
 					: never
-				: Kept extends [infer Again extends ParserMonad]
-					? SelectListAndRest<Again, Db, Params, CteBase, OuterScope, OnAsts, Trailing, MergedOuterScope>
-					: never
-			: Kept extends [infer Again extends ParserMonad]
-				? SelectListAndRest<Again, Db, Params, CteBase, OuterScope, OnAsts, Trailing, MergedOuterScope>
-				: never
+				: OnePassList<Kept, Db, Params, CteBase, OuterScope, OnAsts, Trailing, MergedOuterScope>
+			: OnePassList<Kept, Db, Params, CteBase, OuterScope, OnAsts, Trailing, MergedOuterScope>
 		: never
+
+/** The one-pass read of the list from its start (`Kept`), without the look-ahead: every fallback of SEL-35 above. */
+type OnePassList<
+	Kept,
+	Db extends JsqlDatabaseShape,
+	Params extends ExpressionParamsShape,
+	CteBase extends ScopeMap,
+	OuterScope extends ScopeMap,
+	OnAsts extends readonly ScalarExprAst[],
+	Trailing extends SelectTrailing,
+	MergedOuterScope extends ScopeMap,
+> = Kept extends [infer Again extends ParserMonad]
+	? SelectListAndRest<Again, Db, Params, CteBase, OuterScope, OnAsts, Trailing, MergedOuterScope>
+	: never
 
 /** The list parsed with the FROM items `Tail` visible to its subqueries, then the statement after the FROM items `R`. */
 type CorrelatedSelectList<
@@ -125,25 +124,19 @@ type CorrelatedSelectList<
 								>
 							: never
 						: // the look-ahead stopped where the list does not end: read it the one-pass way
-							Kept extends [infer Again2 extends ParserMonad]
-							? SelectListAndRest<
-									Again2,
-									Db,
-									Params,
-									CteBase,
-									OuterScope,
-									OnAsts,
-									Trailing,
-									MergedOuterScope
-								>
-							: never
+							OnePassList<Kept, Db, Params, CteBase, OuterScope, OnAsts, Trailing, MergedOuterScope>
 				: never
 			: never
 		: never
 
-/** Where a SELECT list ends, at its own level: before FROM, a later clause, `)`, `;` or the end of the text. */
-type SelectListEnd =
+/**
+ * Where a SELECT list without FROM ends, at its own level: a later clause, `)`, `;` or the end of the text. The one-pass
+ * reader (`SelectListAndRest`) and the look-ahead ({@link SkipSelectList}) share it: the look-ahead is right only
+ * while both agree.
+ */
+export type SelectListEnd =
 	| TokenKey<";">
+	| TokenKey<")">
 	| TokenKey<"where">
 	| TokenKey<"group">
 	| TokenKey<"having">
@@ -155,8 +148,8 @@ type SelectListEnd =
 	| TokenKey<"union">
 	| TokenKey<"intersect">
 	| TokenKey<"except">
-	| TokenKey<"returning">
-	| TokenKey<"on">
+	| TokenKey<"returning"> // #244: INSERT … SELECT 1 RETURNING …
+	| TokenKey<"on"> // #244: INSERT … SELECT 1 ON CONFLICT …
 	| TokenEot
 
 /**
@@ -183,7 +176,7 @@ type SkipSelectList<
 				? AfterDistinct extends true
 					? SkipSelectList<SkipToken<Tokens>, Depth, HasSubquery, false>
 					: [Tokens, HasSubquery]
-				: PeekToken<Tokens> extends SelectListEnd | TokenKey<")">
+				: PeekToken<Tokens> extends SelectListEnd
 					? [Tokens, HasSubquery]
 					: SkipSelectList<
 							SkipToken<Tokens>,

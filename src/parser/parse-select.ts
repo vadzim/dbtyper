@@ -18,7 +18,7 @@ import type { AddJoinReads, AddViewReads, ResolveSelectListFrom } from "./parse-
 import type { ParseDistinctOnList, DistinctOnError } from "./parse-select-distinct-on.ts"
 import type { ParseSetOperationTail } from "./parse-select-set-op.ts"
 import type { FinishSelectStatement } from "./parse-select-finish.ts"
-import type { ParseSelectListLookahead } from "./parse-select-correlated.ts"
+import type { ParseSelectListLookahead, SelectListEnd } from "./parse-select-correlated.ts"
 
 /** Avoid `extends TokenKey<"on">` — the closing `>` can be parsed as a comparison operator. */
 export type TokenKeyOn = TokenKey<"on">
@@ -336,23 +336,7 @@ export type SelectListAndRest<
 							Items,
 							ListMentionsGrouping<PeekToken<Tokens>>
 						>
-					: PeekToken<AfterList> extends
-								| TokenKey<";">
-								| TokenKey<")">
-								| TokenKey<"union">
-								| TokenKey<"intersect">
-								| TokenKey<"except">
-								| TokenKey<"where">
-								| TokenKey<"group">
-								| TokenKey<"having">
-								| TokenKey<"window">
-								| TokenKey<"order">
-								| TokenKey<"limit">
-								| TokenKey<"offset">
-								| TokenKey<"fetch">
-								| TokenKey<"returning"> // #244: INSERT … SELECT 1 RETURNING …
-								| TokenKey<"on"> // #244: INSERT … SELECT 1 ON CONFLICT …
-								| TokenEot
+					: PeekToken<AfterList> extends SelectListEnd
 						? MergeScope<{}, MarkOuterScope<OuterScope>> extends infer MergedScope extends ScopeMap
 							? ResolveSelectListFrom<Items, Db, {}, MergedScope, Params> extends infer Res
 								? Res extends DbtyperErrorShape
