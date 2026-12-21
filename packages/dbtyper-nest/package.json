@@ -4,7 +4,7 @@
 	"description": "NestJS integration for dbtyper: registers a compiled database by id and exposes an injection decorator for it.",
 	"type": "module",
 	"license": "ISC",
-	"author": "vadzimzienka@gmail.com",
+	"author": "vadzim (https://github.com/vadzim)",
 	"keywords": [
 		"dbtyper",
 		"nestjs",
