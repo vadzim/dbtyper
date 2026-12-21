@@ -61,7 +61,12 @@ type SumType<C extends FunctionCatalogFacts, T extends string> = T extends keyof
 	: C["sum"]["else"]
 
 /** PGT-27: `avg` over integers and numeric is numeric, over floats double precision. */
-type AvgType<T extends string> = T extends "real" | "double precision" ? "double precision" : "numeric"
+type AvgType<T extends string> = T extends "real" | "double precision"
+	? "double precision"
+	: T extends
+				"vector" | "halfvec" | "sparsevec" // PGT-59: pgvector's `avg` keeps its type
+		? T
+		: "numeric"
 
 type FirstArg<C extends FunctionCatalogFacts, Args extends readonly SqlTypeShape[]> = Args extends readonly [
 	infer A extends SqlTypeShape,
@@ -105,18 +110,30 @@ type ResultShape<
 												? SqlArray<FirstArg<C, Args>>
 												: R extends "text[]"
 													? SqlArray<Shape<"text">>
-													: R extends "at-time-zone"
-														? Shape<AtTimeZoneType<Arg2Type<Args>>>
-														: R extends
-																	| "array-length"
-																	| "array-append"
-																	| "array-prepend"
-																	| "unnest"
-															? PgArrayFunctionResult<R, Args>
-															: R extends `op-${string}`
-																? OperatorResult<R, Args>
-																: Shape<R>
+													: R extends "ts-headline"
+														? TsHeadline<Args>
+														: R extends "at-time-zone"
+															? Shape<AtTimeZoneType<Arg2Type<Args>>>
+															: R extends
+																		| "array-length"
+																		| "array-append"
+																		| "array-prepend"
+																		| "unnest"
+																? PgArrayFunctionResult<R, Args>
+																: R extends `op-${string}`
+																	? OperatorResult<R, Args>
+																	: Shape<R>
 		: never
+
+/** PGT-62: `ts_headline` gives the type of a `json` / `jsonb` document among its arguments, else text. */
+type TsHeadline<Args extends readonly SqlTypeShape[]> = Args extends readonly [
+	infer H extends SqlTypeShape,
+	...infer T extends readonly SqlTypeShape[],
+]
+	? H["type"] extends "json" | "jsonb"
+		? NonNull<H>
+		: TsHeadline<T>
+	: Shape<"text">
 
 type Arg2Type<Args extends readonly SqlTypeShape[]> = Args extends readonly [
 	unknown,

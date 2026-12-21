@@ -27,6 +27,11 @@
  */
 
 import type { Errors } from "../dbtyper-error.ts"
+import type { PostgresOperandRules, SqliteOperandRules } from "../parser/postgres-operand-rules.ts"
+import type { PostgresPgvectorFunctions } from "../parser/postgres-pgvector-functions.ts"
+import type { PostgresTextSearchFunctions } from "../parser/postgres-text-search-functions.ts"
+import type { SqlitePgvectorHints } from "../parser/sqlite-pgvector-hints.ts"
+import type { SqliteTextSearchHints } from "../parser/sqlite-text-search-hints.ts"
 import type {
 	PostgresFromFunctions,
 	PostgresFunctions,
@@ -120,7 +125,7 @@ export type DialectName = keyof Dialects
  * affinity, SQLT-6); `createFunction`: `CREATE`/`DROP`/`ALTER FUNCTION` declare, remove and rename functions (else
  * `CREATE FUNCTION` is the other-dialect error with a hint, FN-53).
  * Operator and DML facts (SQLT-30…SQLT-43, #73): `operatorRows`: the operators whose result is not that of the shared
- * expression parser, as function rows over `[left, right]` (`SqliteOperators`, `PostgresOperators`, #281); `jsonKeyParams`: the type of an untyped parameter as the key of a JSON operator, and the left types it applies to (PGT-24, #335); `globRegexp`: the `GLOB`, `REGEXP` and `MATCH` (SQLT-59)
+ * expression parser, as function rows over `[left, right]` (`SqliteOperators`, `PostgresOperators`, #281); `operandRules`: the operators typed by their operands (PGT-60, PGT-61, #377); `jsonKeyParams`: the type of an untyped parameter as the key of a JSON operator, and the left types it applies to (PGT-24, #335); `globRegexp`: the `GLOB`, `REGEXP` and `MATCH` (SQLT-59)
  * operators exist (`REGEXP` is always error 1917 until users can declare functions, SQLT-34, FN-Q1); `isOperand`: what may follow `IS [NOT]`
  * ("null" = only NULL as in the shared parser, "truth" = NULL, TRUE, FALSE or UNKNOWN (CORE-27), "value" = any value or `DISTINCT FROM`, null-safe, SQLT-33); `rowNullTest`:
  * a row value may be tested with `IS [NOT] NULL` (#281; SQLite: "row value misused"); `limitComma`:
@@ -198,7 +203,7 @@ export type Dialects = {
 		commaJoinScope: "group"
 		returningFromItems: true
 		functionCatalog: {
-			rows: PostgresFunctions
+			rows: PostgresFunctions & PostgresTextSearchFunctions & PostgresPgvectorFunctions
 			tables: PostgresTableFunctions
 			hints: PostgresSqliteOnlyFunctions
 			anyType: "unknown"
@@ -208,6 +213,9 @@ export type Dialects = {
 				integer: "bigint"
 				real: "real"
 				"double precision": "double precision"
+				vector: "vector" // PGT-59: pgvector's `sum` keeps its type
+				halfvec: "halfvec"
+				sparsevec: "sparsevec"
 				else: "numeric"
 			}
 			numericOrder: PostgresNumericOrder
@@ -217,12 +225,14 @@ export type Dialects = {
 		functionTypeNames: keyof PostgresTypeMap
 		createFunction: true
 		operatorRows: PostgresOperators
+		operandRules: PostgresOperandRules
 		jsonKeyParams: PostgresJsonKeyParams
 		globRegexp: false
 		numericOrder: PostgresNumericOrder
 		numberLiterals: { fraction: "numeric"; big: "bigint" }
 		booleanType: "boolean"
 		datetimeArithmetic: true
+		valuesDefault: true // PGT-63: DEFAULT as a VALUES cell, also for a generated column
 		isOperand: "truth"
 		rowNullTest: true
 		limitComma: false
@@ -304,7 +314,7 @@ export type Dialects = {
 		functionCatalog: {
 			rows: SqliteFunctions
 			tables: SqliteTableFunctions
-			hints: SqlitePgOnlyFunctions
+			hints: SqlitePgOnlyFunctions & SqliteTextSearchHints & SqlitePgvectorHints
 			anyType: "any"
 			unlikeTypes: "any"
 			sum: { integer: "integer"; bigint: "integer"; else: "real" }
@@ -315,12 +325,14 @@ export type Dialects = {
 		functionTypeNames: "any"
 		createFunction: false
 		operatorRows: SqliteOperators
+		operandRules: SqliteOperandRules
 		jsonKeyParams: SqliteJsonKeyParams
 		globRegexp: true
 		numericOrder: SqliteNumericOrder
 		numberLiterals: { fraction: "real"; big: "integer" }
 		booleanType: "integer"
 		datetimeArithmetic: false
+		valuesDefault: false
 		isOperand: "value"
 		rowNullTest: false
 		limitComma: true

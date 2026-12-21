@@ -14,6 +14,7 @@ import type {
 } from "../core/sql-type-shape.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { JsonKeyParamProbe } from "./function-catalog-operators.ts"
+import type { TypedOperator } from "./resolve-typed-operators.ts"
 import type { CatalogRowResult, FirstInOrder } from "./function-catalog-result.ts"
 import type { EmptyExpressionParams, ExpressionParamsShape, ScalarExprAst } from "./parse-expression.ts"
 import type { ScopeMap } from "./parser-scope.ts"
@@ -52,9 +53,15 @@ export type ResolveCustomOp<
 					? Rv
 					: Lv extends SqlTypeShape
 						? Rv extends SqlTypeShape
-							? [Op extends "||" ? ConcatParamProbe<Lv, Rv> : JsonKeyParamProbe<Db, Op, Lv, Rv>] extends [
-									infer Probe,
-								]
+							? [
+									TypedOperator<Db, Op, OperandArg<L, Lv>, OperandArg<R, Rv>> extends infer Typed
+										? [Typed] extends [never]
+											? Op extends "||"
+												? ConcatParamProbe<Lv, Rv>
+												: JsonKeyParamProbe<Db, Op, Lv, Rv>
+											: Typed
+										: never,
+								] extends [infer Probe]
 								? [Probe] extends [never]
 									? Op extends keyof DialectFact<Db, "operatorRows">
 										? CatalogRowResult<
@@ -252,19 +259,29 @@ export type ResolveScalarExprAstPair<
 									: IsSqlNumericType<Lv["type"]> extends true
 										? IsSqlNumericType<Rv["type"]> extends true
 											? ArithmeticResult<Db, Lv, Rv>
-											: DatetimeArithmeticOr<Db, Op, Lv, Rv>
-										: DatetimeArithmeticOr<Db, Op, Lv, Rv>
+											: DatetimeArithmeticOr<Db, Op, L, R, Lv, Rv>
+										: DatetimeArithmeticOr<Db, Op, L, R, Lv, Rv>
 							: never
 						: never
 				: never
 		: never
 
-type DatetimeArithmeticOr<Db, Op extends string, Lv extends SqlTypeShape, Rv extends SqlTypeShape> =
+type DatetimeArithmeticOr<Db, Op extends string, L, R, Lv extends SqlTypeShape, Rv extends SqlTypeShape> =
 	PgDatetimeArithmetic<Db, Op, Lv, Rv> extends infer Dt
 		? [Dt] extends [never]
-			? MinusRowOr2501<Db, Op, Lv, Rv>
+			? VectorArithmetic<Db, Op, OperandArg<L, Lv>, OperandArg<R, Rv>> extends infer Vec
+				? [Vec] extends [never]
+					? MinusRowOr2501<Db, Op, Lv, Rv>
+					: Vec
+				: never
 			: Dt
 		: never
+
+/** PGT-59 (#379): `+ - *` between pgvector values, from the dialect's `operandRules` rows of those symbols. `never` for any other operands. */
+type VectorArithmetic<Db, Op extends string, Lv extends SqlTypeShape, Rv extends SqlTypeShape> = Op extends
+	"add" | "sub" | "mul"
+	? TypedOperator<Db, Op extends "add" ? "+" : Op extends "sub" ? "-" : "*", Lv, Rv>
+	: never
 
 /**
  * `a - b` that is neither numeric nor datetime: the dialect's `-` operator row (PostgreSQL: jsonb deletion, #242,

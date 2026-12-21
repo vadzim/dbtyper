@@ -26,10 +26,21 @@ type ExtensionFunctionRows = {
 		| "jaccard_distance"
 		| "vector_dims"
 		| "vector_norm"
+		| "l2_norm"
 		| "l2_normalize"
 		| "binary_quantize"
 		| "subvector"
 }
+
+/** PGT-58: every type name an extension brings (an array value for such a parameter is 2509, not 2512's list hint). */
+export type ExtensionTypeName = ExtensionTypeRows[TypedExtensions]
+
+/** PGT-57: the operator symbols each typed extension brings (`<->` is also tsquery's, so it is not listed). */
+type ExtensionOperatorRows = {
+	vector: "<#>" | "<=>" | "<+>" | "<~>" | "<%>"
+}
+
+type ExtensionNameRows = { type: ExtensionTypeRows; function: ExtensionFunctionRows; operator: ExtensionOperatorRows }
 
 /** The error of an extension name used before its `CREATE EXTENSION` (PGT-55); one row per typed extension. */
 type ExtensionNeededError<E extends TypedExtensions, Name extends string> = E extends "vector"
@@ -37,10 +48,8 @@ type ExtensionNeededError<E extends TypedExtensions, Name extends string> = E ex
 	: never
 
 /** The extension a type name (`Kind` "type") or function name ("function") comes from, `never` for a built-in name. */
-type ExtensionOfName<Name extends string, Kind extends "type" | "function"> = {
-	[E in TypedExtensions]: Name extends (Kind extends "type" ? ExtensionTypeRows : ExtensionFunctionRows)[E]
-		? E
-		: never
+type ExtensionOfName<Name extends string, Kind extends keyof ExtensionNameRows> = {
+	[E in TypedExtensions]: Name extends ExtensionNameRows[Kind][E] ? E : never
 }[TypedExtensions]
 
 /** The extensions of a database state. */
@@ -48,9 +57,9 @@ type ExtensionsOf<Db> = Db extends { extensions: infer E extends string } ? E : 
 
 /**
  * PGT-55: `Name` (a written type name or a function name) of an extension the chain has not created: its error
- * (`dbtyper:3660`); `null` when the name is built in or its extension is created. Reusable for the functions of PGT-59.
+ * (`dbtyper:3660`); `null` when the name is built in or its extension is created. Also for the functions (PGT-59) and operators (PGT-57).
  */
-export type ExtensionNameError<Db, Name extends string, Kind extends "type" | "function" = "type"> =
+export type ExtensionNameError<Db, Name extends string, Kind extends keyof ExtensionNameRows = "type"> =
 	DialectFact<Db, "userTypes"> extends true
 		? ExtensionOfName<Name, Kind> extends infer E extends TypedExtensions
 			? [E] extends [never]
@@ -67,3 +76,15 @@ export type DbWithExtension<Db, Name extends string> = Name extends TypedExtensi
 		? R
 		: never
 	: Db
+
+/** PGT-55: the first word of a written cast type (`halfvec(3)`, `halfvec ( 3 )`, `vector[]`, `vector[3]`): its type name. */
+type CastTypeBaseName<N extends string> = N extends `${infer W}[${string}`
+	? CastTypeBaseName<W>
+	: N extends `${infer W}(${string}`
+		? CastTypeBaseName<W>
+		: N extends `${infer W} ${string}`
+			? W
+			: N
+
+/** PGT-55: the error of a cast to a written type name of an extension the chain has not created, else `null`. */
+export type CastExtensionError<Db, N extends string> = ExtensionNameError<Db, CastTypeBaseName<N>>

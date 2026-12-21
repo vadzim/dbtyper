@@ -57,13 +57,15 @@ type ResolveCatalogFunctionCall<
 	L extends string = Lowercase<Name>,
 	C extends FunctionCatalogFacts = FunctionCatalogOf<Db>,
 > =
-	IsCatalogFunction<C, L> extends true
-		? IsTableRow<CatalogRow<C, L, Args["length"]>> extends (Place extends "from" ? true : false)
-			? ResolveCatalogRowCall<Name, Args, Db, Scope, Params, Place, L, C>
-			: IsDeclaredFunction<C, L> extends true
-				? TableFunctionOutsideFrom<Name> // FN-42
-				: BuiltinOutsideItsPlace<Name, Args, Db, Scope, Params, L, C>
-		: UnknownFunction<Db, C, Name, L>
+	ExtensionNameError<Db, L, "function"> extends infer ExtErr extends DbtyperErrorShape
+		? ExtErr // PGT-55: a pgvector function before CREATE EXTENSION vector
+		: IsCatalogFunction<C, L> extends true
+			? IsTableRow<CatalogRow<C, L, Args["length"]>> extends (Place extends "from" ? true : false)
+				? ResolveCatalogRowCall<Name, Args, Db, Scope, Params, Place, L, C>
+				: IsDeclaredFunction<C, L> extends true
+					? TableFunctionOutsideFrom<Name> // FN-42
+					: BuiltinOutsideItsPlace<Name, Args, Db, Scope, Params, L, C>
+			: UnknownFunction<Db, C, Name, L>
 
 /**
  * A built-in called where its kind is not allowed (a table-valued function outside FROM, PGT-54, SQLT-72): unknown,
@@ -267,10 +269,16 @@ type UnknownFunction<Db, C extends FunctionCatalogFacts, Name extends string, L 
 	ExtensionNameError<Db, L, "function"> extends infer ExtErr extends DbtyperErrorShape
 		? ExtErr // PGT-55: a pgvector function before CREATE EXTENSION vector
 		: L extends keyof C["hints"]
-			? C["hints"][L] extends infer Hint extends string
+			? C["hints"][L] extends infer Hint extends string | { note: string }
 				? FormatError<
 						Errors["UNKNOWN_FUNCTION"],
-						[Hint extends "" ? Name : `${Name}. ${Name}() is ${OtherDialectTitle<Db>}-only${PgHint<Hint>}`]
+						[
+							Hint extends { note: infer Note extends string }
+								? `${Name}. ${Note}` // PGT-64: a sentence of its own
+								: Hint extends ""
+									? Name
+									: `${Name}. ${Name}() is ${OtherDialectTitle<Db>}-only${PgHint<Hint & string>}`,
+						]
 					>
 				: never
 			: FormatError<Errors["UNKNOWN_FUNCTION"], [Name]>

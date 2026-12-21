@@ -11,6 +11,7 @@ import type {
 	SqlUnknown,
 } from "../core/sql-type-shape.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
+import type { CastExtensionError } from "../core/dialect-extensions.ts"
 import type { ExpressionParamsShape, ScalarExprAst } from "./parse-expression.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
@@ -43,13 +44,15 @@ export type ResolveCastAst<
 	Params extends ExpressionParamsShape,
 > = Ast extends { expr: infer E extends ScalarExprAst; type_parts: infer P extends readonly string[] }
 	? SqlCastTypeNorm<P> extends infer N extends string
-		? CastOperandType<E, N, Db, Scope, Params> extends infer Ev
-			? Ev extends DbtyperErrorShape
-				? Ev
-				: Ev extends SqlTypeShape
-					? WithCastLabelCheck<Db, ResolveCastForDialect<Db, Ev, N>, E>
-					: never
-			: never
+		? CastExtensionError<Db, N> extends infer ExtErr extends DbtyperErrorShape
+			? ExtErr // PGT-55: a cast to a pgvector type needs CREATE EXTENSION vector
+			: CastOperandType<E, N, Db, Scope, Params> extends infer Ev
+				? Ev extends DbtyperErrorShape
+					? Ev
+					: Ev extends SqlTypeShape
+						? WithCastLabelCheck<Db, ResolveCastForDialect<Db, Ev, N>, E>
+						: never
+				: never
 		: never
 	: never
 

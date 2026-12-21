@@ -1,4 +1,4 @@
-// #300, SEL-46 (replaces SEL-5; SEL-Q12 A): a bare `*` may stand anywhere in the select list, next to other items and
+// #300, SEL-46 (SEL-Q12 A): a bare `*` may stand anywhere in the select list, next to other items and
 // more than once; a name it repeats is 3410, `*` without FROM is 3401 and over joins stays 3401. Error 3400 is gone.
 import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
 import type { DbtyperError, Errors } from "../../src/dbtyper-error.ts"
@@ -52,7 +52,7 @@ expectType<typeof _s4>(toBe<{ x: number; y: number }[]>())
 expectType<Code<GetQueryError<typeof lt, `select *, id from users`>>>(toBe<3410>())
 expectType<Code<GetQueryError<typeof lt, `select *, * from users`>>>(toBe<3410>())
 expectType<Code<GetQueryError<typeof lt, `select *, users.* from users`>>>(toBe<3410>())
-// SQLite keys an unaliased expression by its text (SQLT-28), so no alias is needed (3402 is PostgreSQL's)
+// SQLite keys an unaliased expression by its text (SQLT-67), so no alias is needed (3402 is PostgreSQL's)
 const _s5 = await lt.query(`select *, 1 from users`)
 expectType<typeof _s5>(toBe<{ id: number; name: string; "1": number }[]>())
 expectType<

@@ -26,6 +26,10 @@ type ArgKinds = {
 	"name-or-oid": ClassKind<"text" | "numeric" | "unknown", true, "a database name or oid">
 	json: JsonKind<"json">
 	jsonb: JsonKind<"jsonb">
+	tsvector: TypeKind<"tsvector", "a tsvector">
+	tsquery: TypeKind<"tsquery", "a tsquery">
+	bit: TypeKind<"bit", "a bit string">
+	char: ClassKind<"text" | "unknown", true, "a single character">
 }
 
 type ArgKindShape = {
@@ -41,6 +45,16 @@ type ClassKind<Classes extends string, Strings extends boolean, Label extends st
 	types: never
 	classes: Classes
 	strings: Strings
+	params: true
+	label: Label
+	error: "type"
+}
+
+/** PGT-59, PGT-62: a value of exactly that type (a string literal and a parameter fit: PostgreSQL types them by position). */
+type TypeKind<T extends string, Label extends string> = {
+	types: T
+	classes: never
+	strings: true
 	params: true
 	label: Label
 	error: "type"

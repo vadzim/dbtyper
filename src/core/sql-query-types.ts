@@ -1,3 +1,4 @@
+import type { ExtensionTypeName } from "./dialect-extensions.ts"
 import type { JsqlDatabaseShape } from "./jsql-shapes.ts"
 import type { DbtyperError, DbtyperErrorShape, Errors, FormatError, WithoutPlace } from "../dbtyper-error.ts"
 import type { SqlTypeShape } from "./sql-type-shape.ts"
@@ -91,7 +92,8 @@ type ValueTypeError<
 > =
 	ParamDisplay<K, Dialects[Config["dialect"]]["positionalParamSign"]> extends infer P extends string
 		? [K extends keyof Values ? Values[K] : never] extends [readonly unknown[]]
-			? S["type"] extends "array"
+			? S["type"] extends
+					"array" | ExtensionTypeName // PGT-58: `number[]` for a pgvector parameter is 2509
 				? FormatError<Errors["INCOMPATIBLE_PARAMETER_VALUE_TYPE"], [P]>
 				: Dialects[Config["dialect"]]["listParamHint"] extends readonly [
 							infer B extends string,

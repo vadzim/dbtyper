@@ -150,6 +150,7 @@ export type WithoutPending<Db extends JsqlDatabaseShape> = Db extends
 	| { pendingTableConstraint: string }
 	| { pendingUserTypes: unknown }
 	| { pendingConstraintRefs: unknown }
+	| { pendingGenerated: unknown }
 	? JsqlDbOmitProps<
 			Db,
 			| "pendingConstraints"
@@ -159,5 +160,6 @@ export type WithoutPending<Db extends JsqlDatabaseShape> = Db extends
 			| "pendingTableConstraint"
 			| "pendingUserTypes"
 			| "pendingConstraintRefs"
+			| "pendingGenerated"
 		>
 	: Db
