@@ -20,7 +20,7 @@ import type { ParseLockingClauses } from "./parse-select-locking.ts"
 import type { SelectItemsNeedGroupedProjRules } from "./parse-select-grouped-aggregate.ts"
 import type { GroupingContext } from "./parse-select-grouping.ts"
 import type { AddOneRowMark } from "./scalar-subquery-one-row.ts"
-import type { SubqueryGroupedError } from "./parse-select-regrouped.ts"
+import type { SubqueryGroupedCheck } from "./parse-select-regrouped.ts"
 
 /**
  * The facts of one SELECT that the clauses after FROM read, one row (#372) in place of a parameter per feature:
@@ -60,9 +60,14 @@ type SelectAfterWhereAndGroupHaving<
 			: GroupedProjValidationOutcome<Db, Sel["items"], Meta, Scope, Sel["grouping"]> extends infer V
 				? V extends DbtyperErrorShape
 					? [T1, Db, V]
-					: SubqueryGroupedError<Db, Params, Sel, Meta, Scope> extends infer Se extends DbtyperErrorShape
-						? [T1, Db, Se]
-						: SelectAfterGroupClauses<T1, Db, Res0, Scope, Params, Sel, NFrom, NScope, Meta, Gh>
+					: SubqueryGroupedCheck<T1, Db, Params, Sel, Meta, Scope> extends [
+								infer T2 extends ParserMonad,
+								infer Se,
+						  ]
+						? Se extends DbtyperErrorShape
+							? [T2, Db, Se]
+							: SelectAfterGroupClauses<T2, Db, Res0, Scope, Params, Sel, NFrom, NScope, Meta, Gh>
+						: never
 				: never
 		: never
 
