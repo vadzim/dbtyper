@@ -57,7 +57,7 @@ import type {
 	SqliteNumericOrder,
 } from "./dialect-types.ts"
 import type { PostgresTypeMap } from "../postgres/postgres-type-map.ts"
-import type { SqliteSystemTables } from "./dialect-system-tables.ts"
+import type { PostgresSystemSchemas, SqliteSystemTables } from "./dialect-system-tables.ts"
 import type { PostgresOnlyStatementKeywords } from "./dialect-statement-facts.ts"
 import type { PostgresTransactionOptions, SqliteTransactionOptions } from "./transaction-options.ts"
 
@@ -105,6 +105,7 @@ export type DialectName = keyof Dialects
  * `commaJoinScope`: the ON of a JOIN after a `,` item sees its own join chain ("group", PostgreSQL) or every item to
  * its left ("all", SQLite; SEL-43); `returningFromItems`: RETURNING of `UPDATE … FROM` reads the FROM items (DML-22).
  * `systemTables`: the built-in read-only tables a FROM may name ({@link SqliteSystemTables}, #255); `{}` = none.
+ * `systemSchemas`: the built-in read-only schemas and their typed views ({@link PostgresSystemSchemas}, #364); `{}` = none.
  * Function facts (SQLT-44…SQLT-52, #76; #175): `functionCatalog` is the dialect's function data ((`FunctionCatalogFacts` of dialect-statement-facts.ts)):
  * `rows` the table of functions (`PostgresFunctions`, `SqliteFunctions`; grammar and resolver helpers in
  * function-catalog.ts), `tables` the columns of each table-valued function (a row of kind "table", a FROM item only:
@@ -170,6 +171,7 @@ export type Dialects = {
 		onlyError: Errors["POSTGRES_ONLY_SYNTAX"]
 		initialSchemas: "public"
 		systemTables: {}
+		systemSchemas: PostgresSystemSchemas
 		declaredTypes: "named"
 		typeNameWords: PostgresTypeNameWords
 		userTypes: true
@@ -273,6 +275,7 @@ export type Dialects = {
 		onlyError: Errors["SQLITE_ONLY_SYNTAX"]
 		initialSchemas: "main"
 		systemTables: SqliteSystemTables
+		systemSchemas: {}
 		declaredTypes: "affinity"
 		typeNameWords: "any"
 		userTypes: false

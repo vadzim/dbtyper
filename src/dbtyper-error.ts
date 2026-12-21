@@ -1648,6 +1648,11 @@ const errors = {
 	},
 
 	// #328 (PGT-29): 3648, 3649 and 3660, 3661 are reserved by held designs
+	// #364 (PGT-68): a statement that would change a built-in schema (PostgreSQL's information_schema). Arg: the schema.
+	BUILTIN_SCHEMA_READ_ONLY: {
+		code: 3649,
+		msg: ["", " is built in and read-only"],
+	},
 	ROUND_TRUNC_NEEDS_NUMERIC: {
 		code: 3650,
 		msg: ["round(x, n) and trunc(x, n) exist only for numeric; cast the first argument, e.g. round(x::numeric, 2)"],

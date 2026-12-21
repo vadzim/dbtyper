@@ -25,6 +25,7 @@ import type { JoinScopeOnly } from "./parse-select.ts"
 import type { ParseJoinChain } from "./parse-select-join.ts"
 import type { FromFunctionName, ParseFromFunction, TableFunctionName } from "./parse-select-from-function.ts"
 import type { MissingQualifiedTableError } from "./name-suggest.ts"
+import type { BuiltinSchemaView } from "./builtin-schema.ts"
 
 /** One FROM item (a `,` item too: SEL-43, SQLT-72), as `[rest, error | null, scope]`. */
 export type ParseFromTableRef<
@@ -125,11 +126,17 @@ type ParseFromTableAfterLeadingIdent<
 					? AsIdent<TokB> extends TokenIdent<infer B extends string>
 						? JsqlDbGetData<Db, A, B> extends infer Tbl extends JsqlDataShape
 							? ParseAliasAfterTable<R3, Db, A, B, Tbl, Scope>
-							: SystemTableOf<Db, B> extends infer Sys extends JsqlDataShape
-								? [JsqlDbGetSchema<Db, A>] extends [null]
-									? [R3, MissingQualifiedTableError<Db, A, B, "FROM">, ParserRefErrorThirdSentinel]
-									: ParseAliasAfterTable<R3, Db, A, B, Sys, Scope>
-								: [R3, MissingQualifiedTableError<Db, A, B, "FROM">, ParserRefErrorThirdSentinel]
+							: BuiltinSchemaView<Db, A, B> extends infer View extends JsqlDataShape
+								? ParseAliasAfterTable<R3, Db, A, B, View, Scope> // PGT-65
+								: SystemTableOf<Db, B> extends infer Sys extends JsqlDataShape
+									? [JsqlDbGetSchema<Db, A>] extends [null]
+										? [
+												R3,
+												MissingQualifiedTableError<Db, A, B, "FROM">,
+												ParserRefErrorThirdSentinel,
+											]
+										: ParseAliasAfterTable<R3, Db, A, B, Sys, Scope>
+									: [R3, MissingQualifiedTableError<Db, A, B, "FROM">, ParserRefErrorThirdSentinel]
 						: [
 								R3,
 								FormatError<Errors["EXPECTED_TABLE_NAME"], ["after `.` in FROM"]>,

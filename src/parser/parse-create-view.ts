@@ -38,6 +38,7 @@ type ViewNameRow = {
 	qualified: FormatError<Errors["EXPECTED_AS_AFTER_QUALIFIED_VIEW_NAME"], []>
 	skip: true
 	home: "default"
+	changes: true
 }
 
 /**

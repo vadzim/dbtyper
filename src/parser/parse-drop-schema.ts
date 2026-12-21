@@ -7,6 +7,7 @@ import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { FormatError, Errors } from "../dbtyper-error.ts"
 import type { SkipFailedExpression, SkipFailedStatement } from "./skip-statement.ts"
+import type { BuiltinSchemaName, BuiltinSchemaReadOnly } from "./builtin-schema.ts"
 
 export type ParseDropSchema<Tokens extends ParserMonad, Db extends JsqlDatabaseShape> =
 	PeekToken<Tokens> extends TokenKey<"if">
@@ -55,13 +56,18 @@ type ParseDropSchemaName<Tokens extends ParserMonad, Db extends JsqlDatabaseShap
 			: never
 		: never
 
-/** SCHEMA-29: `CASCADE | RESTRICT` change nothing the types see (the schema goes with its objects). */
+/**
+ * SCHEMA-29: `CASCADE | RESTRICT` change nothing the types see (the schema goes with its objects). PGT-68: a built-in
+ * schema cannot be dropped (3649).
+ */
 type ParseDropSchemaAfterBehaviour<
 	AfterName extends ParserMonad,
 	Db extends JsqlDatabaseShape,
 	IfExists extends boolean,
 	SchemaName extends string,
 > =
-	PeekToken<AfterName> extends TokenIdent<"cascade" | "restrict">
-		? ParseDropSchemaAfterIdent<SkipToken<AfterName>, Db, IfExists, SchemaName>
-		: ParseDropSchemaAfterIdent<AfterName, Db, IfExists, SchemaName>
+	SchemaName extends BuiltinSchemaName<Db>
+		? SkipFailedStatement<AfterName, Db, BuiltinSchemaReadOnly<SchemaName>>
+		: PeekToken<AfterName> extends TokenIdent<"cascade" | "restrict">
+			? ParseDropSchemaAfterIdent<SkipToken<AfterName>, Db, IfExists, SchemaName>
+			: ParseDropSchemaAfterIdent<AfterName, Db, IfExists, SchemaName>

@@ -8,9 +8,14 @@ import postgres from "postgres"
 import { sqlMigrations, type Queryable, type Transaction } from "../../src/index.ts"
 import { postgresSqlDriver } from "../../src/postgres/index.ts"
 import { testEnv } from "../test-utils/test-env.ts"
+import { pgInferOptions } from "../test-utils/pg-client-options.ts"
 
 const url = testEnv.DBTYPER_PG_URL
-const sql = postgres(url ?? "postgres://skipped@127.0.0.1:1/skipped", { max: 10, onnotice: () => {} })
+const sql = postgres(url ?? "postgres://skipped@127.0.0.1:1/skipped", {
+	max: 10,
+	onnotice: () => {},
+	...pgInferOptions,
+})
 const ENDED = "dbtyper: the transaction has already ended"
 const INSIDE = "dbtyper: the database was used inside its own transaction; use the transaction object instead"
 

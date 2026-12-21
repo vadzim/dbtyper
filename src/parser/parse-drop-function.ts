@@ -10,6 +10,7 @@ import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts
 import type { DropFunction, RenameFunction } from "./function-declarations.ts"
 import type { FunctionParam, WordToken, ParamsKey, ParseFunctionParams, WordOf } from "./parse-function-params.ts"
 import type { ParseSkipStatement, SkipFailedStatement } from "./skip-statement.ts"
+import type { BuiltinSchemaName, BuiltinSchemaReadOnly } from "./builtin-schema.ts"
 
 /** `[schema.]name[(types)]`: `[rest, home, name, key | null]` or `[rest, error, never, never]`. */
 type ParseSignatureRef<Tokens extends ParserMonad, Db extends JsqlDatabaseShape> =
@@ -18,7 +19,9 @@ type ParseSignatureRef<Tokens extends ParserMonad, Db extends JsqlDatabaseShape>
 			? WordOf<PeekToken<R1>> extends "."
 				? SkipToken<R1> extends infer R2 extends ParserMonad
 					? PeekToken<R2> extends WordToken<infer B extends string>
-						? RefArgs<SkipToken<R2>, Db, A extends Db["defaultSchema"] ? true : false, B>
+						? A extends BuiltinSchemaName<Db>
+							? [SkipToken<R2>, BuiltinSchemaReadOnly<A>, never, never] // PGT-68
+							: RefArgs<SkipToken<R2>, Db, A extends Db["defaultSchema"] ? true : false, B>
 						: [R2, FormatError<Errors["EXPECTED_NAME_AFTER_DOT_IN_QUALIFIED_NAME"], []>, never, never]
 					: never
 				: RefArgs<R1, Db, true, A>
