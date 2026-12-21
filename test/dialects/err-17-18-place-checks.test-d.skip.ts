@@ -6,8 +6,8 @@ import { mockDriver, sqliteDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
 
 const schema = `create table users (id integer not null, name text);`
-const lite = sqlMigrations({ driver: sqliteDriver }).apply(schema).database()
-const pg = sqlMigrations({ driver: mockDriver }).apply(schema).database()
+export const lite = sqlMigrations({ driver: sqliteDriver }).apply(schema).database()
+export const pg = sqlMigrations({ driver: mockDriver }).apply(schema).database()
 
 // Check ERR-17: an unclosed string points at its opening quote
 type Err17 = "error [dbtyper:1002]: Unclosed string literal (line 1, col 8): select ▶'◀abc from users"

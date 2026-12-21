@@ -9,8 +9,8 @@ import { mockDriver, sqliteDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
 
 const schema = `create table users (id text not null, name text);`
-const lite = sqlMigrations({ driver: sqliteDriver }).apply(schema).database()
-const pg = sqlMigrations({ driver: mockDriver }).apply(schema).database()
+export const lite = sqlMigrations({ driver: sqliteDriver }).apply(schema).database()
+export const pg = sqlMigrations({ driver: mockDriver }).apply(schema).database()
 
 /** The error text `stream(S)` reports on database `D` (the same check `stream` runs), or `S` when it is valid. */
 type StreamText<D, S extends string> =

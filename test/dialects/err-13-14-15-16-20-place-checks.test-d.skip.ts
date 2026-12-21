@@ -9,10 +9,10 @@ import { mockDriver, sqliteDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
 
 const schema = `create table users (id integer not null, name text);`
-const lite = sqlMigrations({ driver: sqliteDriver }).apply(schema).database()
-const pg = sqlMigrations({ driver: mockDriver }).apply(schema).database()
-const liteChain = sqlMigrations({ driver: sqliteDriver })
-const pgChain = sqlMigrations({ driver: mockDriver })
+export const lite = sqlMigrations({ driver: sqliteDriver }).apply(schema).database()
+export const pg = sqlMigrations({ driver: mockDriver }).apply(schema).database()
+export const liteChain = sqlMigrations({ driver: sqliteDriver })
+export const pgChain = sqlMigrations({ driver: mockDriver })
 
 /** The error text `apply(S)` reports on chain `D` (the same check `apply` runs), or `S` when it is valid. */
 type ApplyText<D, S extends string> =

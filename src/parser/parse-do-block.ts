@@ -91,7 +91,7 @@ type ApplyDoBody<Rest extends ParserMonad, Db extends JsqlDatabaseShape, Inner e
 		infer _BodyRest extends ParserMonad,
 		infer NewDb extends JsqlDatabaseShape,
 		infer Err,
-		infer _Result,
+		...unknown[],
 	]
 		? Err extends null
 			? [Rest, NewDb, DdlMarker]

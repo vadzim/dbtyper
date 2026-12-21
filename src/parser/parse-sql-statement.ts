@@ -10,7 +10,14 @@ import type { TokenEot } from "../lexer/sql-lexer.ts"
 import type { TokenIdent } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
-import type { DbtyperError, DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
+import type {
+	DbtyperError,
+	DbtyperErrorShape,
+	FormatError,
+	Errors,
+	StatementPlace,
+	TokenPlace,
+} from "../dbtyper-error.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { ParseDelete } from "./parse-delete.ts"
 import type { ParseInsert } from "./parse-insert.ts"
@@ -53,6 +60,7 @@ export type ApplyStatements<
 		infer NewDB extends JsqlDatabaseShape,
 		infer Error extends DbtyperErrorShape | null,
 		infer Result,
+		...unknown[],
 	]
 		? [
 				NewDB,
@@ -115,7 +123,7 @@ export type ApplyDoBodyStatements<Tokens extends ParserMonad, Db extends JsqlDat
  * loop is cut into batches; the 50 is TypeScript's instantiation depth in practice, not a rule of the product.
  * A longer script gets TOO_MANY_STATEMENTS (STMT-16).
  */
-type ApplyParsedStatements<
+export type ApplyParsedStatements<
 	Tokens extends ParserMonad,
 	Db extends JsqlDatabaseShape,
 	Params extends ExpressionParamsShape,
@@ -124,22 +132,50 @@ type ApplyParsedStatements<
 	Single extends boolean,
 	Effect extends boolean,
 	BatchDepth extends number = 0,
+	ErrorStatement extends StatementPlace | null = null,
 > =
 	PeekToken<Tokens> extends TokenEot
-		? [Tokens, Db, Error, Result]
+		? [Tokens, Db, Error, Result, ErrorStatement]
 		: // TLVL-4: StatementBatches batches of StatementsPerBatch statements dodge the instantiation depth limit (TS2589,
 			// "excessively deep"); found by test/stress/migration-500-statements and migration-too-many-statements
 			// (2501 statements, STMT-16). TOO_MANY_STATEMENTS (src/dbtyper-error.ts) says the product of the two.
 			BatchDepth extends StatementBatches
 			? // STMT-16: the script is too long to apply; say so instead of dropping the tail.
-				[Tokens, Db, ConcatErrors<Error, FormatError<Errors["TOO_MANY_STATEMENTS"], [MaxStatements]>>, Result]
-			: ApplyParsedStatementsInner<Tokens, Db, Params, Error, Result, Single, Effect> extends [
+				[
+					Tokens,
+					Db,
+					ConcatErrors<Error, FormatError<Errors["TOO_MANY_STATEMENTS"], [MaxStatements]>>,
+					Result,
+					ErrorStatement,
+				]
+			: ApplyParsedStatementsInner<
+						Tokens,
+						Db,
+						Params,
+						Error,
+						Result,
+						Single,
+						Effect,
+						BatchDepth,
+						ErrorStatement
+				  > extends [
 						infer Rest extends ParserMonad,
 						infer NewDb extends JsqlDatabaseShape,
 						infer NewError extends DbtyperErrorShape | null,
 						infer NewResult,
+						infer NewErrorStatement extends StatementPlace | null,
 				  ]
-				? ApplyParsedStatements<Rest, NewDb, Params, NewError, NewResult, Single, Effect, Inc<BatchDepth>>
+				? ApplyParsedStatements<
+						Rest,
+						NewDb,
+						Params,
+						NewError,
+						NewResult,
+						Single,
+						Effect,
+						Inc<BatchDepth>,
+						NewErrorStatement
+					>
 				: never
 
 /** TLVL-4: statements per batch, and batches per script: a script may have `StatementsPerBatch * StatementBatches` (2500) statements. */
@@ -153,6 +189,7 @@ type MaxStatements = 2500
 /**
  * TLVL-4: the `Depth extends StatementsPerBatch` bound below dodges the instantiation depth limit (TS2589);
  * the outer loop runs {@link StatementBatches} such batches (test/stress/migration-500-statements, migration-too-many-statements, STMT-16).
+ * ERR-16, ERR-19: `ErrorStatement` is the statement of the first error ({@link FirstErrorStatement}).
  */
 type ApplyParsedStatementsInner<
 	Tokens extends ParserMonad,
@@ -162,33 +199,110 @@ type ApplyParsedStatementsInner<
 	Result,
 	Single extends boolean,
 	Effect extends boolean,
+	Batch extends number,
+	ErrorStatement extends StatementPlace | null,
 	Depth extends number = 0,
 > = Depth extends StatementsPerBatch
-	? [Tokens, Db, Error, Result]
+	? [Tokens, Db, Error, Result, ErrorStatement]
 	: PeekToken<Tokens> extends TokenEot
-		? [Tokens, Db, Error, Result]
+		? [Tokens, Db, Error, Result, ErrorStatement]
 		: PeekToken<Tokens> extends TokenKey<";">
 			? // STMT-8: an empty statement is ignored and does not replace the previous result
-				ApplyParsedStatementsInner<SkipToken<Tokens>, Db, Params, Error, Result, Single, Effect, Inc<Depth>>
+				ApplyParsedStatementsInner<
+					SkipToken<Tokens>,
+					Db,
+					Params,
+					Error,
+					Result,
+					Single,
+					Effect,
+					Batch,
+					ErrorStatement,
+					Inc<Depth>
+				>
 			: // SCHEMA-35: the effect of an untyped step allows no row or data statement
 				ParseStatementOrEffect<Tokens, Db, Params, Effect> extends [
 						infer Rest extends ParserMonad,
 						infer NewDB extends JsqlDatabaseShape,
 						infer NewResult,
 				  ]
-				? ApplyParsedStatementsInner<
-						Rest,
-						NewDB,
-						Params,
-						NewResult extends DbtyperErrorShape
-							? ConcatErrors<ErrorWithSecondStatement<Single, Error, Result>, NewResult>
-							: ErrorWithSecondStatement<Single, Error, Result>,
-						NewResult extends DbtyperErrorShape ? null : NewResult,
-						Single,
-						Effect,
-						Inc<Depth>
-					>
+				? NewResult extends DbtyperErrorShape
+					? ApplyParsedStatementsInner<
+							Rest,
+							NewDB,
+							Params,
+							ConcatErrors<ErrorWithSecondStatement<Single, Error, Result>, NewResult>,
+							null,
+							Single,
+							Effect,
+							Batch,
+							FirstErrorStatement<
+								Error,
+								ErrorStatement,
+								PeekToken<Tokens, "place">,
+								PeekToken<Rest, "place">,
+								[Batch, Depth]
+							>,
+							Inc<Depth>
+						>
+					: // STMT-22, #156: with the flag `single-statement` a statement that follows another one is an error
+						Single extends true
+						? [Error, Result] extends [null, null]
+							? ApplyParsedStatementsInner<
+									Rest,
+									NewDB,
+									Params,
+									Error,
+									NewResult,
+									Single,
+									Effect,
+									Batch,
+									ErrorStatement,
+									Inc<Depth>
+								>
+							: ApplyParsedStatementsInner<
+									Rest,
+									NewDB,
+									Params,
+									ConcatErrors<Error, FormatError<Errors["MULTIPLE_STATEMENTS_IN_QUERY"], []>>,
+									NewResult,
+									Single,
+									Effect,
+									Batch,
+									FirstErrorStatement<
+										Error,
+										ErrorStatement,
+										PeekToken<Tokens, "place">,
+										PeekToken<Rest, "place">,
+										[Batch, Depth]
+									>,
+									Inc<Depth>
+								>
+						: ApplyParsedStatementsInner<
+								Rest,
+								NewDB,
+								Params,
+								Error,
+								NewResult,
+								Single,
+								Effect,
+								Batch,
+								ErrorStatement,
+								Inc<Depth>
+							>
 				: never
+
+/**
+ * ERR-16, ERR-19: the statement of the reported error: the first error wins (ConcatErrors), so the statement of the
+ * first one, here the statement at `Tokens` when no error was found before. Read on the error path only.
+ */
+type FirstErrorStatement<
+	Error extends DbtyperErrorShape | null,
+	ErrorStatement extends StatementPlace | null,
+	Start extends TokenPlace,
+	Next extends TokenPlace,
+	Index extends readonly [number, number],
+> = Error extends null ? StatementPlace<Start["after"], Next, Index> : ErrorStatement
 
 /**
  * STMT-22, #156: with the flag `single-statement` (a driver that runs only the first statement of a text) a statement
