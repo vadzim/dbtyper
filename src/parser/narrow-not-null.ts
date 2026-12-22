@@ -50,10 +50,10 @@ type NotTargets<I> = I extends { kind: "is_null"; expr: infer E }
 			? never
 			: RejectTargets<I>
 
-/** The reads of a `ParseWhereExpression` outcome with `Narrow` (the outcome itself without it). */
+/** The reads of a `ParseWhereExpression` outcome of a `narrow` clause row (the outcome itself otherwise). */
 export type ReadsOf<W> = W extends { reads: infer R } ? R : W
 
-/** The targets of a `ParseWhereExpression` outcome with `Narrow` (`never` without it). */
+/** The targets of a `ParseWhereExpression` outcome of a `narrow` clause row (`never` otherwise). */
 export type TargetsOf<W> = W extends { targets: [infer T] } ? T : never
 
 /** One narrowed column: the scope key of its FROM item and the column key (a tuple, not an object literal: #341). */
