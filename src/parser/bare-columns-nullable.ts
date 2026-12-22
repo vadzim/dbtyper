@@ -116,11 +116,15 @@ type IsFromColumn<P, From extends ScopeMap> = P extends readonly [infer C extend
 	? C extends ColumnsOf<From[keyof From]>
 		? true
 		: false
-	: P extends readonly [infer A, string] | readonly [string, infer A, string]
+	: P extends readonly [infer A, string]
 		? A extends keyof From
 			? true
 			: false
-		: false
+		: P extends readonly [string, infer A, string]
+			? A extends keyof From
+				? true
+				: false
+			: false
 
 type ColumnsOf<E> = E extends { columns: infer Cols } ? keyof Cols : never
 
