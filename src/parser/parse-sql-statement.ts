@@ -23,7 +23,12 @@ import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expre
 import type { Inc } from "../core/type-utils.ts"
 import type { ParseStatementOrEffect } from "./effect-statement.ts"
 import type { SchemaPlaceholderError } from "./schema-placeholder.ts"
-import type { ErrorWithSecondStatement, FirstErrorStatement, WithDoubleQuoteHint } from "./statement-errors.ts"
+import type {
+	ErrorWithSecondStatement,
+	FirstErrorStatement,
+	PlacedAtStop,
+	WithDoubleQuoteHint,
+} from "./statement-errors.ts"
 import type {
 	DdlMarker,
 	AsDdlResult,
@@ -213,7 +218,10 @@ type ApplyParsedStatementsInner<
 										End,
 										NewDB,
 										Params,
-										ConcatErrors<ErrorWithSecondStatement<Single, Error, Result>, NewResult>,
+										ConcatErrors<
+											ErrorWithSecondStatement<Single, Error, Result>,
+											PlacedAtStop<NewResult, Tokens, Rest>
+										>,
 										Single,
 										Effect,
 										Batch,
@@ -232,7 +240,10 @@ type ApplyParsedStatementsInner<
 								Rest,
 								NewDB,
 								Params,
-								ConcatErrors<ErrorWithSecondStatement<Single, Error, Result>, NewResult>,
+								ConcatErrors<
+									ErrorWithSecondStatement<Single, Error, Result>,
+									PlacedAtStop<NewResult, Tokens, Rest>
+								>,
 								Single,
 								Effect,
 								Batch,

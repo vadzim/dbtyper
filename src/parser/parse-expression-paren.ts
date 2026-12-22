@@ -1,3 +1,4 @@
+import type { TokenText } from "./error-message-args.ts"
 import type { ParseExistsOperand } from "./parse-expression-relational.ts"
 import type {
 	AstBlob,
@@ -298,13 +299,13 @@ export type TryOperandScalarUntyped<Tokens extends ParserMonad, Env extends Expr
 																	? BracketNameError<Tokens, Env>
 																	: PeekToken<Tokens> extends TokenType<
 																				infer _Kind,
-																				infer Value
+																				infer _Value
 																		  >
 																		? SkipFailedExpressionWithEnv<
 																				Tokens,
 																				FormatError<
 																					Errors["UNEXPECTED_TOKEN"],
-																					[Value]
+																					[TokenText<PeekToken<Tokens>>]
 																				>,
 																				Env
 																			>

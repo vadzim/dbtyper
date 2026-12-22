@@ -2,7 +2,16 @@ import type { DbtyperErrorShape, ErrorPlace, ErrorPlaceFrom, StatementPlace, Tok
 import type { LexerFact } from "./dialect.ts"
 import type { SkipSpaces, Whitespace } from "../lexer/sql-lexer-chars.ts"
 import type { ReadTokenFromString } from "../lexer/sql-lexer.ts"
-import type { AtLeast, Count, CountAdd, CountLength, CountValue, DropFirst, First40 } from "./text-measure.ts"
+import type {
+	AtLeast,
+	Count,
+	CountAdd,
+	CountLength,
+	CountValue,
+	DropFirst,
+	First40,
+	WideCount,
+} from "./text-measure.ts"
 import type { Inc } from "./type-utils.ts"
 
 /**
@@ -277,11 +286,11 @@ type PlaceText<Before extends string, Stmt, Sql extends string> =
 
 /**
  * ERR-15: line and column of the end of `Before`, both from 1: a line ends at `\n` (so `\r\n` is one line end), a
- * column is a character (a tab is one).
+ * column is a UTF-16 unit (a tab is one; a character outside the BMP two, {@link WideCount}).
  */
 type LineAndColumn<Before extends string> =
 	LastLine<Before> extends [infer Lines extends Count, infer Last extends string]
-		? [CountValue<CountAdd<Lines, 1>>, CountValue<CountAdd<CountLength<Last>, 1>>]
+		? [CountValue<CountAdd<Lines, 1>>, CountValue<WideCount<Last, CountAdd<CountLength<Last>, 1>>>]
 		: never
 
 /** The number of line ends in `S` (sixteen at a time where it can) and the text of its last line. */

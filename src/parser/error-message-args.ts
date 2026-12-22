@@ -9,3 +9,13 @@ import type { DbtyperError } from "../dbtyper-error.ts"
  */
 export type ErrorLeadArgs<E, ED extends { code: number; msg: readonly string[] }> =
 	E extends DbtyperError<ED["code"], `${ED["msg"][0]}${infer A}${ED["msg"][1]}${infer B}`> ? [A, B] : null
+
+/**
+ * #387: the text of token `Tok` as an error message names it: the end of the text (a token with no text) is
+ * `end of text`, never an empty word (1007 read `Unexpected token at: ` with nothing after it).
+ */
+export type TokenText<Tok> = Tok extends { value: infer V extends string }
+	? V extends ""
+		? "end of text"
+		: V
+	: "end of text"

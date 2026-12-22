@@ -49,7 +49,7 @@ type SkipTriggerBody<Tokens extends ParserMonad, DB extends JsqlDatabaseShape, C
  * the parser stopped, the token a failed parse is skipped from: at the end of the text that is an empty marker just
  * after the last token. Other errors (names, types: their own token, #384, #385) take the statement's first word.
  */
-type SyntaxErrorAt<
+export type SyntaxErrorAt<
 	At extends TokenPlace,
 	Error extends DbtyperErrorShape,
 > = `${Error["__sql_parser_error_code__"]}` extends `1${Exclude<Digit, "9">}${Digit}${Digit}`

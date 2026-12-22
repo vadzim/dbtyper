@@ -2,8 +2,10 @@
  * Lengths of string literal types, for the error text only (ERR-14, ERR-15, ERR-20, ERR-21; src/core/error-place-text.ts):
  * a text is measured in steps of 16, 64 and 256 characters, so that a text of tens of thousands of characters stays far
  * below TypeScript's 1000 steps of a tail-recursive type (TS2589). A placeholder followed by another one matches one
- * character (one code point: a character outside the BMP counts as one here, not as the two UTF-16 units of ERR-15).
+ * character: one code point on TypeScript 7, one UTF-16 unit on TypeScript 6 ({@link WideCount} adds the second unit
+ * of a character outside the BMP on TypeScript 7, ERR-15).
  */
+import type { AstralTable } from "./astral-table.ts"
 
 /** `S` without its first 16 characters, `never` when shorter. */
 type D16<S extends string> =
@@ -127,3 +129,44 @@ type Upto<K extends number, Acc extends unknown[] = []> = Acc["length"] extends 
 type Reverse<S extends string, Acc extends string = ""> = S extends `${infer C}${infer R}`
 	? Reverse<R, `${C}${Acc}`>
 	: Acc
+
+/**
+ * ERR-15 (#387): `C` plus the number of characters of `S` outside the BMP that the splitting above counted as one
+ * where a column counts two UTF-16 units: on TypeScript 7 the characters of {@link AstralTable}, sixteen a step (below the
+ * 1000 steps of a tail-recursive type for the 10 000 characters a place is given for, ERR-21); on TypeScript 6,
+ * which splits by UTF-16 unit and counted them as two already, none.
+ */
+export type WideCount<S extends string, C extends Count> = SplitsByUnit extends true ? C : WideCountOf<S, C>
+
+type SplitsByUnit = "\u{1F600}" extends `${infer _}${infer R}` ? (R extends "" ? false : true) : false
+
+type WideCountOf<
+	S extends string,
+	C extends Count,
+> = S extends `${infer _0}${infer _1}${infer _2}${infer _3}${infer _4}${infer _5}${infer _6}${infer _7}${infer _8}${infer _9}${infer _a}${infer _b}${infer _c}${infer _d}${infer _e}${infer _f}${infer R}`
+	? [
+			...Wide<_0>,
+			...Wide<_1>,
+			...Wide<_2>,
+			...Wide<_3>,
+			...Wide<_4>,
+			...Wide<_5>,
+			...Wide<_6>,
+			...Wide<_7>,
+			...Wide<_8>,
+			...Wide<_9>,
+			...Wide<_a>,
+			...Wide<_b>,
+			...Wide<_c>,
+			...Wide<_d>,
+			...Wide<_e>,
+			...Wide<_f>,
+		]["length"] extends infer N extends number
+		? WideCountOf<R, CountAdd<C, N>>
+		: never
+	: S extends `${infer Ch}${infer R}`
+		? WideCountOf<R, CountAdd<C, Wide<Ch>["length"]>>
+		: C
+
+/** `[0]` for a character of {@link AstralTable}, else `[]`. */
+type Wide<Ch extends string> = AstralTable extends `${string}${Ch}${string}` ? [0] : []
