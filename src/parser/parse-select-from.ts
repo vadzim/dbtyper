@@ -208,7 +208,13 @@ type ParseFromTableAfterLeadingIdent<
 				? SkipToken<R2> extends infer R3 extends ParserMonad
 					? AsIdent<TokB> extends TokenIdent<infer B extends string>
 						? JsqlDbGetData<Db, A, B> extends infer Tbl extends JsqlDataShape
-							? ParseAliasAfterTable<R3, Db, A, B, Tbl, Scope>
+							? Tbl extends { broken: infer Why extends string }
+								? [
+										R3,
+										ErrorAtName<FormatError<Errors["VIEW_CANNOT_BE_READ"], [B, Why]>, NameAt, 3>,
+										ParserRefErrorThirdSentinel,
+									]
+								: ParseAliasAfterTable<R3, Db, A, B, Tbl, Scope>
 							: BuiltinSchemaView<Db, A, B> extends infer View extends JsqlDataShape
 								? ParseAliasAfterTable<R3, Db, A, B, View, Scope> // PGT-65
 								: SystemTableOf<Db, B> extends infer Sys extends JsqlDataShape
@@ -247,7 +253,14 @@ type ParseFromTableAfterLeadingIdent<
 					]
 				: ParseAliasAfterCTE<R1, Db, A, CteAsFromEntry<Scope[A]>, Scope>
 			: JsqlDbGetData<Db, UnqualifiedSchema<Db, A>, A> extends infer Tbl extends JsqlDataShape
-				? ParseAliasAfterTable<R1, Db, UnqualifiedSchema<Db, A>, A, Tbl, Scope>
+				? Tbl extends { broken: infer Why extends string }
+					? // SQLT-86: SQLite accepted an ALTER after which this view no longer reads
+						[
+							R1,
+							ErrorAtName<FormatError<Errors["VIEW_CANNOT_BE_READ"], [A, Why]>, NameAt>,
+							ParserRefErrorThirdSentinel,
+						]
+					: ParseAliasAfterTable<R1, Db, UnqualifiedSchema<Db, A>, A, Tbl, Scope>
 				: SystemTableOf<Db, A> extends infer Sys extends JsqlDataShape
 					? ParseAliasAfterTable<R1, Db, UnqualifiedSchema<Db, A>, A, Sys, Scope>
 					: [R1, ErrorAtName<MissingTableError<Db, A, "FROM">, NameAt>, ParserRefErrorThirdSentinel]

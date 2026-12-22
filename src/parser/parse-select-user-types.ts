@@ -2,6 +2,8 @@ import type { ScalarIdentParts } from "./parse-expression-ast.ts"
 import type { ScopeEntry, ScopeEntryForQualifiedName, ScopeMap } from "./parser-scope.ts"
 import type { ScopeEntryOfSingle } from "./parse-select-returning.ts"
 import type { EntryData, ColumnRefEntry, LastPart } from "./parse-select-names.ts"
+import type { DialectFact } from "../core/dialect.ts"
+import type { ViewUse } from "../core/jsql-view-breaks.ts"
 
 /** The user types an item reads (distributes over a union of items). */
 export type ItemUserTypes<H, Db, FromScope extends ScopeMap, Scope extends ScopeMap> = H extends { kind: "star" }
@@ -30,7 +32,8 @@ export type AstUserTypes<A, Db, Scope extends ScopeMap> = A extends {
 	kind: "col"
 	parts: infer P extends ScalarIdentParts
 }
-	? ColumnUserType<EntryData<Db, ColumnRefEntry<Scope, P, LastPart<P>>>, LastPart<P>>
+	? | ColumnUserType<EntryData<Db, ColumnRefEntry<Scope, P, LastPart<P>>>, LastPart<P>>
+		| ColumnUse<Db, ColumnRefEntry<Scope, P, LastPart<P>>, LastPart<P>>
 	: A extends { kind: "select" }
 		? AllUserTypes<A>
 		: A extends readonly (infer E)[]
@@ -63,3 +66,33 @@ type EnumTypeName<C> = C extends { type: "enum"; arg: readonly [infer N extends 
 	: C extends { type: "array"; arg: infer E }
 		? EnumTypeName<E>
 		: never
+
+/**
+ * SQLT-86: a SQLite view's column references travel with its user types, marked {@link ViewUse} (SQLite has no user
+ * types, so the channel that already visits every clause of a CREATE VIEW, its subqueries and CTEs carries them; the
+ * view keeps them apart as `uses`, src/core/jsql-view-breaks.ts): `schema.table.column` of a table's column, and
+ * `>schema.table.column` of a view's, CTE's or subquery's column SQLite names after that table column (a bare
+ * reference or a `*` there, its `follow`), which a RENAME COLUMN renames under the view.
+ */
+type ColumnUse<Db, E, Col extends string> =
+	DialectFact<Db, "viewsFollowTables"> extends true
+		? E extends { schema: "__subquery__" | "__cte__"; follow: infer F }
+			? ThroughUse<F, Col>
+			: E extends { schema: infer S extends string; table: infer T extends string }
+				? EntryData<Db, E> extends infer Data
+					? Data extends { kind: "table" }
+						? `${ViewUse}${S}.${T}.${Col}`
+						: Data extends { kind: "view"; follow: infer F }
+							? ThroughUse<F, Col>
+							: never
+					: never
+				: never
+		: never
+
+type ThroughUse<F, Col extends string> = Col extends keyof F
+	? F[Col] extends `${infer Ref}`
+		? `${ViewUse}>${Ref}`
+		: F[Col] extends { star: infer St extends string }
+			? `${ViewUse}>${St}.${Col}`
+			: never
+	: never

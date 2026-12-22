@@ -86,7 +86,11 @@ type SetOperationArm<
 								R,
 								Db,
 								// #210: a view reads the types of both arms; SQLT-84: and follows the first arm's names
-								Merged & ArmUserTypes<Left> & ArmUserTypes<Right> & ArmFollow<Left, Right>,
+								Merged &
+									ArmUserTypes<Left> &
+									ArmUserTypes<Right> &
+									ArmFollow<Left, Right> &
+									SetArms<Left, Right>,
 								Params,
 								CteBase,
 								OuterScope,
@@ -114,6 +118,21 @@ type ArmFollow<Left, Right> = Left extends { follow: infer LF extends readonly u
 		? { follow: { [I in keyof LF]: ArmColumnFollow<LF[I], I extends keyof RF ? RF[I] : never> } }
 		: {}
 	: {}
+
+/**
+ * SQLT-86: the arms of a SQLite view's set operation ({@link ArmStars} each), so an ALTER that widens one arm only
+ * makes the view unreadable (src/core/jsql-view-breaks.ts); only where the arms have a `follow` (a SQLite CREATE VIEW).
+ */
+type SetArms<Left, Right> = Left extends { follow: unknown }
+	? { arms: [...(Left extends { arms: infer A extends readonly unknown[] } ? A : [ArmStars<Left>]), ArmStars<Right>] }
+	: {}
+
+/** SQLT-86: per output column of a select, the `schema.table` whose `*` gives it, else `""`. */
+export type ArmStars<Arm> = Arm extends { follow: infer F extends readonly unknown[] }
+	? { [I in keyof F]: F[I] extends { star: infer T } ? T : "" }
+	: Arm extends { order: infer O extends readonly string[] }
+		? { [I in keyof O]: "" }
+		: []
 
 type ArmColumnFollow<L, R> = L extends { star: infer T } ? (R extends { star: T } ? L : never) : L
 

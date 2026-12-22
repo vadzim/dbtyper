@@ -1989,6 +1989,18 @@ const errors = {
 		code: 3911,
 		msg: ["CREATE VIEW ", ": column ", " is named more than once in the column list"],
 	},
+	VIEW_BLOCKS_RENAME_COLUMN: {
+		code: 3912,
+		msg: ["ALTER TABLE ", " RENAME COLUMN ", ": view ", " reads ", " through a view, CTE or subquery"],
+	},
+	VIEW_BLOCKS_DROP_COLUMN: {
+		code: 3913,
+		msg: ["ALTER TABLE ", " DROP COLUMN ", ": view ", " uses ", ""],
+	},
+	VIEW_CANNOT_BE_READ: {
+		code: 3914,
+		msg: ["View ", " can no longer be read: ", ""],
+	},
 
 	// ALTER TYPE
 	EXPECTED_EXISTS_AFTER_IF_IN_ALTER_TYPE: {
