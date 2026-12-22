@@ -13,6 +13,7 @@ import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
 import type { DbDialectOnlyError } from "../core/dialect.ts"
 import type { JsqlDbRenameViewLineage } from "../core/jsql-view-lineage.ts"
+import type { JsqlDbViewsRenameColumn, JsqlDbViewsRenameTable } from "../core/jsql-view-follow.ts"
 import type { JsqlDbRenameConstraintName } from "../core/jsql-constraints.ts"
 import type { UndeclareRenamedColumn, UndeclareRenamedTable } from "../core/json-types.ts"
 import type { SkipFailedExpression, SkipFailedStatement } from "./skip-statement.ts"
@@ -52,15 +53,21 @@ type ParseAlterRenameAfterToKw<
 								? ParseAlterActions<
 										SkipToken<R3>,
 										// #207: the FOREIGN KEYs that reference the column follow it
-										// SCHEMA-17, #315: and so do the views that read it
-										JsqlDbRenameViewLineage<
-											JsqlDbRenameRefs<
-												RenamePartitionKeyColumn<NewDb, Sch, Tab, Old, New>,
+										// SCHEMA-17, #315: and so do the views that read it; SQLT-84: SQLite's views show the new name
+										JsqlDbViewsRenameColumn<
+											JsqlDbRenameViewLineage<
+												JsqlDbRenameRefs<
+													RenamePartitionKeyColumn<NewDb, Sch, Tab, Old, New>,
+													`${Sch}.${Tab}.${Old}`,
+													`${Sch}.${Tab}.${New}`
+												>,
 												`${Sch}.${Tab}.${Old}`,
 												`${Sch}.${Tab}.${New}`
 											>,
-											`${Sch}.${Tab}.${Old}`,
-											`${Sch}.${Tab}.${New}`
+											`${Sch}.${Tab}`,
+											Old,
+											New,
+											PeekToken<R3> extends { written: infer W extends string } ? W : never
 										>,
 										Sch,
 										Tab
@@ -110,16 +117,20 @@ type ParseAlterRenameTable<
 			? UndeclareRenamedTable<Db, JsqlDbGetData<Db, Sch, Tab>> extends infer Data extends JsqlDataShape // JSON-10
 				? FinishAlterStatement<
 						SkipToken<Tokens>,
-						JsqlDbRenameViewLineage<
-							JsqlDbRenameRefs<
-								JsqlDbReplaceData<JsqlDbReplaceData<Db, Sch, Tab, null>, Sch, New, Data>,
+						JsqlDbViewsRenameTable<
+							JsqlDbRenameViewLineage<
+								JsqlDbRenameRefs<
+									JsqlDbReplaceData<JsqlDbReplaceData<Db, Sch, Tab, null>, Sch, New, Data>,
+									`${Sch}.${Tab}`,
+									`${Sch}.${New}`,
+									true
+								>,
 								`${Sch}.${Tab}`,
 								`${Sch}.${New}`,
 								true
 							>,
 							`${Sch}.${Tab}`,
-							`${Sch}.${New}`,
-							true
+							`${Sch}.${New}`
 						>
 					>
 				: never

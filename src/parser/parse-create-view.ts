@@ -72,7 +72,16 @@ type ParseCreateViewAfterSelect<
 ) extends infer Dup
 	? [Dup] extends [never]
 		? ApplyCteColumnList<Sel, Cols> extends infer Named extends JsqlSelectStatementResult
-			? ParseCreateViewStore<Tokens, Db, Schema, Name, Named, PositionalReads<Sel>>
+			? ParseCreateViewStore<
+					Tokens,
+					Db,
+					Schema,
+					Name,
+					Named,
+					PositionalReads<Sel>,
+					// SQLT-84: a column-list name is the view's own: SQLite neither renames it nor re-expands under it
+					Cols extends readonly string[] ? [] : PositionalFollow<Sel>
+				>
 			: SkipFailedStatement<
 					Tokens,
 					Db,
@@ -104,6 +113,27 @@ type PositionalReads<Sel> = Sel extends {
 		: []
 	: []
 
+/** SQLT-84: what each output column follows (`never`: nothing), by position, like {@link PositionalReads}. */
+type PositionalFollow<Sel> = Sel extends {
+	order: infer O extends readonly string[]
+	follow: infer F extends readonly unknown[]
+}
+	? F["length"] extends O["length"]
+		? F
+		: []
+	: []
+
+/** The view's `follow` keyed by its column names, the columns that follow nothing left out (`{}`: none follows). */
+type ViewFollow<Order extends readonly string[], Follow extends readonly unknown[]> = {
+	[I in keyof Order & `${number}`]: I extends keyof Follow
+		? [Follow[I]] extends [never]
+			? never
+			: [Order[I], Follow[I]]
+		: never
+}[keyof Order & `${number}`] extends infer P extends readonly [PropertyKey, unknown]
+	? FromEntries<P>
+	: never
+
 /**
  * The view's `lineage` keyed by its column names (`Order`); a column without a known read is untracked. Built with
  * `FromEntries` (exported by the package), so a declaration file can name it (#312).
@@ -121,15 +151,16 @@ type ParseCreateViewStore<
 	Name extends string,
 	Sel extends JsqlSelectStatementResult,
 	Reads extends readonly unknown[],
+	Follow extends readonly unknown[] = [],
 > =
 	PeekToken<Tokens> extends TokenIdent<"with">
 		? // PGT-20: `CREATE MATERIALIZED VIEW … WITH [NO] DATA`
 			SkipToken<Tokens> extends infer R1 extends ParserMonad
 			? PeekToken<R1> extends TokenIdent<"no"> | TokenKey<"no">
 				? SkipToken<R1> extends infer R2 extends ParserMonad
-					? ParseCreateViewStore<SkipToken<R2>, Db, Schema, Name, Sel, Reads>
+					? ParseCreateViewStore<SkipToken<R2>, Db, Schema, Name, Sel, Reads, Follow>
 					: never
-				: ParseCreateViewStore<SkipToken<R1>, Db, Schema, Name, Sel, Reads>
+				: ParseCreateViewStore<SkipToken<R1>, Db, Schema, Name, Sel, Reads, Follow>
 			: never
 		: PeekToken<Tokens> extends TokenKey<";"> | TokenEot
 			? JsqlDbReplaceData<
@@ -146,7 +177,8 @@ type ParseCreateViewStore<
 								Sel extends { user_types: infer U } ? U : {},
 								Rel extends { order: infer O extends readonly string[] }
 									? ViewLineage<O, Reads>
-									: { [K in keyof Rel["columns"]]: UntrackedRead }
+									: { [K in keyof Rel["columns"]]: UntrackedRead },
+								Rel extends { order: infer O extends readonly string[] } ? ViewFollow<O, Follow> : {}
 							>
 						: never
 				> extends infer NewDb
