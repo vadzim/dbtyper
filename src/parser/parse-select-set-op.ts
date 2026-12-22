@@ -145,7 +145,7 @@ type SetArms<Left, Right, Op extends string> = Left extends { follow: unknown }
 export type FirstArm<Sel> = Sel extends { arms: readonly [unknown, infer F, ...unknown[]] } ? F : ArmStars<Sel>
 
 /** SQLT-86: per output column of a select, the `schema.table` whose `*` gives it, else `""`. */
-export type ArmStars<Arm> = Arm extends { follow: infer F extends readonly unknown[] }
+type ArmStars<Arm> = Arm extends { follow: infer F extends readonly unknown[] }
 	? { [I in keyof F]: ArmStar<F[I]> }
 	: Arm extends { order: infer O extends readonly string[] }
 		? { [I in keyof O]: "" }
