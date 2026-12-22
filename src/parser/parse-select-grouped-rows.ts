@@ -1,5 +1,5 @@
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
-import type { ExpressionParamsShape, ScalarExprAst } from "./parse-expression-ast.ts"
+import type { AstCall, ExpressionParamsShape, ScalarExprAst } from "./parse-expression-ast.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { RawSelectItem } from "./parse-select.ts"
 import type { OutNameFromExprAst, ResolveSelectList, ResolveSelectListFrom } from "./parse-select-resolve.ts"
@@ -8,7 +8,7 @@ import type {
 	KnownAggregateName,
 	RawSelectItemsHaveAggregateCall,
 } from "./parse-select-grouped-aggregate.ts"
-import type { AstLeafKeys } from "./ast-children.ts"
+import type { AstLeafKeys, WithoutPlaces } from "./ast-children.ts"
 import type {
 	HavingKeyTargets,
 	NarrowPair,
@@ -199,8 +199,8 @@ type MarkChildren<Db, T> = { [K in keyof T]: K extends AstLeafKeys ? T[K] : Mark
  * that set hold NULL there), then narrowed by the HAVING (CORE-24: `having region is not null` drops those rows); an
  * item equal to such a key that is no column (`lower(city)`, an output position) is made nullable by its name. The
  * aggregates are resolved as grouped only when no set is empty (`qualifying`): the empty set's one group exists even
- * without input rows. An expression that holds such a key inside a larger one (`upper(lower(city))` for the key
- * `lower(city)`) is not seen: only columns and whole items are.
+ * without input rows. Such a key inside a larger item (`upper(lower(city))` for the key `lower(city)`, #410) is
+ * resolved as nullable too ({@link NullableKeyInsides}).
  */
 export type GroupingSetsSelectResult<
 	Res,
@@ -213,23 +213,24 @@ export type GroupingSetsSelectResult<
 	Keys extends readonly ScalarExprAst[],
 	Sets extends { readonly nullable: readonly ScalarExprAst[]; readonly qualifying: boolean },
 	NK extends readonly ScalarExprAst[] = GroupKeysWithPositionsResolved<Sets["nullable"], Items>,
-> = [WidenKeyColumns<From, NK>, WidenKeyColumns<Scope, NK>] extends [
-	infer WF extends ScopeMap,
-	infer WS extends ScopeMap,
-]
+> = [
+	WidenKeyColumns<From, NK>,
+	WidenKeyColumns<Scope, NK>,
+	NullableKeyInsides<Items, ExpressionKeys<NK[number]>>,
+] extends [infer WF extends ScopeMap, infer WS extends ScopeMap, infer NItems extends readonly RawSelectItem[]]
 	? HavingKeyTargets<WS, HavingTargets, Keys> extends infer Pairs extends NarrowPair
 		? NullableKeyItems<
 				WithReturningOf<
 					Res,
 					Sets["qualifying"] extends true
 						? GroupedPass<
-								MarkGroupedItems<Db, Items>,
+								MarkGroupedItems<Db, NItems>,
 								Db,
 								NarrowScope<WF, Pairs>,
 								NarrowScope<WS, Pairs>,
 								Params
 							>
-						: ResolveSelectListFrom<Items, Db, NarrowScope<WF, Pairs>, NarrowScope<WS, Pairs>, Params>
+						: ResolveSelectListFrom<NItems, Db, NarrowScope<WF, Pairs>, NarrowScope<WS, Pairs>, Params>
 				>,
 				Items,
 				ExpressionKeys<NK[number]>,
@@ -273,6 +274,32 @@ type WidenColumns<Cols, C> = { [K in keyof Cols]: K extends C ? Nullable<Cols[K]
 type SqlTypeShapeLike = { type: string; arg: unknown; nullable: boolean }
 
 type ExpressionKeys<K> = K extends { kind: "col" } ? never : K extends ScalarExprAst ? K : never
+
+/**
+ * #410: the items with every subexpression below the item's own root that equals one of the expression keys `NK`
+ * written as `nullif(k, k)`: the key's type, nullable, as the rows of a set without the key hold NULL there. A key has
+ * an equality operator (PostgreSQL groups by it), so the call always resolves. The root keeps its tree, so the output
+ * name stays (a whole item equal to a key is {@link NullableKeyItems}). No expression key: the items themselves.
+ */
+type NullableKeyInsides<Items extends readonly RawSelectItem[], NK> = [NK] extends [never]
+	? Items
+	: {
+			[I in keyof Items]: Items[I] extends { kind: "expr"; ast: infer A extends object }
+				? { [K in keyof Items[I]]: K extends "ast" ? KeyChildrenNullable<A, WithoutPlaces<NK>> : Items[I][K] }
+				: Items[I]
+		}
+
+type KeyChildrenNullable<T, NK> = {
+	[K in keyof T]: K extends AstLeafKeys ? T[K] : KeyNodeNullable<T[K], NK>
+}
+
+type KeyNodeNullable<T, NK> = T extends { kind: "select" }
+	? T // another query level
+	: T extends object
+		? [T] extends [NK]
+			? AstCall<"nullif", readonly [T, T]>
+			: KeyChildrenNullable<T, NK>
+		: T
 
 /** The result with the items equal to one of the keys `NK` nullable (by their output name). */
 type NullableKeyItems<Res, Items extends readonly RawSelectItem[], NK, Scope extends ScopeMap, Db> = [NK] extends [
