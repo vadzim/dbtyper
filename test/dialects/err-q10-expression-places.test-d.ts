@@ -29,7 +29,9 @@ expectType<
 	>
 >(toBe<true>())
 expectType<
-	At<CheckedSql<typeof pg, `select id + 'x' from users`>, 2501, "line 1, col 8", "select ▶id◀ + 'x' from users">
+	CheckedSql<typeof pg, `select id + 'x' from users`> extends "error [dbtyper:2501]: Incompatible types in arithmetic"
+		? true
+		: false // ERR-Q20 A: 2501 has no place (ERR-19)
 >(toBe<true>())
 expectType<
 	At<
@@ -116,44 +118,44 @@ expectType<
 >(toBe<true>())
 // an operand's error is placed at that operand, inside a longer expression
 expectType<
-	At<
-		CheckedSql<typeof pg, `select id from users where name = 'a' and (id + 1) * 'x' > 2`>,
-		2501,
-		"line 1, col 43",
-		"…where name = 'a' and ▶(◀id + 1) * 'x' > 2"
-	>
+	CheckedSql<
+		typeof pg,
+		`select id from users where name = 'a' and (id + 1) * 'x' > 2`
+	> extends "error [dbtyper:2501]: Incompatible types in arithmetic"
+		? true
+		: false // ERR-Q20 A: 2501 has no place (ERR-19)
 >(toBe<true>())
 expectType<
-	At<
-		CheckedSql<typeof pg, `select cast(name as integer) + 'a' from users`>,
-		2501,
-		"line 1, col 8",
-		"select ▶cast◀(name as integer) + 'a'…"
-	>
+	CheckedSql<
+		typeof pg,
+		`select cast(name as integer) + 'a' from users`
+	> extends "error [dbtyper:2501]: Incompatible types in arithmetic"
+		? true
+		: false // ERR-Q20 A: 2501 has no place (ERR-19)
 >(toBe<true>())
 expectType<
-	At<
-		CheckedSql<typeof pg, `select id::text + 1 from users`>,
-		2501,
-		"line 1, col 8",
-		"select ▶id◀::text + 1 from users"
-	>
+	CheckedSql<
+		typeof pg,
+		`select id::text + 1 from users`
+	> extends "error [dbtyper:2501]: Incompatible types in arithmetic"
+		? true
+		: false // ERR-Q20 A: 2501 has no place (ERR-19)
 >(toBe<true>())
 expectType<
-	At<
-		CheckedSql<typeof pg, `select tags[1] + 'x' from users`>,
-		2501,
-		"line 1, col 8",
-		"select ▶tags◀[1] + 'x' from users"
-	>
+	CheckedSql<
+		typeof pg,
+		`select tags[1] + 'x' from users`
+	> extends "error [dbtyper:2501]: Incompatible types in arithmetic"
+		? true
+		: false // ERR-Q20 A: 2501 has no place (ERR-19)
 >(toBe<true>())
 expectType<
-	At<
-		CheckedSql<typeof pg, `select id from users order by id + 'a'`>,
-		2501,
-		"line 1, col 31",
-		"…id from users order by ▶id◀ + 'a'"
-	>
+	CheckedSql<
+		typeof pg,
+		`select id from users order by id + 'a'`
+	> extends "error [dbtyper:2501]: Incompatible types in arithmetic"
+		? true
+		: false // ERR-Q20 A: 2501 has no place (ERR-19)
 >(toBe<true>())
 expectType<
 	At<
@@ -281,12 +283,12 @@ expectType<
 	>
 >(toBe<true>())
 expectType<
-	At<
-		CheckedSql<typeof pg, `select 1;\nselect id\n  from users where id + 'x' = 1`>,
-		2501,
-		"statement 2, line 3, col 20",
-		"…id from users where ▶id◀ + 'x' = 1"
-	>
+	CheckedSql<
+		typeof pg,
+		`select 1;\nselect id\n  from users where id + 'x' = 1`
+	> extends "error [dbtyper:2501]: Incompatible types in arithmetic"
+		? true
+		: false // ERR-Q20 A: 2501 has no place (ERR-19)
 >(toBe<true>())
 // a GROUP BY key and the same expression written again still compare equal in the text parsed for the place
 expectType<

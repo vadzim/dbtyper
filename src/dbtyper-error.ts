@@ -123,6 +123,9 @@ export type UnexpectedWordCodes = Extract<ErrorEntry, { didYouMean: "UNEXPECTED_
 /** The codes of the errors whose entry has `placedBy: "name"`. Not generic: worked out once per program. */
 export type NamePlacedCodes = Extract<ErrorEntry, { placedBy: "name" }>["code"]
 
+/** ERR-19, ERR-Q20: the codes of the errors that have no place in the SQL text (`placedBy: "none"`): 2501, 3506. */
+export type NoPlaceCodes = Extract<ErrorEntry, { placedBy: "none" }>["code"]
+
 /** The codes of the errors whose entry has `placedBy: "stop"`. Not generic: worked out once per program. */
 export type StopPlacedCodes = Extract<ErrorEntry, { placedBy: "stop" }>["code"]
 
@@ -149,8 +152,9 @@ type ErrorDescription = {
 	 * (`ExpressionPlaced`, src/parser/expression-place.ts). `"stop"` (#393, ERR-14) on a syntax error outside 1000-1899
 	 * (a construct's "Expected …"): placed at the token the parser stopped at, as a 1xxx error is
 	 * ({@link StopPlacedCodes}, `SyntaxErrorAt` in src/parser/skip-statement.ts).
+	 * `"none"` (ERR-19, ERR-Q20 A): an error with no place in the SQL text ({@link NoPlaceCodes}: 2501, 3506).
 	 */
-	placedBy?: "name" | "stop"
+	placedBy?: "name" | "stop" | "none"
 }
 
 /**
@@ -1218,6 +1222,7 @@ const errors = {
 	INCOMPATIBLE_TYPES_IN_ARITHMETIC: {
 		code: 2501,
 		msg: ["Incompatible types in arithmetic"],
+		placedBy: "none",
 	},
 	INCOMPATIBLE_TYPES_IN_CASE: {
 		code: 2502,
@@ -1256,12 +1261,10 @@ const errors = {
 		msg: ["INSERT...SELECT type mismatch for column ", ""],
 	},
 
+	// 2509: the second argument is `NullHint` when null was passed, else empty (src/core/sql-query-types.ts)
 	INCOMPATIBLE_PARAMETER_VALUE_TYPE: {
 		code: 2509,
-		msg: [
-			"Incompatible value type for parameter ",
-			" (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)",
-		],
+		msg: ["Incompatible value type for parameter ", "", ""],
 	},
 	// PARAM-23: an array value for a parameter the SQL gives one value; the hint is the dialect's list idiom
 	PARAMETER_TAKES_ONE_VALUE_NOT_ARRAY: {
@@ -1562,7 +1565,7 @@ const errors = {
 	},
 	SELECT_STAR_REQUIRES_A_SINGLE_FROM_TABLE: {
 		code: 3401,
-		msg: ["SELECT * requires a single FROM table"],
+		msg: ["SELECT * requires a single FROM table", ""],
 	},
 	SCALAR_EXPRESSION_IN_SELECT_REQUIRES_AS_ALIAS: {
 		code: 3402,
@@ -1694,6 +1697,7 @@ const errors = {
 	NO_TYPESCRIPT_TYPE_FOR_SQL_TYPE: {
 		code: 3506,
 		msg: ["No TypeScript type for SQL type ", " in the driver's type map; select it with a cast, e.g. ", ""],
+		placedBy: "none",
 	},
 
 	// Function Constraints
