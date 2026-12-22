@@ -40,9 +40,11 @@ const suites = [
 
 // #141: the examples pin `postgres` ^3.4.5 in their own package.json (and create clients without `infer`), so they run
 // only when the installed `postgres` is 3; the runtime suites run against every installed major.
+// The gate (#420) installs the driver outside the repository: DBTYPER_PG_PREFIX (see scripts/pg-prefix-hook.ts).
+const driverFolder = `${process.env["DBTYPER_PG_PREFIX"] ?? "."}/node_modules/postgres`
 const installedMajor = z
 	.object({ version: z.string() })
-	.parse(JSON.parse(await readFile("node_modules/postgres/package.json", "utf8")))
+	.parse(JSON.parse(await readFile(`${driverFolder}/package.json`, "utf8")))
 	.version.split(".")[0]
 const suitesToRun = installedMajor === "3" ? suites : suites.filter(({ args }) => !args[1]?.startsWith("examples/"))
 
