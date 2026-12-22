@@ -139,7 +139,8 @@ type ParseAlterRenameTable<
 								true
 							>,
 							`${Sch}.${Tab}`,
-							`${Sch}.${New}`
+							`${Sch}.${New}`,
+							PeekToken<Tokens> extends { written: infer W extends string } ? W : New
 						>
 					>
 				: never

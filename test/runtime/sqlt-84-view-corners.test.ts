@@ -67,3 +67,12 @@ test("SQLT-84: a quoted new name is quoted in expressions; another table's colum
 	assert.deepEqual(names(db, "q"), [`upper("Bb")`, "Bb"])
 	assert.deepEqual(names(db, "j"), [`y."Bb" || w.a`, `upper(x."Bb")`])
 })
+
+test("SQLT-84: RENAME TO shows the new table name as written; a comment keeps its text", () => {
+	const db = new DatabaseSync(":memory:")
+	db.exec(`create table t (id integer primary key, a text);
+		create view v as select upper(t.a), upper(a /* a */) from t;
+		alter table t rename column a to b;
+		alter table t rename to Tt;`)
+	assert.deepEqual(names(db, "v"), [`upper("Tt".b)`, "upper(b /* a */)"])
+})

@@ -96,3 +96,14 @@ const _q = await quoted.query(`select * from q`)
 expectType<typeof _q>(toBe<{ 'upper("Bb")': T; Bb: T }[]>())
 const _j = await quoted.query(`select * from j`)
 expectType<typeof _j>(toBe<{ 'y."Bb" || w.a': T; 'upper(x."Bb")': T }[]>())
+
+// SQLT-84: RENAME TO shows the new table name as written; a comment in an expression keeps its text
+const spelled = sqlMigrations({ driver: sqliteMockDriver })
+	.apply(
+		`create table t (id integer primary key, a text); create view v as select upper(t.a), upper(a /* a */) from t;`,
+	)
+	.apply(`alter table t rename column a to b`)
+	.apply(`alter table t rename to Tt`)
+	.database()
+const _sp = await spelled.query(`select * from v`)
+expectType<typeof _sp>(toBe<{ 'upper("Tt".b)': T; "upper(b /* a */)": T }[]>())

@@ -8,8 +8,6 @@ import type { WithoutName } from "./jsql-columns.ts"
 import type { FoldAsciiCase } from "../lexer/sql-lexer-chars.ts"
 import type { JsqlViewSettled, RewrittenText, ViewBase } from "./jsql-view-follow-names.ts"
 
-export type { ViewBase } from "./jsql-view-follow-names.ts"
-
 /**
  * SQLT-84: SQLite keeps a view as SQL text. `ALTER TABLE … RENAME COLUMN` rewrites the text, so a column the view
  * shows by its own name (no alias, no column-list name) takes the new name, and so does an expression named by its
@@ -25,7 +23,7 @@ type Change =
 	| { kind: "rename"; tab: string; old: string; new: string; spelling: string; quoted: boolean }
 	| { kind: "add"; tab: string; col: string; type: SqlTypeShape; spelling: string }
 	| { kind: "drop"; tab: string; col: string }
-	| { kind: "table"; tab: string; new: string }
+	| { kind: "table"; tab: string; new: string; spelling: string }
 
 /** A follow ref of a `*` column (an alias, so the stored object keeps nothing of the walk, #192). */
 export type StarRef<Tab, N> = { star: Tab; nullable: N }
@@ -81,11 +79,16 @@ export type JsqlDbViewsDropColumn<Db extends JsqlDatabaseShape, Tab extends stri
 	{ kind: "drop"; tab: Tab; col: Col }
 >
 
-/** SQLT-84: after RENAME TABLE `Tab` to `New` (both `schema.table`) the views follow the new name. */
-export type JsqlDbViewsRenameTable<Db extends JsqlDatabaseShape, Tab extends string, New extends string> = ViewsChanged<
-	Db,
-	{ kind: "table"; tab: Tab; new: New }
->
+/**
+ * SQLT-84: after RENAME TABLE `Tab` to `New` (both `schema.table`; `Spelling`: the new name as written, which a
+ * rewritten expression shows) the views follow the new name.
+ */
+export type JsqlDbViewsRenameTable<
+	Db extends JsqlDatabaseShape,
+	Tab extends string,
+	New extends string,
+	Spelling extends string = New,
+> = ViewsChanged<Db, { kind: "table"; tab: Tab; new: New; spelling: Spelling }>
 
 /**
  * Whether the follow ref `R` is one the change can act on: ADD / DROP COLUMN only a `*` over the table, RENAME COLUMN
@@ -165,8 +168,8 @@ type ViewChanged<V, F, Ch extends Change> = V extends { order: infer O extends r
 			? AddedView<V, F, O, Ch, { [K in keyof F]: F[K] extends { star: Ch["tab"] } ? K : never }[keyof F]>
 			: Ch extends Extract<Change, { kind: "drop" }>
 				? DroppedView<V, F, O, Ch>
-				: Ch extends { kind: "table"; new: infer N extends string }
-					? RetabledView<V, F, O, Ch["tab"], N>
+				: Ch extends { kind: "table"; new: infer N extends string; spelling: infer Sp extends string }
+					? RetabledView<V, F, O, Ch["tab"], N, Sp>
 					: V
 	: V
 
@@ -330,7 +333,7 @@ type WithoutSpelled<V, K extends string> = V extends { spelled: infer S }
 	: V
 
 /** RENAME TABLE: the refs follow the new name; an expression that qualifies a column by the table is rewritten. */
-type RetabledView<V, F, O extends readonly string[], Tab extends string, New extends string> =
+type RetabledView<V, F, O extends readonly string[], Tab extends string, New extends string, Spelling extends string> =
 	ReplaceProp<V, "follow", ObjectOf<{ [K in keyof F]-?: [K, RetabledRef<F[K], Tab, New>] }[keyof F]>> extends infer V2
 		? {
 				[K in keyof F]-?: F[K] extends { expr: infer E }
@@ -340,7 +343,7 @@ type RetabledView<V, F, O extends readonly string[], Tab extends string, New ext
 								K,
 								RewrittenText<
 									ViewBase<V, K> & string,
-									{ kind: "table"; old: TableName<Tab>; out: TableName<New> }
+									{ kind: "table"; old: TableName<Tab>; out: Spelling }
 								>,
 							]
 					: never

@@ -65,7 +65,7 @@ export type WithoutName<
 	: Acc
 
 /** `Names` with `Old` replaced by `New` in place. */
-export type RenameName<
+type RenameName<
 	Names extends readonly string[],
 	Old extends string,
 	New extends string,

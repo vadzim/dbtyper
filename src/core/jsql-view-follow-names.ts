@@ -84,7 +84,7 @@ type NameFields = "columns" | "order" | "lineage" | "follow" | "spelled" | "base
  * The view `V` (its `order` may hold new keys) named from `Bases` (`[key, base name]` per key of `order`): the keys of
  * `columns`, `lineage` and `follow` become the folded names, `spelled` and `bases` are built again. #192: from pairs.
  */
-export type JsqlViewNamed<V, Bases extends Pair> = V extends {
+type JsqlViewNamed<V, Bases extends Pair> = V extends {
 	columns: infer C
 	order: infer O extends readonly string[]
 	lineage: infer L
@@ -168,7 +168,7 @@ type AllDigits<S extends string> = S extends `${Digit}${infer R}` ? (R extends "
  * TO of the table `old` to `out`: each qualifier `old.` is written `"out".`. Words before `(` (functions), string
  * literals and other names stay. Runs only when the folded text holds `old` (one test otherwise).
  */
-export type TextRule =
+type TextRule =
 	| { kind: "column"; old: string; out: string; quoted: boolean; qual: string }
 	| { kind: "table"; old: string; out: string }
 
@@ -200,11 +200,15 @@ type Scan<
 					: C extends IdentChar
 						? Word<Rest, C, R, Acc, Q, false>
 						: C extends AsciiChar
-							? C extends "."
-								? Scan<Rest, R, `${Acc}.`, false, Last>
-								: C extends Whitespace
-									? Scan<Rest, R, `${Acc}${C}`, Last, Q>
+							? C extends "/" | "-"
+								? Rest extends `${C extends "/" ? "*" : "-"}${string}`
+									? Comment<S, R, Acc, Last, Q>
 									: Scan<Rest, R, `${Acc}${C}`>
+								: C extends "."
+									? Scan<Rest, R, `${Acc}.`, false, Last>
+									: C extends Whitespace
+										? Scan<Rest, R, `${Acc}${C}`, Last, Q>
+										: Scan<Rest, R, `${Acc}${C}`>
 							: Word<Rest, C, R, Acc, Q, false>
 	: Acc
 
@@ -226,6 +230,19 @@ type Word<
 	: Num extends true
 		? `${Acc}${W}`
 		: Name<W, W, false, "", R, Acc, Q>
+
+/** A comment, copied as it is (SQLite does not rewrite names in it). */
+type Comment<
+	S extends string,
+	R extends TextRule,
+	Acc extends string,
+	Last,
+	Q,
+> = S extends `/*${infer Body}*/${infer After}`
+	? Scan<After, R, `${Acc}/*${Body}*/`, Last, Q>
+	: S extends `--${infer Body}\n${infer After}`
+		? Scan<After, R, `${Acc}--${Body}\n`, Last, Q>
+		: `${Acc}${S}`
 
 /** A name `N` (written `Orig`) followed by `After`. */
 type Name<
