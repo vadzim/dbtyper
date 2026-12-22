@@ -51,13 +51,40 @@ type Spot<E, S, Sql extends string, Syntax extends string> =
 					? Found
 					: FirstWordSpot<S, Stmt, Sql, Syntax>
 				: E extends ErrorPlace<infer At extends string, infer After>
-					? TokenFrom<StmtFrom, At, Syntax> extends infer From extends string
-						? SpotAt<SkipSpaces<From, Nested<Syntax>>, After, Stmt, S, Sql, Syntax>
+					? [TokenFrom<StmtFrom, At, Syntax>, SpanEnd<StmtFrom, At, After, Syntax>] extends [
+							infer From extends string,
+							infer End extends string,
+						]
+						? SpotAt<SkipSpaces<From, Nested<Syntax>>, End, Stmt, S, Sql, Syntax>
 						: FirstWordSpot<S, Stmt, Sql, Syntax>
 					: FirstWordSpot<S, Stmt, Sql, Syntax>
 		: null
 
 type Nested<Syntax extends string> = LexerFact<Syntax, "nestedComments">
+
+/**
+ * The text after the marked span: `After`; for `{ next }` the text the token before `next` was read from; for
+ * `{ tokens }` the text after that many tokens, the first of them read from where `At` is after it.
+ */
+type SpanEnd<StmtFrom extends string, At extends string, After, Syntax extends string> = After extends {
+	next: infer Next extends string
+}
+	? TokenFrom<StmtFrom, Next, Syntax>
+	: After extends { tokens: infer N extends number }
+		? AfterTokens<At, N, Syntax>
+		: After
+
+/** The text after `N - 1` more tokens of `S` (`[0]` counts the first one, read already). */
+type AfterTokens<
+	S extends string,
+	N extends number,
+	Syntax extends string,
+	Read extends 0[] = [0],
+> = Read["length"] extends N
+	? S
+	: ReadTokenFromString<S, Syntax> extends [unknown, infer R extends string, ...unknown[]]
+		? AfterTokens<R, N, Syntax, [...Read, 0]>
+		: S
 
 /** The first word of statement `S` (`null`: no statement, no place). */
 type FirstWordSpot<S, Stmt extends string, Sql extends string, Syntax extends string> =

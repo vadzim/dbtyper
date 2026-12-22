@@ -7,7 +7,7 @@
 import type { ExprEnvOf } from "./parse-expression-ast.ts"
 import type { WithErrorClause } from "./resolve-column-ref.ts"
 import type { JsqlDatabaseShape, JsqlDataShape } from "../core/jsql-shapes.ts"
-import type { PeekToken, SkipToken, ParserMonad } from "../lexer/parser-monad.ts"
+import type { ErrorAt, PeekToken, SkipToken, ParserMonad } from "../lexer/parser-monad.ts"
 import type { TokenEot, TokenIdent, AsIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { FormatError, FormatErrorOf, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
 import type { SkipFailedExpression, SkipFailedStatement } from "./skip-statement.ts"
@@ -62,16 +62,33 @@ export type ParseSetAssignments<
 		? SkipToken<Tokens> extends infer R1 extends ParserMonad
 			? AsIdent<TokCol> extends TokenIdent<infer Col extends string>
 				? JsqlDataGetColumnType<Tbl, Col> extends null
-					? [R1, Db, FormatError<Errors["UNKNOWN_COLUMN"], [Col, SetKinds[Kind]["clause"]]>]
+					? [
+							R1,
+							Db,
+							ErrorAt<
+								FormatError<Errors["UNKNOWN_COLUMN"], [Col, SetKinds[Kind]["clause"]]>,
+								PeekToken<Tokens, "place">
+							>,
+						]
 					: Col extends Acc[number]
-						? [R1, Db, FormatError<Errors["DUPLICATE_COLUMN_IN_WRITE"], [Col, SetKinds[Kind]["clause"]]>]
+						? [
+								R1,
+								Db,
+								ErrorAt<
+									FormatError<Errors["DUPLICATE_COLUMN_IN_WRITE"], [Col, SetKinds[Kind]["clause"]]>,
+									PeekToken<Tokens, "place">
+								>,
+							]
 						: IsGeneratedColumn<Tbl, Col> extends true
 							? [
 									R1,
 									Db,
-									FormatError<
-										Errors["CANNOT_WRITE_GENERATED_COLUMN"],
-										[Col, SetKinds[Kind]["clause"]]
+									ErrorAt<
+										FormatError<
+											Errors["CANNOT_WRITE_GENERATED_COLUMN"],
+											[Col, SetKinds[Kind]["clause"]]
+										>,
+										PeekToken<Tokens, "place">
 									>,
 								]
 							: PeekToken<R1> extends TokenKey<"=">

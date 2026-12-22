@@ -38,8 +38,15 @@ export type SingleStatementFlag = "single-statement"
 
 /** `effect-only`: the text is the declared effect of an untyped migration step, so a row or data statement is an error (SCHEMA-35). */
 export type EffectOnlyFlag = "effect-only"
+/**
+ * `place-names`: the text is parsed again for the place of an error found after parsing (#384, ERR-Q10 A): only then
+ * does a name node of the parsed statement keep where it is written (`AstCol`, src/parser/parse-expression-ast.ts).
+ * A node with its place is a node of that one text, so a valid query never carries it: equal names of other queries
+ * share their parse and their resolution (ERR-21; with the place kept always, +9% per query, bench:query).
+ */
+export type PlaceNamesFlag = "place-names"
 /** Everything the lexer/parser `Syntax` union may hold: driver lexer features plus the dialect flag. */
-export type ParserSyntax = LexerFeatures | DialectFlags | SingleStatementFlag | EffectOnlyFlag
+export type ParserSyntax = LexerFeatures | DialectFlags | SingleStatementFlag | EffectOnlyFlag | PlaceNamesFlag
 
 /**
  * The parser syntax of a driver config: its lexer features plus its dialect flag (DSEL-1, DSEL-3).

@@ -1,6 +1,6 @@
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
-import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
+import type { FormatError, Errors, DbtyperErrorShape, WithPlaceOf } from "../dbtyper-error.ts"
 import type { ExpressionParamsShape, ScalarExprAst } from "./parse-expression.ts"
 import type { HiddenColumnsOf, MergeScope, ScopeMap } from "./parser-scope.ts"
 import type { SelectGroupClauseMeta } from "./parse-select-group-by.ts"
@@ -76,16 +76,19 @@ type ShadowedByThisLevel<Outer extends ScopeMap, Names extends string> = {
  * error of the regrouped parse names it. An aggregate inside the subquery is the subquery's own, so it does not group
  * an outer column (SEL-Q7: PostgreSQL treats an aggregate of outer columns only as the outer query's; here it is 3403).
  */
-type UngroupedInSubqueryError<E> = FormatError<
-	Errors["GROUPED_SELECT_REQUIRES_COLUMN_TO_APPEAR_IN_GROUP_BY_OR_INSIDE_AN_AGGREGATE"],
-	[
-		`: ${ErrorLeadArgs<E, Errors["UNKNOWN_QUALIFIED_COLUMN"]> extends [
-			infer Q extends string,
-			infer C extends string,
+type UngroupedInSubqueryError<E> = WithPlaceOf<
+	E,
+	FormatError<
+		Errors["GROUPED_SELECT_REQUIRES_COLUMN_TO_APPEAR_IN_GROUP_BY_OR_INSIDE_AN_AGGREGATE"],
+		[
+			`: ${ErrorLeadArgs<E, Errors["UNKNOWN_QUALIFIED_COLUMN"]> extends [
+				infer Q extends string,
+				infer C extends string,
+			]
+				? `${Q}.${C} is`
+				: ErrorLeadArgs<E, Errors["UNKNOWN_COLUMN"]> extends [infer C extends string, string]
+					? `${C} is`
+					: "a column of this query is"} read by a subquery in the SELECT list; an aggregate inside the subquery does not count, so add the column to GROUP BY or aggregate it outside the subquery`,
 		]
-			? `${Q}.${C} is`
-			: ErrorLeadArgs<E, Errors["UNKNOWN_COLUMN"]> extends [infer C extends string, string]
-				? `${C} is`
-				: "a column of this query is"} read by a subquery in the SELECT list; an aggregate inside the subquery does not count, so add the column to GROUP BY or aggregate it outside the subquery`,
-	]
+	>
 >

@@ -1,3 +1,4 @@
+import type { WithoutPlaces } from "./ast-children.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
 import type { ScalarExprAst, ScalarIdentParts } from "./parse-expression.ts"
 import type { DialectFact } from "../core/dialect.ts"
@@ -77,9 +78,12 @@ type GroupKeysWithPositionsResolved<
 /**
  * Is `Ast` one of the keys: a membership test in the union of the keys, not a walk over them per select item
  * (quadratic, #208). The keys are parsed trees, so a tree assignable to a key is that key; only the SEL-27 key (its
- * column parts a union) is wider, and a column of it is valid either way (`GroupKeySetContainsColParts`).
+ * column parts a union) is wider, and a column of it is valid either way (`GroupKeySetContainsColParts`). The keys
+ * are compared without the places of their names (#384: the key and the item are written at two places).
  */
-export type AstEqualsGroupKey<Ast, Keys extends readonly ScalarExprAst[]> = [Ast] extends [Keys[number]] ? true : false
+export type AstEqualsGroupKey<Ast, Keys extends readonly ScalarExprAst[]> = [Ast] extends [WithoutPlaces<Keys[number]>]
+	? true
+	: false
 
 /** `true` when the item is allowed next to the group keys, the error otherwise. */
 type GroupedSelectItemOutcome<

@@ -397,6 +397,7 @@ export type {
 	OtherDialectTitle,
 	ParserSyntax,
 	ParserSyntaxOf,
+	PlaceNamesFlag,
 	SingleStatementFlag,
 	SyntaxDialectFact,
 	SyntaxWithoutLexerFact,

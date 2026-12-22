@@ -39,11 +39,16 @@ export type DbtyperErrorShape = {
 /**
  * EREG-5: where an error is in the SQL text, carried as suffixes of it, never as a counted offset (counting would cost
  * every token of every valid query, P-12): `at`, the text after the first token of the marked span (`null`: the end
- * of the text); `after`, the text after the span. src/core/error-place-text.ts turns it into ERR-13's place.
+ * of the text); `after`, the text after the span, or `{ next }`: the span ends before the token that has the text
+ * `next` after it (#384: a name read up to the stream after it), or `{ tokens }`: the span is that many tokens (a
+ * name a node of the parsed statement keeps, `a.b.c` five). src/core/error-place-text.ts turns it into ERR-13's place.
  */
-export type ErrorPlace<At extends string | null = string | null, After extends string = string> = {
+export type ErrorPlace<At extends string | null = string | null, After extends string | SpanEnd = string | SpanEnd> = {
 	__sql_error_place__: { at: At; after: After }
 }
+
+/** #384: how a marked span ends when its end is not given as the text after it ({@link ErrorPlace}). */
+type SpanEnd = { next: string } | { tokens: number }
 
 /**
  * EREG-5, ERR-17: the place of a lexer error: `from`, the text from the start of the broken construct; `after`, the
@@ -73,6 +78,14 @@ export type StatementPlace<
 	Next extends TokenPlace = TokenPlace,
 	Index extends readonly [number, number] = readonly [number, number],
 > = { at: At; next: Next; index: Index }
+
+/**
+ * #384: error `New`, written again from error `E` (a clause named, a message reworded), with the place `E` carries.
+ * Built on the error path only.
+ */
+export type WithPlaceOf<E, New> = E extends { __sql_error_place__: infer Place }
+	? New & { __sql_error_place__: Place }
+	: New
 
 /** `E` as code and message only, without its place (ERR-19: an error with no place in the SQL text). */
 export type WithoutPlace<E> = E extends DbtyperError<infer Code, infer Msg> ? DbtyperError<Code, Msg> : E
