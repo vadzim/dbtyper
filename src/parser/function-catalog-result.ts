@@ -3,26 +3,17 @@ import type { FunctionCatalogFacts } from "../core/dialect-statement-facts.ts"
 import type { CoalesceJsonArgs } from "../core/json-shape-union.ts"
 import type { Nullable, SqlArray, SqlTypeShape, NonNull } from "../core/sql-type-shape.ts"
 import type { OperatorResult } from "./function-catalog-operators.ts"
-import type { FirstInOrder, WiderNumeric } from "./common-numeric-type.ts"
+import type { CommonTypeName, WiderNumeric } from "./common-numeric-type.ts"
 
 /**
  * The result of a catalog row: the result codes of the row grammar (see function-catalog.ts) and the nullability
  * names, one grammar for every dialect; the dialect only picks the widening and `sum` rules.
  */
 
-/**
- * The common type of two argument types: equal types stay, two numeric types give the wider one (the dialect's
- * `numericOrder`), other unlike types the first one or the dialect's "any type" (`unlikeTypes`).
- */
-type Common2<C extends FunctionCatalogFacts, A extends string, B extends string> = A extends B
-	? A
-	: [A | B] extends [C["numericOrder"][number]]
-		? FirstInOrder<C["numericOrder"], A | B>
-		: C["unlikeTypes"] extends "any"
-			? C["anyType"]
-			: A
+/** What two unlike, non-numeric argument types give: the first one, or the dialect's "any type" (`unlikeTypes`). */
+type UnlikeTypes<C extends FunctionCatalogFacts, A extends string> = C["unlikeTypes"] extends "any" ? C["anyType"] : A
 
-/** Common type of argument types: null literals are ignored; the dialect's widening decides the rest. */
+/** Common type of argument types (EXPR-20, {@link CommonTypeName}): null literals are ignored. */
 type CommonType<
 	C extends FunctionCatalogFacts,
 	Args extends readonly SqlTypeShape[],
@@ -32,7 +23,7 @@ type CommonType<
 		? CommonType<C, T, Acc>
 		: [Acc] extends [never]
 			? CommonType<C, T, H["type"]>
-			: CommonType<C, T, Common2<C, Acc, H["type"]>>
+			: CommonType<C, T, CommonTypeName<C["numericOrder"], Acc, H["type"], UnlikeTypes<C, Acc>>>
 	: [Acc] extends [never]
 		? "null"
 		: Acc
