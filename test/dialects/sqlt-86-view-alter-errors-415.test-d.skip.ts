@@ -11,7 +11,7 @@ type T = string | null
 // Check SQLT-86: RENAME COLUMN through a view-over-a-subquery is 3912; DROP COLUMN of a column a view names is 3913
 const base = sqlMigrations({ driver: sqliteMockDriver }).apply(
 	`create table t (id integer primary key, a text, b integer);
-	 create view v as select a from (select a from t);`,
+	 create view v as select a from (select a from t) x;`,
 )
 expectType<GetApplyError<typeof base, `alter table t rename column a to z`>>(
 	toBe<DbtyperError<3912, "ALTER TABLE t RENAME COLUMN a: view v reads a through a view, CTE or subquery">>(),
