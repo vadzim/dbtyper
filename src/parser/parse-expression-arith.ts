@@ -12,7 +12,7 @@ import type {
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenKey, TokenString } from "../lexer/sql-lexer.ts"
-import type { MaximalIdentChain } from "./parse-ident-chain.ts"
+import type { MaximalIdentChain, NamePos } from "./parse-ident-chain.ts"
 import type { SkipFailedExpressionWithEnv } from "./skip-statement.ts"
 import type { ParsePgCastSuffixTail } from "./parse-expression-cast.ts"
 import type { FinishChain, PushChainOperand } from "./parse-expression-chain.ts"
@@ -61,8 +61,8 @@ export type TryColumnOperandScalarUntyped<Tokens extends ParserMonad, Env extend
 				: PeekToken<Rm> extends TokenString<infer Lit extends string>
 					? Parts extends readonly [infer TypeName extends TypedLiteralName]
 						? [SkipToken<Rm>, TypedLiteralCast<TypeName, Lit>, Env]
-						: [Rm, AstCol<Parts, W, NameAt>, Env]
-					: [Rm, AstCol<Parts, W, NameAt>, Env]
+						: [Rm, AstCol<Parts, W, NameAt, NamePos<Env["db"], Tokens>>, Env]
+					: [Rm, AstCol<Parts, W, NameAt, NamePos<Env["db"], Tokens>>, Env]
 			: SkipFailedExpressionWithEnv<Rm, FormatError<Errors["UNEXPECTED_TOKEN"], ["*"]>, Env>
 		: never
 

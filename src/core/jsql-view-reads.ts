@@ -11,7 +11,8 @@ import type { JsqlDbGetData } from "./jsql-utils.ts"
  *   CTE's or subquery's column (the view's `uses`, jsql-view-breaks.ts);
  * - `@schema.view`: a view the select reads in FROM, at any depth (in `uses` too); `%schema.table`: a table
  *   (#423: a DROP of either breaks the view);
- * - `#arms`: the arms of a set operation inside a CTE or subquery ({@link ArmsMark}), which join the view's `arms`.
+ * - `#arms`: the arms of a set operation inside a CTE or subquery ({@link ArmsMark}), which join the view's `arms`;
+ * - `$…`: where a name SQLite rewrites is written (`TextMark`, src/core/jsql-view-text.ts, #426); not kept.
  */
 export type ViewUse = "\u0001"
 
@@ -68,8 +69,8 @@ type SplitArms<Arms extends readonly string[]> = {
  * (a set operation, a CTE's column list), each kept only when it has a `*`.
  */
 export type JsqlViewBreaksOf<Keys, Arms> = (
-	Keys extends `${ViewUse}${infer R}` ? (R extends `#${string}` ? never : R) : never
-) extends infer U
+	Keys extends `${ViewUse}${infer R}` ? (R extends `${"#" | "$"}${string}` ? never : R) : never
+) extends infer U // `$`: TextMark, #426
 	? ([U] extends [never] ? {} : { uses: U }) & ViewArms<StarLists<Arms> | NestedArms<Keys>>
 	: never
 

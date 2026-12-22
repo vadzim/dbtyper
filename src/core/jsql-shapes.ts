@@ -31,6 +31,11 @@ export type JsqlDatabaseShape = {
 	pendingGenerated?: readonly (readonly [string, unknown])[]
 	/** Set while the SELECT of a CREATE VIEW is parsed: the result names the user types it reads (#207); never in a finished state. */
 	pendingView?: true
+	/**
+	 * SQLT-84, #426: set with `pendingView` where views follow their tables (SQLite): the view's text from its select
+	 * on, against which a name's place in it is kept (`TextMark`, src/core/jsql-view-text.ts); never in a finished state.
+	 */
+	viewFrom?: string
 	/** Set while the SELECT of an `INSERT … SELECT` is parsed: the columns match by position, so no output name is needed (#166). */
 	positionalSelect?: true
 	/** JSON-9: the `jsonTypes` declarations of the chain, `JsonDecl` per key (src/core/json-types.ts); absent without `jsonTypes`. */

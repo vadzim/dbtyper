@@ -28,7 +28,7 @@ export type ExprParseEnv = {
  * alias (it "could contain type variables"); an interface instance with concrete arguments is known to be final, so a
  * finished AST costs nothing to hand on. The shapes are the same as the members of {@link ScalarExprAst}.
  */
-export interface AstCol<Parts, W, At = string | null> {
+export interface AstCol<Parts, W, At = string | null, Pos = null> {
 	kind: "col"
 	parts: Parts
 	written: W
@@ -37,6 +37,12 @@ export interface AstCol<Parts, W, At = string | null> {
 	 * the text after its first token, in a text parsed again for the place of an error only (else `null`).
 	 */
 	at: At
+	/**
+	 * SQLT-84, #426: in the SELECT of a SQLite CREATE VIEW, the text from the name's first token on (its leading
+	 * whitespace included), for the place of the name in the view's text (`TextMark`, src/core/jsql-view-text.ts);
+	 * else `null`.
+	 */
+	pos: Pos
 }
 export interface AstNumber<Raw> {
 	kind: "number"

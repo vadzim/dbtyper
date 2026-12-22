@@ -5,6 +5,7 @@ import type { EntryData, ColumnRefEntry, LastPart } from "./parse-select-names.t
 import type { DialectFact } from "../core/dialect.ts"
 import type { ArmsMark, ViewUse } from "../core/jsql-view-reads.ts"
 import type { ViewColumns } from "../core/jsql-view-lineage.ts"
+import type { ColumnTextMark } from "./parse-select-follow.ts"
 
 /** The user types an item reads (distributes over a union of items). */
 export type ItemUserTypes<H, Db, FromScope extends ScopeMap, Scope extends ScopeMap> = H extends { kind: "star" }
@@ -35,6 +36,7 @@ export type AstUserTypes<A, Db, Scope extends ScopeMap> = A extends {
 }
 	? | ColumnUserType<EntryData<Db, ColumnRefEntry<Scope, P, LastPart<P>>>, LastPart<P>>
 		| ColumnUse<Db, ColumnRefEntry<Scope, P, LastPart<P>>, LastPart<P>>
+		| ColumnTextMark<Db, ColumnRefEntry<Scope, P, LastPart<P>>, P, A> // #426: where SQLite rewrites the name
 	: A extends { kind: "select" }
 		? SubqueryUserTypes<A>
 		: A extends readonly (infer E)[]
@@ -118,7 +120,7 @@ export type FromItemReads<Db, FromScope extends ScopeMap> =
 	DialectFact<Db, "viewsFollowTables"> extends true
 		? {
 				[K in keyof FromScope]: FromScope[K] extends { schema: "__subquery__" | "__cte__" }
-					? Extract<AllUserTypes<FromScope[K]>, `${ViewUse}${"@" | "%" | "#"}${string}`>
+					? Extract<AllUserTypes<FromScope[K]>, `${ViewUse}${"@" | "%" | "#" | "$"}${string}`>
 					: FromScope[K] extends { schema: infer S extends string; table: infer T extends string }
 						? EntryData<Db, FromScope[K]> extends { kind: "view" }
 							? `${ViewUse}@${S}.${T}`

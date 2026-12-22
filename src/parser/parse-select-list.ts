@@ -11,6 +11,7 @@ import type { ScopeMap } from "./parser-scope.ts"
 import type { DialectFact } from "../core/dialect.ts"
 import type { SkipFailedExpression } from "./skip-statement.ts"
 import type { RawSelectItem, RawSelectParamItem } from "./parse-select.ts"
+import type { NamePos } from "./parse-ident-chain.ts"
 
 export type ParseRawSelectList<
 	Tokens extends ParserMonad,
@@ -61,6 +62,10 @@ interface RawExprItemAs<Ast, As> extends RawExprItem<Ast> {
 interface RawExprItemKey<Ast, Key> extends RawExprItem<Ast> {
 	key: Key
 }
+/** SQLT-84, #426: in a SQLite CREATE VIEW, also the text from the item on, where its names are placed (`NamePos`). */
+interface RawExprItemKeyAt<Ast, Key, At> extends RawExprItemKey<Ast, Key> {
+	keyAt: At
+}
 
 type ParseOneRawSelectExprItem<
 	Tokens extends ParserMonad,
@@ -94,7 +99,9 @@ type ParseOneRawSelectExprItem<
 												| { kind: "alias_table_star" }
 										? [M2, RawExprItem<Out>]
 										: // SQLT-67: the result key is the expression text as written
-											[M2, RawExprItemKey<Out, Text>]
+											NamePos<Db, Tokens> extends infer At extends string
+											? [M2, RawExprItemKeyAt<Out, Text, At>]
+											: [M2, RawExprItemKey<Out, Text>]
 						: never
 					: never
 				: never

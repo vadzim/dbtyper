@@ -31,9 +31,9 @@ export type StarRef<Tab, N> = { star: Tab; nullable: N }
 /**
  * #408: a column named by its expression's text; `Refs`: the table columns (`schema.table.column`) it names, those
  * it names inside a subquery marked {@link SubRef} (#423), with `~schema.table.` for each table a subquery reads;
- * `Quals`: `[qualifier, schema.table]` of the qualified ones outside the subqueries.
+ * `Text`: the text as segments at the names SQLite rewrites (`TextSegment`, src/core/jsql-view-text.ts, #426).
  */
-export type ExprRef<Refs, Quals> = { expr: Refs; quals: Quals }
+export type ExprRef<Refs, Text> = { expr: Refs; text: Text }
 
 /** #423: the mark of a ref an expression's subquery names (`~schema.table.column`). */
 export type SubRef = "~"
