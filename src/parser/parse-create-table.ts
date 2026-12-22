@@ -21,7 +21,7 @@ import type { SqlTypeShape, NonNull } from "../core/sql-type-shape.ts"
 import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expression-ast.ts"
 import type { ParseSelectExpression } from "./parse-select.ts"
 import type { ParseCreateTableBody } from "./parse-create-table-columns.ts"
-import type { UnionToStringTuple } from "./set-operation-types.ts"
+import type { SortedNames } from "./name-suggest.ts"
 import type { WithoutPending } from "./parse-create-table-pending.ts"
 import type { ParseTableTail } from "./parse-create-table-partition.ts"
 import type { ParseCreatePartitionOf } from "./parse-create-table-partition-of.ts"
@@ -246,9 +246,7 @@ type CreateTableAsShape<Db extends JsqlDatabaseShape, Res extends JsqlSelectStat
 	OutputRelation<
 		Db,
 		{ [K in keyof Res["returning"]]: NullableType<Res["returning"][K]> },
-		Res extends { order: infer O extends readonly string[] }
-			? O
-			: UnionToStringTuple<keyof Res["returning"] & string>
+		Res extends { order: infer O extends readonly string[] } ? O : SortedNames<keyof Res["returning"] & string>
 	> extends infer Rel extends { columns: Record<string, SqlTypeShape>; order: readonly string[] }
 		? DialectFact<Db, "lexer">["foldQuoted"] extends true
 			? JsqlCreateRowidTable<
