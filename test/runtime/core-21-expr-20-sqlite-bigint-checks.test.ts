@@ -47,9 +47,9 @@ const suite = (name: string, db: typeof nodeDb) =>
 		})
 		// #411: NUMERIC with REAL is `number | string` (CORE-21)
 		test("Check CORE-21: NUMERIC union REAL is number | string", { skip: "#411" }, async () => {
-			const rows = await db.query(`select n as x from s union select r from s`)
+			const _rows = await db.query(`select n as x from s union select r from s`)
 			// @ts-expect-error #411: today `number | string | bigint`; delete this line when fixed
-			expectType<typeof rows>(toBe<{ x: number | string }[]>())
+			expectType<typeof _rows>(toBe<{ x: number | string }[]>())
 		})
 	})
 
