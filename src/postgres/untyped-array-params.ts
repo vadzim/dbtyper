@@ -1,7 +1,7 @@
 import type postgres from "postgres"
 
 /** The client, a transaction or a savepoint: what sending an array parameter needs of it. */
-export type PostgresArrayClient = Pick<ReturnType<typeof postgres>, "typed">
+type PostgresArrayClient = Pick<ReturnType<typeof postgres>, "typed">
 
 /**
  * #404: postgres.js types a JS array parameter by its FIRST element. postgres 3 sends `[new Date()]` as `timestamptz`
