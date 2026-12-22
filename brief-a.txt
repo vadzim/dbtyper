@@ -27,7 +27,7 @@ Rules
 - Heavy commands (tsc, full tests, npm ci) one per call via `~/work/dbtyper/heavy <cmd>`; never hold the lock across a loop; probes capped at 120 s.
 - Quiet output: redirect to a log, print `echo exit $?`, read only failures.
 
-Gate before EVERY push (all must pass on the merged code)
+Gate before EVERY push (all must pass on the merged code; run it with `set -o pipefail` and check each step's own exit code, never infer a pass from a trailing echo or grep; a skipped step is not a pass)
 - Code changes: `npm run build` then `~/work/dbtyper/heavy npm run test:ci > .logs/ci.log 2>&1; echo exit $?` (covers EVERY example workspace; partial example checks let a red CI through, #225).
 - `~/work/dbtyper/heavy npm run typecheck:full`, `npm run lint`, `npm run format:check`, `npm run find-unused`,
   the example typechecks, and `~/work/dbtyper/heavy env DBTYPER_TEST_MIGRATIONS=1 node --test "test/**/*.test.ts"`.

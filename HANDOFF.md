@@ -102,3 +102,4 @@ Pairwise conflicts between them: `lead/held-conflicts.md`. Error codes they take
 
 ## Peers
 - xata: coordinator, relays the owner. dbtyper-spec: spec session (SPEC-Qs, design PRs). The bus sends messages to Claude sessions under the name "bus".
+- 2026-12-22 OWNER-STATE (noted, not asked; project-lead §12): waiting for his own word, no retry/question loop: (1) push arch/cleanup public (local 32ea62e1, refresh from main-track first); (2) version (0.1.0 recommended; npm 0.0.4 makes README install fail; nest peer >=0.0.4 to tighten then); (3) LICENSE holder; (4) PGT-Q3 array-column element nullability (spec session put B to him); (5) close #348 + node22 worktrees. Build around them; do them the day he answers.
