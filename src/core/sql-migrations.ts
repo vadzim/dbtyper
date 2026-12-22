@@ -199,6 +199,9 @@ type FlattenedJsqlDatabase<Db extends JsqlDatabaseShape> = {
 													(Table extends { view_columns: infer L }
 														? { view_columns: L }
 														: {}) &
+													// SQLT-86, #427: the facts it no longer reads by
+													(Table extends { gone: infer Go } ? { gone: Go } : {}) &
+													(Table extends { lacks: infer La } ? { lacks: La } : {}) &
 													// SQLT-86: why a SQLite view no longer reads
 													(Table extends { broken: infer Br } ? { broken: Br } : {}) &
 													// #422: and the reason it blocks later ALTERs (3915)

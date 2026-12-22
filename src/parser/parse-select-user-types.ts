@@ -105,7 +105,8 @@ type EnumTypeName<C> = C extends { type: "enum"; arg: readonly [infer N extends 
  * SQLT-86: the mark of a SQLite view's column reference (it travels with the user types, which visit every clause of a
  * CREATE VIEW, its subqueries and CTEs; the view keeps it as `uses`, src/core/jsql-view-breaks.ts): a table's column
  * ({@link ColumnMark}), or a view's, CTE's or subquery's column by the table column SQLite names it after (a bare
- * reference or a `*` there, its `follow`; {@link ThroughMark}), which a RENAME COLUMN renames under the view.
+ * reference or a `*` there, its `follow`; {@link ThroughMark}), which a RENAME COLUMN renames under the view; and a
+ * view's column itself, `schema.view.column` (#427: a view of that name created again without it fails the view).
  */
 export type ColumnUse<Db, E, Col extends string> =
 	DialectFact<Db, "viewsFollowTables"> extends true
@@ -117,7 +118,7 @@ export type ColumnUse<Db, E, Col extends string> =
 						? ColumnMark<`${S}.${T}.${Col}`>
 						: Data extends { kind: "view"; view_columns: infer VC extends ViewColumns }
 							? Col extends keyof VC
-								? ThroughRef<VC[Col]["follow"], Col>
+								? ThroughRef<VC[Col]["follow"], Col> | ColumnMark<`${S}.${T}.${Col}`>
 								: never
 							: never
 					: never
