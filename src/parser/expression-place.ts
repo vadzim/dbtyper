@@ -78,7 +78,7 @@ export type ExpressionPlaced<Code extends number> =
  * ERR-14, #391: error `E` about select item `Item` placed at its expression's first token (a parameter item at the
  * parameter), when known; else `E`.
  */
-export type SelectItemErrorAt<E, Item> = Item extends { ast: infer Ast }
+type SelectItemErrorAt<E, Item> = Item extends { ast: infer Ast }
 	? ExpressionErrorAt<E, Ast>
 	: Item extends { kind: "param"; at: infer At extends string }
 		? E extends DbtyperErrorShape
