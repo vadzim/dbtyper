@@ -59,7 +59,7 @@ expectType<CheckedSql<typeof lite, `select count(coalesce(id, 1 from users`>>(
 )
 // a bracket that closes later keeps the parser's own error
 expectType<CheckedSql<typeof lite, `select count(1 2) from users`>>(
-	toBe<"error [dbtyper:5000]: Expected `,` or `)` in argument list (line 1, col 1): ▶select◀ count(1 2) from users">(),
+	toBe<"error [dbtyper:5000]: Expected `,` or `)` in argument list (line 1, col 16): select count(1 ▶2◀) from users">(), // ERR-14: where the parser stopped (#393)
 )
 
 // ERR-17, ERR-16: a closing bracket never opened is 1009 at it, and the text is still one statement
@@ -100,5 +100,5 @@ expectType<CheckedSql<typeof lite, `select (select 1 from users limit 1 2) from 
 )
 // an IN list whose `(` closes later keeps 4402
 expectType<CheckedSql<typeof lite, `select id from users where id in (1 2)`>>(
-	toBe<"error [dbtyper:4402]: Expected `,` or `)` in IN list (line 1, col 1): ▶select◀ id from users where id…">(),
+	toBe<"error [dbtyper:4402]: Expected `,` or `)` in IN list (line 1, col 37): …users where id in (1 ▶2◀)">(), // ERR-14: where the parser stopped (#393)
 )

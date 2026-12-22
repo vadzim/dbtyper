@@ -36,20 +36,6 @@ export type LookupPositionalParam<
 	: FormatError<Errors["POSITIONAL_PARAMETER_REQUIRES_ARRAY"], []>
 
 /**
- * The value of a parameter node (`:name`, `$1`), or its error placed at the parameter where the node keeps its place
- * (#389, ERR-14: 2400, 2404; `at`, as in `AstCol`).
- */
-export type ParamNodeValue<Ast, Params extends ExpressionParamsShape> = Ast extends {
-	kind: "param"
-	name: infer N extends string
-	at: infer At
-}
-	? NameErrorAt<LookupParam<Params, N>, At, 1>
-	: Ast extends { kind: "positional-param"; index: infer I extends number; at: infer At }
-		? NameErrorAt<LookupPositionalParam<Params, I>, At, 1>
-		: never
-
-/**
  * A column reference's value or error; `At`: where the name is written (`AstCol`), the place of its error
  * (#384, ERR-Q10 A, ERR-14: the name as written, qualifier kept). Placed on the error branch only (ERR-21).
  */

@@ -9,7 +9,7 @@ const db = sqlMigrations({ driver: mockDriver })
 	.database()
 
 // ❌ ERROR: the VALUES row is not closed
-const query = `insert into users (id, name) values (1, 'a';` as const
+const query = `insert into users (id, name) values (1, 'a' 2);` as const // ERR-17: a bracket never closed is 1008 (#393)
 
 // @ts-expect-error
 await db.query(query)

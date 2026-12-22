@@ -153,21 +153,22 @@ type CallSuffixes<
 	Call = NodeAt<Call0, At>,
 > = Call extends ScalarExprAst
 	? PeekToken<Rcall> extends TokenKey<"::"> | PostfixWordToken
-		? ParsePgCastSuffixTail<Rcall, Call, Env["db"]> extends [
-				infer Rcs extends ParserMonad,
-				infer Casted extends ScalarExprAst,
-			]
-			? ParsePostfixWordTail<Rcs, Casted, EnvCall> extends [
-					infer Rcc extends ParserMonad,
-					infer CallC,
-					infer EnvCc extends ExprParseEnv,
-				]
-				? CallC extends ScalarExprAst
-					? [ArithTail, PeekToken<Rcc>] extends [true, ArithOpToken]
-						? ParseArithTailAfterFirstScalarUntyped<Rcc, CallC, EnvCc>
+		? ParsePgCastSuffixTail<Rcall, Call, Env["db"]> extends [infer Rcs extends ParserMonad, infer Casted]
+			? Casted extends ScalarExprAst
+				? ParsePostfixWordTail<Rcs, Casted, EnvCall> extends [
+						infer Rcc extends ParserMonad,
+						infer CallC,
+						infer EnvCc extends ExprParseEnv,
+					]
+					? CallC extends ScalarExprAst
+						? [ArithTail, PeekToken<Rcc>] extends [true, ArithOpToken]
+							? ParseArithTailAfterFirstScalarUntyped<Rcc, CallC, EnvCc>
+							: [Rcc, CallC, EnvCc]
 						: [Rcc, CallC, EnvCc]
-					: [Rcc, CallC, EnvCc]
-				: never
+					: never
+				: Casted extends DbtyperErrorShape // #393: a cast tail's error goes on as the operand's
+					? [Rcs, Casted, EnvCall]
+					: never
 			: never
 		: [ArithTail, PeekToken<Rcall>] extends [true, ArithOpToken]
 			? ParseArithTailAfterFirstScalarUntyped<Rcall, Call, EnvCall> // `now() - interval '1 day'`, `count(*) - 1`
@@ -275,23 +276,27 @@ type ParseIdentChainTail<
 						: Pa extends TokenKey<"::">
 							? ParsePgCastSuffixTail<Rm, AstCol<Parts, W, NameAt>, Env["db"]> extends [
 									infer Rcast extends ParserMonad,
-									infer Casted extends ScalarExprAst,
+									infer Casted,
 								]
-								? PeekToken<Rcast> extends ArithOpToken
-									? ParseArithTailAfterFirstScalarUntyped<Rcast, Casted, Env>
-									: PeekToken<Rcast> extends PostfixWordToken // `s::text collate "C"`, `x::timestamp at time zone 'utc'`
-										? ParsePostfixWordTail<Rcast, Casted, Env> extends [
-												infer Rcc extends ParserMonad,
-												infer CastC,
-												infer EnvCc extends ExprParseEnv,
-											]
-											? CastC extends ScalarExprAst
-												? PeekToken<Rcc> extends ArithOpToken
-													? ParseArithTailAfterFirstScalarUntyped<Rcc, CastC, EnvCc>
+								? Casted extends ScalarExprAst
+									? PeekToken<Rcast> extends ArithOpToken
+										? ParseArithTailAfterFirstScalarUntyped<Rcast, Casted, Env>
+										: PeekToken<Rcast> extends PostfixWordToken // `s::text collate "C"`, `x::timestamp at time zone 'utc'`
+											? ParsePostfixWordTail<Rcast, Casted, Env> extends [
+													infer Rcc extends ParserMonad,
+													infer CastC,
+													infer EnvCc extends ExprParseEnv,
+												]
+												? CastC extends ScalarExprAst
+													? PeekToken<Rcc> extends ArithOpToken
+														? ParseArithTailAfterFirstScalarUntyped<Rcc, CastC, EnvCc>
+														: [Rcc, CastC, EnvCc]
 													: [Rcc, CastC, EnvCc]
-												: [Rcc, CastC, EnvCc]
-											: never
-										: [Rcast, Casted, Env]
+												: never
+											: [Rcast, Casted, Env]
+									: Casted extends DbtyperErrorShape // #393: a cast tail's error goes on as the operand's
+										? [Rcast, Casted, Env]
+										: never
 								: never
 							: Pa extends ArithOpToken
 								? ParseArithTailAfterFirstScalarUntyped<Rm, AstCol<Parts, W, NameAt>, Env>
@@ -344,13 +349,14 @@ type ColumnSubscriptTail<Tokens extends ParserMonad, Col extends ScalarExprAst, 
 		infer EnvI extends ExprParseEnv,
 	]
 		? Ix extends ScalarExprAst
-			? ParsePgCastSuffixTail<Ri, Ix, EnvI["db"]> extends [
-					infer Rc extends ParserMonad,
-					infer Cx extends ScalarExprAst,
-				]
-				? PeekToken<Rc> extends ArithOpToken
-					? ParseArithTailAfterFirstScalarUntyped<Rc, Cx, EnvI>
-					: [Rc, Cx, EnvI]
+			? ParsePgCastSuffixTail<Ri, Ix, EnvI["db"]> extends [infer Rc extends ParserMonad, infer Cx]
+				? Cx extends ScalarExprAst
+					? PeekToken<Rc> extends ArithOpToken
+						? ParseArithTailAfterFirstScalarUntyped<Rc, Cx, EnvI>
+						: [Rc, Cx, EnvI]
+					: Cx extends DbtyperErrorShape // #393: a cast tail's error goes on as the operand's
+						? [Rc, Cx, EnvI]
+						: never
 				: never
 			: [Ri, Ix, EnvI]
 		: never

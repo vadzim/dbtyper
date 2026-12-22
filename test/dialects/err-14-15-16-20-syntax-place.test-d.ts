@@ -45,8 +45,12 @@ expectType<ApplyText<typeof pgChain, `select id frm users; create table a (id in
 	toBe<`${NoFrom} (statement 1, line 1, col 15): select id frm ▶users◀;`>(),
 )
 // ERR-14 with ERR-19: the end of the text, inside an expression
+expectType<CheckedSql<typeof pg, `select id from users where id = (1 + 2) + `>>(
+	toBe<"error [dbtyper:1007]: Unexpected token at: end of text (line 1, col 42): …where id = (1 + 2) + ▶◀">(),
+)
+// ERR-17 (#393): with a bracket the text never closes, the error is 1008 at that bracket
 expectType<CheckedSql<typeof pg, `select id from users where id = (1 + `>>(
-	toBe<"error [dbtyper:1007]: Unexpected token at: end of text (line 1, col 37): …users where id = (1 + ▶◀">(),
+	toBe<"error [dbtyper:1008]: Closing bracket not found: ) (line 1, col 33): …from users where id = ▶(◀1 +">(),
 )
 
 // ERR-15: lines end at `\n` (also `\r\n`), a tab is one column, both count from 1

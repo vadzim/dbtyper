@@ -231,6 +231,13 @@ type Derive<
 export type ErrorParams<Params extends ExpressionParamsShape> = { __sql_error_params__: Params }
 
 /**
+ * #393 (ERR-13): an error whose place is that of the error of code `Code` in the run again with its parameters: CORE-7
+ * (2405) is the read of a parameter the usage probe marked (2406, PARAM-14), placed at the parameter
+ * (src/core/error-statement.ts). Error path only.
+ */
+export type ReadAgainAs<Code extends number> = { __sql_error_read_again_as__: Code }
+
+/**
  * #234: the result of a run that typed parameters where they stand and went on. `parse` is what the run was given (the
  * parameters typed in place are still probes in it), so the result type reads the same parse; `types` has every
  * parameter typed, for the check of the values.
@@ -267,7 +274,7 @@ type DeriveMarked<
 				{ __param_read__: infer Read extends string | number },
 				...unknown[],
 			]
-			? CannotInfer<Read, Syntax>
+			? CannotInfer<Read, Syntax> & ErrorParams<Marked> & ReadAgainAs<Errors["PARAMETER_PROBE_READ"]["code"]>
 			: MarkLeftovers<Params, "unused">
 		: never
 

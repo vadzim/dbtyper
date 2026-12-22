@@ -1,4 +1,11 @@
-import type { DbtyperErrorShape, ErrorPlace, ErrorPlaceFrom, StatementPlace, TokenPlace } from "../dbtyper-error.ts"
+import type {
+	DbtyperErrorShape,
+	ErrorPlace,
+	ErrorPlaceFrom,
+	MessageFragments,
+	StatementPlace,
+	TokenPlace,
+} from "../dbtyper-error.ts"
 import type { LexerFact } from "./dialect.ts"
 import type { SkipSpaces, Whitespace } from "../lexer/sql-lexer-chars.ts"
 import type { ReadTokenFromString } from "../lexer/sql-lexer.ts"
@@ -60,12 +67,14 @@ type Spot<E, S, Sql extends string, Syntax extends string> =
 					? Found
 					: FirstWordSpot<S, Stmt, Sql, Syntax>
 				: E extends ErrorPlace<infer At extends string, infer After>
-					? [TokenFrom<StmtFrom, At, Syntax>, SpanEnd<StmtFrom, At, After, Syntax>] extends [
-							infer From extends string,
-							infer End extends string,
-						]
-						? SpotAt<SkipSpaces<From, Nested<Syntax>>, End, Stmt, S, Sql, Syntax>
-						: FirstWordSpot<S, Stmt, Sql, Syntax>
+					? string extends At
+						? FirstWordSpot<S, Stmt, Sql, Syntax> // #393: a place widened to `string` is no place
+						: [TokenFrom<StmtFrom, At, Syntax>, SpanEnd<StmtFrom, At, After, Syntax>] extends [
+									infer From extends string,
+									infer End extends string,
+							  ]
+							? SpotAt<SkipSpaces<From, Nested<Syntax>>, End, Stmt, S, Sql, Syntax>
+							: FirstWordSpot<S, Stmt, Sql, Syntax>
 					: FirstWordSpot<S, Stmt, Sql, Syntax>
 		: null
 
@@ -125,7 +134,14 @@ type SpotAt<
 			? Sql extends `${infer Before}${Start}`
 				? [
 						Word,
-						LeftContext<Stmt extends `${infer Left}${Start}` ? Left : "", false>,
+						LeftContext<
+							Stmt extends `${infer Left}${Start}`
+								? S extends null
+									? AfterLastSemicolon<Left>
+									: Left
+								: "",
+							false
+						>,
 						RightContext<`${Space}${StatementRest<After, S, Start, Syntax>}`>,
 						Before,
 					]
@@ -133,6 +149,12 @@ type SpotAt<
 			: null
 		: null
 	: null
+
+/**
+ * ERR-14 (#393): with no statement known (a lexer error past the 190th statement, ERR-Q19), the left context stops at
+ * the last `;` before the token, so that it does not come from the statement before it.
+ */
+type AfterLastSemicolon<S extends string> = S extends `${string};${infer R}` ? AfterLastSemicolon<R> : S
 
 /**
  * ERR-14: `After` up to the end of statement `S`: past a `;` the statement stopped before, else where the text the
@@ -263,13 +285,48 @@ type Shortened<
 		? `error [dbtyper:${Code}]: ${Msg}${Place}: ${Left extends "" ? "" : "…"}▶${Collapse<Marked>}◀${Right extends "" ? "" : "…"}` extends infer Short extends
 				string
 			? AtLeast<Short, 301> extends true
-				? `error [dbtyper:${Code}]: ${CutWords<Msg>}${Place}: ${Left extends "" ? "" : "…"}▶${CutWords<Collapse<Marked>>}◀${Right extends "" ? "" : "…"}`
+				? `error [dbtyper:${Code}]: ${CutArgs<Msg, MessageFragments<Code>>}${Place}: ${Left extends "" ? "" : "…"}▶${CutWord<Collapse<Marked>>}◀${Right extends "" ? "" : "…"}`
 				: Short
 			: never
 		: Full
 	: never
 
-type CutWords<S extends string> = S extends `${infer W} ${infer R}` ? `${CutWord<W>} ${CutWords<R>}` : CutWord<S>
+/**
+ * ERR-20 (#393): message `Msg` with each name substituted into it cut ({@link CutWord}): the message is split at the
+ * fragments of its registry entry (`Frags`, the first one already read), so a name of many short words is cut too (a
+ * cut per word left such a name whole and, past about 47 words, too deep for a literal type). A message that does not
+ * split so is kept.
+ */
+type CutArgs<Msg extends string, Frags, Acc extends string = ""> = Frags extends readonly [
+	infer F0 extends string,
+	...infer Rest extends readonly string[],
+]
+	? Msg extends `${F0}${infer After}`
+		? CutArgsAfter<After, Rest, `${Acc}${F0}`, Msg>
+		: Msg
+	: Msg
+
+/** The last name of a message, which runs to its end: a hint added after it (`; did you mean …?`, ERR-25) is kept. */
+type CutLast<S extends string> = S extends `${infer Arg}; ${infer Hint}` ? `${CutWord<Arg>}; ${Hint}` : CutWord<S>
+
+type CutArgsAfter<
+	S extends string,
+	Frags extends readonly string[],
+	Acc extends string,
+	Msg extends string,
+> = Frags extends readonly [infer F extends string, ...infer Rest extends readonly string[]]
+	? Rest extends readonly []
+		? F extends ""
+			? `${Acc}${CutLast<S>}`
+			: S extends `${infer Arg}${F}`
+				? `${Acc}${CutWord<Arg>}${F}`
+				: Msg
+		: F extends ""
+			? Msg
+			: S extends `${infer Arg}${F}${infer R}`
+				? CutArgsAfter<R, Rest, `${Acc}${CutWord<Arg>}${F}`, Msg>
+				: Msg
+	: `${Acc}${S}`
 
 type CutWord<W extends string> = AtLeast<W, 41> extends true ? `${First40<W>}…` : W
 

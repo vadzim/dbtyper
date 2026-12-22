@@ -4,7 +4,15 @@ import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { TokenType } from "../lexer/sql-lexer.ts"
 import type { TokenKind } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
-import type { DbtyperErrorShape, FormatError, Errors, TokenPlace } from "../dbtyper-error.ts"
+import type {
+	DbtyperErrorShape,
+	ErrorPlace,
+	ErrorPlaceFrom,
+	FormatError,
+	Errors,
+	StopPlacedCodes,
+	TokenPlace,
+} from "../dbtyper-error.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 
 type SkippedStatement<Token extends TokenType<TokenKind, string> = TokenType<TokenKind, string>> = {
@@ -45,16 +53,19 @@ type SkipTriggerBody<Tokens extends ParserMonad, DB extends JsqlDatabaseShape, C
 				: SkipTriggerBody<SkipToken<Tokens>, DB, CaseDepth>
 
 /**
- * ERR-14, ERR-19: a syntax error (codes 1000-1899: lexer, parser and statement-form errors) points at the token where
- * the parser stopped, the token a failed parse is skipped from: at the end of the text that is an empty marker just
- * after the last token. Other errors (names, types: their own token, #384, #385) take the statement's first word.
+ * ERR-14, ERR-19: a syntax error (codes 1000-1899: lexer, parser and statement-form errors, and a construct's
+ * "Expected …" of another range, `placedBy: "stop"` in the registry, #393) points at the token where the parser
+ * stopped, the token a failed parse is skipped from: at the end of the text that is an empty marker just after the
+ * last token. Other errors (names, types: their own token, #384, #385) take the statement's first word.
  */
 export type SyntaxErrorAt<
 	At extends TokenPlace,
 	Error extends DbtyperErrorShape,
-> = `${Error["__sql_parser_error_code__"]}` extends `1${Exclude<Digit, "9">}${Digit}${Digit}`
+> = Error["__sql_parser_error_code__"] extends StopPlacedCodes
 	? ErrorAt<Error, At>
-	: Error
+	: `${Error["__sql_parser_error_code__"]}` extends `1${Exclude<Digit, "9">}${Digit}${Digit}`
+		? ErrorAt<Error, At>
+		: Error
 
 type Digit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"
 
@@ -236,11 +247,26 @@ export type UnbalancedParenAt<At extends TokenPlace> = ErrorAt<FormatError<Error
  * bracket, 1009 at the mismatched one), else `E`. On the error path only.
  */
 export type BracketErrorOr<Open, E extends DbtyperErrorShape> = Open extends [infer O extends ParserMonad]
-	? SkipBracketedUntil<O> extends [infer _Rest extends ParserMonad, infer B]
-		? B extends DbtyperErrorShape
-			? B
+	? PeekToken<O> extends TokenKey<infer B extends "(" | "[">
+		? // #394: only the text inside the bracket: a closing bracket after it is not this bracket's error
+			SkipBracketedUntil<SkipToken<O>, TokenKey<B extends "(" ? ")" : "]">> extends [
+				infer _Rest extends ParserMonad,
+				infer R,
+			]
+			? R extends { __sql_parser_error_code__: Errors["TOKEN_NOT_FOUND"]["code"] }
+				? ErrorAt<
+						FormatError<Errors["CLOSING_BRACKET_NOT_FOUND"], [B extends "(" ? ")" : "]"]>,
+						PeekToken<O, "place">
+					>
+				: R extends DbtyperErrorShape
+					? R
+					: E
 			: E
-		: E
+		: SkipBracketedUntil<O> extends [infer _Rest extends ParserMonad, infer Found]
+			? Found extends DbtyperErrorShape
+				? Found
+				: E
+			: E
 	: E
 
 /**
@@ -269,3 +295,40 @@ type CollectName<Names extends string, Tok> =
 	AsIdent<Tok> extends TokenIdent<infer N extends string> ? Names | N : Names
 
 type ClosingBrackets = ")" | "]"
+
+/**
+ * ERR-17 (#393): a bracket never closed anywhere in the text is 1008 at its opening bracket, also where the construct
+ * that holds it has a missing-bracket code of its own (`cast(id as text from t`, 4501; `values (1`, 1203): the
+ * syntax error `E` of a failed statement (`Start`: `PeekToken<M, "stream">` at its first word) gives way to the 1008
+ * of the first bracket of the statement that the text never closes, unless `E` is written before that bracket
+ * (ERR-11: the first error in text order) or is a lexer or bracket error itself. One rule at the statement loop
+ * rather than a check at each of the bracketed constructs. Error path only.
+ */
+export type NeverClosedOr<Start, E extends DbtyperErrorShape> = E extends ErrorPlaceFrom
+	? E
+	: E["__sql_parser_error_code__"] extends BracketErrorCode
+		? E
+		: Start extends [infer S extends ParserMonad]
+			? SkipBracketedUntil<S> extends [infer _Rest extends ParserMonad, infer B]
+				? B extends ErrorPlace<infer Open extends string> & {
+						__sql_parser_error_code__: Errors["CLOSING_BRACKET_NOT_FOUND"]["code"]
+					}
+					? WrittenBefore<E, Open> extends true
+						? E
+						: B
+					: E
+				: E
+			: E
+
+type BracketErrorCode = Errors[
+	"UNBALANCED_PARENTHESES" | "CLOSING_BRACKET_NOT_FOUND" | "UNMATCHED_CLOSING_BRACKET"]["code"]
+
+/** Is the place of `E` before the token that has the text `Open` after it (places are suffixes of the text, EREG-5). */
+type WrittenBefore<E, Open extends string> =
+	E extends ErrorPlace<infer At extends string>
+		? At extends `${infer Before}${Open}`
+			? Before extends ""
+				? false
+				: true
+			: false
+		: false

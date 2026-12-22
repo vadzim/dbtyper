@@ -1,4 +1,4 @@
-import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAt, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { DbDialectOnlyError, DialectFact, OtherDialectFormError } from "../core/dialect.ts"
 import type { TokenEot } from "../lexer/sql-lexer.ts"
 import type { TokenIdent } from "../lexer/sql-lexer.ts"
@@ -184,7 +184,13 @@ export type ParseCreate<
 									? // PGT-38: SQLite-only in another chain
 										DbDialectOnlyError<Db, "sqlite-virtual-table"> extends infer E extends
 											DbtyperErrorShape
-										? SkipFailedStatement<Tokens, Db, E>
+										? SkipToken<Tokens> extends infer R0 extends ParserMonad // ERR-18 (#393)
+											? SkipFailedStatement<
+													R0,
+													Db,
+													ErrorAt<E, PeekToken<Tokens, "place">, PeekToken<R0, "place">>
+												>
+											: never
 										: ParseCreateVirtualTable<SkipToken<Tokens>, Db> // SQLT-57, SQLT-64
 									: ParseCreateNamedForm<Tokens, Db, Params>
 

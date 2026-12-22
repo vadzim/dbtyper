@@ -69,7 +69,14 @@ export type ParseTableTail<
 						? IsWord<PeekToken<R1>, "oids"> extends true
 							? ParseTableTail<SkipToken<R1>, Db, Sch, Tab>
 							: IsWord<PeekToken<R1>, "rowid"> extends true
-								? SqliteTableOption<R1, Db, "sqlite-without-rowid">
+								? DbDialectOnlyError<Db, "sqlite-without-rowid"> extends infer E extends
+										DbtyperErrorShape
+									? SkipFailedStatement<
+											R1,
+											Db,
+											ErrorAt<E, PeekToken<Tokens, "place">, PeekToken<R1, "place">>
+										> // ERR-18 (#393)
+									: Unexpected<R1, Db>
 								: Unexpected<R1, Db>
 						: never
 					: IsWord<PeekToken<Tokens>, "tablespace"> extends true
@@ -92,7 +99,7 @@ export type ParseTableTail<
 /** PGT-38: SQLite's table options `STRICT` and `WITHOUT ROWID` after the column list of another chain. */
 type SqliteTableOption<Tokens extends ParserMonad, Db extends JsqlDatabaseShape, Construct extends DialectConstruct> =
 	DbDialectOnlyError<Db, Construct> extends infer E extends DbtyperErrorShape
-		? SkipFailedStatement<Tokens, Db, E>
+		? SkipFailedStatement<Tokens, Db, ErrorAt<E, PeekToken<Tokens, "place">>> // ERR-18 (#393)
 		: Unexpected<Tokens, Db>
 
 /** After `PARTITION`: `BY {RANGE | LIST | HASH} (key, …)`. */

@@ -279,8 +279,15 @@ type GetNumberExpNum<S extends string, Buf extends string> = S extends `${infer 
 			: Return<TokenFloat<Buf>, S>
 	: Return<TokenFloat<Buf>, S>
 
-/** The first 15 characters of `Text`: the snippet an error message quotes (long enough to find the place, short enough to read). */
-export type SomeSymbols<Text extends string> = Text extends `${infer Result}${SkipSymbols<Text, 15>}` ? Result : never
+/**
+ * The first 15 characters of `Text` up to its first space or line break: the snippet an error message quotes (long
+ * enough to find the place, short enough to read; #393, ERR-14: the token, not the text after it).
+ */
+export type SomeSymbols<Text extends string> = Text extends `${infer Result}${SkipSymbols<Text, 15>}`
+	? UpToSpace<UpToSpace<UpToSpace<UpToSpace<Result, " ">, "\n">, "\t">, "\r">
+	: never
+
+type UpToSpace<S extends string, Space extends string> = S extends `${infer Word}${Space}${string}` ? Word : S
 
 type SkipSymbols<Text extends string, Count extends number> = Count extends 0
 	? Text

@@ -1,3 +1,4 @@
+import type { ExpressionErrorAt } from "./expression-place.ts"
 /**
  * PGT-14: an enum is compared with, or assigned, only its own labels. PGT-41: a boolean likewise takes only a string
  * literal that PostgreSQL's boolean input reads (2515 otherwise). The shapes alone (SameComparisonClass) cannot
@@ -24,7 +25,7 @@ type EnumAgainst<Db, E extends SqlTypeShape, OtherAst> = OtherAst extends {
 		? true
 		: V extends JsqlEnumLabelUnion<Db, E["arg"]>
 			? true
-			: FormatError<Errors["VALUE_NOT_IN_ENUM"], [V, EnumName<E>]>
+			: ExpressionErrorAt<FormatError<Errors["VALUE_NOT_IN_ENUM"], [V, EnumName<E>]>, OtherAst> // ERR-14 (#393)
 	: true
 
 /**
@@ -64,7 +65,7 @@ type BooleanAgainst<OtherAst> = OtherAst extends { kind: "string"; value: infer 
 		? true
 		: Lowercase<TrimText<V>> extends BooleanSpelling
 			? true
-			: FormatError<Errors["BOOLEAN_LITERAL_INVALID"], [V]>
+			: ExpressionErrorAt<FormatError<Errors["BOOLEAN_LITERAL_INVALID"], [V]>, OtherAst> // ERR-14 (#393)
 	: true
 
 /** The check of `OtherAst` against a value of type `E`: an enum's labels (PGT-14), a boolean's spellings (PGT-41). */

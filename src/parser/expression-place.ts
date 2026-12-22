@@ -6,6 +6,9 @@ import type { DbtyperErrorShape, ErrorPlace, ErrorPlaceFrom, Errors, FormatError
 import type { ErrorAtName } from "../lexer/parser-monad.ts"
 import type { NameTokens } from "./resolve-expression-ident.ts"
 
+/** The mark of a parameter probe's finding (`ParamProbeFound`, src/core/param-probe.ts). */
+type ParamProbeShape = { __param_probe__: unknown }
+
 /**
  * `Node` with `At` as its place, when `At` is known (`PeekToken<M, "name">` at the node's first token) and the node
  * keeps no place of its own (a name, `AstCol`, keeps its whole span). An intersection, not an interface: it is built
@@ -22,8 +25,8 @@ export type NodeAt<Node, At> = At extends string
  * `E` has no place yet (an error of an operand, or about a name, is placed where it was found) and that token's place
  * is known. Read on the error path only.
  */
-export type ExpressionErrorAt<E, Ast> = E extends ErrorPlace | ErrorPlaceFrom
-	? E
+export type ExpressionErrorAt<E, Ast> = E extends ErrorPlace | ErrorPlaceFrom | ParamProbeShape
+	? E // ERR-21 (#393): a parameter probe's finding (CORE-6) is no error to place: a valid query reads it
 	: E extends DbtyperErrorShape
 		? FirstTokenAt<Ast> extends [infer At extends string, infer Tokens extends number]
 			? ErrorAtName<E, At, Tokens>
@@ -94,7 +97,8 @@ export type ScalarItemNeedsAliasError<Ast> = ExpressionErrorAt<
 
 /**
  * CORE-11: 3410 for output name `Dup` given twice, placed at the item that repeats it (ERR-14, #391): the second `Dup`
- * of `Names`, by position in `Items` when every item gives one name (a `*` gives several: no place).
+ * of `Names`, by position in `Items` when every item gives one name; with a `*` (several names), by position from the
+ * end when no `*` follows that item (ERR-14, #393: `select *, ▶id◀`), else no place.
  */
 export type DuplicateOutputColumnError<
 	Items extends readonly unknown[],
@@ -117,4 +121,30 @@ type RepeatedItemErrorAt<
 				? SelectItemErrorAt<E, Items[I["length"]]>
 				: RepeatedItemErrorAt<E, Items, Names, Dup, true, [...I, 1]>
 			: RepeatedItemErrorAt<E, Items, Names, Dup, Seen, [...I, 1]>
+	: ItemFromEndErrorAt<E, Items, Names, SecondIndex<Names, Dup>>
+
+/** The index in `Names` of the second `Dup`. */
+type SecondIndex<
+	Names extends readonly string[],
+	Dup,
+	Seen extends boolean = false,
+	I extends readonly 1[] = [],
+> = I["length"] extends Names["length"]
+	? never
+	: Names[I["length"]] extends Dup
+		? Seen extends true
+			? I["length"]
+			: SecondIndex<Names, Dup, true, [...I, 1]>
+		: SecondIndex<Names, Dup, Seen, [...I, 1]>
+
+/** `E` at the item that gives name `Index` of `Names`, walking both from the end up to the last `*`. */
+type ItemFromEndErrorAt<E, Items extends readonly unknown[], Names extends readonly string[], Index> = [
+	Items,
+	Names,
+] extends [readonly [...infer Is, infer Last], readonly [...infer Ns extends readonly string[], unknown]]
+	? Last extends { kind: "star" }
+		? E
+		: Ns["length"] extends Index
+			? SelectItemErrorAt<E, Last>
+			: ItemFromEndErrorAt<E, Is, Ns, Index>
 	: E

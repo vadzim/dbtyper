@@ -17,6 +17,7 @@ import type {
 	WithPlaceOf,
 	UnexpectedWordCodes,
 	WithSuggestion,
+	NamePlacedCodes,
 } from "../dbtyper-error.ts"
 import type { JsqlDatabaseShape } from "./jsql-shapes.ts"
 import type { EmptyExpressionParams, ExpressionParamsShape } from "../parser/parse-expression.ts"
@@ -29,12 +30,14 @@ import type { DriverConfig } from "./sql-driver.ts"
 import type { ErrorText } from "./error-place-text.ts"
 import type { ExpressionPlaced } from "../parser/expression-place.ts"
 import type { UnexpectedWordError } from "../parser/unexpected-word.ts"
+import type { ReadAgainAs } from "./param-probe.ts"
 
 /**
  * ERR-16, ERR-19: the statement an error is reported in: the one the parser found it in, else, for an error found
  * after parsing that is about the last statement as a whole (`AboutLast`: 3501, CORE-14), the last one. An
  * other-dialect or lexer error the token reader recorded is reported before every parser error (DSEL-5, DSEL-6), so
- * its statement is the one it was read in (ERR-17, ERR-18), not the one of the first parser error.
+ * its statement is the one it was read in (ERR-17, ERR-18), not the one of the first parser error. #393: an error
+ * found outside the statement loop that has a place (RUN-58's 2223) is in the statement that holds that place.
  */
 type StatementOfError<
 	Db extends JsqlDatabaseShape,
@@ -42,6 +45,7 @@ type StatementOfError<
 	Params extends ExpressionParamsShape | null,
 	Syntax extends ParserSyntax,
 	AboutLast extends boolean,
+	E = null,
 > =
 	ErrorStatement<Db, Stmt, Params, Syntax> extends [infer End, infer S]
 		? End extends TokenEotWithDialectError
@@ -66,7 +70,17 @@ type StatementOfError<
 						> extends [infer _Rest extends ParserMonad, infer Found extends StatementPlace | null]
 						? Found
 						: null
-					: null
+					: E extends ErrorPlace<infer At extends string>
+						? StatementWalk<
+								CreateParserMonad<Stmt, Syntax>,
+								Db,
+								LoopParams<Params>,
+								EffectOf<Syntax>,
+								{ at: At }
+							> extends [infer _Rest extends ParserMonad, infer Found extends StatementPlace | null]
+							? Found
+							: null
+						: null
 		: null
 
 type LoopParams<Params extends ExpressionParamsShape | null> = Params extends null ? EmptyExpressionParams : Params
@@ -87,13 +101,13 @@ export type PlacedErrorText<
 	Params extends ExpressionParamsShape | null,
 	AboutLast extends boolean,
 > =
-	StatementOfError<Db, Stmt, Params, ParserSyntaxOf<Config>, AboutLast> extends infer S
+	StatementOfError<Db, Stmt, Params, ParserSyntaxOf<Config>, AboutLast, E> extends infer S
 		? ErrorText<
 				UnexpectedWordError<
 					WithSuggestion<
 						E extends ErrorPlace | ErrorPlaceFrom
 							? E
-							: NamePlaced<E, Db, Stmt, Params, ParserSyntaxOf<Config>>
+							: NamePlaced<E, Db, Stmt, Params, ParserSyntaxOf<Config>, S>
 					>,
 					S,
 					ParserSyntaxOf<Config>
@@ -118,34 +132,65 @@ export type ParserErrorReadAgain<
 	? UnexpectedWordError<E, StatementOfError<Db, Stmt, Params, ParserSyntaxOf<Config>, false>, ParserSyntaxOf<Config>>
 	: E
 
-/** `E` with the place of the same error (its code; a hint aside, ERR-25) found in the run with `place-names`. */
+/**
+ * `E` with the place of the same error (its code; a hint aside, ERR-25) found in the run with `place-names` of its
+ * statement `S`.
+ */
 type NamePlaced<
 	E extends DbtyperErrorShape,
 	Db extends JsqlDatabaseShape,
 	Text extends string,
 	Params extends ExpressionParamsShape | null,
 	Syntax extends ParserSyntax,
+	S,
 > = [E["__sql_parser_error_code__"], ExpressionPlaced<E["__sql_parser_error_code__"]>] extends
 	[NamePlacedCodes, unknown] | [unknown, true]
-	? PlacedRun<Db, Text, Params, Syntax> extends infer Placed extends DbtyperErrorShape & ErrorPlace
-		? Placed["__sql_parser_error_code__"] extends E["__sql_parser_error_code__"]
+	? PlacedRun<Db, Text, Params, Syntax, S> extends infer Placed extends DbtyperErrorShape & ErrorPlace
+		? Placed["__sql_parser_error_code__"] extends
+				E["__sql_parser_error_code__"] | (E extends ReadAgainAs<infer C> ? C : never)
 			? WithPlaceOf<Placed, E>
 			: E
 		: E
 	: E
 
 /**
- * The codes of the errors a name node of the parsed statement places (#384): unknown column (2300, 2306, 2307), alias
- * or table of `x.*` (2308, 2200), and the errors written from them (3403, 3414). Another error (an internal probe of
- * a parameter, PARAM-14, among them) is not parsed again. #389: an unknown parameter (2400, 2404) and JSON key (2309), placed by their node.
- */
-type NamePlacedCodes = 2200 | 2300 | 2306 | 2307 | 2308 | 2309 | 2400 | 2404 | 3403 | 3414
-
-/**
- * #384: the error of the statement loop run again over `Text` with `place-names` (names keep their place), `null`
- * when that run finds none; on the error path only.
+ * #384: the error of statement `S` read again with `place-names` (names keep their place), `null` when that run finds
+ * none; on the error path only. #393: only the statement the error is in is read again, from a text that reads as it and
+ * with the schema before it, which the statement loop keeps with the error (`FirstErrorStatement`,
+ * src/parser/statement-errors.ts): a run over the whole text cost a parse of every statement before it too (+485k
+ * instantiations for an error in the 101st statement). The whole text is read again when the statement's first token
+ * has no text, and with `?` parameters (SQLT-30) in the text: they are numbered from the start of the text.
  */
 type PlacedRun<
+	Db extends JsqlDatabaseShape,
+	Text extends string,
+	Params extends ExpressionParamsShape | null,
+	Syntax extends ParserSyntax,
+	S,
+> = S extends { db: infer StartDb extends JsqlDatabaseShape; from: infer From extends string }
+	? ["question-params" extends Syntax ? (Text extends `${string}?${string}` ? true : false) : false] extends [false]
+		? StatementRun<From, StartDb, Params, Syntax>
+		: TextRun<Db, Text, Params, Syntax>
+	: TextRun<Db, Text, Params, Syntax>
+
+/** #393: the error of the one statement at the start of `From`, read with `place-names` (`null`: none). */
+type StatementRun<
+	From extends string,
+	Db extends JsqlDatabaseShape,
+	Params extends ExpressionParamsShape | null,
+	Syntax extends ParserSyntax,
+> =
+	ParseStatementOrEffect<
+		CreateParserMonad<From, Syntax | PlaceNamesFlag>,
+		Db,
+		LoopParams<Params>,
+		EffectOf<Syntax>
+	> extends [infer _Rest extends ParserMonad, unknown, infer Err extends DbtyperErrorShape]
+		? Err
+		: null
+
+/** #384: the error of the statement loop run again over the whole of `Text` with `place-names`, `null`: none. */
+type TextRun<
 	Db extends JsqlDatabaseShape,
 	Text extends string,
 	Params extends ExpressionParamsShape | null,
@@ -198,7 +243,7 @@ type StatementWalk<
 	Db extends JsqlDatabaseShape,
 	Params extends ExpressionParamsShape,
 	Effect extends boolean,
-	Goal extends "last" | "recorded",
+	Goal extends "last" | "recorded" | { at: string },
 	Last extends StatementPlace | null = null,
 	Count extends number = 0,
 > = Count extends StatementWalkLimit
@@ -221,18 +266,31 @@ type StatementWalk<
 						> extends infer S
 						? [Goal, PeekToken<Rest, "recorded">] extends ["recorded", DbtyperErrorShape]
 							? [Rest, S]
-							: StatementWalk<
-									Rest,
-									NewDB,
-									Params,
-									Effect,
-									Goal,
-									S extends StatementPlace ? S : null,
-									Inc<Count>
-								>
+							: HoldsPlace<Goal, S> extends true
+								? [Rest, S]
+								: StatementWalk<
+										Rest,
+										NewDB,
+										Params,
+										Effect,
+										Goal,
+										S extends StatementPlace ? S : null,
+										Inc<Count>
+									>
 						: never
 					: never
 				: never
+
+/** #393: does statement `S` hold the place of goal `{ at }` (the text after a token of it). */
+type HoldsPlace<Goal, S> = Goal extends { at: infer At extends string }
+	? S extends StatementPlace<infer SAt, infer Next>
+		? SAt extends `${string}${At}`
+			? At extends `${string}${Next["after"]}`
+				? true
+				: false
+			: false
+		: false
+	: false
 
 /** Statements walked at most (`Inc` counts to 199). */
 type StatementWalkLimit = 190

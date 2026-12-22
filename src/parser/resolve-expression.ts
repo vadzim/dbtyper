@@ -31,7 +31,12 @@ import type {
 	ResolveLikeAst,
 	ResolvePgRegexMatchAst,
 } from "./resolve-expression-compare.ts"
-import type { ParamNodeValue, ResolveIdentChainValue } from "./resolve-expression-ident.ts"
+import type {
+	LookupParam,
+	LookupPositionalParam,
+	NameErrorAt,
+	ResolveIdentChainValue,
+} from "./resolve-expression-ident.ts"
 import type { ResolveFts5MatchAst } from "./resolve-fts5.ts"
 import type { CollectParamProbes } from "../core/param-probe.ts"
 import type { ApplyOperandNullability, LeafOperandResult, ParamProbeAt } from "./resolve-expression-params.ts"
@@ -107,8 +112,14 @@ type ExpressionResolvers<
 			: SqlText
 		: never
 	number: Ast extends { kind: "number"; raw: infer Raw extends string } ? NumberLiteralType<Db, Raw> : never
-	param: ParamNodeValue<Ast, Params>
-	"positional-param": ParamNodeValue<Ast, Params>
+	// #389, ERR-14: a parameter's error at the parameter (`at`, as in `AstCol`); inline, ERR-21 (#393): a layer per
+	// parameter cost a valid query an instantiation each
+	param: Ast extends { kind: "param"; name: infer N extends string; at: infer At }
+		? NameErrorAt<LookupParam<Params, N>, At, 1>
+		: never
+	"positional-param": Ast extends { kind: "positional-param"; index: infer I extends number; at: infer At }
+		? NameErrorAt<LookupPositionalParam<Params, I>, At, 1>
+		: never
 	custom_op: Ast extends {
 		kind: "custom_op"
 		op: infer Op extends string

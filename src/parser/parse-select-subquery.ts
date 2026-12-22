@@ -69,9 +69,11 @@ type CloseParenError<At extends TokenPlace> = ErrorAt<
 /** Helper: Validate that a SELECT result has exactly one column (for scalar subqueries). */
 type ValidateSingleColumn<Result extends JsqlSelectStatementResult> = Result["returning"] extends infer Cols
 	? [keyof Cols] extends [infer K]
-		? K extends string
-			? Result
-			: FormatError<Errors["SCALAR_SUBQUERY_MUST_PROJECT_EXACTLY_ONE_COLUMN"], []>
+		? [K] extends [never] // #393: no column (`(select from t)`): `K extends string` would be `never`
+			? FormatError<Errors["SCALAR_SUBQUERY_MUST_PROJECT_EXACTLY_ONE_COLUMN"], []>
+			: K extends string
+				? Result
+				: FormatError<Errors["SCALAR_SUBQUERY_MUST_PROJECT_EXACTLY_ONE_COLUMN"], []>
 		: FormatError<Errors["SCALAR_SUBQUERY_MUST_PROJECT_EXACTLY_ONE_COLUMN"], []>
 	: never
 
@@ -158,7 +160,7 @@ export type ParseParenScalarSelect<
 			: Result extends JsqlSelectStatementResult
 				? ValidateSingleColumn<Result> extends infer Validated
 					? Validated extends DbtyperErrorShape
-						? SkipFailedExpression<R2, Validated>
+						? SkipFailedExpression<R2, ErrorAt<Validated, PeekToken<R1, "place">>> // ERR-14: at its first word
 						: ConsumeClosingParen<R2, Validated>
 					: never
 				: never

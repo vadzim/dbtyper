@@ -7,7 +7,7 @@ import type { DbtyperError } from "../../../src/dbtyper-error.ts"
 const db = sqlMigrations({ driver: mockDriver }).database()
 
 // ❌ ERROR: closing bracket not found (a parser error, not a lexer one)
-const query = `SELECT ARRAY[1` as const
+const query = `SELECT ARRAY[1 2]` as const // ERR-17: a bracket never closed is 1008 (#393)
 
 // @ts-expect-error
 await db.query(query)

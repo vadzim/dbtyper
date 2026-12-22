@@ -24,11 +24,12 @@ type ParseZoneOperand<R extends ParserMonad, Acc extends ScalarExprAst, Env exte
 		? Zone extends DbtyperErrorShape
 			? SkipFailedExpressionWithEnv<R2, Zone, Env2>
 			: Zone extends ScalarExprAst
-				? ParsePgCastSuffixTail<R2, Zone, Env2["db"]> extends [
-						infer R3 extends ParserMonad,
-						infer ZoneC extends ScalarExprAst,
-					]
-					? [R3, AstCall<"timezone", readonly [ZoneC, Acc]>, Env2]
+				? ParsePgCastSuffixTail<R2, Zone, Env2["db"]> extends [infer R3 extends ParserMonad, infer ZoneC]
+					? ZoneC extends ScalarExprAst
+						? [R3, AstCall<"timezone", readonly [ZoneC, Acc]>, Env2]
+						: ZoneC extends DbtyperErrorShape // #393: a cast tail's error goes on as the operand's
+							? [R3, ZoneC, Env2]
+							: never
 					: never
 				: never
 		: never

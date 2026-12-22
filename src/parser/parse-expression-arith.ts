@@ -66,19 +66,12 @@ export type TryColumnOperandScalarUntyped<Tokens extends ParserMonad, Env extend
 			: SkipFailedExpressionWithEnv<Rm, FormatError<Errors["UNEXPECTED_TOKEN"], ["*"]>, Env>
 		: never
 
-/** #385, ERR-14: a unary operand keeps the place of its first token in a text parsed again for an error (expression-place.ts). */
+/**
+ * #385, ERR-14: a unary operand keeps the place of its first token, `At`, in a text parsed again for an error
+ * (expression-place.ts). #393 (ERR-21): read where the operand is built (`PeekToken` reads are cached), not by an
+ * alias around the operand parser: that layer cost a valid query an instantiation per operand.
+ */
 type ParseUnaryScalarUntyped<Tokens extends ParserMonad, Env extends ExprParseEnv> =
-	PeekToken<Tokens, "name"> extends infer At extends string
-		? ParseUnaryOperand<Tokens, Env> extends [
-				infer Ru extends ParserMonad,
-				infer U,
-				infer EnvU extends ExprParseEnv,
-			]
-			? [Ru, NodeAt<U, At>, EnvU]
-			: never
-		: ParseUnaryOperand<Tokens, Env>
-
-type ParseUnaryOperand<Tokens extends ParserMonad, Env extends ExprParseEnv> =
 	PeekToken<Tokens> extends TokenKey<"!!">
 		? SkipToken<Tokens> extends infer Rn extends ParserMonad
 			? // PGT-61: prefix `!! tsquery`, a custom operator over a TRUE left side (postgres-operand-rules.ts)
@@ -90,7 +83,7 @@ type ParseUnaryOperand<Tokens extends ParserMonad, Env extends ExprParseEnv> =
 				? U extends DbtyperErrorShape
 					? SkipFailedExpressionWithEnv<Ru, U, EnvU>
 					: U extends ScalarExprAst
-						? [Ru, AstCustomOp<"!!", { kind: "true" }, U>, EnvU]
+						? [Ru, NodeAt<AstCustomOp<"!!", { kind: "true" }, U>, PeekToken<Tokens, "name">>, EnvU]
 						: never
 				: never
 			: never
@@ -104,7 +97,7 @@ type ParseUnaryOperand<Tokens extends ParserMonad, Env extends ExprParseEnv> =
 					? U extends DbtyperErrorShape
 						? SkipFailedExpressionWithEnv<Ru, U, EnvU>
 						: U extends ScalarExprAst
-							? [Ru, AstUnary<"neg", U>, EnvU]
+							? [Ru, NodeAt<AstUnary<"neg", U>, PeekToken<Tokens, "name">>, EnvU]
 							: never
 					: never
 				: never
@@ -116,11 +109,15 @@ type ParseUnaryOperand<Tokens extends ParserMonad, Env extends ExprParseEnv> =
 				? Bu extends DbtyperErrorShape
 					? SkipFailedExpressionWithEnv<Tu, Bu, EnvB>
 					: Bu extends ScalarExprAst
-						? ParsePgCastSuffixTail<Tu, Bu, EnvB["db"]> extends [
+						? ParsePgCastSuffixTail<Tu, NodeAt<Bu, PeekToken<Tokens, "name">>, EnvB["db"]> extends [
 								infer Tp extends ParserMonad,
-								infer Bp extends ScalarExprAst,
+								infer Bp,
 							]
-							? ParsePostfixArrayIndexTail<Tp, Bp, EnvB>
+							? Bp extends ScalarExprAst
+								? ParsePostfixArrayIndexTail<Tp, Bp, EnvB>
+								: Bp extends DbtyperErrorShape // #393: a cast tail's error goes on as the operand's
+									? [Tp, Bp, EnvB]
+									: never
 							: never
 						: never
 				: never
