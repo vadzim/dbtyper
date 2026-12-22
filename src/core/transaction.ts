@@ -14,7 +14,7 @@ import type { DriverConfig, DriverTransactionOptions, SqlDriver } from "./sql-dr
 import { driverStream } from "./stream-requires-rows.ts"
 
 const TX_ENDED_MESSAGE = "dbtyper: the transaction has already ended"
-export const TX_INSIDE_MESSAGE =
+const TX_INSIDE_MESSAGE =
 	"dbtyper: the database was used inside its own transaction; use the transaction object instead"
 const TX_UNSUPPORTED_MESSAGE = "dbtyper: this driver does not support transactions"
 

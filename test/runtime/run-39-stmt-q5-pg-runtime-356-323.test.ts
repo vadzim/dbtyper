@@ -17,7 +17,7 @@ const ddl = `create table r356_items (id integer primary key, note text);`
 const db = sqlMigrations({ driver: postgresSqlDriver({ sql, pageSize: 7 }) })
 	.apply(ddl)
 	.database()
-const openCursors = async () =>
+const openCursors = async (): Promise<unknown> =>
 	(await sql.unsafe(`select count(*)::int as n from pg_cursors where name like 'dbtyper_cursor_%'`))[0]?.["n"]
 const HANG = { timeout: 10_000 }
 
@@ -53,48 +53,75 @@ describe("#356 #323 postgresSqlDriver against a real PostgreSQL", { skip: url ==
 	it("RUN-16: a tx.stream with parameters yields every row in order, across batches of pageSize", HANG, async () => {
 		await fill(30)
 		const ids = await db.transaction(async tx =>
-			(await Array.fromAsync(await tx.stream("select id from r356_items where id > :min order by id;", { min: 5 }))).map(r => r.id),
+			(
+				await Array.fromAsync(
+					await tx.stream("select id from r356_items where id > :min order by id;", { min: 5 }),
+				)
+			).map(r => r.id),
 		)
-		assert.deepEqual(ids, Array.from({ length: 25 }, (_, i) => i + 6))
+		assert.deepEqual(
+			ids,
+			Array.from({ length: 25 }, (_, i) => i + 6),
+		)
 	})
 
 	it("RUN-39: break closes the cursor at once; the transaction goes on and commits", HANG, async () => {
 		await fill(30)
 		await db.transaction(async tx => {
-			for await (const _row of await tx.stream("with t as (select id from r356_items) select id from t order by id;")) break
-			assert.equal((await tx.queryUntyped("select count(*)::int as n from pg_cursors where name like 'dbtyper_cursor_%';"))[0]?.["n"], 0)
+			for await (const _row of await tx.stream(
+				"with t as (select id from r356_items) select id from t order by id;",
+			))
+				break
+			assert.equal(
+				(
+					await tx.queryUntyped(
+						"select count(*)::int as n from pg_cursors where name like 'dbtyper_cursor_%';",
+					)
+				)[0]?.["n"],
+				0,
+			)
 			await tx.query("update r356_items set note = 'after' where id = 1;")
 		})
 		assert.equal((await sql.unsafe(`select note from r356_items where id = 1`))[0]?.["note"], "after")
 	})
 
-	it("RUN-12, RUN-39: a data change with RETURNING streams in a transaction, and tx.query runs while it is read", HANG, async () => {
-		await fill(10)
-		const out = await db.transaction(async tx => {
-			const ids: number[] = []
-			for await (const row of await tx.stream("update r356_items set note = 'u' where id <= 3 returning id;")) {
-				ids.push(row.id)
-				await tx.query("select 1 as x;")
-			}
-			return ids.sort((a, b) => a - b)
-		})
-		assert.deepEqual(out, [1, 2, 3])
-	})
-
-	it("RUN-39: a stream read inside a nested transaction (savepoint) and tx.query between its rows", HANG, async () => {
-		await fill(20)
-		const n = await db.transaction(async tx =>
-			tx.transaction(async t2 => {
-				let rows = 0
-				for await (const _row of await t2.stream("select id from r356_items;")) {
-					rows++
-					await t2.query("select 1 as x;")
+	it(
+		"RUN-12, RUN-39: a data change with RETURNING streams in a transaction, and tx.query runs while it is read",
+		HANG,
+		async () => {
+			await fill(10)
+			const out = await db.transaction(async tx => {
+				const ids: number[] = []
+				for await (const row of await tx.stream(
+					"update r356_items set note = 'u' where id <= 3 returning id;",
+				)) {
+					ids.push(row.id)
+					await tx.query("select 1 as x;")
 				}
-				return rows
-			}),
-		)
-		assert.equal(n, 20)
-	})
+				return ids.sort((a, b) => a - b)
+			})
+			assert.deepEqual(out, [1, 2, 3])
+		},
+	)
+
+	it(
+		"RUN-39: a stream read inside a nested transaction (savepoint) and tx.query between its rows",
+		HANG,
+		async () => {
+			await fill(20)
+			const n = await db.transaction(async tx =>
+				tx.transaction(async t2 => {
+					let rows = 0
+					for await (const _row of await t2.stream("select id from r356_items;")) {
+						rows++
+						await t2.query("select 1 as x;")
+					}
+					return rows
+				}),
+			)
+			assert.equal(n, 20)
+		},
+	)
 
 	it("STMT-Q5: query without parameters returns the rows of the last statement (#323)", async () => {
 		await fill(3)
@@ -105,7 +132,9 @@ describe("#356 #323 postgresSqlDriver against a real PostgreSQL", { skip: url ==
 	it("STMT-Q5: several statements with parameters, and in stream, reject before anything is sent (#323)", async () => {
 		await fill(3)
 		await assert.rejects(
-			db.query("update r356_items set note = 'p' where id = :id; select id from r356_items where id = :id;", { id: 1 }),
+			db.query("update r356_items set note = 'p' where id = :id; select id from r356_items where id = :id;", {
+				id: 1,
+			}),
 			/PostgreSQL cannot run several statements with parameters in one call/,
 		)
 		await assert.rejects(
