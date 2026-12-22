@@ -15,7 +15,7 @@ import type { AsciiChar, Digit, FoldAsciiCase, IdentChar, Whitespace } from "../
  * `old` of) says which have one; at the top, the table when the expression names it there itself (`top`); a name a
  * subquery passes up to the top (a correlated reference) is the table when no other table has a column `old`.
  */
-export type TextRule =
+type TextRule =
 	| { kind: "column"; old: string; out: string; quoted: boolean; qual: string; tn: string; has: string; top: boolean }
 	| { kind: "table"; old: string; out: string }
 
