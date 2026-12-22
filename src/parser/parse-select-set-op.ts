@@ -1,4 +1,5 @@
 import type { ComparisonClassesOf } from "../core/dialect.ts"
+import type { NumericChoicesOf } from "../core/dialect-lookup.ts"
 import type { JsqlDatabaseShape, JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
 import type { ErrorAt, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
@@ -72,7 +73,14 @@ type SetOperationArm<
 		? Right extends DbtyperErrorShape
 			? [R, Db, Right]
 			: Right extends JsqlSelectStatementResult
-				? MergeSetOperation<Left, Right, Op, ComparisonClassesOf<Db>, All> extends infer Merged
+				? MergeSetOperation<
+						Left,
+						Right,
+						Op,
+						ComparisonClassesOf<Db>,
+						All,
+						NumericChoicesOf<Db>
+					> extends infer Merged
 					? Merged extends JsqlSelectStatementResult
 						? ParseSetOperationTail<
 								R,
