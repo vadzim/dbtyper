@@ -31,6 +31,7 @@ Gate before EVERY push (all must pass on the merged code)
 - Code changes: `npm run build` then `~/work/dbtyper/heavy npm run test:ci > .logs/ci.log 2>&1; echo exit $?` (covers EVERY example workspace; partial example checks let a red CI through, #225).
 - `~/work/dbtyper/heavy npm run typecheck:full`, `npm run lint`, `npm run format:check`, `npm run find-unused`,
   the example typechecks, and `~/work/dbtyper/heavy env DBTYPER_TEST_MIGRATIONS=1 node --test "test/**/*.test.ts"`.
+- Also what CI runs (#402, CI was red a week unseen): `~/work/dbtyper/heavy env NODE_OPTIONS=--max-old-space-size=3072 npm run typecheck:oldest-ts`; nest tests on Node 22 (`npx -y node@22 --import tsx --test packages/dbtyper-nest/test/*.test.ts`); when you touch src/postgres, runtime or real-server tests: a PostgreSQL 16 docker (stop it after) and `DBTYPER_PG_URL=… npm run test:postgres` with postgres 3 and postgres@4.
 - Report instantiations before/after (`tsc --noEmit -p tsconfig.test.json --extendedDiagnostics`).
 
 Delivery (merge, never rebase or force; push ONLY sqlite-pg/main-track and your feat/ branch; never main, dev, base or rc-a)
