@@ -93,6 +93,10 @@ export type JsqlDataShape<Kind extends "table" | "view" = "table" | "view"> = {
 	uses?: unknown
 	/** A SQLite view with a column list or a set operation: its arm lists, per arm the table of each `*` column (SQLT-86). */
 	arms?: unknown
+	/** A SQLite view: the sources a DROP removed and no CREATE gave back (SQLT-86, #427). */
+	gone?: unknown
+	/** A SQLite view: `[source, column]` of each name it uses that a source created again lacks (SQLT-86, #427). */
+	lacks?: unknown
 	/** A SQLite view an accepted ALTER broke: why it can no longer be read (SQLT-86, 3914). */
 	broken?: unknown
 	/** A SQLite view broken by anything but its own column list: SQLite's reason, which blocks later ALTERs (3915, #422). */

@@ -10,7 +10,7 @@ import type { DialectConstruct } from "../core/dialect-constructs.ts"
 import type { SqliteStrictTypeNames } from "../core/dialect-types.ts"
 import type { SkipFailedStatement } from "./skip-statement.ts"
 import type { JsqlCreateTable, JsqlCreateRowidTable, JsqlDbReplaceData } from "../core/jsql-utils.ts"
-import type { JsqlDbViewsTableCreated } from "../core/jsql-view-breaks.ts"
+import type { JsqlDbViewsSourceCreated } from "../core/jsql-view-breaks.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
 import type {
 	ColumnDef,
@@ -159,7 +159,7 @@ type RowidTableBuiltOk<
 			> extends infer NewDb extends JsqlDatabaseShape
 			? PeekToken<Tokens> extends TokenKey<";"> | TokenEot
 				? // SQLT-86, SCHEMA-Q6: views of a dropped table of this name read the new one
-					[SkipToken<Tokens>, JsqlDbViewsTableCreated<NewDb, Schema, Table>, null]
+					[SkipToken<Tokens>, JsqlDbViewsSourceCreated<NewDb, Schema, Table>, null]
 				: SkipFailedStatement<Tokens, Db, FormatError<Errors["EXPECTED_SEMICOLON"], ["CREATE TABLE"]>>
 			: never
 		: never

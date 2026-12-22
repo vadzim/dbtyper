@@ -33,7 +33,7 @@ import type { FromEntries } from "../core/type-utils.ts"
 import type { JsqlViewSelectNamed } from "../core/jsql-view-follow-names.ts"
 import type { FirstArm } from "./parse-select-set-op.ts"
 import type { ArmsHead, JsqlViewBreaksOf, ViewUse } from "../core/jsql-view-reads.ts"
-import type { JsqlDbViewsViewCreated } from "../core/jsql-view-breaks.ts"
+import type { JsqlDbViewsSourceCreated } from "../core/jsql-view-breaks.ts"
 
 type ViewNameRow = {
 	name: FormatError<Errors["EXPECTED_VIEW_NAME_IN_CREATE_VIEW"], []>
@@ -207,7 +207,7 @@ type ParseCreateViewStore<
 			: SkipFailedStatement<Tokens, Db, FormatError<Errors["EXPECTED_SEMICOLON"], ["CREATE VIEW"]>>
 
 /** SCHEMA-17, #315: views over an earlier view of this name read this one (SQLT-86, #423: a DROP VIEW broke them). */
-type ViewsReadIt<Db extends JsqlDatabaseShape, S extends string, N extends string> = JsqlDbViewsViewCreated<
+type ViewsReadIt<Db extends JsqlDatabaseShape, S extends string, N extends string> = JsqlDbViewsSourceCreated<
 	JsqlDbWidenViews<Db, `${S}.${N}.${string}`, false>,
 	S,
 	N
