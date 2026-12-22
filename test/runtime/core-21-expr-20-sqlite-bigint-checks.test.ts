@@ -53,7 +53,7 @@ const suite = (name: string, db: typeof nodeDb) =>
 			expectType<typeof rows>(toBe<{ x: number | bigint | string }[]>())
 			assert.deepEqual(
 				rows.map(r => r.x),
-				[3n, 2.5],
+				[2.5, 3n],
 			)
 		})
 	})
