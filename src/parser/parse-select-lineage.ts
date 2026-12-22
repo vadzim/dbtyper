@@ -12,12 +12,13 @@ import type {
 import type { RawSelectItem } from "./parse-select.ts"
 import type { ScopeEntryOfSingle } from "./parse-select-returning.ts"
 import type { ColumnRefEntry, EntryData, LastPart, NamesIn } from "./parse-select-names.ts"
+import type { SelectFollow } from "./parse-select-follow.ts"
 
 /**
  * SCHEMA-17, #315: in the SELECT of a CREATE VIEW (`pendingView`), what each output column reads, in output order
  * (`lineage`, see src/core/jsql-view-lineage.ts); a `*` whose column order is not known gives none. Only the select
  * list counts: WHERE, JOIN ON and HAVING can only narrow a column, so a read there never makes the view wider.
- * `count(…)` and `EXISTS` read nothing (never NULL).
+ * `count(…)` and `EXISTS` read nothing (never NULL). SQLT-84: and what SQLite renames or re-expands (`follow`).
  */
 export type SelectLineage<
 	Items extends readonly RawSelectItem[],
@@ -26,7 +27,7 @@ export type SelectLineage<
 	Scope extends ScopeMap,
 > = Db extends { pendingView: true }
 	? ItemsReads<Items, Db, FromScope, Scope> extends infer L extends readonly unknown[]
-		? { lineage: L }
+		? { lineage: L } & SelectFollow<Items, Db, FromScope, Scope>
 		: {}
 	: {}
 

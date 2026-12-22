@@ -95,7 +95,8 @@ export type DialectName = keyof Dialects
  * `defaultConstraintNames`: a constraint written without `CONSTRAINT name` is tracked under the name the engine gives
  * it (PostgreSQL's `<table>_<columns>_key`, `DefaultConstraintName`, #207; SQLite has no named-constraint statements);
  * `dropReferencedColumn`: what dropping a column another table's FOREIGN KEY references does (or a table, SCHEMA-32, #210) ("cascade" = an error
- * without CASCADE, which drops the constraint, PostgreSQL, #207; "keep" = nothing, SQLite).
+ * without CASCADE, which drops the constraint, PostgreSQL, #207; "keep" = nothing, SQLite); `viewsFollowTables`: a view's
+ * column names and `*` follow later RENAME / ADD / DROP COLUMN of its tables (SQLT-84, src/core/jsql-view-follow.ts).
  * Corpus facts (spec PR #37): `checkedReferences`: a REFERENCES target must exist (CORE-17; SQLite: never checked, SQLT-76);
  * `textDefaultTypes`: column types whose DEFAULT may be TEXT though an INSERT value may not (SQLite, SQLT-77);
  * `commaJoinScope`: the ON of a JOIN after a `,` item sees its own join chain ("group", PostgreSQL) or every item to
@@ -188,6 +189,7 @@ export type Dialects = {
 		bareNameDefault: false
 		defaultConstraintNames: true
 		dropReferencedColumn: "cascade"
+		viewsFollowTables: false
 		checkedReferences: true
 		textDefaultTypes: never
 		commaJoinScope: "group"
@@ -297,6 +299,7 @@ export type Dialects = {
 		bareNameDefault: true
 		defaultConstraintNames: false
 		dropReferencedColumn: "keep"
+		viewsFollowTables: true
 		checkedReferences: false
 		textDefaultTypes: "integer" | "real" | "numeric"
 		commaJoinScope: "all"
