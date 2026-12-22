@@ -100,7 +100,7 @@ export type DialectName = keyof Dialects
  * Corpus facts (spec PR #37): `checkedReferences`: a REFERENCES target must exist (CORE-17; SQLite: never checked, SQLT-76);
  * `textDefaultTypes`: column types whose DEFAULT may be TEXT though an INSERT value may not (SQLite, SQLT-77);
  * `commaJoinScope`: the ON of a JOIN after a `,` item sees its own join chain ("group", PostgreSQL) or every item to
- * its left ("all", SQLite; SEL-43); `returningFromItems`: RETURNING of `UPDATE … FROM` reads the FROM items (DML-22).
+ * its left ("all", SQLite; SEL-43); `unaliasedDerived`: a derived table may have no alias, its columns then reachable only unqualified (SQLite; SEL-19, #417; PostgreSQL: 1113, PGT-1 supports PG 14 and 15, which reject it); `returningFromItems`: RETURNING of `UPDATE … FROM` reads the FROM items (DML-22).
  * `systemTables`: the built-in read-only tables a FROM may name ({@link SqliteSystemTables}, #255); `{}` = none.
  * `systemSchemas`: the built-in read-only schemas and their typed views ({@link PostgresSystemSchemas}, #364); `{}` = none.
  * Function facts (SQLT-44…SQLT-52, #76; #175): `functionCatalog` is the dialect's function data ((`FunctionCatalogFacts` of dialect-statement-facts.ts)):
@@ -195,6 +195,7 @@ export type Dialects = {
 		textDefaultTypes: never
 		commaJoinScope: "group"
 		returningFromItems: true
+		unaliasedDerived: false
 		functionCatalog: PostgresNumberFacts & {
 			rows: PostgresFunctions & PostgresTextSearchFunctions & PostgresPgvectorFunctions
 			tables: PostgresTableFunctions
@@ -304,6 +305,7 @@ export type Dialects = {
 		textDefaultTypes: "integer" | "real" | "numeric"
 		commaJoinScope: "all"
 		returningFromItems: false
+		unaliasedDerived: true
 		functionCatalog: SqliteNumberFacts & {
 			rows: SqliteFunctions
 			tables: SqliteTableFunctions

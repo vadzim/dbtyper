@@ -1,5 +1,4 @@
-// SEL-19 (#417), written before the feature (METHOD 6.5); skipped (the `.skip.ts` name keeps it out of
-// tsconfig.test.json) until #417 builds it: rename it to `.test-d.ts` then. Check of SEL-19 in verification/select.md.
+// SEL-19 (#417): derived table without alias on SQLite (dialect fact `unaliasedDerived`). Check of SEL-19 in verification/select.md.
 import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import { mockDriver, sqliteMockDriver } from "../test-utils/test-databases.ts"
@@ -17,3 +16,11 @@ expectType<typeof _liteRows>(toBe<Array<{ a: number }>>())
 
 // Check SEL-19: PostgreSQL: the same query is error 1113 (alias required)
 expectType<GetQueryError<typeof _pg, typeof query>>(toBe<DbtyperError<1113, "Expected alias after derived table">>())
+
+// SEL-19 (#417), my own additions: an unaliased derived table joined with a table, and two of them
+const joinQ = `select a, name from (select id as a from users) join users on users.id = a` as const
+const _joined = await lite.query(joinQ)
+expectType<typeof _joined>(toBe<Array<{ a: number; name: string }>>())
+const twoQ = `select a, b from (select id as a from users) cross join (select name as b from users)` as const
+const _two = await lite.query(twoQ)
+expectType<typeof _two>(toBe<Array<{ a: number; b: string }>>())
