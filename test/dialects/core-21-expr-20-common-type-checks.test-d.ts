@@ -29,10 +29,10 @@ expectType<typeof _greatest>(toBe<{ x: Date }[]>())
 expectType<GetQueryError<typeof pg, `select a as x from t union select d from t`>>(
 	toBe<DbtyperError<3409, "Incompatible types in UNION for column x">>(),
 )
-// Check CORE-21 PostgreSQL `select greatest(a, d) as x from t` → dbtyper:2500 (skipped, ISSUE: today it compiles, no error):
-// expectType<GetQueryError<typeof pg, `select greatest(a, d) as x from t`>>(
-// 	toBe<DbtyperError<2500, "Incompatible types in comparison">>(),
-// )
+// Check CORE-21 PostgreSQL `select greatest(a, d) as x from t` → dbtyper:2500
+expectType<GetQueryError<typeof pg, `select greatest(a, d) as x from t`>>(
+	toBe<DbtyperError<2500, "Incompatible types in comparison">>(),
+)
 
 // Check CORE-21 SQLite, `{ bigint: true }`: INTEGER with REAL is a choice, each row keeps its own value
 const _choice = await lite.query(`select i as x from s union select r from s`)
