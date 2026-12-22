@@ -31,20 +31,10 @@ expectType<typeof _p20a>(toBe<Array<{ id: string }>>())
 expectType<typeof _p20b>(toBe<Array<{ id: string }>>())
 expectType<typeof _p20c>(toBe<Array<{ id: string }>>())
 expectType<GetQueryError<typeof pg, typeof p20, { min: "18"; id: null }>>(
-	toBe<
-		DbtyperError<
-			2509,
-			"Incompatible value type for parameter :min (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
-		>
-	>(),
+	toBe<DbtyperError<2509, "Incompatible value type for parameter :min">>(),
 )
 expectType<GetQueryError<typeof lt, typeof p20, { min: "18"; id: null }>>(
-	toBe<
-		DbtyperError<
-			2509,
-			"Incompatible value type for parameter :min (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
-		>
-	>(),
+	toBe<DbtyperError<2509, "Incompatible value type for parameter :min">>(),
 )
 const _p20pos = `select id from users where ($1 is null or age >= $1) and ($2 is null or id = $2)` as const
 expectType<QueryParamTypes<typeof pg, typeof _p20pos, [null, null]>>(toBe<[number | null, string | null]>())
@@ -87,12 +77,7 @@ expectType<typeof _p21>(toBe<Array<{ title: string }>>())
 const _p21all = `select id from posts where title <> all(:t)` as const
 expectType<QueryParamTypes<typeof pg, typeof _p21all, { t: [] }>>(toBe<{ t: readonly string[] }>())
 expectType<GetQueryError<typeof pg, typeof p21, { ids: ["1"] }>>(
-	toBe<
-		DbtyperError<
-			2509,
-			"Incompatible value type for parameter :ids (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
-		>
-	>(),
+	toBe<DbtyperError<2509, "Incompatible value type for parameter :ids">>(),
 )
 const _p21none = `select id from posts where :a = any(:ids)` as const
 expectType<GetQueryError<typeof pg, typeof _p21none, { a: 1; ids: [1] }>>(
@@ -164,20 +149,10 @@ expectType<GetQueryError<typeof lt, typeof _p23eq, { ids: [1] }>>(
 )
 const _p23x = `select title from posts where id = :x` as const
 expectType<GetQueryError<typeof pg, typeof _p23x, { x: "a" }>>(
-	toBe<
-		DbtyperError<
-			2509,
-			"Incompatible value type for parameter :x (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
-		>
-	>(),
+	toBe<DbtyperError<2509, "Incompatible value type for parameter :x">>(),
 )
 expectType<GetQueryError<typeof lt, typeof _p23x, { x: "a" }>>(
-	toBe<
-		DbtyperError<
-			2509,
-			"Incompatible value type for parameter :x (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
-		>
-	>(),
+	toBe<DbtyperError<2509, "Incompatible value type for parameter :x">>(),
 )
 
 // --- Check PARAM-24 ---------------------------------------------------------------------------------------------------
@@ -186,20 +161,10 @@ const _p24 =
 expectType<QueryParamTypes<typeof pg, typeof _p24, { sort: "id" }>>(toBe<{ sort: "title" | "id" }>())
 expectType<QueryParamTypes<typeof lt, typeof _p24, { sort: "id" }>>(toBe<{ sort: "title" | "id" }>())
 expectType<GetQueryError<typeof pg, typeof _p24, { sort: "ttle" }>>(
-	toBe<
-		DbtyperError<
-			2509,
-			"Incompatible value type for parameter :sort (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
-		>
-	>(),
+	toBe<DbtyperError<2509, "Incompatible value type for parameter :sort">>(),
 )
 expectType<GetQueryError<typeof lt, typeof _p24, { sort: "ttle" }>>(
-	toBe<
-		DbtyperError<
-			2509,
-			"Incompatible value type for parameter :sort (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
-		>
-	>(),
+	toBe<DbtyperError<2509, "Incompatible value type for parameter :sort">>(),
 )
 const _p24searched =
 	`select id from posts order by case when :sort = 'title' then title end, case when :sort = 'id' then id end` as const
@@ -229,20 +194,10 @@ expectType<QueryParamTypes<typeof lt, typeof p25, { t: null }>>(toBe<{ t: string
 const _p25 = await lt.query(p25, { t: null })
 expectType<typeof _p25>(toBe<Array<{ id: number }>>())
 expectType<GetQueryError<typeof pg, typeof p25, { t: 1 }>>(
-	toBe<
-		DbtyperError<
-			2509,
-			"Incompatible value type for parameter :t (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
-		>
-	>(),
+	toBe<DbtyperError<2509, "Incompatible value type for parameter :t">>(),
 )
 expectType<GetQueryError<typeof lt, typeof p25, { t: 1 }>>(
-	toBe<
-		DbtyperError<
-			2509,
-			"Incompatible value type for parameter :t (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
-		>
-	>(),
+	toBe<DbtyperError<2509, "Incompatible value type for parameter :t">>(),
 )
 const _p25limit = `select id from posts order by id limit coalesce(:limit, 100) offset coalesce(:offset, 0)` as const
 expectType<QueryParamTypes<typeof pg, typeof _p25limit, { limit: null; offset: null }>>(
