@@ -45,5 +45,5 @@ expectType<CodeOf<CheckedSql<typeof db, `create view x as with c as (select a, a
 )
 expectType<CodeOf<CheckedSql<typeof db, `create view x as select a, (select a, a from t) from t`>>>(toBe<3410>())
 // CORE-11: a PostgreSQL view keeps 3410
-const pg = sqlMigrations({ driver: mockDriver }).apply(`create table t (a text);`).database()
-expectType<CodeOf<CheckedSql<typeof pg, `create view x as select a, a from t`>>>(toBe<3410>())
+const _pg = sqlMigrations({ driver: mockDriver }).apply(`create table t (a text);`).database()
+expectType<CodeOf<CheckedSql<typeof _pg, `create view x as select a, a from t`>>>(toBe<3410>())
