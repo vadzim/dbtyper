@@ -2,7 +2,8 @@ import type { JsqlDatabaseShape, JsqlSelectStatementResult } from "../core/jsql-
 import type { ErrorAt, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
-import type { FormatError, Errors, DbtyperError, DbtyperErrorShape, TokenPlace, WithPlaceOf } from "../dbtyper-error.ts"
+import type { FormatError, Errors, DbtyperErrorShape, TokenPlace, WithPlaceOf } from "../dbtyper-error.ts"
+import type { ErrorLeadArgs } from "./error-message-args.ts"
 import type { DbDialectOnlyError } from "../core/dialect.ts"
 import type { ExpressionParamsShape } from "./parse-expression.ts"
 import type { ParseAlias } from "./parse-alias.ts"
@@ -177,7 +178,7 @@ type DerivedOuterColumnHint<
 	OuterScope extends ScopeMap,
 	Enclosing extends ScopeMap,
 > =
-	E extends DbtyperError<Errors["UNKNOWN_QUALIFIED_COLUMN"]["code"], `Unknown qualified column ${infer Q}.${infer C}`>
+	ErrorLeadArgs<E, Errors["UNKNOWN_QUALIFIED_COLUMN"]> extends [infer Q extends string, infer C extends string]
 		? Q extends keyof FromItemsOnly<OuterScope> | keyof FromItemsOnly<Enclosing>
 			? WithPlaceOf<
 					E,

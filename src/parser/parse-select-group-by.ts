@@ -9,7 +9,7 @@ import type { ResolveExpressionAST } from "./resolve-expression.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { WithErrorClause } from "./resolve-column-ref.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
-import type { ParseWhereExpression } from "./parse-where-expression.ts"
+import type { ConditionClauses, ParseWhereExpression } from "./parse-where-expression.ts"
 import type { RawSelectItem } from "./parse-select.ts"
 import type { ReadsOf, TargetsOf } from "./narrow-not-null.ts"
 
@@ -126,8 +126,7 @@ type ParseOptionalHavingClauseAfterGroupTerms<
 					Db,
 					Scope,
 					Params,
-					"HAVING",
-					true,
+					ConditionClauses["HAVING"],
 					G extends true ? readonly [Items, Gbs] : null
 				> extends [infer Rhw extends ParserMonad, infer He]
 				? He extends DbtyperErrorShape
@@ -177,8 +176,7 @@ type ParseOptionalHavingWithoutGroupClause<
 					Db,
 					Scope,
 					Params,
-					"HAVING",
-					false,
+					ConditionClauses["HAVING without GROUP BY"],
 					G extends true ? readonly [Items, readonly []] : null
 				> extends [infer Rhw extends ParserMonad, infer He]
 				? He extends DbtyperErrorShape
