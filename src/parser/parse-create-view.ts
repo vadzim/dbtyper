@@ -21,13 +21,12 @@ import type { FirstDuplicateName } from "./set-operation-types.ts"
 import type { FoldedNames, OutputOrder, OutputRelation } from "./parser-scope.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { UntrackedRead, ViewColumnOf } from "../core/jsql-view-lineage.ts"
-import type { JsqlDbWidenViews } from "../core/jsql-view-walk.ts"
 import type { FromEntries } from "../core/type-utils.ts"
 import type { JsqlViewSelectNamed, JsqlViewWithLeftOut } from "../core/jsql-view-new-names.ts"
 import type { ViewQueryDb } from "./parse-select-follow.ts"
 import type { FirstArm } from "./parse-select-set-op.ts"
 import type { ArmsHead, JsqlViewBreaksOf } from "../core/jsql-view-reads.ts"
-import type { JsqlDbViewsSourceCreated } from "../core/jsql-view-breaks.ts"
+import type { JsqlDbViewsSourceCreated } from "../core/jsql-view-walk.ts"
 
 type ViewNameRow = {
 	name: FormatError<Errors["EXPECTED_VIEW_NAME_IN_CREATE_VIEW"], []>
@@ -201,9 +200,10 @@ type ParseCreateViewStore<
 
 /** SCHEMA-17, #315: views over an earlier view of this name read this one (SQLT-86, #423: a DROP VIEW broke them). */
 type ViewsReadIt<Db extends JsqlDatabaseShape, S extends string, N extends string> = JsqlDbViewsSourceCreated<
-	JsqlDbWidenViews<Db, `${S}.${N}.${string}`, false>,
+	Db,
 	S,
-	N
+	N,
+	`${S}.${N}.${string}`
 >
 
 /** The view's query: after `SELECT`, or after `(` of a parenthesized query (#247). */

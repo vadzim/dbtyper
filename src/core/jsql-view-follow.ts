@@ -2,7 +2,7 @@ import type { Nullable, SqlTypeShape } from "./sql-type-shape.ts"
 import type { InsertAfter, LastIn, ObjectOf, OmitProp, PropertyPair as Pair, ReplaceProp } from "./type-utils.ts"
 import type { WithoutName } from "./jsql-columns.ts"
 import type { FoldAsciiCase } from "../lexer/sql-lexer-chars.ts"
-import type { HasBases, JsqlViewSettled, ViewBase, ViewFullOrder } from "./jsql-view-follow-names.ts"
+import type { HasBases, JsqlViewSettled, PendingKey, ViewBase, ViewFullOrder } from "./jsql-view-follow-names.ts"
 import type { SegmentsRenamedColumn, SegmentsRenamedTable, SegmentsText } from "./jsql-view-text.ts"
 import type { AnyRef, ExprRef, StarRef, SubRef, ViewColumn, ViewColumnOf, ViewColumns } from "./jsql-view-lineage.ts"
 
@@ -20,7 +20,7 @@ import type { AnyRef, ExprRef, StarRef, SubRef, ViewColumn, ViewColumnOf, ViewCo
  */
 export type FollowChange =
 	| { kind: "rename"; tab: string; old: string; new: string; spelling: string; quoted: boolean }
-	| { kind: "add"; tab: string; col: string; type: SqlTypeShape; spelling: string }
+	| { kind: "add"; tab: string; col: string; type: SqlTypeShape; spelling: string; cols: unknown }
 	| { kind: "drop"; tab: string; col: string }
 	| { kind: "table"; tab: string; new: string; spelling: string }
 
@@ -115,13 +115,10 @@ type RenamedText<S, Ch extends Extract<FollowChange, { kind: "rename" }>> = Segm
 	Ch["quoted"]
 >
 
-/** The key the added column has until the view is named again (no column key holds a NUL). */
-type AddedKey<Col extends string> = `\u0000${Col}`
-
 /**
  * ADD COLUMN: the `*` columns `Hits` of the table gain `Ch["col"]` after the last of them (in the full order, a column
  * SQLite left out included, #425): under its own key, or, when its name is taken or the view has a `:n` name, under
- * {@link AddedKey} until the view is named again. `ReplaceProp` and not one rebuild from pairs: its instantiations are
+ * {@link PendingKey} until the view is named again. `ReplaceProp` and not one rebuild from pairs: its instantiations are
  * shared, and the rebuild cost a third more per ADD over a chain of `*` views (#429, measured on the #404 chain).
  */
 type AddedView<
@@ -137,9 +134,9 @@ type AddedView<
 			? VC[Last]["follow"] extends { nullable: infer N extends boolean }
 				? (
 						HasBases<VC> extends true
-							? AddedKey<Ch["col"]>
+							? PendingKey<Ch["col"]>
 							: Ch["col"] extends keyof C
-								? AddedKey<Ch["col"]>
+								? PendingKey<Ch["col"]>
 								: Ch["col"]
 					) extends infer Key extends string
 					? InsertAfter<O, Last, Key> extends infer O2 extends readonly string[]

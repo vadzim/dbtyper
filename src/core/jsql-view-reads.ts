@@ -14,20 +14,30 @@ export type ColumnMark<R extends string> = { column: R }
 
 /**
  * A view's, CTE's or subquery's column the view names, by the table column `schema.table.column` SQLite names it after
- * (its `follow`), which a RENAME COLUMN renames under the view (in `uses` as `>schema.table.column`).
+ * (its `follow`), which a RENAME COLUMN renames under the view.
  */
 export type ThroughMark<R extends string> = { through: R }
 
 /**
- * SQLT-86, #433: a table column a `JOIN … USING` names, `schema.table.column` (in `uses` as `=schema.table.column`):
+ * SQLT-86, #433: a table column a `JOIN … USING` names, `schema.table.column`:
  * SQLite rejects a RENAME COLUMN of it with its own text (3916) and a DROP COLUMN of it as a use (3913).
  */
 export type UsingMark<R extends string> = { using: R }
 
-/** A view the select reads in FROM, at any depth, `schema.view` (in `uses` as `@schema.view`; #423: a DROP breaks it). */
+/**
+ * SQLT-86, #432: a USING column `R` (`schema.table.column`) of a left FROM item when another left item, the table
+ * `Other` (`[schema.table, schema, table]`), has it too: SQLite binds the column to the leftmost item that has it at
+ * each read, so a RENAME or DROP COLUMN of `R` fails only when no other such item has it then (one mark per other).
+ */
+export type UsingAnyMark<R extends string, Other extends readonly [string, string, string]> = {
+	usingAny: R
+	other: Other
+}
+
+/** A view the select reads in FROM, at any depth, `schema.view` (#423: a DROP breaks it). */
 export type ViewReadMark<R extends string> = { view: R }
 
-/** A table the select reads in FROM, at any depth, `schema.table` (in `uses` as `%schema.table`, #423). */
+/** A table the select reads in FROM, at any depth, `schema.table` (#423). */
 export type TableMark<R extends string> = { table: R }
 
 /**
@@ -147,19 +157,18 @@ export type ArmsMarkOf<Arms> = Arms extends ArmList
 /** The entries of every arm of `Arms` (a union of arm lists distributes). */
 export type ArmEntry<Arms> = Arms extends readonly (infer A)[] ? (A extends readonly (infer E)[] ? E : never) : never
 
-/** A mark as the view's `uses` keeps it (jsql-view-breaks.ts, jsql-view-follow.ts read that form). */
-type StoredUse<M> =
-	M extends ColumnMark<infer R>
-		? R
-		: M extends ThroughMark<infer R>
-			? `>${R}`
-			: M extends UsingMark<infer R>
-				? `=${R}`
-				: M extends ViewReadMark<infer R>
-					? `@${R}`
-					: M extends TableMark<infer R>
-						? `%${R}`
-						: never
+/**
+ * The marks a view keeps as its `uses` (jsql-view-breaks.ts, jsql-view-walk.ts match on them): the table columns,
+ * view, CTE and subquery columns and USING columns it names, and the views and tables it reads. #432: kept as the
+ * typed marks of its select, not as prefixed strings.
+ */
+type UseMark =
+	| ColumnMark<string>
+	| ThroughMark<string>
+	| UsingMark<string>
+	| UsingAnyMark<string, readonly [string, string, string]>
+	| ViewReadMark<string>
+	| TableMark<string>
 
 /**
  * The `uses`, `arms` and (#431) `sources` of a new view from its select's marks `Marks` and its top-level arm lists
@@ -167,10 +176,12 @@ type StoredUse<M> =
  * one's (a set operation, a CTE's column list), each kept only when it has a `*`.
  */
 export type JsqlViewBreaksOf<Marks, Arms> =
-	StoredUse<Marks> extends infer U
+	Extract<Marks, UseMark> extends infer U
 		? ([U] extends [never] ? {} : { uses: U }) &
 				ViewArms<StarLists<Arms> | (Marks extends ArmsMark<infer A> ? A : never)> &
-				(OneOrNone<Extract<U, `${"%" | "@"}${string}`>> extends true ? {} : JsqlViewSourcesOf<Marks>)
+				(OneOrNone<Extract<U, ViewReadMark<string> | TableMark<string>>> extends true
+					? {}
+					: JsqlViewSourcesOf<Marks>)
 		: never
 
 /** `S` split at `D` (the operators of a set operation's head). Tail-recursive (#192). */
@@ -263,21 +274,22 @@ export type JsqlViewUnreadable<Db extends JsqlDatabaseShape, Tbl, Name extends s
 			: null
 
 /**
- * The broken views among the views `U` names (`@schema.view`), and among the views they read, as they are now (a view
+ * The broken views among the views `U` names ({@link ViewReadMark}), and among the views they read, as they are now (a view
  * dropped and created again reads what its new SQL reads). The depth is capped at 8 views (`D`): a chain of views over
  * views that deep is rare, and each level is one lookup per view read.
  */
-type BrokenReads<Db extends JsqlDatabaseShape, U, D extends readonly 1[] = []> = U extends `@${infer S}.${infer V}`
-	? JsqlDbGetData<Db, S, V> extends infer Data
-		? Data extends { broken: infer Why extends string }
-			? [V, Why]
-			: D["length"] extends 8
-				? never
-				: Data extends { uses: infer U2 }
-					? BrokenReads<Db, U2, [...D, 1]>
-					: never
+type BrokenReads<Db extends JsqlDatabaseShape, U, D extends readonly 1[] = []> =
+	U extends ViewReadMark<`${infer S}.${infer V}`>
+		? JsqlDbGetData<Db, S, V> extends infer Data
+			? Data extends { broken: infer Why extends string }
+				? [V, Why]
+				: D["length"] extends 8
+					? never
+					: Data extends { uses: infer U2 }
+						? BrokenReads<Db, U2, [...D, 1]>
+						: never
+			: never
 		: never
-	: never
 
 /**
  * Type parameters, so the mapped types distribute over a union of arm lists and keep the tuples (#419: `A[I]` mapped

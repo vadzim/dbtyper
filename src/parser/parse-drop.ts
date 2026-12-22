@@ -18,7 +18,7 @@ import type { LastOf } from "../core/type-utils.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { DbDialectOnlyError, DialectFact } from "../core/dialect.ts"
 import type { ParseNameParts } from "./parse-qualified-name.ts"
-import type { JsqlDbViewsSourceDropped } from "../core/jsql-view-breaks.ts"
+import type { JsqlDbViewsSourceDropped } from "../core/jsql-view-walk.ts"
 import type { SkipFailedStatement } from "./skip-statement.ts"
 
 /**
