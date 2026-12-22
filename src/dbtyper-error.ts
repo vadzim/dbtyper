@@ -2005,6 +2005,10 @@ const errors = {
 		code: 3915,
 		msg: ["ALTER TABLE ", ": view ", " can no longer be read: ", ""],
 	},
+	VIEW_BLOCKS_RENAME_USING_COLUMN: {
+		code: 3916,
+		msg: ["ALTER TABLE ", " RENAME COLUMN ", ": view ", " joins USING (", "), which needs ", " in both tables"],
+	},
 
 	// ALTER TYPE
 	EXPECTED_EXISTS_AFTER_IF_IN_ALTER_TYPE: {

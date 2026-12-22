@@ -2,7 +2,7 @@
 
 <!-- Generated from src/dbtyper-error.ts by scripts/gen-error-codes.ts (npm run gen-error-codes). Do not edit by hand. -->
 
-dbtyper has **409 active error codes** and 74 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
+dbtyper has **410 active error codes** and 74 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
 
 A code is never reused. A removed error stays in the registry as `OBSOLETE_<code>_<name>` (see the end of this page), because codes are used in online help.
 
@@ -38,7 +38,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 3600-3699 | Semantic/Function             |           45 |
 | 3700-3799 | DDL/CREATE SCHEMA             |            3 |
 | 3800-3899 | DDL/DROP SCHEMA               |            2 |
-| 3900-3999 | DDL/CREATE VIEW               |           13 |
+| 3900-3999 | DDL/CREATE VIEW               |           14 |
 | 4000-4099 | DDL/ALTER TYPE                |            4 |
 | 4100-4199 | DDL/Misc                      |            7 |
 | 4200-4299 | DML/JOIN                      |            2 |
@@ -513,21 +513,22 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 
 ## 3900-3999: DDL/CREATE VIEW
 
-| Code | Name                                          | Message                                                                          |
-| ---- | --------------------------------------------- | -------------------------------------------------------------------------------- |
-| 3900 | `EXPECTED_VIEW_NAME_IN_CREATE_VIEW`           | Expected view name in CREATE VIEW                                                |
-| 3901 | `EXPECTED_VIEW_NAME_AFTER_DOT_IN_CREATE_VIEW` | Expected view name after \`.\` in CREATE VIEW                                    |
-| 3902 | `EXPECTED_AS_IN_CREATE_VIEW`                  | Expected AS in CREATE VIEW                                                       |
-| 3903 | `EXPECTED_AS_OR_DOT_BEFORE_VIEW_NAME`         | Expected AS or \`.\` before view name                                            |
-| 3904 | `EXPECTED_AS_AFTER_QUALIFIED_VIEW_NAME`       | Expected AS after qualified view name                                            |
-| 3908 | `EXPECTED_NOT_AFTER_IF_IN_CREATE_VIEW`        | Expected \`not\` after \`IF\` in CREATE VIEW                                     |
-| 3909 | `EXPECTED_EXISTS_AFTER_IF_NOT_IN_CREATE_VIEW` | Expected \`exists\` after \`IF NOT\` in CREATE VIEW                              |
-| 3910 | `VIEW_COLUMN_LIST_MISMATCH`                   | CREATE VIEW …: the column list has a different number of columns than the SELECT |
-| 3911 | `DUPLICATE_VIEW_COLUMN`                       | CREATE VIEW …: column … is named more than once in the column list               |
-| 3912 | `VIEW_BLOCKS_RENAME_COLUMN`                   | ALTER TABLE … RENAME COLUMN …: view … reads … through a view, CTE or subquery    |
-| 3913 | `VIEW_BLOCKS_DROP_COLUMN`                     | ALTER TABLE … DROP COLUMN …: view … uses …                                       |
-| 3914 | `VIEW_CANNOT_BE_READ`                         | View … can no longer be read: …                                                  |
-| 3915 | `VIEW_BLOCKS_ALTER`                           | ALTER TABLE …: view … can no longer be read: …                                   |
+| Code | Name                                          | Message                                                                             |
+| ---- | --------------------------------------------- | ----------------------------------------------------------------------------------- |
+| 3900 | `EXPECTED_VIEW_NAME_IN_CREATE_VIEW`           | Expected view name in CREATE VIEW                                                   |
+| 3901 | `EXPECTED_VIEW_NAME_AFTER_DOT_IN_CREATE_VIEW` | Expected view name after \`.\` in CREATE VIEW                                       |
+| 3902 | `EXPECTED_AS_IN_CREATE_VIEW`                  | Expected AS in CREATE VIEW                                                          |
+| 3903 | `EXPECTED_AS_OR_DOT_BEFORE_VIEW_NAME`         | Expected AS or \`.\` before view name                                               |
+| 3904 | `EXPECTED_AS_AFTER_QUALIFIED_VIEW_NAME`       | Expected AS after qualified view name                                               |
+| 3908 | `EXPECTED_NOT_AFTER_IF_IN_CREATE_VIEW`        | Expected \`not\` after \`IF\` in CREATE VIEW                                        |
+| 3909 | `EXPECTED_EXISTS_AFTER_IF_NOT_IN_CREATE_VIEW` | Expected \`exists\` after \`IF NOT\` in CREATE VIEW                                 |
+| 3910 | `VIEW_COLUMN_LIST_MISMATCH`                   | CREATE VIEW …: the column list has a different number of columns than the SELECT    |
+| 3911 | `DUPLICATE_VIEW_COLUMN`                       | CREATE VIEW …: column … is named more than once in the column list                  |
+| 3912 | `VIEW_BLOCKS_RENAME_COLUMN`                   | ALTER TABLE … RENAME COLUMN …: view … reads … through a view, CTE or subquery       |
+| 3913 | `VIEW_BLOCKS_DROP_COLUMN`                     | ALTER TABLE … DROP COLUMN …: view … uses …                                          |
+| 3914 | `VIEW_CANNOT_BE_READ`                         | View … can no longer be read: …                                                     |
+| 3915 | `VIEW_BLOCKS_ALTER`                           | ALTER TABLE …: view … can no longer be read: …                                      |
+| 3916 | `VIEW_BLOCKS_RENAME_USING_COLUMN`             | ALTER TABLE … RENAME COLUMN …: view … joins USING (…), which needs … in both tables |
 
 ## 4000-4099: DDL/ALTER TYPE
 

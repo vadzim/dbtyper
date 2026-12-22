@@ -3,7 +3,16 @@ import type { ScopeEntry, ScopeEntryForQualifiedName, ScopeMap } from "./parser-
 import type { ScopeEntryOfSingle } from "./parse-select-returning.ts"
 import type { EntryData, ColumnRefEntry, LastPart } from "./parse-select-names.ts"
 import type { DialectFact } from "../core/dialect.ts"
-import type { ArmsMarkOf, ColumnMark, TableMark, ThroughMark, ViewReadMark } from "../core/jsql-view-reads.ts"
+import type {
+	ArmsMarkOf,
+	ColumnMark,
+	SourceRank,
+	SourceStep,
+	SourceStepped,
+	TableMark,
+	ThroughMark,
+	ViewReadMark,
+} from "../core/jsql-view-reads.ts"
 import type { ViewColumns } from "../core/jsql-view-lineage.ts"
 import type { ColumnTextMark } from "./parse-select-follow.ts"
 
@@ -152,7 +161,11 @@ export type FromItemReads<Db, FromScope extends ScopeMap> =
 	DialectFact<Db, "viewsFollowTables"> extends true
 		? {
 				[K in keyof FromScope]: FromScope[K] extends { schema: "__subquery__" | "__cte__" }
-					? Exclude<MarksOf<FromScope[K]>, ColumnMark<string> | ThroughMark<string>>
+					? Exclude<MarksOf<FromScope[K]>, ColumnMark<string> | ThroughMark<string>> extends infer M
+						? FromScope[K] extends { schema: "__cte__" }
+							? SourceStepped<M, [SourceRank["cte"], ""]> // #431: a CTE's own select, after the rest
+							: M
+						: never
 					: FromScope[K] extends { schema: infer S extends string; table: infer T extends string }
 						? EntryData<Db, FromScope[K]> extends { kind: "view" }
 							? ViewReadMark<`${S}.${T}`>
@@ -185,11 +198,17 @@ export type MergeViewReads<A, B> = A extends { viewTypes: infer U1 }
 /** The reads of the JOIN … ON conditions, kept by {@link WithJoinReads} as a hidden scope entry. */
 type JoinReadsKey = "__view_reads__"
 
-/** `Scope` with the user types `W` (`ViewReads`) read by a JOIN … ON condition added to its hidden entry. */
-export type WithJoinReads<Scope extends ScopeMap, W> = W extends { viewTypes: infer U }
+/**
+ * `Scope` with the user types `W` (`ViewReads`) read by a JOIN … ON condition added to its hidden entry; `Step`: a
+ * step in front of their source marks (#431: an ON condition's sources come after the select's others).
+ */
+export type WithJoinReads<Scope extends ScopeMap, W, Step extends SourceStep = never> = W extends { viewTypes: infer U }
 	? {
 			[K in keyof Scope | JoinReadsKey]: K extends JoinReadsKey
-				? JoinReadsEntry<U | AllReads<Scope[JoinReadsKey & keyof Scope]>>
+				? JoinReadsEntry<
+						| ([Step] extends [never] ? U : SourceStepped<U, Step>)
+						| AllReads<Scope[JoinReadsKey & keyof Scope]>
+					>
 				: Scope[K & keyof Scope]
 		}
 	: Scope

@@ -27,8 +27,8 @@ import type { FromFunctionName, ParseFromFunction, TableFunctionName } from "./p
 import type { MissingQualifiedTableError, MissingTableError } from "./name-suggest.ts"
 import type { BuiltinSchemaView } from "./builtin-schema.ts"
 import type { JsqlViewUnreadable } from "../core/jsql-view-reads.ts"
-import type { TableTextMark } from "./parse-select-follow.ts"
-import type { WithJoinReads } from "./parse-select-user-types.ts"
+import type { WithTableText } from "./parse-select-follow.ts"
+import type { SourceRank, SourcesStepped } from "../core/jsql-view-reads.ts"
 
 /**
  * One FROM item (a `,` item too: SEL-43, SQLT-72), as `[rest, error | null, scope]`. `, LATERAL (select …)` is
@@ -258,7 +258,7 @@ type ParseFromTableAfterLeadingIdent<
 						>,
 						ParserRefErrorThirdSentinel,
 					]
-				: ParseAliasAfterCTE<R1, Db, A, CteAsFromEntry<Scope[A & keyof Scope]>, Scope>
+				: ParseAliasAfterCTE<R1, Db, A, CteAsFromEntry<Scope[A & keyof Scope]>, Scope, Tok>
 			: JsqlDbGetData<Db, UnqualifiedSchema<Db, A>, A> extends infer Tbl extends JsqlDataShape
 				? JsqlViewUnreadable<Db, Tbl, A> extends [infer V extends string, infer Why extends string]
 					? // SQLT-86: SQLite accepted an ALTER after which this view (or one it reads) no longer reads
@@ -339,6 +339,8 @@ type ParseAliasAfterCTE<
 	CteName extends string,
 	CteEntry extends ScopeEntry,
 	Scope extends ScopeMap,
+	/** SQLT-86, #431: the CTE name's token: SQLite reads the CTE's sources at this place. */
+	Tok,
 > =
 	// SQLT-73: a CTE has no indexes, so `INDEXED BY` after it is 2221 (`NOT INDEXED` is fine)
 	ParseAlias<Tokens, Db, CteAliasRow, { table: CteName; indexes: never }> extends [
@@ -347,9 +349,18 @@ type ParseAliasAfterCTE<
 		infer Alias,
 	]
 		? E extends null
-			? [R, null, WithScopeEntry<Alias extends string ? Alias : CteName, CteEntry, Scope>]
+			? [R, null, WithScopeEntry<Alias extends string ? Alias : CteName, CteAtName<Db, CteEntry, Tok>, Scope>]
 			: [R, E, Alias]
 		: never
+
+/** SQLT-86, #431: in a SQLite CREATE VIEW, a CTE read in FROM with its sources at the place of its name `Tok`. */
+type CteAtName<Db, E extends ScopeEntry, Tok> = Db extends { viewFrom: string }
+	? Tok extends { from: infer F extends string }
+		? SourcesStepped<E, [SourceRank["from"], F]> extends infer S extends ScopeEntry
+			? S
+			: E
+		: E
+	: E
 
 type ParseAliasAfterTable<
 	Tokens extends ParserMonad,
@@ -371,27 +382,13 @@ type ParseAliasAfterTable<
 					R,
 					null,
 					WithTableText<
-						WithScopeEntry<
-							Alias extends string ? Alias : Tab,
-							{ schema: Sch; table: Tab; columns: TableScopeColumns<Tbl> },
-							Scope
-						>,
+						Scope,
+						Alias extends string ? Alias : Tab,
+						{ schema: Sch; table: Tab; columns: TableScopeColumns<Tbl> },
 						Db,
-						Sch,
-						Tab,
+						Alias,
 						Tok
 					>,
 				]
 			: [R, E, Alias]
 		: never
-
-/** SQLT-84, #426: a SQLite view's FROM table name as a `NameMark`, kept with the JOIN conditions' reads. */
-type WithTableText<Scope extends ScopeMap, Db, Sch extends string, Tab extends string, Tok> = Db extends {
-	viewFrom: string
-}
-	? Tok extends { from: infer F extends string }
-		? [TableTextMark<Db, Sch, Tab, F>] extends [never]
-			? Scope
-			: WithJoinReads<Scope, { viewTypes: TableTextMark<Db, Sch, Tab, F> }>
-		: Scope
-	: Scope

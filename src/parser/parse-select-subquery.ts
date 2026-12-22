@@ -22,6 +22,7 @@ import type { BracketErrorOr, SkipFailedExpression } from "./skip-statement.ts"
 import type { ParseSelectExpression } from "./parse-select.ts"
 import type { EntryFollow } from "./parse-select-follow.ts"
 import type { ReadsFields, SubqueryUserTypes } from "./parse-select-user-types.ts"
+import type { SourceRank, SourcesStepped } from "../core/jsql-view-reads.ts"
 
 /** A CTE definition: visible by name in FROM, but not itself a FROM item (see `FromItemsOnly`). */
 export type SelectResultToCteScopeEntry<Db extends JsqlDatabaseShape, Res extends JsqlSelectStatementResult> = {
@@ -144,13 +145,42 @@ type ParseInnerQuery<
 	Params extends ExpressionParamsShape,
 	OuterScope extends ScopeMap,
 	CteBase extends ScopeMap,
+	/** SQLT-86, #431: where the query stands (a {@link SourceRank}), for the order of its sources. */
+	Rank extends string,
 	NotQuery extends DbtyperErrorShape = FormatError<Errors["EXPECTED_SELECT_IN_SUBQUERY"], []>,
 > =
 	PeekToken<R1> extends TokenKey<"select">
-		? ParseSelectExpression<SkipToken<R1>, Db, Params, OuterScope, CteBase>
+		? ParseInnerSelect<SkipToken<R1>, Db, Params, OuterScope, CteBase, Rank, PeekToken<R1>>
 		: PeekToken<R1> extends TokenIdent<"with">
-			? ParseSelectExpression<R1, Db, Params, OuterScope, CteBase> // reads the WITH list itself
+			? ParseInnerSelect<R1, Db, Params, OuterScope, CteBase, Rank, PeekToken<R1>> // reads the WITH list itself
 			: [R1, Db, NotQuery]
+
+/** The query of {@link ParseInnerQuery}; `Tok`: its first word. */
+type ParseInnerSelect<
+	R1 extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Params extends ExpressionParamsShape,
+	OuterScope extends ScopeMap,
+	CteBase extends ScopeMap,
+	Rank extends string,
+	Tok,
+> =
+	ParseSelectExpression<R1, Db, Params, OuterScope, CteBase> extends [
+		infer R2 extends ParserMonad,
+		infer D2,
+		infer Res,
+	]
+		? [R2, D2, InnerSources<Res, Db, Rank, Tok>]
+		: never
+
+/** SQLT-86, #431: in a SQLite CREATE VIEW, the query's sources one level down, at its place (`Tok`, its first word). */
+type InnerSources<Res, Db, Rank extends string, Tok> = Db extends { viewFrom: string }
+	? Tok extends { from: infer F extends string }
+		? Res extends JsqlSelectStatementResult
+			? SourcesStepped<Res, [Rank, F]>
+			: Res
+		: Res
+	: Res
 
 /** Inner `( SELECT … FROM … [WHERE …] )` ending with `)`; multi-column allowed (`EXISTS`, CTE, `IN (SELECT …)`). */
 export type ParseParenEnclosedSelect<
@@ -160,7 +190,7 @@ export type ParseParenEnclosedSelect<
 	OuterScope extends ScopeMap = {},
 	CteBase extends ScopeMap = {},
 > =
-	ParseInnerQuery<R1, Db, Params, OuterScope, CteBase> extends [
+	ParseInnerQuery<R1, Db, Params, OuterScope, CteBase, SourceRank["expr"]> extends [
 		infer R2 extends ParserMonad,
 		infer _Db2 extends JsqlDatabaseShape,
 		infer Result,
@@ -179,7 +209,7 @@ export type ParseParenScalarSelect<
 	Params extends ExpressionParamsShape,
 	OuterScope extends ScopeMap = {},
 > =
-	ParseInnerQuery<R1, Db, Params, OuterScope, {}> extends [
+	ParseInnerQuery<R1, Db, Params, OuterScope, {}, SourceRank["expr"]> extends [
 		infer R2 extends ParserMonad,
 		infer _Db2 extends JsqlDatabaseShape,
 		infer Result,
@@ -241,6 +271,7 @@ export type ParseParenDerivedSelect<
 		Params,
 		Lateral extends true ? MergeScope<FromItemsOnly<OuterScope>, Enclosing> : {},
 		CteDefsOnly<OuterScope>,
+		SourceRank["from"],
 		FormatError<Errors["EXPECTED_SELECT_IN_DERIVED_TABLE"], []>
 	> extends [infer R2 extends ParserMonad, infer _Db2 extends JsqlDatabaseShape, infer Result]
 		? Result extends DbtyperErrorShape

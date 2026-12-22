@@ -10,6 +10,17 @@ import type { ObjectOf, PropertyPair as Pair, ReplaceProp } from "./type-utils.t
 export type UntrackedRead = "?"
 
 /**
+ * SQLT-86, #431: two reads a SQLite view's column keeps besides its lineage, for when a source it reads is created
+ * again (src/core/jsql-view-reexpand.ts; no lineage match meets them, as they hold no column): `*schema.view`, the
+ * column comes by a `*` over that view, which SQLite expands again; `?schema.name`, the column comes from that source
+ * on the optional side of an outer join, so its new type stays nullable.
+ */
+export type StarViewRead<V extends string = string> = `*${V}`
+
+/** #431: see {@link StarViewRead}. */
+export type OptionalRead<T extends string = string> = `?${T}`
+
+/**
  * #419: what a view keeps per column (`view_columns`, keyed like `columns`), in one record, so a change that re-keys
  * the columns re-keys it in one place: `reads` (SCHEMA-17, above); `follow`, what SQLite renames or re-expands for it
  * (SQLT-84, jsql-view-follow.ts; `null`: nothing, and every PostgreSQL column); `base`, the name SQLite derives its
