@@ -72,9 +72,9 @@ export type TryColumnOperandScalarUntyped<Tokens extends ParserMonad, Env extend
  * alias around the operand parser: that layer cost a valid query an instantiation per operand.
  */
 type ParseUnaryScalarUntyped<Tokens extends ParserMonad, Env extends ExprParseEnv> =
-	PeekToken<Tokens> extends TokenKey<"!!">
+	PeekToken<Tokens> extends TokenKey<infer Prefix extends "!!" | "~">
 		? SkipToken<Tokens> extends infer Rn extends ParserMonad
-			? // PGT-61: prefix `!! tsquery`, a custom operator over a TRUE left side (postgres-operand-rules.ts)
+			? // PGT-61: prefix `!! tsquery`, SQLT-85: prefix `~ x`, a custom operator over a TRUE left side (operand rules)
 				ParseUnaryScalarUntyped<Rn, Env> extends [
 					infer Ru extends ParserMonad,
 					infer U,
@@ -83,7 +83,7 @@ type ParseUnaryScalarUntyped<Tokens extends ParserMonad, Env extends ExprParseEn
 				? U extends DbtyperErrorShape
 					? SkipFailedExpressionWithEnv<Ru, U, EnvU>
 					: U extends ScalarExprAst
-						? [Ru, NodeAt<AstCustomOp<"!!", { kind: "true" }, U>, PeekToken<Tokens, "name">>, EnvU]
+						? [Ru, NodeAt<AstCustomOp<Prefix, { kind: "true" }, U>, PeekToken<Tokens, "name">>, EnvU]
 						: never
 				: never
 			: never

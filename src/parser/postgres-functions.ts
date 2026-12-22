@@ -55,6 +55,13 @@ export type PostgresFunctions = {
 	count: ["bigint", "non-null", "aggregate", "star", null]
 	sum: ["sum", "agg-values", "aggregate", "sum", null]
 	avg: ["avg", "agg-values", "aggregate", "sum", null]
+	// PGT-27 (#407): `avg`'s result type (floats → double precision, else numeric); always nullable (NULL for one row)
+	stddev: ["avg", "null", "aggregate", "atLeastOne", null]
+	stddev_samp: ["avg", "null", "aggregate", "atLeastOne", null]
+	stddev_pop: ["avg", "null", "aggregate", "atLeastOne", null]
+	variance: ["avg", "null", "aggregate", "atLeastOne", null]
+	var_samp: ["avg", "null", "aggregate", "atLeastOne", null]
+	var_pop: ["avg", "null", "aggregate", "atLeastOne", null]
 	min: ["arg", "agg-values", "aggregate", "atLeastOne", "peer"]
 	max: ["arg", "agg-values", "aggregate", "atLeastOne", "peer"]
 	bool_and: ["boolean", "agg-values", "aggregate", null, null]

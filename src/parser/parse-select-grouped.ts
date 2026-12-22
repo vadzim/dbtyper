@@ -62,7 +62,7 @@ type GroupKeyWithPositionResolved<K extends ScalarExprAst, Items extends readonl
 	: K
 
 /** SEL-28: replace every integer-literal GROUP BY key by the select item at that position (index walk, #208). */
-type GroupKeysWithPositionsResolved<
+export type GroupKeysWithPositionsResolved<
 	Keys extends readonly ScalarExprAst[],
 	Items extends readonly RawSelectItem[],
 	Before extends readonly 1[] = [],
