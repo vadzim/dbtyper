@@ -204,13 +204,13 @@ export type SqliteJsonValues = {
 }
 
 /** PostgreSQL's numeric types, widest first (PGT-35: `integer + bigint` is `bigint`, `integer * numeric` is `numeric`). */
-export type PostgresNumericOrder = readonly ["double precision", "real", "numeric", "bigint", "integer", "smallint"]
+type PostgresNumericOrder = readonly ["double precision", "real", "numeric", "bigint", "integer", "smallint"]
 
 /**
  * SQLT-35: with any REAL operand the result is REAL, else a NUMERIC operand makes it NUMERIC, else it is an integer;
  * "integer or real" (a chosen value, {@link SqliteNumericChoices}) stays one under arithmetic with an integer.
  */
-export type SqliteNumericOrder = readonly ["real", "numeric", "integer or real", "integer", "bigint"]
+type SqliteNumericOrder = readonly ["real", "numeric", "integer or real", "integer", "bigint"]
 
 /**
  * CORE-21, EXPR-20 (#405): a choice (set operation, `coalesce`, `ifnull`, `iif`, two-argument `max`/`min`, CASE)
@@ -218,7 +218,7 @@ export type SqliteNumericOrder = readonly ["real", "numeric", "integer or real",
  * mode, where the row holds `0n` for `coalesce(real_col, 0)` (checked on node:sqlite `setReadBigInts(true)`).
  * `[wider][other]`, read by `NumericChoice` (src/parser/common-numeric-type.ts); arithmetic stays REAL (SQLT-35).
  */
-export type SqliteNumericChoices = {
+type SqliteNumericChoices = {
 	real: { integer: "integer or real"; bigint: "integer or real"; "integer or real": "integer or real" }
 }
 
