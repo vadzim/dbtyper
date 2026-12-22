@@ -90,9 +90,9 @@ expectType<CheckedSql<typeof pg, `select id, ghost from users where id = 1`>>(
 expectType<CheckedSql<typeof pg, `select id, ghost from users where id = 1; select 1`>>(
 	toBe<"error [dbtyper:2300]: Unknown column ghost in SELECT list (statement 1, line 1, col 12): select id, ▶ghost◀ from users where id =…">(),
 )
-// ERR-16: a statement skipped past its `;` after a syntax error
+// ERR-16: a statement skipped past its `;` after a syntax error (#387: the error at its token, ERR-14)
 expectType<CheckedSql<typeof pg, `select 1; select from from; select 2`>>(
-	toBe<"error [dbtyper:1121]: Expected table name or `(` in FROM (statement 2, line 1, col 11): ▶select◀ from from;">(),
+	toBe<"error [dbtyper:1121]: Expected table name or `(` in FROM (statement 2, line 1, col 23): select from ▶from◀;">(),
 )
 // a subquery whose `(` closes later keeps 4901
 expectType<CheckedSql<typeof lite, `select (select 1 from users limit 1 2) from users`>>(

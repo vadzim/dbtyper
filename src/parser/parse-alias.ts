@@ -1,5 +1,5 @@
 import type { DbDialectOnlyError, DialectFact } from "../core/dialect.ts"
-import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
+import type { DbtyperErrorShape, FormatError, Errors, TokenPlace } from "../dbtyper-error.ts"
 import type { ErrorAt, ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { AsIdent, TokenIdent, TokenKey, TokenKind, TokenType } from "../lexer/sql-lexer.ts"
 import type { ParserRefErrorThirdSentinel } from "./parser-ref-error-third-sentinel.ts"
@@ -108,13 +108,17 @@ type AliasAfterAs<
 		? AliasTail<SkipToken<AfterAs>, Db, Row, Alias, Hint>
 		: [AfterAs, Row["afterAs"], ParserRefErrorThirdSentinel]
 
-/** The bare token was a name (`AfterName` is after it); may a bare alias be written here? */
+/**
+ * The bare token was a name (`AfterName` is after it, `AtName` the text after the name); may a bare alias be
+ * written here? An error points at the name (#387, ERR-14).
+ */
 type AliasBareName<
 	AfterName extends ParserMonad,
 	Db extends JsqlDatabaseShape,
 	Row extends AliasRow,
 	Alias extends string,
 	Hint extends IndexHint | null,
+	AtName extends string,
 > = Row["bare"] extends "allowed"
 	? AliasTail<AfterName, Db, Row, Alias, Hint>
 	: Row["bare"] extends "dml"
@@ -122,10 +126,13 @@ type AliasBareName<
 			? AliasTail<AfterName, Db, Row, Alias, Hint>
 			: [
 					AfterName,
-					FormatError<Errors["BARE_DML_ALIAS_NEEDS_AS"], [Row["verb"], Alias]>,
+					ErrorAt<
+						FormatError<Errors["BARE_DML_ALIAS_NEEDS_AS"], [Row["verb"], Alias]>,
+						TokenPlace<AtName, "token">
+					>,
 					ParserRefErrorThirdSentinel,
 				]
-		: [AfterName, Row["afterAs"], ParserRefErrorThirdSentinel]
+		: [AfterName, ErrorAt<Row["afterAs"], TokenPlace<AtName, "token">>, ParserRefErrorThirdSentinel]
 
 /**
  * The one reader of `[AS] alias`: `[rest, null, alias]`, `[rest, null, null]` (no alias: the table keeps its name),
@@ -148,7 +155,7 @@ export type ParseAlias<
 					? SkipToken<Tokens> extends infer R1 extends ParserMonad
 						? [Hint, Alias, PeekToken<R1>] extends [IndexHint, "indexed", TokenKey<"by">]
 							? ParseIndexHint<R1, Db, Row, Hint & IndexHint, null, "indexed">
-							: AliasBareName<R1, Db, Row, Alias, Hint>
+							: AliasBareName<R1, Db, Row, Alias, Hint, PeekToken<Tokens, "after">>
 						: never
 					: Row["bad"] extends infer E extends DbtyperErrorShape
 						? [Tokens, E, ParserRefErrorThirdSentinel]

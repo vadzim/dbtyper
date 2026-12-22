@@ -45,7 +45,7 @@ expectType<ApplyText<typeof pgChain, `select id frm users; create table a (id in
 )
 // ERR-14 with ERR-19: the end of the text, inside an expression
 expectType<CheckedSql<typeof pg, `select id from users where id = (1 + `>>(
-	toBe<"error [dbtyper:1007]: Unexpected token at:  (line 1, col 37): …users where id = (1 + ▶◀">(),
+	toBe<"error [dbtyper:1007]: Unexpected token at: end of text (line 1, col 37): …users where id = (1 + ▶◀">(),
 )
 
 // ERR-15: lines end at `\n` (also `\r\n`), a tab is one column, both count from 1
@@ -56,7 +56,7 @@ expectType<CheckedSql<typeof pg, `\r\n\tselect id frm users`>>(
 	toBe<`${NoFrom} (line 2, col 16): select id frm ▶users◀`>(),
 )
 expectType<CheckedSql<typeof pg, `select id\n  from users\n  where`>>(
-	toBe<"error [dbtyper:1007]: Unexpected token at:  (line 3, col 8): …id from users where ▶◀">(),
+	toBe<"error [dbtyper:1007]: Unexpected token at: end of text (line 3, col 8): …id from users where ▶◀">(),
 )
 
 // ERR-16: a script of several statements names the statement, counted from 1

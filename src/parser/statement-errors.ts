@@ -3,6 +3,8 @@
 import type {
 	DbtyperError,
 	DbtyperErrorShape,
+	ErrorPlace,
+	ErrorPlaceFrom,
 	Errors,
 	FormatError,
 	StatementPlace,
@@ -11,6 +13,8 @@ import type {
 } from "../dbtyper-error.ts"
 import type { ErrorLeadArgs } from "./error-message-args.ts"
 import type { ConcatErrors } from "./parse-sql-statement-other.ts"
+import type { TokenKey } from "../lexer/sql-lexer.ts"
+import type { SyntaxErrorAt } from "./skip-statement.ts"
 
 /**
  * ERR-25: an unknown column (UNKNOWN_COLUMN) the text wrote in double quotes gets the hint that double quotes are
@@ -60,3 +64,33 @@ export type ErrorWithSecondStatement<
 		? Error
 		: ConcatErrors<Error, FormatError<Errors["MULTIPLE_STATEMENTS_IN_QUERY"], []>>
 	: Error
+
+/**
+ * #387, ERR-14, ERR-19: a syntax error returned with no place (a parser branch that returns `[stream, error]` without
+ * a `SkipFailed*` recovery) points at the token of the stream it came back with (`RestToken`, `RestPlace`; `StartAfter`:
+ * the text after the statement's first word), the token the parser stopped at:
+ * an empty marker after the last token at the end of the text. When that stream is past the statement's `;`, the
+ * error keeps its statement's first word. One rule here rather than an `ErrorAt` in each of the about 115 branches;
+ * a branch that returns a stream other than the one at its token wraps its error itself. Error path only (ERR-21).
+ */
+export type PlacedAtStop<
+	E extends DbtyperErrorShape,
+	StartAfter extends string,
+	RestToken,
+	RestPlace extends TokenPlace,
+> = E extends ErrorPlace | ErrorPlaceFrom
+	? E
+	: WithinStatement<StartAfter, RestToken, RestPlace["after"]> extends true
+		? SyntaxErrorAt<RestPlace, E>
+		: E
+
+/** Is the token `RestToken` with the text `RestAfter` after it inside the statement whose first word has `At` after it. */
+type WithinStatement<At extends string, RestToken, RestAfter extends string> = At extends `${infer Read}${RestAfter}`
+	? RestToken extends TokenKey<";">
+		? Read extends `${string};${string};${string}`
+			? false
+			: true
+		: Read extends `${string};${string}`
+			? false
+			: true
+	: false
