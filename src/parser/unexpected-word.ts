@@ -35,7 +35,7 @@ type SelectClauseKeywords = readonly [
 ]
 
 /**
- * ERR-23: the error of a SELECT whose stream `Start` (`PeekToken<_, "stream">`) begins it and that stopped before its
+ * ERR-23: the error of a statement whose stream `Start` (`PeekToken<_, "stream">`) begins it and that stopped before its
  * end at the token `Stop` of place `StopPlace` (`E`, STMT-9's 1105). A word read as an implicit alias that is one edit
  * away from a clause keyword (`from users WHER id`, where the parse stops at `id`) is the unexpected word; else the word
  * at `Stop` is (`where id = 1 grup by`). It is 1007 naming the word, at it, with "; did you mean <KEYWORD>?" when a
@@ -58,6 +58,18 @@ export type UnexpectedWordError<Start, Stop, StopPlace extends TokenPlace, E ext
 					: E
 				: WordAt<Stop, StopPlace, E>
 			: E
+		: SuggestedWordAt<Stop, StopPlace, E>
+
+/**
+ * ERR-23 where the statement's start is not at hand (`Start` `null`: the end of INSERT, UPDATE, DELETE): the word at
+ * `Stop` when a clause keyword is one edit away (`values (1) retrning id`); else `E`, since the word at the stop may
+ * not be the cause (an implicit alias before it can be).
+ */
+type SuggestedWordAt<Tok, Place extends TokenPlace, E extends DbtyperErrorShape> =
+	NearClause<WordOf<Tok>> extends infer K extends string
+		? [K] extends [never]
+			? E
+			: ErrorAt<SuggestWord<WordOf<Tok> & string, K>, Place>
 		: E
 
 /** The error for the word of token `Tok` at `Place`, or `E` when `Tok` is no word. */

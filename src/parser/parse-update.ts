@@ -1,3 +1,4 @@
+import type { UnexpectedWordError } from "./unexpected-word.ts"
 import type {
 	JsqlDatabaseShape,
 	JsqlDataShape,
@@ -201,7 +202,17 @@ type FinishUpdateSemicolon<
 		? [SkipToken<Tokens>, Db, Returning extends null ? Res : Returning]
 		: [Db, PeekToken<Tokens>] extends [{ cteDml: true }, TokenKey<")">]
 			? [Tokens, Db, Returning extends null ? Res : Returning] // PGT-26: the UPDATE of a data-modifying CTE ends at `)`
-			: SkipFailedStatement<Tokens, Db, FormatError<Errors["EXPECTED_SEMICOLON"], ["UPDATE"]>>
+			: SkipFailedStatement<
+					Tokens,
+					Db,
+					// ERR-23: a misspelled clause keyword at the stop
+					UnexpectedWordError<
+						null,
+						PeekToken<Tokens>,
+						PeekToken<Tokens, "place">,
+						FormatError<Errors["EXPECTED_SEMICOLON"], ["UPDATE"]>
+					>
+				>
 
 type ParseUpdateAfterTableRef<
 	Tokens extends ParserMonad,

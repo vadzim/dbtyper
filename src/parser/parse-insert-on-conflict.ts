@@ -1,3 +1,4 @@
+import type { WithTableColumnSuggestion } from "./name-suggest.ts"
 import type { JsqlDatabaseShape, JsqlSelectStatementResult, JsqlDataShape } from "../core/jsql-shapes.ts"
 import type { ErrorAt, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenIdent, AsIdent } from "../lexer/sql-lexer.ts"
@@ -268,7 +269,11 @@ type ParseInsertConflictColList<Tokens extends ParserMonad, Tbl extends JsqlData
 						? SkipFailedExpression<
 								R1,
 								ErrorAt<
-									FormatError<Errors["UNKNOWN_COLUMN"], [C, "ON CONFLICT"]>,
+									WithTableColumnSuggestion<
+										FormatError<Errors["UNKNOWN_COLUMN"], [C, "ON CONFLICT"]>,
+										Tbl,
+										C
+									>,
 									PeekToken<Tokens, "place">
 								>
 							>

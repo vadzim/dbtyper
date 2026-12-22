@@ -62,3 +62,26 @@ expectType<Has<CheckedSql<typeof pg, `select c55xy from wide`>, "dbtyper:2300">>
 expectType<Has<CheckedSql<typeof pg, `insert into userz (id) values (1)`>, "dbtyper:2222]: Unknown table userz in">>(
 	toBe<true>(),
 )
+
+// ERR-23: the end of INSERT, UPDATE and DELETE: a misspelled clause keyword at the stop is named
+expectType<
+	Has<
+		CheckedSql<typeof pg, `insert into users (id) values (1) retrning id`>,
+		"dbtyper:1007]: Unexpected token at: retrning; did you mean RETURNING? (line 1, col 35)"
+	>
+>(toBe<true>())
+expectType<Has<CheckedSql<typeof lite, `delete from users where id = 1 retrning id`>, "did you mean RETURNING?">>(
+	toBe<true>(),
+)
+expectType<
+	Has<CheckedSql<typeof pg, `update users set name = 'a' where id = 1 retrning id`>, "did you mean RETURNING?">
+>(toBe<true>())
+// STMT-9: there a word near no keyword keeps 1105
+expectType<Has<CheckedSql<typeof pg, `delete from users where id = 1 zzzz`>, "dbtyper:1105">>(toBe<true>())
+// ERR-24: ON CONFLICT columns
+expectType<
+	Has<
+		CheckedSql<typeof pg, `insert into users (id) values (1) on conflict (nmae) do nothing`>,
+		"dbtyper:2302]: Unknown column nmae in ON CONFLICT; did you mean name?"
+	>
+>(toBe<true>())
