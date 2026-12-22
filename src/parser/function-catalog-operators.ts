@@ -7,8 +7,9 @@ import type { IsSqlTextType, PgNullableIfEither } from "./resolve-operators.ts"
 /**
  * #281: the result codes of operator rows (a dialect's `operatorRows` fact, read with the function row grammar of
  * function-catalog.ts over `[left, right]`). The rows say which operator has which rule (`PostgresOperators`,
- * `SqliteOperators`); the rules are here. A code returns its own nullability: its rows say `non-null`. An operand
- * that is a string literal is marked `untyped` (PostgreSQL types it from the other side).
+ * `SqliteOperators`); the rules are here, one entry per code, part of the result-code table (function-catalog-result.ts).
+ * A code returns its own nullability: its rows say `non-null`. An operand that is a string literal is marked
+ * `untyped` (PostgreSQL types it from the other side).
  *
  * - `op-json-path` (`->`, `#>`, PGT-24): the operand's json type, NULL when the key is missing; unknown elsewhere.
  * - `op-contains` (`@>`, `<@`): for json, boolean nullable when an operand is (PGT-24); for arrays boolean.
@@ -17,26 +18,29 @@ import type { IsSqlTextType, PgNullableIfEither } from "./resolve-operators.ts"
  *   array, text with anything else (EXPR-Q6).
  * - `op-jsonb-delete` (`-` after the numeric and datetime rules, #242): `jsonb - text | integer | text[]` is jsonb.
  */
-export type OperatorResult<R extends string, Args extends readonly SqlTypeShape[]> = Args extends readonly [
-	infer Lv extends SqlTypeShape,
-	infer Rv extends SqlTypeShape,
-]
-	? R extends "op-json-path"
+export interface OperatorResultCodes<Args extends readonly SqlTypeShape[]> {
+	"op-json-path": Args extends readonly [infer Lv extends SqlTypeShape, SqlTypeShape]
 		? Lv["type"] extends PgJsonTypes
 			? Nullable<{ type: Lv["type"]; arg: null; nullable: false }>
 			: SqlUnknown
-		: R extends "op-contains"
-			? Lv["type"] extends PgJsonTypes
-				? PgNullableIfEither<Lv, Rv, SqlBoolean>
-				: SqlBoolean
-			: R extends "op-key-test"
-				? Lv["type"] extends PgJsonTypes
-					? PgNullableIfEither<Lv, Rv, SqlBoolean>
-					: SqlUnknown
-				: R extends "op-concat"
-					? Concat<Lv, Rv>
-					: JsonbDelete<Lv, Rv>
-	: never
+		: never
+	"op-contains": Args extends readonly [infer Lv extends SqlTypeShape, infer Rv extends SqlTypeShape]
+		? Lv["type"] extends PgJsonTypes
+			? PgNullableIfEither<Lv, Rv, SqlBoolean>
+			: SqlBoolean
+		: never
+	"op-key-test": Args extends readonly [infer Lv extends SqlTypeShape, infer Rv extends SqlTypeShape]
+		? Lv["type"] extends PgJsonTypes
+			? PgNullableIfEither<Lv, Rv, SqlBoolean>
+			: SqlUnknown
+		: never
+	"op-concat": Args extends readonly [infer Lv extends SqlTypeShape, infer Rv extends SqlTypeShape]
+		? Concat<Lv, Rv>
+		: never
+	"op-jsonb-delete": Args extends readonly [infer Lv extends SqlTypeShape, infer Rv extends SqlTypeShape]
+		? JsonbDelete<Lv, Rv>
+		: never
+}
 
 type PgJsonTypes = "json" | "jsonb"
 

@@ -82,12 +82,7 @@ const badValues = {
 	p29: "x",
 }
 expectType<GetQueryError<typeof _db, typeof sql, typeof badValues>>(
-	toBe<
-		DbtyperError<
-			2509,
-			"Incompatible value type for parameter :p29 (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
-		>
-	>(),
+	toBe<DbtyperError<2509, "Incompatible value type for parameter :p29">>(),
 )
 // @ts-expect-error
 await _db.query(sql, badValues)

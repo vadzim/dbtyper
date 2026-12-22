@@ -292,24 +292,24 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 
 ## 2500-2599: Type/Compatibility
 
-| Code | Name                                     | Message                                                                                                                        |
-| ---- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| 2500 | `INCOMPATIBLE_TYPES_IN_COMPARISON`       | Incompatible types in comparison                                                                                               |
-| 2501 | `INCOMPATIBLE_TYPES_IN_ARITHMETIC`       | Incompatible types in arithmetic                                                                                               |
-| 2502 | `INCOMPATIBLE_TYPES_IN_CASE`             | Incompatible types in CASE                                                                                                     |
-| 2503 | `INCOMPATIBLE_TYPES_IN_BETWEEN`          | Incompatible types in BETWEEN                                                                                                  |
-| 2504 | `INCOMPATIBLE_TYPES_IN_IN_LIST`          | Incompatible types in IN list                                                                                                  |
-| 2505 | `INCOMPATIBLE_TYPES_IN_IN_SUBQUERY`      | Incompatible types in IN subquery                                                                                              |
-| 2507 | `INCOMPATIBLE_VALUE_TYPE_FOR_COLUMN`     | Incompatible value type for column …                                                                                           |
-| 2508 | `INSERT_SELECT_TYPE_MISMATCH_FOR_COLUMN` | INSERT...SELECT type mismatch for column …                                                                                     |
-| 2509 | `INCOMPATIBLE_PARAMETER_VALUE_TYPE`      | Incompatible value type for parameter … (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL) |
-| 2510 | `COLUMN_TYPE_MISMATCH`                   | column \`…\` is …                                                                                                              |
-| 2511 | `VALUE_NOT_IN_ENUM`                      | '…' is not a value of enum …                                                                                                   |
-| 2512 | `PARAMETER_TAKES_ONE_VALUE_NOT_ARRAY`    | Parameter … takes one value, not an array; for a list use …                                                                    |
-| 2513 | `INCOMPATIBLE_TYPES_IN_CASE_WHEN_VALUE`  | Incompatible types in CASE WHEN value                                                                                          |
-| 2514 | `PARAMETER_IN_ORDER_BY`                  | A parameter in ORDER BY sorts by a constant value; to choose a column use CASE … WHEN 'name' THEN name END                     |
-| 2515 | `BOOLEAN_LITERAL_INVALID`                | '…' is not a boolean value; use true or false                                                                                  |
-| 2516 | `JSON_BLOB_VALUE`                        | … cannot hold a BLOB value                                                                                                     |
+| Code | Name                                     | Message                                                                                                    |
+| ---- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| 2500 | `INCOMPATIBLE_TYPES_IN_COMPARISON`       | Incompatible types in comparison                                                                           |
+| 2501 | `INCOMPATIBLE_TYPES_IN_ARITHMETIC`       | Incompatible types in arithmetic                                                                           |
+| 2502 | `INCOMPATIBLE_TYPES_IN_CASE`             | Incompatible types in CASE                                                                                 |
+| 2503 | `INCOMPATIBLE_TYPES_IN_BETWEEN`          | Incompatible types in BETWEEN                                                                              |
+| 2504 | `INCOMPATIBLE_TYPES_IN_IN_LIST`          | Incompatible types in IN list                                                                              |
+| 2505 | `INCOMPATIBLE_TYPES_IN_IN_SUBQUERY`      | Incompatible types in IN subquery                                                                          |
+| 2507 | `INCOMPATIBLE_VALUE_TYPE_FOR_COLUMN`     | Incompatible value type for column …                                                                       |
+| 2508 | `INSERT_SELECT_TYPE_MISMATCH_FOR_COLUMN` | INSERT...SELECT type mismatch for column …                                                                 |
+| 2509 | `INCOMPATIBLE_PARAMETER_VALUE_TYPE`      | Incompatible value type for parameter ……                                                                   |
+| 2510 | `COLUMN_TYPE_MISMATCH`                   | column \`…\` is …                                                                                          |
+| 2511 | `VALUE_NOT_IN_ENUM`                      | '…' is not a value of enum …                                                                               |
+| 2512 | `PARAMETER_TAKES_ONE_VALUE_NOT_ARRAY`    | Parameter … takes one value, not an array; for a list use …                                                |
+| 2513 | `INCOMPATIBLE_TYPES_IN_CASE_WHEN_VALUE`  | Incompatible types in CASE WHEN value                                                                      |
+| 2514 | `PARAMETER_IN_ORDER_BY`                  | A parameter in ORDER BY sorts by a constant value; to choose a column use CASE … WHEN 'name' THEN name END |
+| 2515 | `BOOLEAN_LITERAL_INVALID`                | '…' is not a boolean value; use true or false                                                              |
+| 2516 | `JSON_BLOB_VALUE`                        | … cannot hold a BLOB value                                                                                 |
 
 ## 2600-2699: Type/Boolean
 
@@ -410,7 +410,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 
 | Code | Name                                                                          | Message                                                                                                                   |
 | ---- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| 3401 | `SELECT_STAR_REQUIRES_A_SINGLE_FROM_TABLE`                                    | SELECT \* requires a single FROM table                                                                                    |
+| 3401 | `SELECT_STAR_REQUIRES_A_SINGLE_FROM_TABLE`                                    | SELECT \* requires a single FROM table…                                                                                   |
 | 3402 | `SCALAR_EXPRESSION_IN_SELECT_REQUIRES_AS_ALIAS`                               | Scalar expression in SELECT requires AS alias                                                                             |
 | 3403 | `GROUPED_SELECT_REQUIRES_COLUMN_TO_APPEAR_IN_GROUP_BY_OR_INSIDE_AN_AGGREGATE` | Grouped SELECT requires column to appear in GROUP BY or inside an aggregate…                                              |
 | 3404 | `AMBIGUOUS_UNQUALIFIED_COLUMN`                                                | Ambiguous unqualified column …                                                                                            |

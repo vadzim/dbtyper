@@ -18,6 +18,7 @@ import type {
 	UnexpectedWordCodes,
 	WithSuggestion,
 	NamePlacedCodes,
+	NoPlaceCodes,
 } from "../dbtyper-error.ts"
 import type { JsqlDatabaseShape } from "./jsql-shapes.ts"
 import type { EmptyExpressionParams, ExpressionParamsShape } from "../parser/parse-expression-ast.ts"
@@ -31,6 +32,7 @@ import type { ErrorText } from "./error-place-text.ts"
 import type { ExpressionPlaced } from "../parser/expression-place.ts"
 import type { UnexpectedWordError } from "../parser/unexpected-word.ts"
 import type { ReadAgainAs } from "./param-probe.ts"
+import type { MissingParamsError } from "./missing-params-hint.ts"
 
 /**
  * ERR-16, ERR-19: the statement an error is reported in: the one the parser found it in, else, for an error found
@@ -107,22 +109,28 @@ export type PlacedErrorText<
 	? E extends unknown
 		? `error [dbtyper:${E["__sql_parser_error_code__"]}]: ${E["__sql_parser_error__"]}`
 		: never
-	: StatementOfError<Db, Stmt, Params, ParserSyntaxOf<Config>, AboutLast, E> extends infer S
-		? ErrorText<
-				UnexpectedWordError<
-					WithSuggestion<
-						E extends ErrorPlace | ErrorPlaceFrom
-							? E
-							: NamePlaced<E, Db, Stmt, Params, ParserSyntaxOf<Config>, S>
+	: E["__sql_parser_error_code__"] extends NoPlaceCodes // ERR-19, ERR-Q20: 2501 and 3506 point at no token, not at the statement
+		? `error [dbtyper:${E["__sql_parser_error_code__"]}]: ${E["__sql_parser_error__"]}`
+		: StatementOfError<Db, Stmt, Params, ParserSyntaxOf<Config>, AboutLast, E> extends infer S
+			? ErrorText<
+					MissingParamsError<
+						UnexpectedWordError<
+							WithSuggestion<
+								E extends ErrorPlace | ErrorPlaceFrom
+									? E
+									: NamePlaced<E, Db, Stmt, Params, ParserSyntaxOf<Config>, S>
+							>,
+							S,
+							ParserSyntaxOf<Config>
+						>,
+						Config,
+						ParserSyntaxOf<Config>
 					>,
-					S,
-					ParserSyntaxOf<Config>
-				>,
-				Stmt,
-				ParserSyntaxOf<Config>,
-				S
-			>
-		: never
+					Stmt,
+					ParserSyntaxOf<Config>,
+					S
+				>
+			: never
 
 /**
  * ERR-23 for an error of the parser as `GetQueryError` returns it (RUN-61, no text): the same word read again as in
