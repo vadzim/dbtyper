@@ -33,6 +33,18 @@ test("SQLT-86: USING after a chain and over a subquery names the item SQLite bin
 	rejected(sub, `alter table u rename column a to z`, /^error in view s after rename/)
 })
 
+test("SQLT-86: with two views that use the column, SQLite names the first in creation order", () => {
+	const notBoth = "cannot join using column a - column not present in both tables"
+	for (const [first, second] of [
+		["v", "s"],
+		["s", "v"],
+	]) {
+		const two = `create table u (a text, n integer); create table x (a text, q integer); create view ${first} as select u.n from u join x using (a); create view ${second} as select n from u where a is null;`
+		rejected(two, `alter table u drop column a`, `error in view ${first} after drop column: ${notBoth}`)
+		rejected(two, `alter table u rename column a to z`, `error in view ${first} after rename: ${notBoth}`)
+	}
+})
+
 test("SQLT-86: a view names the columns of its LIMIT and OFFSET", () => {
 	const limit = `create table u (a text, n integer, k integer); create view v as select a from u limit (select max(n) from u) offset (select min(k) from u);`
 	rejected(limit, `alter table u drop column n`, "error in view v after drop column: no such column: n")

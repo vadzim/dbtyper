@@ -71,3 +71,24 @@ const _sub = sqlMigrations({ driver: sqliteMockDriver }).apply(
 expectType<GetApplyError<typeof _sub, `alter table u rename column a to z`>>(
 	toBe<DbtyperError<3912, "ALTER TABLE u RENAME COLUMN a: view s reads a through a view, CTE or subquery">>(),
 )
+
+// SQLT-86: with two views that use the column, 3912 and 3913 name the first in creation order, as SQLite does (and
+// whatever the TypeScript version)
+const _vFirst = sqlMigrations({ driver: sqliteMockDriver }).apply(
+	`create table u (a text, n integer); create table x (a text, q integer); create view v as select u.n from u join x using (a); create view s as select n from u where a is null;`,
+)
+expectType<GetApplyError<typeof _vFirst, `alter table u drop column a`>>(
+	toBe<DbtyperError<3913, "ALTER TABLE u DROP COLUMN a: view v uses a">>(),
+)
+expectType<GetApplyError<typeof _vFirst, `alter table u rename column a to z`>>(
+	toBe<DbtyperError<3912, "ALTER TABLE u RENAME COLUMN a: view v reads a through a view, CTE or subquery">>(),
+)
+const _sFirst = sqlMigrations({ driver: sqliteMockDriver }).apply(
+	`create table u (a text, n integer); create table x (a text, q integer); create view s as select u.n from u join x using (a); create view v as select n from u where a is null;`,
+)
+expectType<GetApplyError<typeof _sFirst, `alter table u drop column a`>>(
+	toBe<DbtyperError<3913, "ALTER TABLE u DROP COLUMN a: view s uses a">>(),
+)
+expectType<GetApplyError<typeof _sFirst, `alter table u rename column a to z`>>(
+	toBe<DbtyperError<3912, "ALTER TABLE u RENAME COLUMN a: view s reads a through a view, CTE or subquery">>(),
+)

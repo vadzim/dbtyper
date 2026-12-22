@@ -34,28 +34,43 @@ import type { ArmEntry, ExpandedArms, JsqlArmsBreak, RenamedArmList, WidenedArms
  * PostgreSQL views keep none of them.
  */
 
-/** The `[name, relation]` pairs of every relation of the chain. */
-type RelationPairs<Db extends JsqlDatabaseShape> = {
-	[S in keyof Db["schemas"]]: JsqlSchemaRelationPairs<Db["schemas"][S]>
-}[keyof Db["schemas"]]
-
-/** One view (by name) whose `uses` meet `Match`, or `null`. */
+/**
+ * The first view, in creation order (as SQLite checks them, and as 3915 names one, SQLT-86), whose `uses` meet
+ * `Match`, or `null`. #428: one member of the union of all such views was taken, which differed between TypeScript
+ * versions, so 3912 and 3913 named another view under another compiler.
+ */
 type ViewUsing<Db extends JsqlDatabaseShape, Match extends string> =
 	DialectFact<Db, "viewsFollowTables"> extends true
-		? (
-				RelationPairs<Db> extends infer P
-					? P extends readonly [infer N, { kind: "view"; uses: infer U }]
-						? [Extract<U, Match>] extends [never]
-							? never
-							: N
+		? {
+				[S in keyof Db["schemas"]]: (
+					JsqlSchemaRelationPairs<Db["schemas"][S]> extends infer P
+						? P extends readonly [infer N extends string, { kind: "view"; uses: infer U }]
+							? [Extract<U, Match>] extends [never]
+								? never
+								: N
+							: never
 						: never
+				) extends infer Names extends string
+					? [Names] extends [never]
+						? never
+						: FirstNamed<JsqlSchemaSetsOrder<Db["schemas"][S]>, Names>
 					: never
-			) extends infer Names
-			? [Names] extends [never]
+			}[keyof Db["schemas"]] extends infer R
+			? [R] extends [never]
 				? null
-				: LastOf<Names>
+				: LastOf<R>
 			: null
 		: null
+
+/** The name of `Names` that comes first in `O` (a schema without an order: any). Tail-recursive (#192). */
+type FirstNamed<O extends readonly string[], Names extends string> = O extends readonly [
+	infer N extends string,
+	...infer R extends readonly string[],
+]
+	? N extends Names
+		? N
+		: FirstNamed<R, Names>
+	: LastOf<Names>
 
 /** One member of the union `U` (`never` for none: `LastOf<never>` is not `never`). */
 type OneOf<U> = [U] extends [never] ? never : LastOf<U>
