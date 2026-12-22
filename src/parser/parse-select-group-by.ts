@@ -42,8 +42,8 @@ type SetsWith<S extends SetsSoFar, Acc extends readonly ScalarExprAst[], Always,
 	always: infer A
 	qual: infer Q
 }
-	? { always: A | Always; qual: Q extends true ? true : Qual }
-	: { always: WithoutPlaces<Acc[number]> | Always; qual: Acc extends readonly [] ? Qual : true }
+	? { always: A | Always; qual: Q extends true ? Qual : false }
+	: { always: WithoutPlaces<Acc[number]> | Always; qual: Qual } // CORE-30: every item must qualify
 
 /** The HAVING targets of a group clause (`never` when none). */
 export type HavingTargetsOf<Meta> = Meta extends { having_targets: infer T } ? T : never

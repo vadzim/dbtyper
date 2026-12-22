@@ -17,7 +17,7 @@ type Err<S extends string> = Code<GetQueryError<typeof db, S>>
 
 // --- SEL-50: which keys are nullable -------------------------------------------------------------------------------
 const _mixed = await db.query(`select region, sum(amount) as t from s group by rollup (city), region`)
-expectType<typeof _mixed>(toBe<{ region: string; t: string }[]>()) // CORE-30: no set is empty, every group has a row
+expectType<typeof _mixed>(toBe<{ region: string; t: string | null }[]>()) // CORE-30: a ROLLUP never qualifies
 const _kept = await db.query(`select region, city from s group by grouping sets ((region, city), (region))`)
 expectType<typeof _kept>(toBe<{ region: string; city: string | null }[]>())
 const _nested = await db.query(
@@ -27,7 +27,11 @@ expectType<typeof _nested>(toBe<{ region: string | null; city: string | null }[]
 const _expr = await db.query(
 	`select lower(city) as l, upper(region), sum(amount) as t from s group by rollup (lower(city)), 2`,
 )
-expectType<typeof _expr>(toBe<{ l: string | null; upper: string; t: string }[]>())
+expectType<typeof _expr>(toBe<{ l: string | null; upper: string; t: string | null }[]>())
+const _qualifying = await db.query(
+	`select region, sum(amount) as t from s group by grouping sets ((region), (region, city))`,
+)
+expectType<typeof _qualifying>(toBe<{ region: string; t: string }[]>()) // CORE-30: no set is empty
 const _pos = await db.query(`select region, city from s group by rollup (1), 2`)
 expectType<typeof _pos>(toBe<{ region: string | null; city: string }[]>())
 const _having = await db.query(
@@ -47,7 +51,7 @@ expectType<typeof _cte>(toBe<{ region: string | null; x: string | null }[]>())
 
 // --- SEL-50: errors in the forms -----------------------------------------------------------------------------------
 expectType<Err<`select city from s group by rollup (region)`>>(toBe<3403>())
-expectType<Err<`select grouping(amount) from s group by rollup (region)`>>(toBe<3419>())
+expectType<Err<`select grouping(amount) from s group by region`>>(toBe<3419>()) // PGT-52
 expectType<Err<`select region from s group by rollup (nosuch)`>>(toBe<2300>())
 expectType<Err<`select region from s group by rollup (region`>>(toBe<1008>())
 expectType<Err<`select region from s group by ()`>>(toBe<3403>())
