@@ -11,19 +11,9 @@
  *   engine only is one row of {@link DialectOnlyConstructs}; a dialect is one row of {@link Dialects}. Later issues
  *   (SQLT-53 list, SQLite type names, PostgreSQL catalogs) add rows here, and ask {@link DialectOnlyError}
  *   "is construct X allowed under this Syntax?" where the construct is recognised.
- * - The check runs in the token stream, not in the parsers: the lexer tags one-token constructs (`$1`, `$$…$$`,
- *   backticks), the parser monad matches keyword phrases of {@link DialectPhrases} (`::`, `INSERT OR …`) when it
- *   reads their first word. The first other-dialect error is recorded in the monad, the token is still read
- *   normally (parsing goes on, so the error is not lost in parser recovery, STMT-Q3), and the end-of-text token
- *   carries the error to `ApplyStatements`, which reports it before any parser error: it is the root cause.
- *   No parser file needs a dialect condition for this, and later rows cost nothing to the parsers.
- *   A construct that only context can recognise (a type name, `DISTINCT ON`) is checked by its parser with
- *   {@link DialectOnlyError} on `Syntax` and returns the error directly.
+ * - How the rows are checked: src/core/dialect-lookup.ts.
  * - Dialect files only add or remove (DSEL-11): a construct is either accepted with the shared meaning or rejected
  *   with an other-dialect error; there is no per-dialect reinterpretation here.
- * - Without a dialect flag (low-level parser tests that call `CreateParserMonad`/`ApplyStatements` directly), or with
- *   both flags, nothing is gated: that is dialect-neutral parsing, never reachable through `sqlMigrations`, which
- *   requires a driver with exactly one declared dialect.
  */
 
 import type { Errors } from "../dbtyper-error.ts"
