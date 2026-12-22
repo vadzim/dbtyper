@@ -65,7 +65,7 @@ export type NameErrorAt<V, At, Tokens extends number> = V extends DbtyperErrorSh
 	: V
 
 /** The tokens of a name of `Parts` parts, the dots counted. */
-type NameTokens<Parts extends readonly unknown[]> = Parts extends readonly [unknown]
+export type NameTokens<Parts extends readonly unknown[]> = Parts extends readonly [unknown]
 	? 1
 	: Parts extends readonly [unknown, unknown]
 		? 3

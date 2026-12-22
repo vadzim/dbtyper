@@ -32,7 +32,8 @@ import type { ParseCastKeywordOperand, ParsePgCastSuffixTail } from "./parse-exp
 import type { ParseCaseAfterCaseKw } from "./parse-expression-predicates.ts"
 import type { ParseOrAfterOperand, ParseOrScalarUntyped } from "./parse-expression-bool.ts"
 import type { TryColumnOperandScalarUntyped } from "./parse-expression-arith.ts"
-import type { ParseArrayCtorAfterArrayKw, ParsePostfixArrayIndexTail } from "./parse-expression-primary.ts"
+import type { ParseArrayCtorAfterArrayKw } from "./parse-expression-primary.ts"
+import type { ParsePostfixArrayIndexTail } from "./parse-expression-postfix.ts"
 import type { ParseRowCtor, ParseRowItemsFrom } from "./parse-expression-row.ts"
 
 /**

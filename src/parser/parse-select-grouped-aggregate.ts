@@ -59,3 +59,22 @@ export type RawSelectItemsHaveAggregateCall<
 type RawSelectItemHasAggregateCall<Db, H> = H extends { kind: "expr"; ast: infer Ast extends ScalarExprAst }
 	? AstContainsAggregateCall<Db, Ast>
 	: false
+
+/**
+ * #385, ERR-14: where the aggregate call in `Ast` is written (the `at` of its node, src/parser/expression-place.ts),
+ * the place of an error about it; `never` when no aggregate call keeps one. Several calls give a union. Error path
+ * only.
+ */
+export type AggregateCallAt<Db, T> = T extends {
+	kind: "function_call"
+	name: infer N extends string
+	args: infer A extends readonly unknown[]
+}
+	? KnownAggregateName<Db, N, A> extends true
+		? T extends { at: infer At extends string }
+			? At
+			: never
+		: AggregateCallAt<Db, AstChildren<T>>
+	: T extends object
+		? AggregateCallAt<Db, AstChildren<T>>
+		: never

@@ -18,6 +18,7 @@ import type { ParseStatementOrEffect } from "../parser/effect-statement.ts"
 import type { ApplyParsedStatements } from "../parser/parse-sql-statement.ts"
 import type { DriverConfig } from "./sql-driver.ts"
 import type { ErrorText } from "./error-place-text.ts"
+import type { ExpressionPlaced } from "../parser/expression-place.ts"
 
 /**
  * ERR-16, ERR-19: the statement an error is reported in: the one the parser found it in, else, for an error found
@@ -88,7 +89,8 @@ type NamePlaced<
 	Text extends string,
 	Params extends ExpressionParamsShape | null,
 	Syntax extends ParserSyntax,
-> = E["__sql_parser_error_code__"] extends NamePlacedCodes
+> = [E["__sql_parser_error_code__"], ExpressionPlaced<E["__sql_parser_error_code__"]>] extends
+	[NamePlacedCodes, unknown] | [unknown, true]
 	? PlacedRun<Db, Text, Params, Syntax> extends infer Placed extends DbtyperErrorShape & ErrorPlace
 		? Placed["__sql_parser_error_code__"] extends E["__sql_parser_error_code__"]
 			? WithPlaceOf<Placed, E>
