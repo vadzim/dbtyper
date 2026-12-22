@@ -3,21 +3,12 @@ import type { FunctionCatalogFacts } from "../core/dialect-statement-facts.ts"
 import type { CoalesceJsonArgs } from "../core/json-shape-union.ts"
 import type { Nullable, SqlArray, SqlTypeShape, NonNull } from "../core/sql-type-shape.ts"
 import type { OperatorResult } from "./function-catalog-operators.ts"
+import type { FirstInOrder, WiderNumeric } from "./common-numeric-type.ts"
 
 /**
  * The result of a catalog row: the result codes of the row grammar (see function-catalog.ts) and the nullability
  * names, one grammar for every dialect; the dialect only picks the widening and `sum` rules.
  */
-
-/** The first type of `Order` (a dialect's `numericOrder`: widest first) that is in the union `U`; `never` for none. */
-export type FirstInOrder<Order extends readonly string[], U extends string> = Order extends readonly [
-	infer H extends string,
-	...infer T extends readonly string[],
-]
-	? H extends U
-		? H
-		: FirstInOrder<T, U>
-	: never
 
 /**
  * The common type of two argument types: equal types stay, two numeric types give the wider one (the dialect's
@@ -46,14 +37,22 @@ type CommonType<
 		? "null"
 		: Acc
 
-type FirstValue<Args extends readonly SqlTypeShape[]> = Args extends readonly [
-	infer H extends SqlTypeShape,
-	...infer T extends readonly SqlTypeShape[],
-]
+/**
+ * FN-8, #330: COALESCE's value shape. PostgreSQL resolves it like CASE (docs 10.5, `pg_typeof(coalesce(qty, big))` is
+ * `bigint`), so the first non-NULL-literal argument's own shape (enum labels, array elements) is kept unless a later
+ * argument's numeric type is wider (the dialect's `numericOrder`, {@link WiderNumeric}); then that one.
+ */
+type FirstValue<
+	C extends FunctionCatalogFacts,
+	Args extends readonly SqlTypeShape[],
+	Acc extends SqlTypeShape | null = null,
+> = Args extends readonly [infer H extends SqlTypeShape, ...infer T extends readonly SqlTypeShape[]]
 	? H["type"] extends "null"
-		? FirstValue<T>
-		: H
-	: { type: "null"; arg: null; nullable: true }
+		? FirstValue<C, T, Acc>
+		: FirstValue<C, T, Acc extends SqlTypeShape ? WiderNumeric<C["numericOrder"], Acc, H> : H>
+	: Acc extends SqlTypeShape
+		? Acc
+		: { type: "null"; arg: null; nullable: true }
 
 /** `sum` per argument type, from the dialect's `sum` table (SQLite: integer over integers, else real; PGT-27). */
 type SumType<C extends FunctionCatalogFacts, T extends string> = T extends keyof C["sum"]
@@ -93,7 +92,7 @@ type ResultShape<
 					: R extends "common-tail"
 						? Shape<CommonType<C, Tail<Args>>>
 						: R extends "first-value"
-							? FirstValue<Args> extends infer F extends SqlTypeShape
+							? FirstValue<C, Args> extends infer F extends SqlTypeShape
 								? CoalesceJsonArgs<NonNull<F>, Args> // JSON-8
 								: never
 							: R extends "numeric-or-double"
