@@ -108,7 +108,8 @@ export type DialectName = keyof Dialects
  * function-catalog.ts), `tables` the columns of each table-valued function (a row of kind "table", a FROM item only:
  * SQLite's `json_each` / `json_tree`, SQLT-69…SQLT-72; PostgreSQL's `jsonb_each` …, PGT-54), `hints` the table of names the OTHER dialect has and this one lacks, with a replacement ("" for
  * none), `anyType` the type name that stands for "any type", `unlikeTypes` what the common type of two unlike,
- * non-numeric types is ("first" = the first one, "union" = both, as a choice of `anyType`: CORE-21, #414), `sum` the result of `sum` per argument type
+ * non-numeric types is ("first" = the first one, "union" = both, as a choice of `anyType`: CORE-21, #414), `peerClasses` whether
+ * the arguments of `greatest`, `coalesce` and the other peer-typed rows must share one comparison class ("one", else 2500; #413) or not ("any"), `sum` the result of `sum` per argument type
  * (`else` for the types not listed), `numericOrder` the dialect's {@link Dialects} fact of that name, `namedParams` the
  * parameter names a function takes in named notation (`name => value`, #251; a function not listed takes none),
  * `fromFunctions` the set-returning FROM functions with their column's name, or a table function's column order (PostgresFromFunctions, #286, PGT-53). The argument types a function takes are the `args` column of its row (function-catalog-arg-types.ts, #302, #334).
@@ -200,6 +201,7 @@ export type Dialects = {
 			hints: PostgresSqliteOnlyFunctions
 			anyType: "unknown"
 			unlikeTypes: "first"
+			peerClasses: "one"
 			sum: {
 				smallint: "bigint"
 				integer: "bigint"
@@ -308,6 +310,7 @@ export type Dialects = {
 			hints: SqlitePgOnlyFunctions & SqliteTextSearchHints & SqlitePgvectorHints
 			anyType: "any"
 			unlikeTypes: "union"
+			peerClasses: "any"
 			sum: { integer: "integer"; bigint: "integer"; "integer or real": "integer or real"; else: "real" }
 			namedParams: {}
 			fromFunctions: {}
