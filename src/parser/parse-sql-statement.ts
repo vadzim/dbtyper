@@ -11,7 +11,7 @@ import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { DbtyperErrorShape, FormatError, Errors, StatementPlace } from "../dbtyper-error.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
-import type { SkipToStatementEnd, StoppedInsideStatement } from "./skip-statement.ts"
+import type { NeverClosedOr, SkipToStatementEnd, StoppedInsideStatement } from "./skip-statement.ts"
 import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expression.ts"
 import type { Inc } from "../core/type-utils.ts"
 import type { Count, CountAdd } from "../core/text-measure.ts"
@@ -210,11 +210,14 @@ type ApplyParsedStatementsInner<
 										Params,
 										ConcatErrors<
 											ErrorWithSecondStatement<Single, Error, Result>,
-											PlacedAtStop<
-												NewResult,
-												PeekToken<Tokens, "after">,
-												PeekToken<Rest>,
-												PeekToken<Rest, "place">
+											NeverClosedOr<
+												PeekToken<Tokens, "stream">,
+												PlacedAtStop<
+													NewResult,
+													PeekToken<Tokens, "after">,
+													PeekToken<Rest>,
+													PeekToken<Rest, "place">
+												>
 											>
 										>,
 										Single,
@@ -239,11 +242,14 @@ type ApplyParsedStatementsInner<
 								Params,
 								ConcatErrors<
 									ErrorWithSecondStatement<Single, Error, Result>,
-									PlacedAtStop<
-										NewResult,
-										PeekToken<Tokens, "after">,
-										PeekToken<Rest>,
-										PeekToken<Rest, "place">
+									NeverClosedOr<
+										PeekToken<Tokens, "stream">,
+										PlacedAtStop<
+											NewResult,
+											PeekToken<Tokens, "after">,
+											PeekToken<Rest>,
+											PeekToken<Rest, "place">
+										>
 									>
 								>,
 								Single,

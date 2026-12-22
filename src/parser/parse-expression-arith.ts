@@ -14,7 +14,7 @@ import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts
 import type { TokenKey, TokenString } from "../lexer/sql-lexer.ts"
 import type { MaximalIdentChain } from "./resolve-expression.ts"
 import type { SkipFailedExpressionWithEnv } from "./skip-statement.ts"
-import type { ParsePgCastSuffixTail } from "./parse-expression-cast.ts"
+import type { ParsePgCastSuffixTail, PgCastFailed } from "./parse-expression-cast.ts"
 import type { FinishChain, PushChainOperand } from "./parse-expression-chain.ts"
 import type { ScalarAstNonNumericForMulHead, ParseCallAfterName } from "./parse-expression-primary.ts"
 import type { ParsePostfixArrayIndexTail, PostfixWordToken } from "./parse-expression-postfix.ts"
@@ -71,11 +71,7 @@ export type TryColumnOperandScalarUntyped<Tokens extends ParserMonad, Env extend
  * (expression-place.ts). #393 (ERR-21): read as a default argument and put on the operand where it is built, not by
  * an alias around the operand parser: that layer cost a valid query an instantiation per operand.
  */
-type ParseUnaryScalarUntyped<
-	Tokens extends ParserMonad,
-	Env extends ExprParseEnv,
-	At = PeekToken<Tokens, "name">,
-> =
+type ParseUnaryScalarUntyped<Tokens extends ParserMonad, Env extends ExprParseEnv, At = PeekToken<Tokens, "name">> =
 	PeekToken<Tokens> extends TokenKey<"!!">
 		? SkipToken<Tokens> extends infer Rn extends ParserMonad
 			? // PGT-61: prefix `!! tsquery`, a custom operator over a TRUE left side (postgres-operand-rules.ts)
@@ -118,7 +114,7 @@ type ParseUnaryScalarUntyped<
 								infer Bp extends ScalarExprAst,
 							]
 							? ParsePostfixArrayIndexTail<Tp, Bp, EnvB>
-							: never
+							: PgCastFailed<ParsePgCastSuffixTail<Tu, NodeAt<Bu, At>, EnvB["db"]>, EnvB>
 						: never
 				: never
 

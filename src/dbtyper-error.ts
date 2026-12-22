@@ -123,6 +123,9 @@ export type UnexpectedWordCodes = Extract<ErrorEntry, { didYouMean: "UNEXPECTED_
 /** The codes of the errors whose entry has `placedBy: "name"`. Not generic: worked out once per program. */
 export type NamePlacedCodes = Extract<ErrorEntry, { placedBy: "name" }>["code"]
 
+/** The codes of the errors whose entry has `placedBy: "stop"`. Not generic: worked out once per program. */
+export type StopPlacedCodes = Extract<ErrorEntry, { placedBy: "stop" }>["code"]
+
 /** `E` as code and message only, without its place (ERR-19: an error with no place in the SQL text). */
 export type WithoutPlace<E> = E extends DbtyperError<infer Code, infer Msg> ? DbtyperError<Code, Msg> : E
 
@@ -140,9 +143,11 @@ type ErrorDescription = {
 	 * ERR-13, ERR-Q10 A (#384): `"name"` on an error found after parsing that names a token of the SQL, which a node of
 	 * the parsed statement places (a name, a parameter): the statement is read again for its place
 	 * ({@link NamePlacedCodes}). Errors about an expression (25xx-5xxx) are read again by their code range instead
-	 * (`ExpressionPlaced`, src/parser/expression-place.ts).
+	 * (`ExpressionPlaced`, src/parser/expression-place.ts). `"stop"` (#393, ERR-14) on a syntax error outside 1000-1899
+	 * (a construct's "Expected …"): placed at the token the parser stopped at, as a 1xxx error is
+	 * ({@link StopPlacedCodes}, `SyntaxErrorAt` in src/parser/skip-statement.ts).
 	 */
-	placedBy?: "name"
+	placedBy?: "name" | "stop"
 }
 
 /**
@@ -1599,6 +1604,7 @@ const errors = {
 	EXPECTED_SELECT_AFTER_SET_OPERATOR: {
 		code: 3412,
 		msg: ["Expected SELECT after UNION, INTERSECT or EXCEPT"],
+		placedBy: "stop",
 	},
 	CTE_COLUMN_LIST_MISMATCH: {
 		code: 3413,
@@ -1895,6 +1901,7 @@ const errors = {
 	EXPECTED_SCHEMA_NAME_IN_CREATE_SCHEMA: {
 		code: 3700,
 		msg: ["Expected schema name in CREATE SCHEMA"],
+		placedBy: "stop",
 	},
 	OBSOLETE_3701_EXPECTED_SEMICOLON_AFTER_SCHEMA_NAME_IN_CREATE_SCHEMA: {
 		code: 3701,
@@ -1903,16 +1910,19 @@ const errors = {
 	EXPECTED_NOT_AFTER_IF_IN_CREATE_SCHEMA: {
 		code: 3702,
 		msg: ["Expected `not` after `IF` in CREATE SCHEMA"],
+		placedBy: "stop",
 	},
 	EXPECTED_EXISTS_AFTER_IF_NOT_IN_CREATE_SCHEMA: {
 		code: 3703,
 		msg: ["Expected `exists` after `IF NOT` in CREATE SCHEMA"],
+		placedBy: "stop",
 	},
 
 	// DROP SCHEMA
 	EXPECTED_SCHEMA_NAME_IN_DROP_SCHEMA: {
 		code: 3800,
 		msg: ["Expected schema name in DROP SCHEMA"],
+		placedBy: "stop",
 	},
 	OBSOLETE_3801_EXPECTED_SEMICOLON_AFTER_DROP_SCHEMA: {
 		code: 3801,
@@ -1921,36 +1931,44 @@ const errors = {
 	EXPECTED_EXISTS_AFTER_IF_IN_DROP_SCHEMA: {
 		code: 3802,
 		msg: ["Expected `exists` after `IF` in DROP SCHEMA"],
+		placedBy: "stop",
 	},
 
 	// CREATE VIEW
 	EXPECTED_VIEW_NAME_IN_CREATE_VIEW: {
 		code: 3900,
 		msg: ["Expected view name in CREATE VIEW"],
+		placedBy: "stop",
 	},
 	EXPECTED_VIEW_NAME_AFTER_DOT_IN_CREATE_VIEW: {
 		code: 3901,
 		msg: ["Expected view name after `.` in CREATE VIEW"],
+		placedBy: "stop",
 	},
 	EXPECTED_AS_IN_CREATE_VIEW: {
 		code: 3902,
 		msg: ["Expected AS in CREATE VIEW"],
+		placedBy: "stop",
 	},
 	EXPECTED_AS_OR_DOT_BEFORE_VIEW_NAME: {
 		code: 3903,
 		msg: ["Expected AS or `.` before view name"],
+		placedBy: "stop",
 	},
 	EXPECTED_AS_AFTER_QUALIFIED_VIEW_NAME: {
 		code: 3904,
 		msg: ["Expected AS after qualified view name"],
+		placedBy: "stop",
 	},
 	EXPECTED_NOT_AFTER_IF_IN_CREATE_VIEW: {
 		code: 3908,
 		msg: ["Expected `not` after `IF` in CREATE VIEW"],
+		placedBy: "stop",
 	},
 	EXPECTED_EXISTS_AFTER_IF_NOT_IN_CREATE_VIEW: {
 		code: 3909,
 		msg: ["Expected `exists` after `IF NOT` in CREATE VIEW"],
+		placedBy: "stop",
 	},
 	VIEW_COLUMN_LIST_MISMATCH: {
 		code: 3910,
@@ -1965,36 +1983,44 @@ const errors = {
 	EXPECTED_EXISTS_AFTER_IF_IN_ALTER_TYPE: {
 		code: 4000,
 		msg: ["Expected `exists` after `IF` in ALTER TYPE"],
+		placedBy: "stop",
 	},
 	EXPECTED_DOT_OR_ADD_IN_ALTER_TYPE: {
 		code: 4001,
 		msg: ["Expected `.` or `ADD` in ALTER TYPE"],
+		placedBy: "stop",
 	},
 	EXPECTED_DOT_OR_SEMICOLON_AFTER_TYPE_NAME_IN_DROP_TYPE: {
 		code: 4002,
 		msg: ["Expected `.` or `;` after type name in DROP TYPE"],
+		placedBy: "stop",
 	},
 	EXPECTED_TO_IN_RENAME_VALUE: {
 		code: 4003,
 		msg: ["Expected `TO` after the old label in ALTER TYPE … RENAME VALUE"],
+		placedBy: "stop",
 	},
 
 	// Misc DDL
 	EXPECTED_OPEN_PAREN_AFTER_QUALIFIED_TABLE_NAME: {
 		code: 4100,
 		msg: ["Expected `(` after qualified table name"],
+		placedBy: "stop",
 	},
 	EXPECTED_NAME: {
 		code: 4101,
 		msg: ["Expected name"],
+		placedBy: "stop",
 	},
 	EXPECTED_NAME_AFTER_DOT_IN_QUALIFIED_NAME: {
 		code: 4102,
 		msg: ["Expected name after `.` in qualified name"],
+		placedBy: "stop",
 	},
 	EXPECTED_DOT_OR_KEYWORD_AFTER_NAME: {
 		code: 4103,
 		msg: ["Expected `.` or keyword after name"],
+		placedBy: "stop",
 	},
 	// Group 4: EXPECTED_TYPE_NAME (consolidated from 6 codes)
 	OBSOLETE_4104_EXPECTED_TYPE_NAME_GENERIC: {
@@ -2004,6 +2030,7 @@ const errors = {
 	EXPECTED_TYPE_NAME: {
 		code: 4105,
 		msg: ["Expected type name ", ""],
+		placedBy: "stop",
 	},
 	OBSOLETE_4106_EXPECTED_TYPE_NAME_AFTER_CAST_AS: {
 		code: 4106,
@@ -2012,6 +2039,7 @@ const errors = {
 	EXPECTED_DOT_OR_OPEN_PAREN_AFTER_TABLE_NAME: {
 		code: 4107,
 		msg: ["Expected `.` or `(` after table name"],
+		placedBy: "stop",
 	},
 	SQLITE_HAS_NO_SCHEMAS_DEFAULT_SCHEMA: {
 		code: 4108,
@@ -2024,6 +2052,7 @@ const errors = {
 	EXPECTED_JOIN_KEYWORD: {
 		code: 4200,
 		msg: ["Expected JOIN after ", ""],
+		placedBy: "stop",
 	},
 	OBSOLETE_4201_EXPECTED_JOIN_AFTER_INNER: {
 		code: 4201,
@@ -2060,6 +2089,7 @@ const errors = {
 	EXPECTED_ON_AFTER_JOIN_TABLE: {
 		code: 4209,
 		msg: ["Expected ON after JOIN table"],
+		placedBy: "stop",
 	},
 	OBSOLETE_4210_EXPECTED_ON_KEYWORD: {
 		code: 4210,
@@ -2074,34 +2104,41 @@ const errors = {
 	EXPECTED_THEN_AFTER_CASE_WHEN: {
 		code: 4301,
 		msg: ["Expected THEN after CASE WHEN"],
+		placedBy: "stop",
 	},
 
 	// BETWEEN/IN Operations
 	EXPECTED_AND_BETWEEN_BETWEEN_BOUNDS: {
 		code: 4400,
 		msg: ["Expected AND between BETWEEN bounds"],
+		placedBy: "stop",
 	},
 	EXPECTED_OPEN_PAREN_AFTER_IN: {
 		code: 4401,
 		msg: ["Expected `(` after IN"],
+		placedBy: "stop",
 	},
 	EXPECTED_COMMA_OR_CLOSE_PAREN_IN_IN_LIST: {
 		code: 4402,
 		msg: ["Expected `,` or `)` in IN list"],
+		placedBy: "stop",
 	},
 
 	// CAST Operations
 	EXPECTED_OPEN_PAREN_AFTER_CAST: {
 		code: 4500,
 		msg: ["Expected `(` after CAST"],
+		placedBy: "stop",
 	},
 	EXPECTED_CLOSE_PAREN_AFTER_CAST_TYPE: {
 		code: 4501,
 		msg: ["Expected `)` after CAST type"],
+		placedBy: "stop",
 	},
 	EXPECTED_AS_IN_CAST: {
 		code: 4502,
 		msg: ["Expected AS in CAST"],
+		placedBy: "stop",
 	},
 	// EXPR-32: boolean to smallint, bigint, numeric or a float type (canonical name); `integer` casts are accepted
 	CANNOT_CAST_BOOLEAN_TO_INTEGER: {
@@ -2118,18 +2155,22 @@ const errors = {
 	EXPECTED_OPEN_PAREN_AFTER_OVER: {
 		code: 4600,
 		msg: ["Expected ( after OVER"],
+		placedBy: "stop",
 	},
 	EXPECTED_CLOSE_PAREN_AFTER_OVER_CLAUSE: {
 		code: 4601,
 		msg: ["Expected ) after OVER clause"],
+		placedBy: "stop",
 	},
 	EXPECTED_PARTITION_BY_OR_ORDER_BY_IN_OVER_CLAUSE: {
 		code: 4602,
 		msg: ["Expected PARTITION BY or ORDER BY in OVER clause"],
+		placedBy: "stop",
 	},
 	EXPECTED_ORDER_BY_OR_CLOSE_PAREN_AFTER_PARTITION_BY: {
 		code: 4603,
 		msg: ["Expected ORDER BY or ) after PARTITION BY"],
+		placedBy: "stop",
 	},
 	UNKNOWN_WINDOW: {
 		code: 4604,
@@ -2160,65 +2201,79 @@ const errors = {
 	EXPECTED_CLOSE_BRACKET_AFTER_ARRAY_SUBSCRIPT: {
 		code: 4700,
 		msg: ["Expected `]` after array subscript"],
+		placedBy: "stop",
 	},
 	EXPECTED_COMMA_OR_CLOSE_BRACKET_IN_ARRAY_CONSTRUCTOR: {
 		code: 4701,
 		msg: ["Expected `,` or `]` in ARRAY constructor"],
+		placedBy: "stop",
 	},
 	EXPECTED_CLOSE_BRACKET_AFTER_OPEN_BRACKET_IN_ARRAY_TYPE: {
 		code: 4702,
 		msg: ["Expected ] after [ in array type"],
+		placedBy: "stop",
 	},
 
 	// Operators
 	EXPECTED_OPEN_PAREN_AFTER_OPERATOR: {
 		code: 4800,
 		msg: ["Expected `(` after OPERATOR"],
+		placedBy: "stop",
 	},
 	EXPECTED_CLOSE_PAREN_AFTER_OPERATOR_OPEN_PAREN: {
 		code: 4801,
 		msg: ["Expected ) after OPERATOR("],
+		placedBy: "stop",
 	},
 	EXPECTED_OPERATOR_AFTER_OPERATOR_OPEN_PAREN: {
 		code: 4802,
 		msg: ["Expected operator after OPERATOR("],
+		placedBy: "stop",
 	},
 	EXPECTED_OPEN_PAREN_AFTER_ANY_ALL_SOME: {
 		code: 4803,
 		msg: ["Expected ( after ANY/ALL/SOME"],
+		placedBy: "stop",
 	},
 	EXPECTED_CLOSE_PAREN_AFTER_ANY_ALL_SOME_EXPRESSION: {
 		code: 4804,
 		msg: ["Expected ) after ANY/ALL/SOME expression"],
+		placedBy: "stop",
 	},
 
 	// EXISTS/Subquery
 	EXPECTED_OPEN_PAREN_AFTER_EXISTS: {
 		code: 4900,
 		msg: ["Expected `(` after EXISTS"],
+		placedBy: "stop",
 	},
 	EXPECTED_CLOSE_PAREN_AFTER_SUBQUERY: {
 		code: 4901,
 		msg: ["Expected `)` after subquery"],
 		didYouMean: "UNEXPECTED_TOKEN",
+		placedBy: "stop",
 	},
 
 	// Misc Expression
 	EXPECTED_COMMA_OR_CLOSE_PAREN_IN_ARGUMENT_LIST: {
 		code: 5000,
 		msg: ["Expected `,` or `)` in argument list"],
+		placedBy: "stop",
 	},
 	EXPECTED_CLOSE_PAREN_AFTER_FUNCTION_NAME_IN_DEFAULT: {
 		code: 5001,
 		msg: ["Expected `)` after function name in DEFAULT"],
+		placedBy: "stop",
 	},
 	EXPECTED_NULL_AFTER_IS: {
 		code: 5002,
 		msg: ["Expected NULL after IS"],
+		placedBy: "stop",
 	},
 	EXPECTED_LIKE_IN_OR_BETWEEN_AFTER_NOT: {
 		code: 5009,
 		msg: ["Expected LIKE, IN or BETWEEN after NOT"],
+		placedBy: "stop",
 	},
 	EXPRESSION_NESTED_TOO_DEEP: {
 		code: 5020,
@@ -2234,26 +2289,32 @@ const errors = {
 	EXPECTED_COLLATION_NAME: {
 		code: 5022,
 		msg: ["Expected a collation name after COLLATE"],
+		placedBy: "stop",
 	},
 	EXPECTED_FROM_AFTER_IS_DISTINCT: {
 		code: 5008,
 		msg: ["Expected FROM after IS DISTINCT"],
+		placedBy: "stop",
 	},
 	EXPECTED_NULL_AFTER_IS_NOT: {
 		code: 5003,
 		msg: ["Expected NULL after IS NOT"],
+		placedBy: "stop",
 	},
 	EXPECTED_NULL_AFTER_DROP_NOT: {
 		code: 5004,
 		msg: ["Expected NULL after DROP NOT"],
+		placedBy: "stop",
 	},
 	EXPECTED_CLOSE_PAREN_AFTER_STAR: {
 		code: 5005,
 		msg: ["Expected `)` after `*`"],
+		placedBy: "stop",
 	},
 	EXPECTED_CLOSE_PAREN: {
 		code: 5006,
 		msg: ["Expected `)`"],
+		placedBy: "stop",
 	},
 	UNSUPPORTED_PARENTHESIZED_EXPRESSION: {
 		code: 5007,
@@ -2267,58 +2328,71 @@ const errors = {
 	EXPECTED_CLOSE_PAREN_AFTER_VARCHAR_LENGTH: {
 		code: 5100,
 		msg: ["Expected ) after VARCHAR length"],
+		placedBy: "stop",
 	},
 	EXPECTED_NUMBER_FOR_VARCHAR_LENGTH: {
 		code: 5101,
 		msg: ["Expected number for VARCHAR length"],
+		placedBy: "stop",
 	},
 	EXPECTED_CLOSE_PAREN_AFTER_NUMERIC_SCALE: {
 		code: 5102,
 		msg: ["Expected ) after NUMERIC scale"],
+		placedBy: "stop",
 	},
 	EXPECTED_COMMA_OR_CLOSE_PAREN_AFTER_NUMERIC_PRECISION: {
 		code: 5103,
 		msg: ["Expected , or ) after NUMERIC precision"],
+		placedBy: "stop",
 	},
 	EXPECTED_PRECISION_NUMBER: {
 		code: 5104,
 		msg: ["Expected precision number"],
+		placedBy: "stop",
 	},
 	EXPECTED_SCALE_NUMBER: {
 		code: 5105,
 		msg: ["Expected scale number"],
+		placedBy: "stop",
 	},
 
 	// FETCH/LIMIT
 	EXPECTED_FIRST_OR_NEXT_AFTER_FETCH: {
 		code: 5300,
 		msg: ["Expected FIRST or NEXT after FETCH"],
+		placedBy: "stop",
 	},
 	EXPECTED_ROW_OR_ROWS_IN_FETCH: {
 		code: 5301,
 		msg: ["Expected ROW or ROWS in FETCH"],
+		placedBy: "stop",
 	},
 	EXPECTED_ONLY_AFTER_FETCH_ROW: {
 		code: 5302,
 		msg: ["Expected ONLY after FETCH … ROW"],
+		placedBy: "stop",
 	},
 	EXPECTED_ONLY_AFTER_FETCH_ROWS: {
 		code: 5303,
 		msg: ["Expected ONLY after FETCH … ROWS"],
+		placedBy: "stop",
 	},
 
 	// Misc
 	EXPECTED_TO_IN_RENAME_COLUMN: {
 		code: 5400,
 		msg: ["Expected TO in RENAME COLUMN"],
+		placedBy: "stop",
 	},
 	EXPECTED_OLD_COLUMN_NAME_IN_RENAME_COLUMN: {
 		code: 5401,
 		msg: ["Expected old column name in RENAME COLUMN"],
+		placedBy: "stop",
 	},
 	EXPECTED_NEW_COLUMN_NAME_AFTER_TO_IN_RENAME_COLUMN: {
 		code: 5402,
 		msg: ["Expected new column name after TO in RENAME COLUMN"],
+		placedBy: "stop",
 	},
 	UNSUPPORTED_ALTER_COLUMN_SET_CLAUSE: {
 		code: 5403,
@@ -2335,23 +2409,28 @@ const errors = {
 	UNEXPECTED_END_IN_CREATE_TYPE_ENUM_BODY: {
 		code: 5406,
 		msg: ["Unexpected end in CREATE TYPE enum body"],
+		placedBy: "stop",
 	},
 	EXPECTED_COMMA_OR_CLOSE_PAREN_AFTER_DEFAULT_VALUE: {
 		code: 5407,
 		msg: ["Expected `,` or `)` after DEFAULT value"],
+		placedBy: "stop",
 	},
 	EXPECTED_COMMA_WHERE_OR_END_AFTER_ON_CONFLICT_SET: {
 		code: 5408,
 		msg: ["Expected `,`, WHERE, or end after ON CONFLICT SET"],
+		placedBy: "stop",
 	},
 	// #245: `ALTER TABLE … RENAME CONSTRAINT old TO new`
 	EXPECTED_CONSTRAINT_NAME_IN_RENAME_CONSTRAINT: {
 		code: 5409,
 		msg: ["Expected constraint name ", " in RENAME CONSTRAINT"],
+		placedBy: "stop",
 	},
 	EXPECTED_TO_IN_RENAME_CONSTRAINT: {
 		code: 5410,
 		msg: ["Expected TO in RENAME CONSTRAINT"],
+		placedBy: "stop",
 	},
 
 	// Migration/Untyped step Errors (SCHEMA-35)

@@ -7,7 +7,7 @@ import type { DbtyperError } from "../../../src/dbtyper-error.ts"
 const db = sqlMigrations({ driver: mockDriver }).database()
 
 // ❌ ERROR: Expected close paren after function name in DEFAULT
-const query = `create table items (id text not null, created timestamp default now( invalid);` as const
+const query = `create table items (id text not null, created timestamp default now( invalid));` as const // ERR-17: a bracket never closed is 1008 (#393)
 
 // @ts-expect-error
 await db.query(query)

@@ -22,7 +22,7 @@ import type {
 	UnbalancedParenAt,
 	UnclosedOr,
 } from "./skip-statement.ts"
-import type { ParsePgCastSuffixTail } from "./parse-expression-cast.ts"
+import type { ParsePgCastSuffixTail, PgCastFailed } from "./parse-expression-cast.ts"
 import type { ParseOrScalarUntyped } from "./parse-expression-bool.ts"
 import type {
 	TypedLiteralName,
@@ -168,7 +168,7 @@ type CallSuffixes<
 						: [Rcc, CallC, EnvCc]
 					: [Rcc, CallC, EnvCc]
 				: never
-			: never
+			: PgCastFailed<ParsePgCastSuffixTail<Rcall, Call, Env["db"]>, EnvCall>
 		: [ArithTail, PeekToken<Rcall>] extends [true, ArithOpToken]
 			? ParseArithTailAfterFirstScalarUntyped<Rcall, Call, EnvCall> // `now() - interval '1 day'`, `count(*) - 1`
 			: [Rcall, Call, EnvCall]
@@ -292,7 +292,7 @@ type ParseIdentChainTail<
 												: [Rcc, CastC, EnvCc]
 											: never
 										: [Rcast, Casted, Env]
-								: never
+								: PgCastFailed<ParsePgCastSuffixTail<Rm, AstCol<Parts, W, NameAt>, Env["db"]>, Env>
 							: Pa extends ArithOpToken
 								? ParseArithTailAfterFirstScalarUntyped<Rm, AstCol<Parts, W, NameAt>, Env>
 								: Pa extends TokenKey<"[">
@@ -351,6 +351,6 @@ type ColumnSubscriptTail<Tokens extends ParserMonad, Col extends ScalarExprAst, 
 				? PeekToken<Rc> extends ArithOpToken
 					? ParseArithTailAfterFirstScalarUntyped<Rc, Cx, EnvI>
 					: [Rc, Cx, EnvI]
-				: never
+				: PgCastFailed<ParsePgCastSuffixTail<Ri, Ix, EnvI["db"]>, EnvI>
 			: [Ri, Ix, EnvI]
 		: never
