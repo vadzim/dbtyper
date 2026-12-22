@@ -18,7 +18,7 @@ import type { ParseOneColumnAfterColName } from "./parse-create-table-columns.ts
 import type { ColumnNameToken, WithColumnSpelling } from "./parse-create-table-pending.ts"
 import type { ParseAlterActions, ParseAlterAfterOptionalColumnKw, ParseAlterSkipAction } from "./parse-alter-table.ts"
 import type { PartitionGuard } from "./parse-alter-table-partition.ts"
-import type { JsqlDbViewsDropColumn } from "../core/jsql-view-follow.ts"
+import type { JsqlDbViewsDropColumn } from "../core/jsql-view-walk.ts"
 import type { JsqlDbViewsWidth, JsqlViewBlockingAlter, JsqlViewBlockingDrop } from "../core/jsql-view-breaks.ts"
 import type { ParseAlterAddConstraint } from "./parse-alter-table-add-constraint.ts"
 
