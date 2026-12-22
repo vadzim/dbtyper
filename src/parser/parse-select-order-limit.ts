@@ -309,21 +309,23 @@ export type ParseOptionalPagingTokens<
 				: never
 			: never
 		: PeekToken<Tokens> extends TokenKey<"offset">
-			? SkipToken<Tokens> extends infer Ro0 extends ParserMonad
-				? ParseOrderByScalarExpr<Ro0, Db, Scope, Params, "OFFSET"> extends [
-						infer Ro1 extends ParserMonad,
-						infer Oe,
-					]
-					? Oe extends DbtyperErrorShape
-						? SkipFailedExpression<Ro1, Oe>
-						: OffsetExprThenOptionalLimit<Ro1, Db, Scope, Params> extends [
-									infer Ro2 extends ParserMonad,
-									infer E2,
-							  ]
-							? [Ro2, PagingReads<Oe, E2>]
-							: never
+			? DbDialectOnlyError<Db, "pg-offset-without-limit"> extends infer E extends DbtyperErrorShape
+				? SkipFailedExpression<Tokens, ErrorAt<E, PeekToken<Tokens, "place">>> // SQLT-37 (#436): at the `OFFSET`
+				: SkipToken<Tokens> extends infer Ro0 extends ParserMonad
+					? ParseOrderByScalarExpr<Ro0, Db, Scope, Params, "OFFSET"> extends [
+							infer Ro1 extends ParserMonad,
+							infer Oe,
+						]
+						? Oe extends DbtyperErrorShape
+							? SkipFailedExpression<Ro1, Oe>
+							: OffsetExprThenOptionalLimit<Ro1, Db, Scope, Params> extends [
+										infer Ro2 extends ParserMonad,
+										infer E2,
+								  ]
+								? [Ro2, PagingReads<Oe, E2>]
+								: never
+						: never
 					: never
-				: never
 			: PeekToken<Tokens> extends TokenKey<"fetch">
 				? ParseFetchFirstAfterFetchKw<SkipToken<Tokens>, Db, Scope, Params>
 				: [Tokens, null]

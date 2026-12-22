@@ -75,6 +75,8 @@ export type DialectOnlyConstructs = {
 	}
 	"pg-similar-to": { only: "postgres"; name: "SIMILAR TO"; hint: "Use LIKE or GLOB" }
 	"pg-json-path": { only: "postgres"; name: "`#>` / `#>>` operators"; hint: "Use json_extract(x, path)" }
+	// SQLT-37 (#436): SQLite takes OFFSET only after LIMIT; PostgreSQL keeps either order (SEL-32)
+	"pg-offset-without-limit": { only: "postgres"; name: "OFFSET without a LIMIT before it"; hint: "" }
 	"pg-limit-all": { only: "postgres"; name: "LIMIT ALL"; hint: "Omit LIMIT" }
 	"pg-lateral": { only: "postgres"; name: "LATERAL"; hint: "Use a correlated subquery" }
 	"pg-create-type": { only: "postgres"; name: "CREATE TYPE"; hint: "Use TEXT with a CHECK constraint" }
