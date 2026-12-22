@@ -6,7 +6,12 @@ import type { JsqlSchemaRelations, JsqlSchemaWithSets } from "./jsql-sets.ts"
 import type { JsqlDbGetData } from "./jsql-utils.ts"
 import type { AnyRef, UntrackedRead, ViewColumns, ViewLineageRenamed, ViewWidened } from "./jsql-view-lineage.ts"
 import type { FollowChange, ViewChanged } from "./jsql-view-follow.ts"
-import type { JsqlViewBreakMarks, JsqlViewBreakMatch, JsqlViewBreaksChanged } from "./jsql-view-breaks.ts"
+import type {
+	JsqlViewBreakMarks,
+	JsqlViewBreakMatch,
+	JsqlViewBreaksChanged,
+	JsqlViewStarMarks,
+} from "./jsql-view-breaks.ts"
 
 /**
  * #424, #432: one walk over the views for every change a view takes from its sources. A view keeps per column what it
@@ -20,7 +25,7 @@ import type { JsqlViewBreakMarks, JsqlViewBreakMatch, JsqlViewBreaksChanged } fr
 export type ViewChange =
 	| FollowChange
 	| { kind: "widen"; match: string }
-	| { kind: "created"; tab: string; data: unknown }
+	| { kind: "created"; tab: string; data: unknown; match: string }
 	| { kind: "dropped"; tab: string }
 
 /**
@@ -99,19 +104,27 @@ export type JsqlDbWidenViews<
 > = ViewsChanged<Db, { kind: "widen"; match: Refs | (Untracked extends true ? UntrackedRead : never) }>
 
 /** SQLT-86, #423: after DROP TABLE or VIEW `Sch`.`Tab`, the views that read it break until it is created again. */
-export type JsqlDbViewsSourceDropped<Db extends JsqlDatabaseShape, Sch extends string, Tab extends string> = ViewsChanged<
-	Db,
-	{ kind: "dropped"; tab: `${Sch}.${Tab}` }
->
+export type JsqlDbViewsSourceDropped<
+	Db extends JsqlDatabaseShape,
+	Sch extends string,
+	Tab extends string,
+> = ViewsChanged<Db, { kind: "dropped"; tab: `${Sch}.${Tab}` }>
 
 /**
  * SQLT-86, SCHEMA-Q6, #427: after CREATE TABLE or CREATE VIEW `Sch`.`Tab` of a name views still read (it was dropped,
  * as a table or a view: SQLite looks a name up whatever it names), a `*` over it gives the new source's columns, and
- * a view that names a column the new source lacks can no longer be read.
+ * a view that names a column the new source lacks can no longer be read. SCHEMA-17, #315: the view columns that read
+ * `Widen` are nullable (CREATE VIEW: the views over an earlier view of the name now read this one; in the same walk,
+ * #432).
  */
-export type JsqlDbViewsSourceCreated<Db extends JsqlDatabaseShape, Sch extends string, Tab extends string> =
+export type JsqlDbViewsSourceCreated<
+	Db extends JsqlDatabaseShape,
+	Sch extends string,
+	Tab extends string,
+	Widen extends string = never,
+> =
 	JsqlDbGetData<Db, Sch, Tab> extends infer D extends { kind: "table" | "view" }
-		? ViewsChanged<Db, { kind: "created"; tab: `${Sch}.${Tab}`; data: D }>
+		? ViewsChanged<Db, { kind: "created"; tab: `${Sch}.${Tab}`; data: D; match: Widen }>
 		: Db
 
 /** The lineage reads the change renames (`never`: it renames none). */
@@ -119,7 +132,7 @@ type LineageMatch<Ch extends ViewChange> = Ch extends { kind: "rename"; old: inf
 	? `${Ch["tab"]}.${O}`
 	: Ch extends { kind: "table" }
 		? `${Ch["tab"]}.${string}`
-		: Ch extends { kind: "widen"; match: infer M extends string }
+		: Ch extends { kind: "widen" | "created"; match: infer M extends string }
 			? M
 			: never
 
@@ -155,13 +168,10 @@ type Touches<R, Ch extends FollowChange> = R extends { star: Ch["tab"] }
  */
 type Hits<Data, Ch extends ViewChange, Follows> = Data extends { kind: "view" }
 	? Data extends { view_columns: infer VC extends ViewColumns }
-		?
-				| Extract<VC[keyof VC]["reads"], LineageMatch<Ch>>
-				| (Follows extends true
-						?
-								| (Ch extends FollowChange ? Touches<VC[keyof VC]["follow"], Ch> : never)
-								| Extract<JsqlViewBreakMarks<Data>, JsqlViewBreakMatch<Ch>>
-						: never)
+		? | Extract<VC[keyof VC]["reads"], LineageMatch<Ch>>
+			| (Follows extends true
+					? (Ch extends FollowChange ? Touches<VC[keyof VC]["follow"], Ch> : never) | BreakHits<Data, Ch>
+					: never)
 		: Extract<UntrackedRead, LineageMatch<Ch>>
 	: never
 
@@ -206,11 +216,17 @@ type ChangedSchemas<Schemas, Ch extends ViewChange, Follows> = {
 /** The view `V` after the change: its lineage first, then (SQLite) what it follows, then its breaks. */
 type ViewApplied<V, Ch extends ViewChange, Follows> = Ch extends { kind: "widen"; match: infer M extends string }
 	? ViewWidened<V, M>
-	: Follows extends true
-		? Broken<Ch extends FollowChange ? Followed<LineageRenamed<V, Ch>, Ch> : V, Ch>
-		: Ch extends FollowChange
-			? LineageRenamed<V, Ch>
-			: V
+	: Ch extends { kind: "created"; match: infer M extends string }
+		? Follows extends true
+			? Broken<[M] extends [never] ? V : ViewWidened<V, M>, Ch>
+			: [M] extends [never]
+				? V
+				: ViewWidened<V, M>
+		: Follows extends true
+			? Broken<Ch extends FollowChange ? Followed<LineageRenamed<V, Ch>, Ch> : V, Ch>
+			: Ch extends FollowChange
+				? LineageRenamed<V, Ch>
+				: V
 
 /** SQLT-84: the view `V` after the change of what it follows, when it follows what the change acts on. */
 type Followed<V, Ch extends FollowChange> = V extends { view_columns: infer VC extends ViewColumns }
@@ -219,10 +235,17 @@ type Followed<V, Ch extends FollowChange> = V extends { view_columns: infer VC e
 		: ViewChanged<V, Ch>
 	: V
 
+/**
+ * SQLT-86: the marks of the view `V` the change meets. A source is created only under a name that is free, so the views
+ * that read it are those it is gone from (#427: a DROP put it in their `gone`) and those whose `*` gives its columns
+ * through a view (#431); #432: the CREATE of every table walks the views, so it looks at those only.
+ */
+type BreakHits<V, Ch extends ViewChange> = Ch extends { kind: "created" }
+	? (V extends { gone: infer G } ? Extract<G, Ch["tab"]> : never) | Extract<JsqlViewStarMarks<V>, `*${Ch["tab"]}`>
+	: Extract<JsqlViewBreakMarks<V>, JsqlViewBreakMatch<Ch>>
+
 /** SQLT-86: the view `V` after the change of what can break it, when the change meets one of its marks. */
-type Broken<V, Ch extends ViewChange> = [Extract<JsqlViewBreakMarks<V>, JsqlViewBreakMatch<Ch>>] extends [never]
-	? V
-	: JsqlViewBreaksChanged<V, Ch>
+type Broken<V, Ch extends ViewChange> = [BreakHits<V, Ch>] extends [never] ? V : JsqlViewBreaksChanged<V, Ch>
 
 /** The view with its lineage renamed, when it reads what the change renames. */
 type LineageRenamed<V, Ch extends FollowChange> = V extends { view_columns: infer VC extends ViewColumns }

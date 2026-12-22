@@ -52,7 +52,11 @@ export type JsqlViewReexpanded<
 									ReplaceProp<
 										ReplaceProp<
 											ReplaceProp<
-												WithOrderAll<WithoutSpelled<V, Gone>, Gone, { [I in keyof DO]: NewKey<DO[I]> }>,
+												WithOrderAll<
+													WithoutSpelled<V, Gone>,
+													Gone,
+													{ [I in keyof DO]: NewKey<DO[I]> }
+												>,
 												"columns",
 												ObjectOf<Exclude<Own<C>, readonly [Gone, unknown]> | Two<New, 1>>
 											>,

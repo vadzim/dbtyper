@@ -96,13 +96,17 @@ type AlterBlocker = readonly [string, "alter", string]
  * `[name, how]` of a view of the relation pairs `P` that blocks the ALTER of `Ref` (see {@link JsqlViewBlocking}); `At`:
  * the state before it and the column.
  */
-type Tagged<P, Kind, Ref extends string, At extends readonly [unknown, string]> = P extends readonly [infer N extends string, infer V extends { kind: "view" }]
+type Tagged<P, Kind, Ref extends string, At extends readonly [unknown, string]> = P extends readonly [
+	infer N extends string,
+	infer V extends { kind: "view" },
+]
 	? V extends { blocks: infer B extends string }
 		? [N, "alter", B]
 		: Kind extends "table"
 			? never
 			: V extends { uses: infer U }
-				? UseTag<U, Kind, Ref, SharedBlocked<Extract<U, { usingAny: Ref }>, At>> extends infer How extends string
+				? UseTag<U, Kind, Ref, SharedBlocked<Extract<U, { usingAny: Ref }>, At>> extends infer How extends
+						string
 					? [How] extends [never]
 						? never
 						: [N, How]
@@ -174,11 +178,15 @@ type OneOf<U> = [U] extends [never] ? never : LastOf<U>
  */
 export type JsqlViewBreakMarks<V> =
 	| (V extends { uses: infer U } ? U : never)
+	| JsqlViewStarMarks<V>
+	| (V extends { lacks: infer L } ? (L extends readonly [infer T extends string, unknown] ? `!${T}` : never) : never)
+
+/** The `*schema.table` marks of {@link JsqlViewBreakMarks}. */
+export type JsqlViewStarMarks<V> =
 	| (V extends { arms: infer A } ? `*${ArmEntry<A> & string}` : never)
 	| (V extends { view_columns: infer VC extends ViewColumns }
 			? StarMark<VC[keyof VC]["follow"]> | Extract<VC[keyof VC]["reads"], StarViewRead> // #431: `*` over a view
 			: never)
-	| (V extends { lacks: infer L } ? (L extends readonly [infer T extends string, unknown] ? `!${T}` : never) : never)
 
 type StarMark<R> = R extends { star: infer T extends string } ? `*${T}` : never
 
@@ -190,15 +198,14 @@ export type JsqlViewBreakMatch<Ch extends ViewChange> = Ch extends { kind: "rena
 		: Ch extends { kind: "dropped" }
 			? ViewReadMark<Ch["tab"]> | TableMark<Ch["tab"]>
 			: Ch extends { kind: "table" | "created" }
-				?
-						| ColumnMark<`${Ch["tab"]}.${string}`>
-						| ThroughMark<`${Ch["tab"]}.${string}`>
-						| UsingMark<`${Ch["tab"]}.${string}`>
-						| UsingAnyMark<`${Ch["tab"]}.${string}`, readonly [string, string, string]>
-						| UsingAnyMark<string, readonly [Ch["tab"], string, string]>
-						| TableMark<Ch["tab"]>
-						| ViewReadMark<Ch["tab"]>
-						| `*${Ch["tab"]}`
+				? | ColumnMark<`${Ch["tab"]}.${string}`>
+					| ThroughMark<`${Ch["tab"]}.${string}`>
+					| UsingMark<`${Ch["tab"]}.${string}`>
+					| UsingAnyMark<`${Ch["tab"]}.${string}`, readonly [string, string, string]>
+					| UsingAnyMark<string, readonly [Ch["tab"], string, string]>
+					| TableMark<Ch["tab"]>
+					| ViewReadMark<Ch["tab"]>
+					| `*${Ch["tab"]}`
 				: never
 
 /**
@@ -212,20 +219,27 @@ export type JsqlViewBreaksChanged<V, Ch extends ViewChange> = Ch extends {
 	new: infer N extends string
 }
 	? WithSources<WithArms<WithUses<V, RenamedUses<V, T, never, N>>, RenamedArms<V, T, N>>, T, N>
-	: Ch extends { kind: "rename"; tab: infer T extends string; old: infer O extends string; new: infer N extends string }
+	: Ch extends {
+				kind: "rename"
+				tab: infer T extends string
+				old: infer O extends string
+				new: infer N extends string
+		  }
 		? WithUses<V, RenamedUses<V, T, O, N>>
 		: Ch extends { kind: "add" | "drop" }
-		? Settled<
-				V,
-				V extends { arms: infer A extends readonly unknown[] } ? WidenedArms<A, Ch["tab"], Ch["kind"]> : never,
-				Gone<V>,
-				Ch extends { kind: "add"; cols: infer DC } ? LacksAfterAdd<Lacks<V>, Ch["tab"], DC> : Lacks<V>
-			>
-		: Ch extends { kind: "created"; data: infer D }
-			? Recreated<V, Ch["tab"], D>
-			: Ch extends { kind: "dropped" }
-				? Settled<V, ArmsOf<V>, Gone<V> | Ch["tab"], Lacks<V>>
-				: V
+			? Settled<
+					V,
+					V extends { arms: infer A extends readonly unknown[] }
+						? WidenedArms<A, Ch["tab"], Ch["kind"]>
+						: never,
+					Gone<V>,
+					Ch extends { kind: "add"; cols: infer DC } ? LacksAfterAdd<Lacks<V>, Ch["tab"], DC> : Lacks<V>
+				>
+			: Ch extends { kind: "created"; data: infer D }
+				? Recreated<V, Ch["tab"], D>
+				: Ch extends { kind: "dropped" }
+					? Settled<V, ArmsOf<V>, Gone<V> | Ch["tab"], Lacks<V>>
+					: V
 
 /** #431: the view's `sources` with `Tab` renamed to `N`. */
 type WithSources<V, Tab extends string, N extends string> = V extends { sources: infer O extends readonly string[] }
@@ -277,11 +291,7 @@ type Lacks<V> = V extends { lacks: infer L } ? L : never
 type ArmsOf<V> = V extends { arms: infer A } ? A : never
 
 /** The names `L` still lacks after ADD COLUMN of `Tab` (`DC`: its columns after it). */
-type LacksAfterAdd<L, Tab extends string, DC> = L extends readonly [Tab, infer C]
-	? C extends keyof DC
-		? never
-		: L
-	: L
+type LacksAfterAdd<L, Tab extends string, DC> = L extends readonly [Tab, infer C] ? (C extends keyof DC ? never : L) : L
 
 /**
  * SQLT-86, #422, #427: the view with its facts `A` (arms), `G` (gone), `L` (lacks) and the `broken` (3914) and `blocks`

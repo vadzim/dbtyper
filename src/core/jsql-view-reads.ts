@@ -278,17 +278,18 @@ export type JsqlViewUnreadable<Db extends JsqlDatabaseShape, Tbl, Name extends s
  * dropped and created again reads what its new SQL reads). The depth is capped at 8 views (`D`): a chain of views over
  * views that deep is rare, and each level is one lookup per view read.
  */
-type BrokenReads<Db extends JsqlDatabaseShape, U, D extends readonly 1[] = []> = U extends ViewReadMark<`${infer S}.${infer V}`>
-	? JsqlDbGetData<Db, S, V> extends infer Data
-		? Data extends { broken: infer Why extends string }
-			? [V, Why]
-			: D["length"] extends 8
-				? never
-				: Data extends { uses: infer U2 }
-					? BrokenReads<Db, U2, [...D, 1]>
-					: never
+type BrokenReads<Db extends JsqlDatabaseShape, U, D extends readonly 1[] = []> =
+	U extends ViewReadMark<`${infer S}.${infer V}`>
+		? JsqlDbGetData<Db, S, V> extends infer Data
+			? Data extends { broken: infer Why extends string }
+				? [V, Why]
+				: D["length"] extends 8
+					? never
+					: Data extends { uses: infer U2 }
+						? BrokenReads<Db, U2, [...D, 1]>
+						: never
+			: never
 		: never
-	: never
 
 /**
  * Type parameters, so the mapped types distribute over a union of arm lists and keep the tuples (#419: `A[I]` mapped

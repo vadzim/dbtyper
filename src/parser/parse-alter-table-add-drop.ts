@@ -186,17 +186,17 @@ type ParseAlterDropColumnNamed<
 				? SkipFailedStatement<R1, Db, ErrorAt<PartErr, PeekToken<R1, "place">>>
 				: JsqlViewBlocking<Db, "drop", `${Sch}.${Tab}`, Col> extends infer Block extends readonly string[]
 					? SkipFailedStatement<R1, Db, ErrorAt<DropBlocked<Block, Tab, Col>, PeekToken<R1, "place">>>
-						: ParseAlterDropColumnTail<
-								SkipToken<R1>,
-								// SPEC-Q SQLT-84 (A): SQLite's `*` views lose the column; SQLT-86: a column-list or set-operation
-								// view whose `*` narrows no longer reads
-								JsqlDbViewsDropColumn<JsqlDbReplaceColumn<Db, Sch, Tab, Col, null>, `${Sch}.${Tab}`, Col>,
-								Sch,
-								Tab,
-								Db,
-								Col,
-								PeekToken<R1, "after">
-							>
+					: ParseAlterDropColumnTail<
+							SkipToken<R1>,
+							// SPEC-Q SQLT-84 (A): SQLite's `*` views lose the column; SQLT-86: a column-list or set-operation
+							// view whose `*` narrows no longer reads
+							JsqlDbViewsDropColumn<JsqlDbReplaceColumn<Db, Sch, Tab, Col, null>, `${Sch}.${Tab}`, Col>,
+							Sch,
+							Tab,
+							Db,
+							Col,
+							PeekToken<R1, "after">
+						>
 		: SkipFailedStatement<R1, Db, FormatError<Errors["EXPECTED_COLUMN_NAME"], ["after DROP COLUMN"]>>
 
 /**

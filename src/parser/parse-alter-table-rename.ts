@@ -37,54 +37,51 @@ type ParseAlterRenameAfterToKw<
 					: JsqlDbGetColumnType<Db, Sch, Tab, New> extends null
 						? PartitionGuard<Db, Sch, Tab, Old, "rename"> extends infer PartErr extends DbtyperErrorShape
 							? SkipFailedStatement<R3, Db, ErrorAtName<PartErr, OldAt>>
-							: JsqlViewBlocking<Db, "rename", `${Sch}.${Tab}`, Old> extends infer Block extends readonly string[]
+							: JsqlViewBlocking<Db, "rename", `${Sch}.${Tab}`, Old> extends infer Block extends
+										readonly string[]
 								? SkipFailedStatement<R3, Db, ErrorAtName<RenameBlocked<Block, Tab, Old>, OldAt>>
-									: // #150: the column keeps its place in the declaration order; JSON-10: it loses a declaration
-										UndeclareRenamedColumn<
-												JsqlDbRenameColumn<
-													Db,
-													Sch,
-													Tab,
-													Old,
-													New,
-													PeekToken<R3> extends { written: infer W extends string }
-														? W
-														: never
-												>,
+								: // #150: the column keeps its place in the declaration order; JSON-10: it loses a declaration
+									UndeclareRenamedColumn<
+											JsqlDbRenameColumn<
+												Db,
 												Sch,
 												Tab,
-												New
-										  > extends infer NewDb extends JsqlDatabaseShape
-										? ParseAlterActions<
-												SkipToken<R3>,
-												// #207: the FOREIGN KEYs that reference the column follow it
-												// SCHEMA-17, #315: and so do the views that read it; SQLT-84: SQLite's views show the new name
-												// (#424: lineage and follow in one walk)
-												JsqlDbViewsRenameColumn<
-													JsqlDbRenameRefs<
-														RenamePartitionKeyColumn<NewDb, Sch, Tab, Old, New>,
-														`${Sch}.${Tab}.${Old}`,
-														`${Sch}.${Tab}.${New}`
-													>,
-													`${Sch}.${Tab}`,
-													Old,
-													New,
-													PeekToken<R3> extends { written: infer W extends string }
-														? W
-														: never,
-													QuotedName<PeekToken<R3>>
+												Old,
+												New,
+												PeekToken<R3> extends { written: infer W extends string } ? W : never
+											>,
+											Sch,
+											Tab,
+											New
+									  > extends infer NewDb extends JsqlDatabaseShape
+									? ParseAlterActions<
+											SkipToken<R3>,
+											// #207: the FOREIGN KEYs that reference the column follow it
+											// SCHEMA-17, #315: and so do the views that read it; SQLT-84: SQLite's views show the new name
+											// (#424: lineage and follow in one walk)
+											JsqlDbViewsRenameColumn<
+												JsqlDbRenameRefs<
+													RenamePartitionKeyColumn<NewDb, Sch, Tab, Old, New>,
+													`${Sch}.${Tab}.${Old}`,
+													`${Sch}.${Tab}.${New}`
 												>,
-												Sch,
-												Tab
+												`${Sch}.${Tab}`,
+												Old,
+												New,
+												PeekToken<R3> extends { written: infer W extends string } ? W : never,
+												QuotedName<PeekToken<R3>>
+											>,
+											Sch,
+											Tab
+										>
+									: SkipFailedStatement<
+											R3,
+											Db,
+											ErrorAt<
+												FormatError<Errors["COLUMN_RENAME_FAILED"], []>,
+												PeekToken<R3, "place">
 											>
-										: SkipFailedStatement<
-												R3,
-												Db,
-												ErrorAt<
-													FormatError<Errors["COLUMN_RENAME_FAILED"], []>,
-													PeekToken<R3, "place">
-												>
-											>
+										>
 						: SkipFailedStatement<
 								R3,
 								Db,
@@ -144,7 +141,11 @@ type ParseAlterRenameTable<
 > =
 	AsIdent<PeekToken<Tokens>> extends TokenIdent<infer New extends string>
 		? JsqlDbGetData<Db, Sch, New> extends null
-			? JsqlViewBlocking<Db, "table", `${Sch}.${Tab}`, ""> extends [infer V extends string, "alter", infer Why extends string]
+			? JsqlViewBlocking<Db, "table", `${Sch}.${Tab}`, ""> extends [
+					infer V extends string,
+					"alter",
+					infer Why extends string,
+				]
 				? SkipFailedStatement<
 						Tokens,
 						Db,
