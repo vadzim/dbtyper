@@ -82,3 +82,15 @@ test("SQLT-86 (3913): a column named under a view's or a CTE's column list", () 
 		})
 	}
 })
+
+test("SQLT-86: a recursive CTE's UNION ALL", () => {
+	const rec = (arm: string) =>
+		`create view v as with recursive c as (select * from t union all ${arm}) select * from c; ${add}`
+	blocked(rec(`select a from c`), "v", setOp("UNION ALL"))
+	applied(rec(`select * from c`))
+	const db = new DatabaseSync(":memory:")
+	db.exec(
+		`create table t (a text, b text); create view v as with recursive c as (select a from t union all select a from c) select * from c;`,
+	)
+	assert.throws(() => db.exec(`alter table t drop column a`), { message: /error in view v after drop column/ })
+})

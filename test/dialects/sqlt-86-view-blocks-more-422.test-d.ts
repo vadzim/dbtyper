@@ -90,3 +90,18 @@ const _n2 = s.apply(`create view v as with c (x) as (select a from t) select x f
 expectType<GetApplyError<typeof _n2, `alter table t drop column a`>>(
 	toBe<DbtyperError<3913, "ALTER TABLE t DROP COLUMN a: view v uses a">>(),
 )
+
+// SQLT-86: a recursive CTE's UNION ALL is a set operation too (its anchor's `*` widens, the recursive arm does not);
+// and what its arms name counts for 3913
+const _r1 = m
+	.apply(`create view v as with recursive c as (select * from t union all select a from c) select * from c;`)
+	.apply(add)
+expectType<GetApplyError<typeof _r1, Ren>>(toBe<Blocked<"v", SetOp<"UNION ALL">>>())
+const _r2 = m
+	.apply(`create view v as with recursive c as (select * from t union all select * from c) select * from c;`)
+	.apply(add)
+expectType<GetApplyError<typeof _r2, Ren>>(toBe<null>())
+const _r3 = s.apply(`create view v as with recursive c as (select a from t union all select a from c) select * from c;`)
+expectType<GetApplyError<typeof _r3, `alter table t drop column a`>>(
+	toBe<DbtyperError<3913, "ALTER TABLE t DROP COLUMN a: view v uses a">>(),
+)

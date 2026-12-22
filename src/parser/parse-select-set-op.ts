@@ -106,6 +106,14 @@ type SetOperationArm<
 				: never
 		: never
 
+/**
+ * #422: what a recursive CTE's `UNION` keeps in a SQLite CREATE VIEW, like any set operation: what both arms read
+ * (`user_types`, the marks of SQLT-86) and its arm list, so an ADD COLUMN under the anchor's `*` breaks the view.
+ */
+export type SetOperationViewParts<Left, Right, Op extends string> = ArmUserTypes<Left> &
+	ArmUserTypes<Right> &
+	SetArms<Left, Right, Op>
+
 /** The `user_types` of a CREATE VIEW's select arms (#207), which a set operation's merged result keeps. */
 type ArmUserTypes<Arm> = Arm extends { user_types: infer U } ? { user_types: U } : {}
 
