@@ -169,22 +169,23 @@ type PlacedRun<
 	S,
 > = S extends { db: infer StartDb extends JsqlDatabaseShape; from: infer From extends string }
 	? ["question-params" extends Syntax ? (Text extends `${string}?${string}` ? true : false) : false] extends [false]
-		? StatementRun<CreateParserMonad<From, Syntax | PlaceNamesFlag>, StartDb, Params, Syntax>
+		? StatementRun<From, StartDb, Params, Syntax>
 		: TextRun<Db, Text, Params, Syntax>
 	: TextRun<Db, Text, Params, Syntax>
 
-/** #393: the error of the one statement at `Tokens` (`null`: none). */
+/** #393: the error of the one statement at the start of `From`, read with `place-names` (`null`: none). */
 type StatementRun<
-	Tokens extends ParserMonad,
+	From extends string,
 	Db extends JsqlDatabaseShape,
 	Params extends ExpressionParamsShape | null,
 	Syntax extends ParserSyntax,
 > =
-	ParseStatementOrEffect<Tokens, Db, LoopParams<Params>, EffectOf<Syntax>> extends [
-		unknown,
-		unknown,
-		infer Err extends DbtyperErrorShape,
-	]
+	ParseStatementOrEffect<
+		CreateParserMonad<From, Syntax | PlaceNamesFlag>,
+		Db,
+		LoopParams<Params>,
+		EffectOf<Syntax>
+	> extends [infer _Rest extends ParserMonad, unknown, infer Err extends DbtyperErrorShape]
 		? Err
 		: null
 

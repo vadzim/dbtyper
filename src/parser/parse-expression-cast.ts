@@ -87,12 +87,3 @@ export type ParsePgCastSuffixTail<Tokens extends ParserMonad, Acc extends Scalar
 				: never
 			: never
 		: [Tokens, Acc]
-
-/**
- * #393: the outcome of {@link ParsePgCastSuffixTail} when it is an error (`[stream, error]`), with the expression
- * environment, for a caller that reads a cast expression: the error goes on as the operand's (a bad type name,
- * `id::numeric(10 from t`); it was read as no match and the caller returned `never`.
- */
-export type PgCastFailed<Result, Env> = Result extends [infer R extends ParserMonad, infer E extends DbtyperErrorShape]
-	? [R, E, Env]
-	: never

@@ -1,5 +1,21 @@
 // The errors of the statement loop (src/parser/parse-sql-statement.ts): which one is reported, in which statement, and
 // the hint an unknown column gets.
+//
+// THE PLACE RULE (ERR-14, ERR-17, ERR-19; #393). Every error gets its place from one of these, the first that applies:
+// 1. Its own place: a branch that knows the token wraps the error (`ErrorAt`, `ErrorAtName`, `LexerErrorAt`), on the
+//    error path only (ERR-21). Lexer and bracket errors (1000–1899) always carry one.
+// 2. A never-closed bracket: a syntax error of a failed statement gives way to 1008 at the first `(` / `[` that is
+//    never closed, unless the error is written before that bracket (`NeverClosedOr`, src/parser/skip-statement.ts).
+// 3. The stop: a syntax error with no place (registry `placedBy: "stop"`, src/dbtyper-error.ts) points at the token
+//    of the stream its parser came back with (`PlacedAtStop` below). This relies on one contract of every parser
+//    branch: A BRANCH THAT FAILS RETURNS THE STREAM AT THE TOKEN IT COULD NOT READ (not past it, not before the
+//    construct). A branch that cannot keep it (a `SkipFailed*` recovery, which skips to the statement's end) places
+//    its error itself, per 1.
+// 4. The name: an error found after parsing (registry `placedBy: "name"`, and 25xx–5xxx) is placed by reading the
+//    failing statement once more with the `place-names` flag, which gives the nodes the text at their first token
+//    (src/core/error-statement.ts).
+// 5. Else the statement's first word (ERR-19).
+// test/dialects/err-14-place-rule-families-393.test-d.ts checks one error of each family.
 import type {
 	DbtyperError,
 	DbtyperErrorShape,

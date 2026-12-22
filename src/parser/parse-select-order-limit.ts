@@ -170,13 +170,9 @@ type ParseOrderByAfterOrderKw<
 	Wins extends WindowDefs,
 	Grp extends GroupingContext | null,
 > =
-	PeekToken<R1> extends infer TBy
-		? SkipToken<R1> extends infer R2 extends ParserMonad
-			? TBy extends TokenKey<"by">
-				? ParseOrderByTerms<R2, Db, Scope, Params, OutNames, Wins, Grp>
-				: SkipFailedExpression<R1, FormatError<Errors["EXPECTED_BY_AFTER_ORDER"], []>> // ERR-14: at the word read for BY (#393)
-			: never
-		: never
+	PeekToken<R1> extends TokenKey<"by">
+		? ParseOrderByTerms<SkipToken<R1>, Db, Scope, Params, OutNames, Wins, Grp>
+		: SkipFailedExpression<R1, FormatError<Errors["EXPECTED_BY_AFTER_ORDER"], []>> // ERR-14: at the word read for BY (#393)
 
 export type ParseOptionalOrderByTokens<
 	Tokens extends ParserMonad,
