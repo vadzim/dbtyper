@@ -2,7 +2,7 @@ import type { ExprEnvOf } from "./parse-expression-ast.ts"
 import type { ParamDisplay, ParamProbeFound, ProbeKeyOf } from "../core/param-probe.ts"
 import type { ProbesNamedOnce } from "../core/param-probe-once.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
-import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAt, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
@@ -214,7 +214,7 @@ type LimitExprThenOptionalOffset<
 						: never
 					: never
 				: DbDialectOnlyError<Db, "sqlite-limit-comma"> extends infer E extends DbtyperErrorShape
-					? SkipFailedExpression<Rl1, E> // PGT-38
+					? SkipFailedExpression<Rl1, ErrorAt<E, PeekToken<Rl1, "place">>> // PGT-38; ERR-18 (#393): at the `,`
 					: [Rl1, null]
 			: [Rl1, null]
 

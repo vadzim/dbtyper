@@ -1,4 +1,4 @@
-import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAt, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenIdent, AsIdent } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
@@ -31,7 +31,7 @@ export type ColumnAutoincrement<Tokens extends ParserMonad, C extends ColumnCtx,
 				: ColumnFail<Tokens, C, FormatError<Errors["AUTOINCREMENT_NEEDS_INTEGER_PRIMARY_KEY"], []>>
 			: ColumnFail<Tokens, C, FormatError<Errors["AUTOINCREMENT_NEEDS_INTEGER_PRIMARY_KEY"], []>>
 		: DbDialectOnlyError<C["db"], "sqlite-autoincrement"> extends infer E extends DbtyperErrorShape
-			? ColumnFail<Tokens, C, E> // PGT-38
+			? ColumnFail<Tokens, C, ErrorAt<E, PeekToken<Tokens, "place">>> // PGT-38; ERR-18 (#393)
 			: ColumnGenericFail<Tokens, C, S>
 
 /**

@@ -104,7 +104,13 @@ type ParseAlterAddColumnDefinition<
  */
 type ParseColumnIfExists<Tokens extends ParserMonad, Db extends JsqlDatabaseShape, Not extends boolean> =
 	DbDialectOnlyError<Db, "pg-column-if-exists"> extends infer OnlyErr extends DbtyperErrorShape
-		? [Tokens, OnlyErr]
+		? SkipToken<Tokens> extends infer R1 extends ParserMonad // ERR-18 (#393): `▶if [not] exists◀`
+			? PeekToken<R1> extends TokenKey<"not">
+				? SkipToken<R1> extends infer R2 extends ParserMonad
+					? [R2, ErrorAt<OnlyErr, PeekToken<Tokens, "place">, PeekToken<R2, "place">>]
+					: never
+				: [R1, ErrorAt<OnlyErr, PeekToken<Tokens, "place">, PeekToken<R1, "place">>]
+			: never
 		: SkipToken<Tokens> extends infer R1 extends ParserMonad
 			? Not extends true
 				? PeekToken<R1> extends TokenKey<"not">
@@ -205,7 +211,7 @@ type ParseAlterDropColumnTail<
 > =
 	PeekToken<Tokens> extends TokenIdent<"cascade" | "restrict">
 		? DbDialectOnlyError<Dropped, "pg-drop-cascade"> extends infer OnlyErr extends DbtyperErrorShape
-			? SkipFailedStatement<Tokens, Dropped, OnlyErr>
+			? SkipFailedStatement<Tokens, Dropped, ErrorAt<OnlyErr, PeekToken<Tokens, "place">>> // ERR-18 (#393)
 			: DropColumnDependents<Before, Sch, Tab, Col> extends infer Deps extends string
 				? [Deps] extends [never]
 					? ParseAlterActions<SkipToken<Tokens>, Dropped, Sch, Tab>

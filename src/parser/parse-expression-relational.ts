@@ -11,7 +11,7 @@ import type {
 import type { DbDialectOnlyError, DialectFact } from "../core/dialect.ts"
 import type { JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
-import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAt, ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParseParenEnclosedSelect } from "./parse-select-subquery.ts"
 import type { SkipFailedExpressionWithEnv, UnclosedOr } from "./skip-statement.ts"
@@ -46,7 +46,7 @@ type IsRelOp<T> =
 
 type ParseAnyAllSomeAfterOp<Tokens extends ParserMonad, L extends ScalarExprAst, OpToken, Env extends ExprParseEnv> =
 	DbDialectOnlyError<Env["db"], "pg-any-all-some"> extends infer OnlyErr extends DbtyperErrorShape
-		? SkipFailedExpressionWithEnv<Tokens, OnlyErr, Env>
+		? SkipFailedExpressionWithEnv<Tokens, ErrorAt<OnlyErr, PeekToken<Tokens, "place">>, Env> // ERR-18 (#393)
 		: ParseAnyAllSomeAfterOpPg<Tokens, L, OpToken, Env>
 
 /** `<L> <op> ANY | ALL | SOME (SELECT …)` at `(` (#235: split out of {@link ParseAnyAllSomeAfterOpPg}, nesting depth). */
@@ -354,6 +354,6 @@ export type ParseNotScalarUntyped<Tokens extends ParserMonad, Env extends ExprPa
 type GlobOtherDialect<Tokens extends ParserMonad, L extends ScalarExprAst, Env extends ExprParseEnv> =
 	PeekToken<Tokens> extends TokenIdent<"glob">
 		? DbDialectOnlyError<Env["db"], "sqlite-glob"> extends infer E extends DbtyperErrorShape
-			? SkipFailedExpressionWithEnv<Tokens, E, Env>
+			? SkipFailedExpressionWithEnv<Tokens, ErrorAt<E, PeekToken<Tokens, "place">>, Env> // ERR-18 (#393)
 			: [Tokens, L, Env]
 		: [Tokens, L, Env]

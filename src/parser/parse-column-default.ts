@@ -1,6 +1,6 @@
 import type { AstString } from "./parse-expression-ast.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
-import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorUpTo, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenEot, TokenString } from "../lexer/sql-lexer.ts"
 import type { IntegerDateNames } from "../core/dialect-types.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
@@ -79,7 +79,7 @@ export type ParseDefaultValue<
 							: // SQLite: an expression other than a literal must be in parentheses (`DEFAULT (now())`)
 								DbDialectOnlyError<Db, "pg-default-expression"> extends infer OnlyErr extends
 										DbtyperErrorShape
-								? [R, OnlyErr]
+								? [R, ErrorUpTo<OnlyErr, PeekToken<Tokens, "place">, PeekToken<R, "place">>] // ERR-18 (#393)
 								: DefaultValueFits<R, Ast, Db, Type, Name>
 				: never
 

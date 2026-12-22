@@ -99,7 +99,7 @@ type ParseAlterColumnSetBranch<
 	PeekToken<R2> extends TokenKey<"set">
 		? SkipToken<R2> extends infer Rs extends ParserMonad
 			? AlterColumnFormError<TokenKey<"set">, Db, PeekToken<Rs>> extends infer FormErr extends DbtyperErrorShape
-				? SkipFailedStatement<Rs, Db, FormErr>
+				? SkipFailedStatement<Rs, Db, ErrorAt<FormErr, PeekToken<R2, "place">, PeekToken<Rs, "place">>> // ERR-18 (#393)
 				: PeekToken<Rs> extends TokenKey<"not">
 					? SkipToken<Rs> extends infer Rn extends ParserMonad
 						? PeekToken<Rn> extends infer TkNull
@@ -198,15 +198,13 @@ type ParseAlterColumnDropAfterRd0<
 	Col extends string,
 	ColAt extends TokenPlace,
 > =
-	AlterColumnFormError<TokenKey<"drop">, Db, PeekToken<Rd0>> extends infer FormErr extends DbtyperErrorShape
-		? SkipFailedStatement<Rd0, Db, FormErr>
-		: PeekToken<Rd0> extends TokenKey<"not">
-			? ParseAlterColumnDropNotNullChain<Rd0, Db, Sch, Tab, Col, ColAt>
-			: PeekToken<Rd0> extends TokenKey<"default">
-				? ParseAlterColumnDropDefaultNoop<Rd0, Db, Sch, Tab, Col>
-				: PeekToken<Rd0> extends TokenIdent<"identity"> | TokenKey<"identity">
-					? ParseAlterSkipAction<Rd0, Db, Sch, Tab>
-					: SkipFailedStatement<Rd0, Db, FormatError<Errors["UNSUPPORTED_ALTER_COLUMN_DROP_CLAUSE"], []>>
+	PeekToken<Rd0> extends TokenKey<"not">
+		? ParseAlterColumnDropNotNullChain<Rd0, Db, Sch, Tab, Col, ColAt>
+		: PeekToken<Rd0> extends TokenKey<"default">
+			? ParseAlterColumnDropDefaultNoop<Rd0, Db, Sch, Tab, Col>
+			: PeekToken<Rd0> extends TokenIdent<"identity"> | TokenKey<"identity">
+				? ParseAlterSkipAction<Rd0, Db, Sch, Tab>
+				: SkipFailedStatement<Rd0, Db, FormatError<Errors["UNSUPPORTED_ALTER_COLUMN_DROP_CLAUSE"], []>>
 
 type ParseAlterColumnDropBranch<
 	R2 extends ParserMonad,
@@ -217,7 +215,11 @@ type ParseAlterColumnDropBranch<
 	ColAt extends TokenPlace,
 > =
 	PeekToken<R2> extends TokenKey<"drop">
-		? ParseAlterColumnDropAfterRd0<SkipToken<R2>, Db, Sch, Tab, Col, ColAt>
+		? SkipToken<R2> extends infer Rd0 extends ParserMonad
+			? AlterColumnFormError<TokenKey<"drop">, Db, PeekToken<Rd0>> extends infer FormErr extends DbtyperErrorShape
+				? SkipFailedStatement<Rd0, Db, ErrorAt<FormErr, PeekToken<R2, "place">, PeekToken<Rd0, "place">>> // ERR-18 (#393)
+				: ParseAlterColumnDropAfterRd0<Rd0, Db, Sch, Tab, Col, ColAt>
+			: never
 		: never
 
 /** `ColAt`: the place of the column name, where 3217 and 3218 point (ERR-14, #390). */
@@ -283,7 +285,7 @@ export type ParseAlterColumnAfterAlterKw<
 							? AsIdent<Tcol> extends TokenIdent<infer Col extends string>
 								? AlterColumnFormError<PeekToken<R2>, Db> extends infer FormErr extends
 										DbtyperErrorShape
-									? SkipFailedStatement<R2, Db, FormErr>
+									? SkipFailedStatement<R2, Db, ErrorAt<FormErr, PeekToken<R2, "place">>> // ERR-18 (#393)
 									: JsqlDbGetColumnType<Db, Sch, Tab, Col> extends null
 										? // SCHEMA-23, #154: a missing column is an error (it used to drop the table from the schema)
 											SkipFailedStatement<
@@ -318,5 +320,5 @@ export type ParseAlterConstraintSkip<
 	Tab extends string,
 > =
 	DbDialectOnlyError<Db, "pg-constraint-action"> extends infer OnlyErr extends DbtyperErrorShape
-		? SkipFailedStatement<Tokens, Db, OnlyErr>
+		? SkipFailedStatement<Tokens, Db, ErrorAt<OnlyErr, PeekToken<Tokens, "place">>> // ERR-18 (#393)
 		: ParseAlterSkipAction<Tokens, Db, Sch, Tab>

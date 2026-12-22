@@ -95,7 +95,7 @@ type ParseAlterOneAction<
 								? // PGT-21: row level security and ownership change no type; SQLite has neither
 									DbDialectOnlyError<Db, "pg-alter-table-owner"> extends infer OnlyErr extends
 										DbtyperErrorShape
-									? SkipFailedStatement<Tokens, Db, OnlyErr>
+									? SkipFailedStatement<Tokens, Db, ErrorAt<OnlyErr, PeekToken<Tokens, "place">>> // ERR-18 (#393)
 									: ParseAlterSkipAction<Tokens, Db, Sch, Tab>
 								: PeekToken<Tokens> extends TokenIdent<"attach" | "detach">
 									? ParseAlterPartitionMove<Tokens, Db, Sch, Tab>

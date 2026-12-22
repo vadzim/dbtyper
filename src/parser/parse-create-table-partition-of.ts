@@ -45,7 +45,9 @@ export type ParseCreatePartitionOf<
 	Tab extends string,
 > =
 	DbDialectOnlyError<Db, "pg-partition"> extends infer OnlyErr extends DbtyperErrorShape
-		? SkipFailedStatement<Tokens, Db, OnlyErr>
+		? SkipToken<Tokens> extends infer R0 extends ParserMonad // ERR-18 (#393): `▶partition of◀`
+			? SkipFailedStatement<R0, Db, ErrorAt<OnlyErr, PeekToken<Tokens, "place">, PeekToken<R0, "place">>>
+			: never
 		: SkipToken<Tokens> extends infer R1 extends ParserMonad
 			? IsWord<PeekToken<R1>, "of"> extends true
 				? SkipToken<R1> extends infer RName extends ParserMonad

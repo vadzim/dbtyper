@@ -36,27 +36,44 @@ type AliasRow = {
 type IndexHint = { table: string; indexes: string }
 
 /**
- * The index hint after its first word, `Word` "indexed" (then `BY name`) or "not" (then `INDEXED`); `Alias` is the
+ * The index hint at its first word, `Word` "indexed" (then `BY name`) or "not" (then `INDEXED`); `Alias` is the
  * alias read before it (`null`: none). Then the tail of the alias. A first word without its second is the row's `bad`
  * error.
  */
 type ParseIndexHint<
-	AfterWord extends ParserMonad,
+	At extends ParserMonad,
 	Db extends JsqlDatabaseShape,
 	Row extends AliasRow,
 	Hint extends IndexHint,
 	Alias extends string | null,
 	Word extends "indexed" | "not",
 > =
-	PeekToken<AfterWord> extends (Word extends "not" ? TokenIdent<"indexed"> : TokenKey<"by">)
-		? DbDialectOnlyError<Db, "sqlite-indexed-by"> extends infer E extends DbtyperErrorShape
-			? [AfterWord, E, ParserRefErrorThirdSentinel]
-			: SkipToken<AfterWord> extends infer R extends ParserMonad
-				? Word extends "not"
-					? AliasTailCheck<R, Row, Alias>
-					: IndexHintName<R, Row, Hint, Alias>
-				: never
-		: [AfterWord, NonNullable<Row["bad"]>, ParserRefErrorThirdSentinel]
+	SkipToken<At> extends infer AfterWord extends ParserMonad
+		? PeekToken<AfterWord> extends (Word extends "not" ? TokenIdent<"indexed"> : TokenKey<"by">)
+			? DbDialectOnlyError<Db, "sqlite-indexed-by"> extends infer E extends DbtyperErrorShape
+				? // ERR-18 (#393): 1901 marks the hint's two words, `▶indexed by◀`, `▶not indexed◀`
+					[
+						AfterWord,
+						ErrorAt<E, PeekToken<At, "place">, PeekToken<AfterWord, "place">>,
+						ParserRefErrorThirdSentinel,
+					]
+				: IndexHintBody<AfterWord, Row, Hint, Alias, Word>
+			: [AfterWord, NonNullable<Row["bad"]>, ParserRefErrorThirdSentinel]
+		: never
+
+/** The index hint at its second word (`BY` / `INDEXED`), its dialect checked. */
+type IndexHintBody<
+	AfterWord extends ParserMonad,
+	Row extends AliasRow,
+	Hint extends IndexHint,
+	Alias extends string | null,
+	Word extends "indexed" | "not",
+> =
+	SkipToken<AfterWord> extends infer R extends ParserMonad
+		? Word extends "not"
+			? AliasTailCheck<R, Row, Alias>
+			: IndexHintName<R, Row, Hint, Alias>
+		: never
 
 /** After `INDEXED BY`: the index, one of the table's (2221). */
 type IndexHintName<
@@ -84,9 +101,9 @@ type AliasTail<
 	Hint extends IndexHint | null,
 > = Hint extends IndexHint
 	? PeekToken<AfterAlias> extends TokenIdent<"indexed">
-		? ParseIndexHint<SkipToken<AfterAlias>, Db, Row, Hint, Alias, "indexed">
+		? ParseIndexHint<AfterAlias, Db, Row, Hint, Alias, "indexed">
 		: PeekToken<AfterAlias> extends TokenKey<"not">
-			? ParseIndexHint<SkipToken<AfterAlias>, Db, Row, Hint, Alias, "not">
+			? ParseIndexHint<AfterAlias, Db, Row, Hint, Alias, "not">
 			: AliasTailCheck<AfterAlias, Row, Alias>
 	: AliasTailCheck<AfterAlias, Row, Alias>
 
@@ -153,11 +170,17 @@ export type ParseAlias<
 		: PeekToken<Tokens> extends Row["ends"]
 			? [Tokens, null, null]
 			: [Hint, PeekToken<Tokens>] extends [IndexHint, TokenKey<"not">]
-				? ParseIndexHint<SkipToken<Tokens>, Db, Row, Hint & IndexHint, null, "not">
+				? ParseIndexHint<Tokens, Db, Row, Hint & IndexHint, null, "not">
 				: AsIdent<PeekToken<Tokens>> extends TokenIdent<infer Alias extends string>
 					? SkipToken<Tokens> extends infer R1 extends ParserMonad
 						? [Hint, Alias, PeekToken<R1>] extends [IndexHint, "indexed", TokenKey<"by">]
-							? ParseIndexHint<R1, Db, Row, Hint & IndexHint, null, "indexed">
+							? DbDialectOnlyError<Db, "sqlite-indexed-by"> extends infer E extends DbtyperErrorShape
+								? [
+										R1,
+										ErrorAt<E, PeekToken<Tokens, "place">, PeekToken<R1, "place">>,
+										ParserRefErrorThirdSentinel,
+									]
+								: IndexHintBody<R1, Row, Hint & IndexHint, null, "indexed">
 							: AliasBareName<R1, Db, Row, Alias, Hint, PeekToken<Tokens, "after">>
 						: never
 					: Row["bad"] extends infer E extends DbtyperErrorShape
