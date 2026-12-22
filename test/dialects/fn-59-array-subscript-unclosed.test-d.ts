@@ -1,5 +1,4 @@
 // Check FN-59 (verification/functions.md): PostgreSQL `select tags[1 as t from items` -> dbtyper:1008 (ERR-17).
-// Skipped until #390: the code still reports 4700 "Expected `]` after array subscript" for a `[` never closed anywhere.
 import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import { mockDriver } from "../test-utils/test-databases.ts"

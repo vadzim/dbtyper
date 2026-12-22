@@ -12,35 +12,22 @@ import type {
 } from "../dbtyper-error.ts"
 import type { CreateParserMonad, ErrorAt, ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenEot } from "../lexer/sql-lexer.ts"
+import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ClosestName } from "./name-suggest.ts"
+import type { SelectListEnd } from "./parse-select-correlated.ts"
+import type { FromItemEndToken } from "./parse-select-from.ts"
+import type { UnionToStringTuple } from "./set-operation-types.ts"
 
 /**
- * The keywords that can follow a SELECT's list or FROM items (a clause, a join, a set operation), in the order a
- * suggestion prefers them: what a misspelled word after a complete SELECT most likely meant.
+ * The keywords that can follow a SELECT's list or FROM items (a clause, a join, a set operation): the words the clause
+ * parsers themselves stop at (`SelectListEnd`, `FromItemEndToken`) and `from`, so a new clause keyword there is
+ * suggested without a list kept here. Words under 4 letters (`on`) never match ({@link ClosestName}). When two words
+ * are one edit from the misspelling, the suggestion is the first in the order TypeScript lists the union.
  */
-type SelectClauseKeywords = readonly [
-	"where",
-	"group",
-	"having",
-	"window",
-	"order",
-	"limit",
-	"offset",
-	"fetch",
-	"union",
-	"intersect",
-	"except",
-	"join",
-	"inner",
-	"left",
-	"right",
-	"full",
-	"cross",
-	"natural",
-	"using",
-	"returning",
-	"from",
-]
+type SelectClauseKeywords = UnionToStringTuple<KeyWord<SelectListEnd | FromItemEndToken | TokenKey<"from">>>
+
+/** The text of the keyword tokens in `T` (punctuation and the end of the text give `never`). */
+type KeyWord<T> = T extends TokenKey<infer W extends string> ? (W extends `${Letter}${string}` ? W : never) : never
 
 /**
  * ERR-23: error `E` as the parser reported it, read again for the word that caused it. `E` is placed at the token the

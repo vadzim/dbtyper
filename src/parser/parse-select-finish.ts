@@ -6,7 +6,7 @@ import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts
 import type { ExpressionParamsShape, ScalarExprAst } from "./parse-expression.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { SkipFailedExpression, SkipFailedStatement } from "./skip-statement.ts"
-import type { ParseWhereExpression } from "./parse-where-expression.ts"
+import type { ConditionClauses, ParseWhereExpression } from "./parse-where-expression.ts"
 import type { AddViewReads, ViewReads } from "./parse-select-resolve.ts"
 import type { HavingTargetsOf, ParseOptionalGroupHaving, SelectGroupClauseMeta } from "./parse-select-group-by.ts"
 import type { GroupedProjValidationOutcome } from "./parse-select-grouped.ts"
@@ -305,10 +305,14 @@ type SelectAfterWhere<
 > =
 	PeekToken<Tokens> extends TokenKey<"where">
 		? SkipToken<Tokens> extends infer Rw0 extends ParserMonad
-			? ParseWhereExpression<Rw0, Db, Scope, Params, "WHERE", true, GroupingCtxOf<Sel, null>> extends [
-					infer Rw extends ParserMonad,
-					infer We,
-				]
+			? ParseWhereExpression<
+					Rw0,
+					Db,
+					Scope,
+					Params,
+					ConditionClauses["SELECT WHERE"],
+					GroupingCtxOf<Sel, null>
+				> extends [infer Rw extends ParserMonad, infer We]
 				? We extends DbtyperErrorShape
 					? [Rw, Db, We]
 					: // CORE-24: the WHERE's top-level tests narrow the FROM items' columns
