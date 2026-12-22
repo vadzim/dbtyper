@@ -3,6 +3,7 @@ import type { ExprRef, StarRef } from "../core/jsql-view-follow.ts"
 import type { ViewColumns } from "../core/jsql-view-lineage.ts"
 import type { FromEntries } from "../core/type-utils.ts"
 import type { ScalarIdentParts } from "./parse-expression-ast.ts"
+import type { ViewUse } from "../core/jsql-view-reads.ts"
 import type { ScopeEntry, ScopeEntryForQualifiedName, ScopeMap, VisibleColumnsOf } from "./parser-scope.ts"
 import type { RawSelectItem } from "./parse-select.ts"
 import type { ScopeEntryOfSingle } from "./parse-select-returning.ts"
@@ -104,8 +105,9 @@ type PassedRef<R, E> = R extends { star: infer St; nullable: infer N }
 		: R
 
 /**
- * #408: the table columns an expression names (`never`: none; the columns of a subquery in it are not followed), and
- * for each qualified one `[qualifier, schema.table]`.
+ * #408: the table columns an expression names (`never`: none), and for each qualified one `[qualifier, schema.table]`;
+ * #421: a subquery in it gives the table columns it names anywhere (its `uses` marks), as SQLite rewrites them in the
+ * text too (`(select a from t)` → `(select z from t)`), without qualifiers.
  */
 type ExprTableRefs<A, Db, Scope extends ScopeMap> = A extends { kind: "col"; parts: infer P extends ScalarIdentParts }
 	? NamedFollow<Db, ColumnRefEntry<Scope, P, LastPart<P> & string>, LastPart<P> & string> extends infer R extends
@@ -114,13 +116,23 @@ type ExprTableRefs<A, Db, Scope extends ScopeMap> = A extends { kind: "col"; par
 			? R | readonly [Q, R extends `${infer S}.${infer T}.${string}` ? `${S}.${T}` : never]
 			: R
 		: never
-	: A extends { kind: "select" | "exists_subquery" }
-		? never
+	: A extends { kind: "select" }
+		? SubqueryRefs<A>
 		: A extends readonly (infer E)[]
 			? ExprTableRefs<E, Db, Scope>
 			: A extends object
 				? { [K in keyof A]: K extends "kind" ? never : ExprTableRefs<A[K], Db, Scope> }[keyof A]
 				: never
+
+type SubqueryRefs<Sel> = Sel extends { user_types: infer U }
+	? U[keyof U] extends infer M
+		? M extends `${ViewUse}${infer R}`
+			? R extends `${">" | "@" | "#"}${string}`
+				? never
+				: R
+			: never
+		: never
+	: never
 
 type ExprFollow<Refs> = [Extract<Refs, string>] extends [never]
 	? never

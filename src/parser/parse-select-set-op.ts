@@ -10,6 +10,7 @@ import type { ScopeMap } from "./parser-scope.ts"
 import type { SkipFailedExpression } from "./skip-statement.ts"
 import type { ExpectedWordError } from "./unexpected-word.ts"
 import type { MergeSetOperation } from "./set-operation-types.ts"
+import type { ArmsHead } from "../core/jsql-view-reads.ts"
 import type { ParseParenEnclosedSelect } from "./parse-select-subquery.ts"
 import type { ParseSelectArm } from "./parse-select.ts"
 import type { SelectOutputNames, ParseSelectTrailingClauses } from "./parse-select-finish.ts"
@@ -90,7 +91,7 @@ type SetOperationArm<
 									ArmUserTypes<Left> &
 									ArmUserTypes<Right> &
 									ArmFollow<Left, Right> &
-									SetArms<Left, Right>,
+									SetArms<Left, Right, All extends true ? `${Op} ALL` : Op>,
 								Params,
 								CteBase,
 								OuterScope,
@@ -120,12 +121,20 @@ type ArmFollow<Left, Right> = Left extends { follow: infer LF extends readonly u
 	: {}
 
 /**
- * SQLT-86: the arms of a SQLite view's set operation ({@link ArmStars} each), so an ALTER that widens one arm only
- * makes the view unreadable (src/core/jsql-view-breaks.ts); only where the arms have a `follow` (a SQLite CREATE VIEW).
+ * SQLT-86: the arm list of a SQLite view's set operation ({@link ArmStars} each, after the head with the operators,
+ * `ArmsHead`), so an ALTER that widens one arm only makes the view unreadable (src/core/jsql-view-breaks.ts); only
+ * where the arms have a `follow` (a SQLite CREATE VIEW).
  */
-type SetArms<Left, Right> = Left extends { follow: unknown }
-	? { arms: [...(Left extends { arms: infer A extends readonly unknown[] } ? A : [ArmStars<Left>]), ArmStars<Right>] }
+type SetArms<Left, Right, Op extends string> = Left extends { follow: unknown }
+	? {
+			arms: Left extends { arms: readonly [infer H extends string, ...infer A] }
+				? [`${H}/${Op}`, ...A, ArmStars<Right>]
+				: [`${ArmsHead}o${Op}`, ArmStars<Left>, ArmStars<Right>]
+		}
 	: {}
+
+/** SQLT-86: the first arm of a select (`ArmStars`), which a column list over it must stay as wide as. */
+export type FirstArm<Sel> = Sel extends { arms: readonly [unknown, infer F, ...unknown[]] } ? F : ArmStars<Sel>
 
 /** SQLT-86: per output column of a select, the `schema.table` whose `*` gives it, else `""`. */
 export type ArmStars<Arm> = Arm extends { follow: infer F extends readonly unknown[] }

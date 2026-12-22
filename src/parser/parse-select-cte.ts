@@ -14,6 +14,9 @@ import type { RenameOutputColumns } from "./set-operation-types.ts"
 import type { SelectResultToCteScopeEntry } from "./parse-select-subquery.ts"
 import type { ParseCteBody } from "./parse-select-cte-body.ts"
 import type { ParseSelectCompound } from "./parse-select.ts"
+import type { AllUserTypes, SubqueryUserTypes } from "./parse-select-user-types.ts"
+import type { FirstArm } from "./parse-select-set-op.ts"
+import type { ArmsHead, ArmsMark } from "../core/jsql-view-reads.ts"
 
 type ParseSelectWithCtesAfterSubquery<
 	R4 extends ParserMonad,
@@ -128,12 +131,34 @@ type NameListError<List extends "cte" | "using" | "alias"> = List extends "cte"
 		? FormatError<Errors["EXPECTED_COLUMN_NAME"], ["in JOIN … USING (…)"]>
 		: FormatError<Errors["EXPECTED_COLUMN_NAME"], ["in the FROM alias"]>
 
-/** Apply the CTE column list (names by position); no list keeps the query's own names. */
+/**
+ * Apply the CTE column list (names by position); no list keeps the query's own names. In a CREATE VIEW the renamed
+ * select keeps what it reads (`user_types`: #207's types, SQLT-86's marks; #422: without them a view's or CTE's column
+ * list hid the columns it names from 3913); a CTE's (`Name`) also turns its set operation's arms into their mark, and
+ * adds the mark of its column list over a `*` (SQLite: "table c has 3 values for 2 columns").
+ */
 export type ApplyCteColumnList<
 	Res extends JsqlSelectStatementResult,
 	Cols,
 	Name extends string = "",
-> = Cols extends readonly string[] ? RenameOutputColumns<Res, Cols, Name> : Res
+> = Cols extends readonly string[]
+	? RenameOutputColumns<Res, Cols, Name> extends infer Named
+		? Named extends DbtyperErrorShape
+			? Named
+			: (
+						Name extends ""
+							? AllUserTypes<Res>
+							: | SubqueryUserTypes<Res>
+								| (Res extends { follow: unknown }
+										? ArmsMark<[`${ArmsHead}c${Name}`, { [I in keyof Cols]: "" }, FirstArm<Res>]>
+										: never)
+				  ) extends infer U extends string
+				? [U] extends [never]
+					? Named
+					: Named & { user_types: { [K in U]: K } }
+				: Named
+		: never
+	: Res
 
 /**
  * One CTE after its name (`CteName`, read; `NameAt`, its place, where a column list of another length points: 3413,

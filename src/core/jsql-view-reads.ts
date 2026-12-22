@@ -15,9 +15,17 @@ import type { JsqlDbGetData } from "./jsql-utils.ts"
 export type ViewUse = "\u0001"
 
 /**
- * The arms of a set operation (per arm, per output column, the `schema.table` whose `*` gives the column, else `""`)
- * as one mark: arms joined by `|`, columns by `,`. Only an arm with a `*` can break, so a set operation without one
- * has no mark.
+ * SQLT-86, #422: an arm list is `[head, ...arms]`: per arm, per output column, the `schema.table` whose `*` gives the
+ * column, else `""`; the head (a string, so the walks over the arms pass it by) says what must stay as wide:
+ * - `${ArmsHead}o${op}/${op}…`: a set operation, one op per arm after the first (`UNION ALL`, as SQLite names it);
+ * - `${ArmsHead}c${name}`: a CTE's column list (the first arm) and its select (the second);
+ * - `${ArmsHead}=`: the view's own column list and its select; the only break that does not block other ALTERs.
+ */
+export type ArmsHead = "\u0002"
+
+/**
+ * An arm list as one mark: head and arms joined by `|`, columns by `,`. Only an arm with a `*` can break, so a list
+ * without one has no mark.
  */
 export type ArmsMark<Arms extends readonly unknown[]> = [Exclude<ArmEntry<Arms>, "">] extends [never]
 	? never
@@ -48,26 +56,85 @@ type Split<
 /** The arm lists of the marks `#arms` among `Keys`. */
 type NestedArms<Keys> = Keys extends `${ViewUse}#${infer A}` ? SplitArms<Split<A, "|">> : never
 
-/** A type parameter, so the mapped type keeps the tuple. */
-type SplitArms<Arms extends readonly string[]> = { [I in keyof Arms]: Split<Arms[I], ","> }
+/** A type parameter, so the mapped type keeps the tuple; the head stays a string. */
+type SplitArms<Arms extends readonly string[]> = {
+	[I in keyof Arms]: Arms[I] extends `${ArmsHead}${string}` ? Arms[I] : Split<Arms[I], ",">
+}
 
 /**
- * The `uses` and `arms` of a new view from its select's marked user types `Keys` and its top-level `Arms` (the column
- * list's and each arm of its set operation): `arms` is a union of arm lists, the top-level one and each nested set
- * operation's, kept only when one of them has a `*`.
+ * The `uses` and `arms` of a new view from its select's marked user types `Keys` and its top-level arm lists `Arms`
+ * (its column list's, its set operation's; a union): `arms` is a union of arm lists, those and each nested one's
+ * (a set operation, a CTE's column list), each kept only when it has a `*`.
  */
-export type JsqlViewBreaksOf<Keys, Arms extends readonly unknown[]> = (
+export type JsqlViewBreaksOf<Keys, Arms> = (
 	Keys extends `${ViewUse}${infer R}` ? (R extends `#${string}` ? never : R) : never
 ) extends infer U
-	? ([U] extends [never] ? {} : { uses: U }) & ViewArms<TopArms<Arms> | NestedArms<Keys>>
+	? ([U] extends [never] ? {} : { uses: U }) & ViewArms<StarLists<Arms> | NestedArms<Keys>>
 	: never
 
-/** The column list's and the set operation's arms, when one of them has a `*`. */
-type TopArms<Arms extends readonly unknown[]> = Arms extends readonly [unknown, unknown, ...unknown[]]
-	? [Exclude<ArmEntry<Arms>, "">] extends [never]
-		? never
-		: Arms
+/** The arm lists of `A` (a union) that have a `*`. */
+type StarLists<A> = A extends readonly unknown[] ? ([Exclude<ArmEntry<A>, "">] extends [never] ? never : A) : never
+
+/**
+ * SQLT-86, #422: why the arm lists `A` (a union) no longer read, `[3914 reason, 3915 reason]` (`never` in the second:
+ * the ALTERs go on), else `never`. SQLite fails on a CTE's column list first (before the set operation under it),
+ * then on a set operation, then on the view's own column list (the ranks of {@link ListBreak}; checked on 3.54).
+ */
+export type JsqlArmsBreak<A> =
+	ListBreak<A> extends infer X
+		? [Extract<X, readonly [1, ...unknown[]]>] extends [never]
+			? [Extract<X, readonly [2, ...unknown[]]>] extends [never]
+				? Reasons<Extract<X, readonly [3, ...unknown[]]>>
+				: Reasons<Extract<X, readonly [2, ...unknown[]]>>
+			: Reasons<Extract<X, readonly [1, ...unknown[]]>>
+		: never
+
+type Reasons<X> = [X] extends [never] ? never : LastOf<X> extends readonly [unknown, infer W, infer B] ? [W, B] : never
+
+/** `[rank, 3914 reason, 3915 reason]` of each arm list of `A` whose arms differ in width. */
+type ListBreak<A> = A extends readonly [
+	infer H extends string,
+	infer F extends readonly unknown[],
+	...infer R extends readonly (readonly unknown[])[],
+]
+	? H extends `${ArmsHead}o${infer Ops}`
+		? SetOpBreak<F, R, Split<Ops, "/">>
+		: R extends readonly [infer S extends readonly unknown[]]
+			? S["length"] extends F["length"]
+				? never
+				: H extends `${ArmsHead}c${infer Cte}`
+					? `table ${Cte} has ${S["length"]} values for ${F["length"]} columns` extends infer W
+						? [1, W, W]
+						: never
+					: [3, `expected ${F["length"]} columns but got ${S["length"]}`, never]
+			: never
 	: never
+
+/**
+ * A set operation whose arms differ: 3914 names the first arm whose width differs from the first one's (dbtyper's
+ * text); 3915 gives SQLite's, which names the operator of the last pair of adjacent arms that differ.
+ */
+type SetOpBreak<F extends readonly unknown[], R extends readonly (readonly unknown[])[], Ops> =
+	Exclude<R[number], { length: F["length"] }> extends infer Odd
+		? [Odd] extends [never]
+			? never
+			: [
+					2,
+					`expected ${F["length"]} columns but got ${LastOf<Odd> extends { length: infer L extends number } ? L : 0}`,
+					`SELECTs to the left and right of ${LastOp<[F, ...R], Ops>} do not have the same number of result columns`,
+				]
+		: never
+
+/** The operator between the last two adjacent arms of `Arms` that differ in width. Tail-recursive (#192). */
+type LastOp<Arms extends readonly (readonly unknown[])[], Ops, Found extends string = ""> = Arms extends readonly [
+	infer A extends readonly unknown[],
+	infer B extends readonly unknown[],
+	...infer R extends readonly (readonly unknown[])[],
+]
+	? Ops extends readonly [infer O extends string, ...infer OR]
+		? LastOp<[B, ...R], OR, A["length"] extends B["length"] ? Found : O>
+		: Found
+	: Found
 
 type ViewArms<A> = [A] extends [never] ? {} : { arms: A }
 
@@ -106,3 +173,54 @@ type BrokenReads<Db extends JsqlDatabaseShape, U, D extends readonly 1[] = []> =
 					: never
 		: never
 	: never
+
+/**
+ * Type parameters, so the mapped types distribute over a union of arm lists and keep the tuples (#419: `A[I]` mapped
+ * in place gave an object with the array's methods, which the next ADD no longer read as an arm).
+ */
+export type RenamedArmList<A extends readonly unknown[], Tab extends string, N extends string> = {
+	[I in keyof A]: A[I] extends readonly unknown[] ? RenamedArm<A[I], Tab, N> : A[I]
+}
+
+type RenamedArm<Arm extends readonly unknown[], Tab extends string, N extends string> = {
+	[J in keyof Arm]: Arm[J] extends Tab ? N : Arm[J]
+}
+
+/** Each arm with a `*` over `Tab` one column wider (ADD) or narrower (DROP). */
+export type WidenedArms<A extends readonly unknown[], Tab extends string, K extends "add" | "drop"> = {
+	[I in keyof A]: A[I] extends readonly string[]
+		? Tab extends A[I][number]
+			? K extends "add"
+				? [...A[I], Tab]
+				: WithoutOne<A[I], Tab>
+			: A[I]
+		: A[I]
+}
+
+/** Tail-recursive (#192). */
+type WithoutOne<
+	A extends readonly string[],
+	X extends string,
+	Acc extends readonly string[] = [],
+> = A extends readonly [infer H extends string, ...infer R extends readonly string[]]
+	? H extends X
+		? [...Acc, ...R]
+		: WithoutOne<R, X, [...Acc, H]>
+	: Acc
+
+/** Each arm with its `*` over `Tab` now giving `N` columns. */
+export type ExpandedArms<A extends readonly unknown[], Tab extends string, N extends readonly unknown[]> = {
+	[I in keyof A]: A[I] extends readonly string[]
+		? Tab extends A[I][number]
+			? [...WithoutAll<A[I], Tab>, ...{ [J in keyof N]: Tab }]
+			: A[I]
+		: A[I]
+}
+
+type WithoutAll<
+	A extends readonly string[],
+	X extends string,
+	Acc extends readonly string[] = [],
+> = A extends readonly [infer H extends string, ...infer R extends readonly string[]]
+	? WithoutAll<R, X, H extends X ? Acc : [...Acc, H]>
+	: Acc

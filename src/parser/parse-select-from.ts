@@ -239,8 +239,10 @@ type ParseFromTableAfterLeadingIdent<
 					: never
 				: never
 			: never
-		: A extends keyof Scope
-			? Scope[A] extends { noReturning: true }
+		: // #421: only a CTE is read by its name from the scope; an earlier FROM item named `A` (`from t join t x`) is
+			// not a definition, and `t x` reads the table again
+			IsCteName<Scope, A> extends true
+			? Scope[A & keyof Scope] extends { noReturning: true }
 				? [
 						R1,
 						ErrorAtName<
@@ -252,7 +254,7 @@ type ParseFromTableAfterLeadingIdent<
 						>,
 						ParserRefErrorThirdSentinel,
 					]
-				: ParseAliasAfterCTE<R1, Db, A, CteAsFromEntry<Scope[A]>, Scope>
+				: ParseAliasAfterCTE<R1, Db, A, CteAsFromEntry<Scope[A & keyof Scope]>, Scope>
 			: JsqlDbGetData<Db, UnqualifiedSchema<Db, A>, A> extends infer Tbl extends JsqlDataShape
 				? JsqlViewUnreadable<Db, Tbl, A> extends [infer V extends string, infer Why extends string]
 					? // SQLT-86: SQLite accepted an ALTER after which this view (or one it reads) no longer reads
@@ -265,6 +267,13 @@ type ParseFromTableAfterLeadingIdent<
 				: SystemTableOf<Db, A> extends infer Sys extends JsqlDataShape
 					? ParseAliasAfterTable<R1, Db, UnqualifiedSchema<Db, A>, A, Sys, Scope>
 					: [R1, ErrorAtName<MissingTableError<Db, A, "FROM">, NameAt>, ParserRefErrorThirdSentinel]
+
+/** Whether `A` names a CTE of the scope (not an earlier FROM item). */
+type IsCteName<Scope extends ScopeMap, A extends string> = A extends keyof Scope
+	? Scope[A] extends { schema: "__cte__" }
+		? true
+		: false
+	: false
 
 /** #255: a built-in table of the dialect (`systemTables` fact) as a table shape, else `null`; matched case-insensitively. */
 type SystemTableOf<Db, Name extends string> =
