@@ -10,7 +10,7 @@ const db = sqlMigrations({ driver: mockDriver })
 
 // Check PGT-27: `select array_agg(b.x) as xs from a left join b on b.a_id = a.id group by a.id`
 const _left = await db.query(`select array_agg(b.x) as xs from a left join b on b.a_id = a.id group by a.id`)
-// The array itself is non-null under GROUP BY only with CORE-30 (held feat/aggregate-nullability, #269); the elements:
+// The array's own nullability under GROUP BY is CORE-30's rule; here only the elements:
 expectType<NonNullable<(typeof _left)[number]["xs"]>>(toBe<readonly (string | null)[]>())
 
 // Check PGT-27: same tables; `select array_agg(b.x) as xs from b group by b.a_id`
