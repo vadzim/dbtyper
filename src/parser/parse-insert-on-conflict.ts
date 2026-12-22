@@ -7,7 +7,7 @@ import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
 import type { MergeScope, ScopeMap } from "./parser-scope.ts"
 import type { ExpressionParamsShape } from "./parse-expression.ts"
-import type { ParseWhereExpression } from "./parse-where-expression.ts"
+import type { ConditionClauses, ParseWhereExpression } from "./parse-where-expression.ts"
 import type { JsqlConstraintNames, JsqlDataGetColumnType } from "../core/jsql-utils.ts"
 import type { SkipFailedExpression, SkipFailedStatement } from "./skip-statement.ts"
 import type { ParseSetAssignments, ResolveSetAssignmentsOnePass, PendingAssignments } from "./parse-set-assignments.ts"
@@ -134,7 +134,7 @@ type ParseInsertOnConflictAfterConflictCloseParen<
 > = [AfterWhere, PeekToken<R2>] extends [false, TokenKey<"where">]
 	? // SQLT-40: a partial-index conflict target `(cols) WHERE predicate`
 		SkipToken<R2> extends infer Rw0 extends ParserMonad
-		? ParseWhereExpression<Rw0, Db, Scope, Params, "WHERE", false, "none"> extends [
+		? ParseWhereExpression<Rw0, Db, Scope, Params, ConditionClauses["ON CONFLICT WHERE"]> extends [
 				infer Rw extends ParserMonad,
 				infer We,
 			]
@@ -308,7 +308,7 @@ type ParseInsertAfterUpsertSet<
 > =
 	PeekToken<Tokens> extends TokenKey<"where">
 		? SkipToken<Tokens> extends infer Rw0 extends ParserMonad
-			? ParseWhereExpression<Rw0, Db, UpsertScope, Params, "WHERE", false, "none"> extends [
+			? ParseWhereExpression<Rw0, Db, UpsertScope, Params, ConditionClauses["ON CONFLICT WHERE"]> extends [
 					infer Rw extends ParserMonad,
 					infer We,
 				]

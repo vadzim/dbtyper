@@ -9,7 +9,7 @@ import type { ScopeMap } from "./parser-scope.ts"
 import type { DialectFact } from "../core/dialect.ts"
 import type { SkipFailedExpression } from "./skip-statement.ts"
 import type { WithJoinReads } from "./parse-select-resolve.ts"
-import type { ParseWhereExpression } from "./parse-where-expression.ts"
+import type { ConditionClauses, ParseWhereExpression } from "./parse-where-expression.ts"
 import type { ParseFromTableRef, ParseRightJoinedItem } from "./parse-select-from.ts"
 import type { JoinScopeOnly, TokenKeyOn } from "./parse-select.ts"
 import type { ParseParenNameList } from "./parse-select-cte.ts"
@@ -321,19 +321,39 @@ type ParseJoinOn<
 	Enclosing extends ScopeMap,
 > =
 	SkipToken<Tokens> extends infer R1 extends ParserMonad
-		? ParseWhereExpression<R1, Db, Scope, Params, "JOIN ON", Kind extends "inner" ? true : false, "none"> extends [
-				infer R2 extends ParserMonad,
-				infer Err,
-			]
-			? Err extends DbtyperErrorShape
-				? [R2, Err, ParserRefErrorThirdSentinel]
-				: ParseJoinChain<
-						R2,
-						Db,
-						WithJoinReads<Scope, ReadsOf<Err>>, // #210: a view's types the ON reads
-						Params,
-						Narrowed | NarrowPairs<Scope, TargetsOf<Err>>,
-						Enclosing
-					>
-			: never
+		? // a concrete row in each branch, not one chosen by `Kind`: the checker settles a concrete row's choices once,
+			// a chosen row costs ~10 instantiations per query (#396, bench:query)
+			Kind extends "inner"
+			? ParseWhereExpression<R1, Db, Scope, Params, ConditionClauses["inner JOIN ON"]> extends [
+					infer R2 extends ParserMonad,
+					infer Err,
+				]
+				? AfterJoinOn<R2, Err, Db, Scope, Params, Narrowed, Enclosing>
+				: never
+			: ParseWhereExpression<R1, Db, Scope, Params, ConditionClauses["outer JOIN ON"]> extends [
+						infer R2 extends ParserMonad,
+						infer Err,
+				  ]
+				? AfterJoinOn<R2, Err, Db, Scope, Params, Narrowed, Enclosing>
+				: never
 		: never
+
+/** After the ON condition `Err` (its error, or its reads and targets): the chain goes on. */
+type AfterJoinOn<
+	Tokens extends ParserMonad,
+	Err,
+	Db extends JsqlDatabaseShape,
+	Scope extends ScopeMap,
+	Params extends ExpressionParamsShape,
+	Narrowed extends NarrowPair,
+	Enclosing extends ScopeMap,
+> = Err extends DbtyperErrorShape
+	? [Tokens, Err, ParserRefErrorThirdSentinel]
+	: ParseJoinChain<
+			Tokens,
+			Db,
+			WithJoinReads<Scope, ReadsOf<Err>>, // #210: a view's types the ON reads
+			Params,
+			Narrowed | NarrowPairs<Scope, TargetsOf<Err>>,
+			Enclosing
+		>
