@@ -95,7 +95,7 @@ describe(
 				assertNoNull(narrowed, narrowedKeys, "narrowed")
 
 				const having = await db.query(`select max(id) as m from users having count(*) > 0`)
-				expectType<NonNullKeys<(typeof having)[number]>>(toBe<never>())
+				expectType<typeof having>(toBe<{ m: number | null }[]>())
 
 				const view = await db.query(`select total from totals`)
 				const viewKeys = ["total"] as const
@@ -112,7 +112,7 @@ describe(
 				expectType<NonNullKeys<(typeof arr)[number]>>(toBe<(typeof arrKeys)[number]>())
 				assertNoNull(arr, arrKeys, "array_agg grouped")
 				const arrAll = await db.query(`select array_agg(title) as t from posts`)
-				expectType<NonNullKeys<(typeof arrAll)[number]>>(toBe<never>())
+				expectType<typeof arrAll>(toBe<{ t: readonly (string | null)[] | null }[]>())
 
 				const json = await db.query(`select user_id, json_agg(title) as j from posts group by user_id`)
 				const jsonKeys = ["user_id", "j"] as const
