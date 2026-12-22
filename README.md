@@ -229,12 +229,13 @@ const id = await db.transaction(async tx => {
 - Parameters the SQL does not use are dropped by the drivers before the statement is sent (extra parameters compile, as the engines would reject them at run time).
 - `stream` of a statement that returns no rows rejects, on every driver; use `query` for it.
 - better-sqlite3 runs one statement at a time per connection: calling `db.query(…)` while a `stream` is still being read (inside `for await (… of await db.stream(…))`) throws "This database connection is busy executing a query". Read the stream to its end first, or use `node:sqlite`, which allows it.
+- `node:sqlite` without big-integer mode throws `RangeError: Value is too large to be represented as a JavaScript number` for `random()` and for an integer literal over 2^53, although both are typed `number`; create the driver with `{ bigint: true }` when a query can return such a value.
 
 ## Editor speed
 
 <!-- LIM-20 -->
 
-On a project with 40 tables, 200 migration files, a 30-line report query and 20 CRUD queries, hovering a query after editing it takes at most 2 s with TypeScript 7 (about 1.2-1.3 s measured) and at most 5 s with TypeScript 6 (about 2.8-3.1 s), and the editor server stays under 1.5 GB (0.9-1.4 GB). CI fails a change over these limits (job `editor-budget`, `npm run bench:editor -- --check`).
+On a project with 40 tables, 200 migration files, a 30-line report query and 20 CRUD queries, hovering a query after editing it takes at most 2 s with TypeScript 7 (about 1.2-1.3 s measured) and at most 5 s with TypeScript 6 (about 2.8-3.1 s), and the editor server stays under 1.5 GB (0.9-1.4 GB). These are the figures of a laptop. The CI job `editor-budget` (`npm run bench:editor:check`) runs the same check on a slower shared runner, so it scales the time limits by a factor measured in the job (`--calibrate`) and allows the TypeScript 6 server 2.5 GB (`--ts6-rss-mb 2500`); it fails a change over those scaled limits, not over the figures above.
 
 ## Documentation
 
