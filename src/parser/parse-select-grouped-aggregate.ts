@@ -23,17 +23,22 @@ export type KnownAggregateName<Db, N extends string, Args extends readonly unkno
  */
 export type AstContainsAggregateCall<Db, Ast> = true extends AggregateCallIn<Db, Ast> ? true : false
 
-type AggregateCallIn<Db, T> = T extends {
-	kind: "function_call"
-	name: infer N extends string
-	args: infer A extends readonly unknown[]
-}
-	? KnownAggregateName<Db, N, A> extends true
-		? true
-		: AggregateCallIn<Db, AstChildren<T>>
-	: T extends object
-		? AggregateCallIn<Db, AstChildren<T>>
-		: false
+/** A name or a literal: a node with no sub-expression, answered by one test (#371: the walk took six). */
+type AstLeafNode = { kind: "col" | "number" | "string" | "param" | "positional-param" }
+
+type AggregateCallIn<Db, T> = T extends AstLeafNode
+	? false
+	: T extends {
+				kind: "function_call"
+				name: infer N extends string
+				args: infer A extends readonly unknown[]
+		  }
+		? KnownAggregateName<Db, N, A> extends true
+			? true
+			: AggregateCallIn<Db, AstChildren<T>>
+		: T extends object
+			? AggregateCallIn<Db, AstChildren<T>>
+			: false
 
 export type SelectItemsNeedGroupedProjRules<
 	Db,
