@@ -43,6 +43,6 @@ expectType<typeof _un>(toBe<{ p: string | null; q: number | null }[]>())
 const _m = await pg.apply(`create view m (p) as select a, a from t;`).database().query(`select * from m`)
 expectType<typeof _m>(toBe<{ p: string | null; a: string | null }[]>())
 expectType<ErrorCode<GetApplyError<typeof lite, `create view m (p) as select a, a from t;`>>>(toBe<3910>())
-// #442: a shorter list whose kept name repeats a listed one is CORE-11's error on PostgreSQL
+// #442: a shorter list whose kept name repeats a listed one is SCHEMA-17's 3911 on PostgreSQL
 const _pgTwo = sqlMigrations({ driver: mockDriver }).apply(`create table u (b text, a text);`)
-expectType<ErrorCode<GetApplyError<typeof _pgTwo, `create view k (a) as select b, a from u;`>>>(toBe<3410>())
+expectType<ErrorCode<GetApplyError<typeof _pgTwo, `create view k (a) as select b, a from u;`>>>(toBe<3911>())
