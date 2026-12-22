@@ -1,6 +1,6 @@
 import type { DbDialectOnlyError } from "../core/dialect.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
-import type { ErrorAt, ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAt, ErrorUpTo, ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { AsIdent, TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { DbtyperErrorShape, Errors, FormatError, TokenPlace } from "../dbtyper-error.ts"
 import type { ScopeMap } from "./parser-scope.ts"
@@ -43,9 +43,14 @@ export type ParseLockingClauses<
 								: never
 							: SkipFailedExpression<
 									R1,
-									FormatError<
-										Errors["LOCKING_CLAUSE_NOT_ALLOWED"],
-										[`FOR ${Uppercase<Strength>}`, Ban]
+									// ERR-14 (#393): at the clause, `▶for update◀`
+									ErrorUpTo<
+										FormatError<
+											Errors["LOCKING_CLAUSE_NOT_ALLOWED"],
+											[`FOR ${Uppercase<Strength>}`, Ban]
+										>,
+										PeekToken<Tokens, "place">,
+										PeekToken<R1, "place">
 									>
 								>
 					: never

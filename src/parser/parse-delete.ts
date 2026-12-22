@@ -4,7 +4,7 @@ import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenEot } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
-import type { FormatError, Errors, DbtyperError, DbtyperErrorShape } from "../dbtyper-error.ts"
+import type { FormatError, Errors, DbtyperError, DbtyperErrorShape, WithPlaceOf } from "../dbtyper-error.ts"
 import type { SkipFailedStatement } from "./skip-statement.ts"
 import type { ParseAlias } from "./parse-alias.ts"
 import type { IndexNamesOf } from "./parse-index.ts"
@@ -121,7 +121,7 @@ type InDeleteUsing<E> =
 		infer C extends Errors["UNKNOWN_TABLE" | "UNKNOWN_SCHEMA_OR_TABLE"]["code"],
 		`${infer M} in FROM`
 	>
-		? DbtyperError<C, `${M} in DELETE USING`>
+		? WithPlaceOf<E, DbtyperError<C, `${M} in DELETE USING`>> // ERR-14 (#393): keeps the place of the name
 		: E
 
 type FinishDeleteStatement<

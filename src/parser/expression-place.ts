@@ -94,7 +94,8 @@ export type ScalarItemNeedsAliasError<Ast> = ExpressionErrorAt<
 
 /**
  * CORE-11: 3410 for output name `Dup` given twice, placed at the item that repeats it (ERR-14, #391): the second `Dup`
- * of `Names`, by position in `Items` when every item gives one name (a `*` gives several: no place).
+ * of `Names`, by position in `Items` when every item gives one name; with a `*` (several names), by position from the
+ * end when no `*` follows that item (ERR-14, #393: `select *, ▶id◀`), else no place.
  */
 export type DuplicateOutputColumnError<
 	Items extends readonly unknown[],
@@ -117,4 +118,30 @@ type RepeatedItemErrorAt<
 				? SelectItemErrorAt<E, Items[I["length"]]>
 				: RepeatedItemErrorAt<E, Items, Names, Dup, true, [...I, 1]>
 			: RepeatedItemErrorAt<E, Items, Names, Dup, Seen, [...I, 1]>
+	: ItemFromEndErrorAt<E, Items, Names, SecondIndex<Names, Dup>>
+
+/** The index in `Names` of the second `Dup`. */
+type SecondIndex<
+	Names extends readonly string[],
+	Dup,
+	Seen extends boolean = false,
+	I extends readonly 1[] = [],
+> = I["length"] extends Names["length"]
+	? never
+	: Names[I["length"]] extends Dup
+		? Seen extends true
+			? I["length"]
+			: SecondIndex<Names, Dup, true, [...I, 1]>
+		: SecondIndex<Names, Dup, Seen, [...I, 1]>
+
+/** `E` at the item that gives name `Index` of `Names`, walking both from the end up to the last `*`. */
+type ItemFromEndErrorAt<E, Items extends readonly unknown[], Names extends readonly string[], Index> = [
+	Items,
+	Names,
+] extends [readonly [...infer Is, infer Last], readonly [...infer Ns extends readonly string[], unknown]]
+	? Last extends { kind: "star" }
+		? E
+		: Ns["length"] extends Index
+			? SelectItemErrorAt<E, Last>
+			: ItemFromEndErrorAt<E, Is, Ns, Index>
 	: E

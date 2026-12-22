@@ -3,7 +3,9 @@
  * statements after its `CREATE EXTENSION` in the chain (`extensions` of the database state); no other extension is
  * typed (PGT-Q19). The facts a dialect has no such extension for come from the dialect fact `userTypes` (PostgreSQL).
  */
-import type { Errors, FormatError } from "../dbtyper-error.ts"
+import type { DbtyperErrorShape, Errors, FormatError, TokenPlace } from "../dbtyper-error.ts"
+import type { ErrorUpTo, ParserMonad, PeekToken } from "../lexer/parser-monad.ts"
+import type { SkipFailedExpression } from "../parser/skip-statement.ts"
 import type { DialectFact } from "./dialect.ts"
 import type { ReplaceProp } from "./type-utils.ts"
 
@@ -88,3 +90,16 @@ type CastTypeBaseName<N extends string> = N extends `${infer W}[${string}`
 
 /** PGT-55: the error of a cast to a written type name of an extension the chain has not created, else `null`. */
 export type CastExtensionError<Db, N extends string> = ExtensionNameError<Db, CastTypeBaseName<N>>
+
+/**
+ * PGT-55: the statement failed at extension error `E`, placed at the type name (ERR-14, #393): from the token with the
+ * text `At` after it (when known) up to the token before `AfterWords`, `▶halfvec◀(2)`.
+ */
+export type SkipFailedExtensionName<
+	AfterWords extends ParserMonad,
+	E extends DbtyperErrorShape,
+	At,
+> = SkipFailedExpression<
+	AfterWords,
+	At extends string ? ErrorUpTo<E, TokenPlace<At, "token">, PeekToken<AfterWords, "place">> : E
+>

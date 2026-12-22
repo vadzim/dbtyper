@@ -1,7 +1,7 @@
 import type { JsqlDatabaseShape, JsqlDataShape } from "../core/jsql-shapes.ts"
 import type { JsqlDbGetData, UnqualifiedSchema } from "../core/jsql-utils.ts"
 import type { ErrorUpTo, ParserMonad, PeekToken } from "../lexer/parser-monad.ts"
-import type { FormatError, Errors, TokenPlace } from "../dbtyper-error.ts"
+import type { DbtyperError, FormatError, Errors, TokenPlace } from "../dbtyper-error.ts"
 import type { ParserRefErrorThirdSentinel } from "./parser-ref-error-third-sentinel.ts"
 import type { ParseNameParts } from "./parse-qualified-name.ts"
 import type { MissingQualifiedTableError, MissingTableError } from "./name-suggest.ts"
@@ -120,5 +120,9 @@ export type ParseTableRef<
 							PeekToken<Tokens, "after">
 						>
 				: never
-			: [R, E, ParserRefErrorThirdSentinel]
+			: [R, BuiltinWriteAt<E, PeekToken<Tokens, "place">, PeekToken<R, "place">>, ParserRefErrorThirdSentinel]
 		: never
+
+/** ERR-14 (#393): 3649 of the name reader placed at the whole name, `▶information_schema.tables◀`. */
+type BuiltinWriteAt<E, At extends TokenPlace, Next extends TokenPlace> =
+	E extends DbtyperError<Errors["BUILTIN_SCHEMA_READ_ONLY"]["code"], string> ? ErrorUpTo<E, At, Next> : E
