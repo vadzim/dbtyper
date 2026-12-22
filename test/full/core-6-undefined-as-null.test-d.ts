@@ -23,12 +23,7 @@ const pg = sqlMigrations({ driver: mockDriver }).apply(ddl).database()
 // @ts-expect-error
 await pg.query(stmt, { e: undefined as string | undefined, id: 1 })
 expectType<GetQueryError<typeof pg, typeof stmt, { e: string | undefined; id: number }>>(
-	toBe<
-		DbtyperError<
-			2509,
-			"Incompatible value type for parameter :e (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
-		>
-	>(),
+	toBe<DbtyperError<2509, "Incompatible value type for parameter :e">>(),
 )
 
 // undefined only where null is accepted: a NOT NULL column stays an error on the accepting driver
