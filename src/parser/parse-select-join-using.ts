@@ -10,6 +10,8 @@ import type {
 	UsingColumnsOf,
 	EntryWith,
 } from "./parser-scope.ts"
+import type { ColumnUse } from "./parse-select-user-types.ts"
+import type { ColumnMark, ThroughMark } from "../core/jsql-view-reads.ts"
 
 /** The scope rules of a join's kind and of `JOIN … USING` / `NATURAL JOIN` (CORE-9, SEL-18, CORE-25). */
 
@@ -204,3 +206,27 @@ export type ApplyJoinUsing<Kind extends JoinKind, Old extends ScopeMap, Merged e
 					: never
 				: FormatError<Errors["JOIN_USING_COLUMN_NOT_FOUND"], [FirstUsingColumnError<Old, NK, Merged, Cols>]>
 		: never
+
+/**
+ * SQLT-86, #428: in a SQLite CREATE VIEW, the columns `JOIN … USING (Cols)` names, on both sides (a `ViewReads`, or
+ * `null`). SQLite rejects a RENAME or DROP COLUMN of one ("cannot join using column a - column not present in both
+ * tables"), so each is marked as a column read through the join ({@link ThroughMark}: 3912 at RENAME COLUMN, 3913 at
+ * DROP COLUMN). A NATURAL JOIN has none: SQLite joins on the columns the two sides share at each read.
+ */
+export type UsingReads<Db, Old extends ScopeMap, Merged extends ScopeMap, Cols extends string> = Db extends {
+	pendingView: true
+}
+	? (
+			Cols extends string
+				? | UsingColumnUse<Db, Old[LeftKeysWithColumn<Old, Cols>], Cols>
+					| UsingColumnUse<Db, Merged[NewJoinKey<Old, Merged>], Cols>
+				: never
+		) extends infer U
+		? [U] extends [never]
+			? null
+			: { viewTypes: U }
+		: null
+	: null
+
+type UsingColumnUse<Db, E, Col extends string> =
+	ColumnUse<Db, E, Col> extends infer M ? (M extends ColumnMark<infer R> ? ThroughMark<R> : M) : never

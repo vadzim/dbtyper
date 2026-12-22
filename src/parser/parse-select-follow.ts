@@ -2,7 +2,7 @@ import type { DialectFact } from "../core/dialect.ts"
 import type { ExprRef, StarRef, SubRef, ViewColumns } from "../core/jsql-view-lineage.ts"
 import type { FromEntries } from "../core/type-utils.ts"
 import type { ScalarIdentParts } from "./parse-expression-ast.ts"
-import type { ViewUse } from "../core/jsql-view-reads.ts"
+import type { ColumnMark, TableMark } from "../core/jsql-view-reads.ts"
 import type { ScopeEntry, ScopeEntryForQualifiedName, ScopeMap, VisibleColumnsOf } from "./parser-scope.ts"
 import type { RawSelectItem } from "./parse-select.ts"
 import type { ScopeEntryOfSingle } from "./parse-select-returning.ts"
@@ -125,16 +125,12 @@ type ExprTableRefs<A, Db, Scope extends ScopeMap> = A extends { kind: "col"; par
 				? { [K in keyof A]: K extends "kind" ? never : ExprTableRefs<A[K], Db, Scope> }[keyof A]
 				: never
 
-type SubqueryRefs<Sel> = Sel extends { user_types: infer U }
-	? U[keyof U] extends infer M
-		? M extends `${ViewUse}${infer R}`
-			? R extends `%${infer Tab}`
-				? `${SubRef}${Tab}.`
-				: R extends `${">" | "@" | "#"}${string}`
-					? never
-					: `${SubRef}${R}`
+type SubqueryRefs<Sel> = Sel extends { view_marks: infer M }
+	? M extends ColumnMark<infer R>
+		? `${SubRef}${R}`
+		: M extends TableMark<infer Tab>
+			? `${SubRef}${Tab}.`
 			: never
-		: never
 	: never
 
 type ExprFollow<Refs> = [Extract<Refs, string>] extends [never]

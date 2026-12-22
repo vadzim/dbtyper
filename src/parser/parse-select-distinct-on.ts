@@ -9,7 +9,7 @@ import type { ParseExpressionAST } from "./parse-expression.ts"
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { WithErrorClause } from "./resolve-column-ref.ts"
-import type { ViewReads, MergeViewReads } from "./parse-select-resolve.ts"
+import type { ViewReads, MergeViewReads } from "./parse-select-user-types.ts"
 import type { SkipFailedExpression, UnclosedOr } from "./skip-statement.ts"
 
 /**

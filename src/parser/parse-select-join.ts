@@ -8,14 +8,20 @@ import type { ParserRefErrorThirdSentinel } from "./parser-ref-error-third-senti
 import type { ScopeMap } from "./parser-scope.ts"
 import type { DialectFact } from "../core/dialect.ts"
 import type { SkipFailedExpression } from "./skip-statement.ts"
-import type { WithJoinReads } from "./parse-select-resolve.ts"
+import type { WithJoinReads } from "./parse-select-user-types.ts"
 import type { ConditionClauses, ParseWhereExpression } from "./parse-where-expression.ts"
 import type { ParseFromTableRef, ParseRightJoinedItem } from "./parse-select-from.ts"
 import type { JoinScopeOnly, TokenKeyOn } from "./parse-select.ts"
 import type { ParseParenNameList } from "./parse-select-cte.ts"
 import type { NarrowPair, NarrowPairs, NarrowScope, ReadsOf, TargetsOf } from "./narrow-not-null.ts"
 import type { ParseCommaGroup } from "./parse-select-join-comma.ts"
-import type { ApplyJoinUsing, JoinKind, MarkJoinNullable, NaturalJoinColumns } from "./parse-select-join-using.ts"
+import type {
+	ApplyJoinUsing,
+	JoinKind,
+	MarkJoinNullable,
+	NaturalJoinColumns,
+	UsingReads,
+} from "./parse-select-join-using.ts"
 import type { ErrorLeadArgs } from "./error-message-args.ts"
 import type { ErrorAtListedName } from "./error-at-listed-name.ts"
 
@@ -197,7 +203,8 @@ type ParseJoinAfterJoinKw<
 											Params,
 											KeptNarrowed<Kind, Narrowed>,
 											Enclosing,
-											""
+											"",
+											false
 										>
 									: PeekToken<R0> extends TokenKey<"using">
 										? ParseUsingColumnList<SkipToken<R0>> extends [
@@ -217,7 +224,8 @@ type ParseJoinAfterJoinKw<
 															Params,
 															KeptNarrowed<Kind, Narrowed>,
 															Enclosing,
-															PeekToken<R0, "after">
+															PeekToken<R0, "after">,
+															true
 														>
 													: never
 											: never
@@ -284,6 +292,7 @@ type ParseJoinUsingChain<
 	Narrowed extends NarrowPair,
 	Enclosing extends ScopeMap,
 	ListAt extends string,
+	Using extends boolean,
 > =
 	ApplyJoinUsing<Kind, Old, Merged, Cols> extends infer Next
 		? Next extends DbtyperErrorShape
@@ -296,7 +305,15 @@ type ParseJoinUsingChain<
 					ParserRefErrorThirdSentinel,
 				]
 			: Next extends ScopeMap
-				? ParseJoinChain<Tokens, Db, Next, Params, Narrowed, Enclosing>
+				? ParseJoinChain<
+						Tokens,
+						Db,
+						// #428: a view names the USING columns (a NATURAL JOIN's are the ones shared at each read)
+						Using extends true ? WithJoinReads<Next, UsingReads<Db, Old, Merged, Cols>> : Next,
+						Params,
+						Narrowed,
+						Enclosing
+					>
 				: never
 		: never
 
