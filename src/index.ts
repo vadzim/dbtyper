@@ -30,7 +30,7 @@ export type { FromEntries, MergeRecords, ObjectOf } from "./core/type-utils.ts"
 export type { JsqlConstraints } from "./core/jsql-constraints.ts"
 export type { JsqlDomainType } from "./core/jsql-utils.ts"
 export type { JsqlColumnFactsOf } from "./core/jsql-add-column.ts"
-export type { ViewColumn } from "./core/jsql-view-lineage.ts" // a view column's reads, follow and base (#419)
+export type { ViewColumn, ViewColumnOf } from "./core/jsql-view-lineage.ts" // a view column's reads, follow and base (#419)
 
 // RUN-61, ERR-Q5: the error type `GetQueryError` yields, to read a code and message.
 export type { DbtyperError } from "./dbtyper-error.ts"
