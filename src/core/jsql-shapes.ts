@@ -88,6 +88,8 @@ export type JsqlDataShape<Kind extends "table" | "view" = "table" | "view"> = {
 	lineage?: unknown
 	/** A SQLite view: what SQLite renames or re-expands in its SQL (SQLT-84, src/core/jsql-view-follow.ts). */
 	follow?: unknown
+	/** A SQLite view: the base name of each column SQLite named `name:n` (SQLT-84, #408, src/core/jsql-view-follow-names.ts). */
+	bases?: unknown
 	/** SQLite: an FTS5 table (`CREATE VIRTUAL TABLE … USING fts5`, SQLT-57): the name of its table-name column (SQLT-58). */
 	fts5?: unknown
 }

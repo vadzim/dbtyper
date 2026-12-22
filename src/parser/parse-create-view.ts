@@ -30,6 +30,7 @@ import type { FoldedNames, OutputOrder, OutputRelation } from "./parser-scope.ts
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { JsqlDbWidenViews, UntrackedRead } from "../core/jsql-view-lineage.ts"
 import type { FromEntries } from "../core/type-utils.ts"
+import type { FollowByName } from "./parse-select-follow.ts"
 
 type ViewNameRow = {
 	name: FormatError<Errors["EXPECTED_VIEW_NAME_IN_CREATE_VIEW"], []>
@@ -123,17 +124,6 @@ type PositionalFollow<Sel> = Sel extends {
 		: []
 	: []
 
-/** The view's `follow` keyed by its column names, the columns that follow nothing left out (`{}`: none follows). */
-type ViewFollow<Order extends readonly string[], Follow extends readonly unknown[]> = {
-	[I in keyof Order & `${number}`]: I extends keyof Follow
-		? [Follow[I]] extends [never]
-			? never
-			: [Order[I], Follow[I]]
-		: never
-}[keyof Order & `${number}`] extends infer P extends readonly [PropertyKey, unknown]
-	? FromEntries<P>
-	: never
-
 /**
  * The view's `lineage` keyed by its column names (`Order`); a column without a known read is untracked. Built with
  * `FromEntries` (exported by the package), so a declaration file can name it (#312).
@@ -178,7 +168,7 @@ type ParseCreateViewStore<
 								Rel extends { order: infer O extends readonly string[] }
 									? ViewLineage<O, Reads>
 									: { [K in keyof Rel["columns"]]: UntrackedRead },
-								Rel extends { order: infer O extends readonly string[] } ? ViewFollow<O, Follow> : {}
+								Rel extends { order: infer O extends readonly string[] } ? FollowByName<O, Follow> : {}
 							>
 						: never
 				> extends infer NewDb

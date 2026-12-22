@@ -85,7 +85,8 @@ type SetOperationArm<
 						? ParseSetOperationTail<
 								R,
 								Db,
-								Merged & ArmUserTypes<Left> & ArmUserTypes<Right>, // #210: a view reads the types of both arms
+								// #210: a view reads the types of both arms; SQLT-84: and follows the first arm's names
+								Merged & ArmUserTypes<Left> & ArmUserTypes<Right> & ArmFollow<Left, Right>,
 								Params,
 								CteBase,
 								OuterScope,
@@ -102,6 +103,19 @@ type SetOperationArm<
 
 /** The `user_types` of a CREATE VIEW's select arms (#207), which a set operation's merged result keeps. */
 type ArmUserTypes<Arm> = Arm extends { user_types: infer U } ? { user_types: U } : {}
+
+/**
+ * SQLT-84, #408: a set operation's output names are the first arm's, so its columns follow what the first arm's do;
+ * a `*` column only where the other arm has a `*` column of the same table at that place (an ADD COLUMN then widens
+ * both arms alike; else SQLite's arms no longer match, which dbtyper does not follow).
+ */
+type ArmFollow<Left, Right> = Left extends { follow: infer LF extends readonly unknown[] }
+	? Right extends { follow: infer RF extends readonly unknown[] }
+		? { follow: { [I in keyof LF]: ArmColumnFollow<LF[I], I extends keyof RF ? RF[I] : never> } }
+		: {}
+	: {}
+
+type ArmColumnFollow<L, R> = L extends { star: infer T } ? (R extends { star: T } ? L : never) : L
 
 /**
  * After the set operator keyword: optional `ALL` / `DISTINCT`, then `SELECT …`. Returns `[Tokens, Result | error]`.
