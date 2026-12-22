@@ -1,12 +1,12 @@
 import type { JsqlDatabaseShape } from "./jsql-shapes.ts"
 import type { DialectFact } from "./dialect.ts"
 import type { Nullable, SqlTypeShape } from "./sql-type-shape.ts"
-import type { ObjectOf, OmitProp, PropertyPair as Pair, ReplaceProp } from "./type-utils.ts"
+import type { InsertAfter, LastIn, ObjectOf, OmitProp, PropertyPair as Pair, ReplaceProp } from "./type-utils.ts"
 import type { JsqlSchemaRelations, JsqlSchemaWithSets } from "./jsql-sets.ts"
 import type { JsqlDbGetData } from "./jsql-utils.ts"
 import type { WithoutName } from "./jsql-columns.ts"
 import type { FoldAsciiCase } from "../lexer/sql-lexer-chars.ts"
-import type { JsqlViewSettled, RewrittenText, ViewBase } from "./jsql-view-follow-names.ts"
+import type { HasBases, JsqlViewSettled, RewrittenText, ViewBase } from "./jsql-view-follow-names.ts"
 import type { ViewColumn, ViewColumnOf, ViewColumns } from "./jsql-view-lineage.ts"
 
 /**
@@ -393,24 +393,3 @@ type RetabledRef<R, Tab extends string, New extends string> = R extends `${Tab}.
 					Q extends readonly [infer N, Tab] ? readonly [N, New] : Q
 				>
 			: R
-
-/** Whether a column of the view columns `VC` has a base name other than its name (the view has a `:n` name). */
-export type HasBases<VC extends ViewColumns> = [Extract<VC[keyof VC]["base"], string>] extends [never] ? false : true
-
-/** The last name of `Names` in `Hits`. Tail-recursive (#192). */
-type LastIn<Names extends readonly string[], Hits, Last = never> = Names extends readonly [
-	infer H extends string,
-	...infer R extends readonly string[],
-]
-	? LastIn<R, Hits, H extends Hits ? H : Last>
-	: Last
-
-/** `Names` with `Name` inserted after `After`. Tail-recursive (#192). */
-type InsertAfter<
-	Names extends readonly string[],
-	After extends string,
-	Name extends string,
-	Acc extends readonly string[] = [],
-> = Names extends readonly [infer H extends string, ...infer R extends readonly string[]]
-	? InsertAfter<R, After, Name, H extends After ? [...Acc, H, Name] : [...Acc, H]>
-	: Acc

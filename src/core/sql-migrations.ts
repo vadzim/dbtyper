@@ -201,6 +201,8 @@ type FlattenedJsqlDatabase<Db extends JsqlDatabaseShape> = {
 														: {}) &
 													// SQLT-86: why a SQLite view no longer reads
 													(Table extends { broken: infer Br } ? { broken: Br } : {}) &
+													// SQLT-86, #419: and the views it reads, which fail it too
+													(Table extends { uses: infer Us } ? { uses: Us } : {}) &
 													// SQLT-58: an FTS5 table and the name of its table-name column
 													(Table extends { fts5: infer F } ? { fts5: F } : {})
 											: never

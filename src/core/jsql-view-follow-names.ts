@@ -6,7 +6,6 @@ import type { SqlTypeShape } from "./sql-type-shape.ts"
 import type { FirstDuplicateName } from "../parser/set-operation-types.ts"
 import type { FoldedNames } from "../parser/parser-scope.ts"
 import type { ViewColumn, ViewColumnOf, ViewColumns } from "./jsql-view-lineage.ts"
-import type { HasBases } from "./jsql-view-follow.ts"
 
 /**
  * SQLT-84, #408: the output names of a SQLite view after an ALTER, as SQLite derives them again from the view's
@@ -333,3 +332,6 @@ type NewName<Orig extends string, Quoted extends boolean, Next, R extends TextRu
 
 /** The first character after the spaces. */
 type Next<S extends string> = S extends `${infer C}${infer Rest}` ? (C extends Whitespace ? Next<Rest> : C) : ""
+
+/** Whether a column of the view columns `VC` has a base name other than its name (the view has a `:n` name). */
+export type HasBases<VC extends ViewColumns> = [Extract<VC[keyof VC]["base"], string>] extends [never] ? false : true

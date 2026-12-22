@@ -32,7 +32,7 @@ import type { JsqlDbWidenViews, UntrackedRead, ViewColumnOf } from "../core/jsql
 import type { FromEntries } from "../core/type-utils.ts"
 import type { JsqlViewSelectNamed } from "../core/jsql-view-follow-names.ts"
 import type { ArmStars } from "./parse-select-set-op.ts"
-import type { JsqlViewBreaksOf, ViewUse } from "../core/jsql-view-breaks.ts"
+import type { JsqlViewBreaksOf, ViewUse } from "../core/jsql-view-reads.ts"
 
 type ViewNameRow = {
 	name: FormatError<Errors["EXPECTED_VIEW_NAME_IN_CREATE_VIEW"], []>

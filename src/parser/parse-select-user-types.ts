@@ -3,7 +3,7 @@ import type { ScopeEntry, ScopeEntryForQualifiedName, ScopeMap } from "./parser-
 import type { ScopeEntryOfSingle } from "./parse-select-returning.ts"
 import type { EntryData, ColumnRefEntry, LastPart } from "./parse-select-names.ts"
 import type { DialectFact } from "../core/dialect.ts"
-import type { ViewUse } from "../core/jsql-view-breaks.ts"
+import type { ArmsMark, ViewUse } from "../core/jsql-view-reads.ts"
 import type { ViewColumns } from "../core/jsql-view-lineage.ts"
 
 /** The user types an item reads (distributes over a union of items). */
@@ -36,7 +36,7 @@ export type AstUserTypes<A, Db, Scope extends ScopeMap> = A extends {
 	? | ColumnUserType<EntryData<Db, ColumnRefEntry<Scope, P, LastPart<P>>>, LastPart<P>>
 		| ColumnUse<Db, ColumnRefEntry<Scope, P, LastPart<P>>, LastPart<P>>
 	: A extends { kind: "select" }
-		? AllUserTypes<A>
+		? SubqueryUserTypes<A>
 		: A extends readonly (infer E)[]
 			? AstUserTypes<E, Db, Scope>
 			: A extends object
@@ -98,4 +98,30 @@ type ThroughRef<R, Col extends string> = R extends `${infer Ref}`
 	? `${ViewUse}>${Ref}`
 	: R extends { star: infer St extends string }
 		? `${ViewUse}>${St}.${Col}`
+		: never
+
+/**
+ * SQLT-86, #419: the user types of a CTE's or subquery's select `Res`, with the mark of its set operation's arms
+ * (`ArmsMark`, src/core/jsql-view-reads.ts), which the view's `arms` gets; only a SQLite CREATE VIEW has `arms`.
+ */
+export type SubqueryUserTypes<Res> =
+	AllUserTypes<Res> | (Res extends { arms: infer A extends readonly unknown[] } ? ArmsMark<A> : never)
+
+/**
+ * SQLT-86, #419: in a SQLite CREATE VIEW, the marks of what the FROM items `FromScope` read whether or not the select
+ * names their columns: `@schema.view` of a view and of the views it reads, and a CTE's or subquery's own marks of
+ * views and arms. SQLite fails on such a view when the view it reads fails.
+ */
+export type FromItemReads<Db, FromScope extends ScopeMap> =
+	DialectFact<Db, "viewsFollowTables"> extends true
+		? {
+				[K in keyof FromScope]: FromScope[K] extends { schema: "__subquery__" | "__cte__" }
+					? Extract<AllUserTypes<FromScope[K]>, `${ViewUse}${"@" | "#"}${string}`>
+					: FromScope[K] extends { schema: infer S extends string; table: infer T extends string }
+						? EntryData<Db, FromScope[K]> extends infer Data extends { kind: "view" }
+							? | `${ViewUse}@${S}.${T}`
+								| (Data extends { uses: infer U } ? `${ViewUse}${Extract<U, `@${string}`>}` : never)
+							: never
+						: never
+			}[keyof FromScope]
 		: never

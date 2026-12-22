@@ -9,7 +9,7 @@ import type { SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { FirstDuplicateName } from "./set-operation-types.ts"
 import type { ItemAs, RawSelectItem } from "./parse-select.ts"
 import type { OutNameFromParts, ScopeEntryOfSingle, SingleAliasScope } from "./parse-select-returning.ts"
-import type { ItemUserTypes, AllUserTypes, AstUserTypes } from "./parse-select-user-types.ts"
+import type { ItemUserTypes, AllUserTypes, AstUserTypes, FromItemReads } from "./parse-select-user-types.ts"
 import type { SelectLineage } from "./parse-select-lineage.ts"
 import type { DuplicateOutputColumnError, ScalarItemNeedsAliasError } from "./expression-place.ts"
 import type {
@@ -122,7 +122,7 @@ type WithViewUserTypes<
 	FromScope extends ScopeMap,
 	Scope extends ScopeMap,
 > = Db extends { pendingView: true }
-	? ItemUserTypes<Items[number], Db, FromScope, Scope> extends infer U extends string
+	? ItemUserTypes<Items[number], Db, FromScope, Scope> | FromItemReads<Db, FromScope> extends infer U extends string
 		? [U] extends [never]
 			? Res & SelectLineage<Items, Db, FromScope, Scope>
 			: Res & { user_types: { [K in U]: K } } & SelectLineage<Items, Db, FromScope, Scope>

@@ -71,7 +71,7 @@ type DeepNullable<T> = T extends { type: infer Ty extends string; arg: infer A }
 /** The reads of the chain's views that meet `Match`. */
 type AnyViewReads<Db extends JsqlDatabaseShape, Match extends string> = {
 	[S in keyof Db["schemas"]]: JsqlSchemaRelations<Db["schemas"][S]> extends infer Data
-		? Data extends { kind: "view"; columns: infer C }
+		? Data extends { kind: "view" }
 			? Data extends { view_columns: infer VC extends ViewColumns }
 				? Extract<VC[keyof VC]["reads"], Match>
 				: Extract<UntrackedRead, Match>

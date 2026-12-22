@@ -26,6 +26,7 @@ import type { ParseItemThenJoins } from "./parse-select-join.ts"
 import type { FromFunctionName, ParseFromFunction, TableFunctionName } from "./parse-select-from-function.ts"
 import type { MissingQualifiedTableError, MissingTableError } from "./name-suggest.ts"
 import type { BuiltinSchemaView } from "./builtin-schema.ts"
+import type { JsqlViewUnreadable } from "../core/jsql-view-reads.ts"
 
 /**
  * One FROM item (a `,` item too: SEL-43, SQLT-72), as `[rest, error | null, scope]`. `, LATERAL (select …)` is
@@ -208,10 +209,10 @@ type ParseFromTableAfterLeadingIdent<
 				? SkipToken<R2> extends infer R3 extends ParserMonad
 					? AsIdent<TokB> extends TokenIdent<infer B extends string>
 						? JsqlDbGetData<Db, A, B> extends infer Tbl extends JsqlDataShape
-							? Tbl extends { broken: infer Why extends string }
+							? JsqlViewUnreadable<Db, Tbl, B> extends [infer V extends string, infer Why extends string]
 								? [
 										R3,
-										ErrorAtName<FormatError<Errors["VIEW_CANNOT_BE_READ"], [B, Why]>, NameAt, 3>,
+										ErrorAtName<FormatError<Errors["VIEW_CANNOT_BE_READ"], [V, Why]>, NameAt, 3>,
 										ParserRefErrorThirdSentinel,
 									]
 								: ParseAliasAfterTable<R3, Db, A, B, Tbl, Scope>
@@ -253,11 +254,11 @@ type ParseFromTableAfterLeadingIdent<
 					]
 				: ParseAliasAfterCTE<R1, Db, A, CteAsFromEntry<Scope[A]>, Scope>
 			: JsqlDbGetData<Db, UnqualifiedSchema<Db, A>, A> extends infer Tbl extends JsqlDataShape
-				? Tbl extends { broken: infer Why extends string }
-					? // SQLT-86: SQLite accepted an ALTER after which this view no longer reads
+				? JsqlViewUnreadable<Db, Tbl, A> extends [infer V extends string, infer Why extends string]
+					? // SQLT-86: SQLite accepted an ALTER after which this view (or one it reads) no longer reads
 						[
 							R1,
-							ErrorAtName<FormatError<Errors["VIEW_CANNOT_BE_READ"], [A, Why]>, NameAt>,
+							ErrorAtName<FormatError<Errors["VIEW_CANNOT_BE_READ"], [V, Why]>, NameAt>,
 							ParserRefErrorThirdSentinel,
 						]
 					: ParseAliasAfterTable<R1, Db, UnqualifiedSchema<Db, A>, A, Tbl, Scope>
