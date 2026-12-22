@@ -7,7 +7,7 @@ import type { SqlMigrations } from "../../src/core/sql-migrations.ts"
 import type { CheckSqlValid, GetQueryError } from "../../src/core/sql-query-types.ts"
 import type { ParamsDriverConfig } from "../../src/core/sql-driver.ts"
 import { mockDriver, sqliteDriver } from "../test-utils/test-databases.ts"
-import { expectType, toBe } from "../test-utils/type-test-utils.ts"
+import { expectType, toBe, type Matches } from "../test-utils/type-test-utils.ts"
 
 const schema = `create table users (id integer not null, name text);`
 export const lite = sqlMigrations({ driver: sqliteDriver }).apply(schema).database()
@@ -80,7 +80,7 @@ type Long200 =
 	`c${"123456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789"}`
 type Err20 = CheckedSql<typeof pg, `select id frm ${Long200}`>
 expectType<Len<Long200>>(toBe<200>())
-expectType<Len<Err20> extends Enumerate<301> ? true : false>(toBe<true>())
+expectType<Matches<Len<Err20>, Enumerate<301>>>(toBe<true>())
 expectType<Err20>(toBe<`${NoFrom} (line 1, col 15): …▶c123456789_123456789_123456789_123456789…◀`>())
 
 // ERR-13: `Get*Error` keeps returning the code and the message, without the place

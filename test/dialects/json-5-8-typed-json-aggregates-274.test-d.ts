@@ -4,6 +4,7 @@ import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.t
 import type { JsonValue } from "../../src/postgres/postgres-type-map.ts"
 import { mockDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
+import type { ErrorCode, ErrorMessage } from "../test-utils/error-test-utils.ts"
 
 const schema = `create type st as enum ('new', 'paid');
 create table users (id integer primary key, name text not null, nick text, born date, created timestamptz not null default now(), balance numeric(12,2), settings jsonb, meta json not null default '{}');
@@ -12,8 +13,8 @@ create view uv as select id, name from users;`
 
 const db = sqlMigrations({ driver: mockDriver }).apply(schema).database()
 
-type Code<S extends string> = GetQueryError<typeof db, S> extends { __sql_parser_error_code__: infer C } ? C : null
-type Message<S extends string> = GetQueryError<typeof db, S> extends { __sql_parser_error__: infer M } ? M : null
+type Code<S extends string> = ErrorCode<GetQueryError<typeof db, S>>
+type Message<S extends string> = ErrorMessage<GetQueryError<typeof db, S>>
 type Row<T> = T extends readonly (infer R)[] ? R : never
 type IsJson<T> = [T] extends [JsonValue] ? ([JsonValue] extends [T] ? true : false) : false
 

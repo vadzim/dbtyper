@@ -2,7 +2,7 @@
 import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import { mockDriver, sqliteMockDriver } from "../test-utils/test-databases.ts"
-import { expectType, toBe } from "../test-utils/type-test-utils.ts"
+import { expectType, toBe, type Matches } from "../test-utils/type-test-utils.ts"
 
 const ddl = `create table users (id text not null primary key, name text not null, email text);
 create view v as select id, name from users;
@@ -49,13 +49,13 @@ expectType<Both<`insert into users (id, name) values ('1', 'A') on conflict (id)
 )
 // Check DML-8: SET values are checked as DML-9 (2507 PostgreSQL, 2510 SQLite), NULL as DML-3 (2700)
 type SetKey = Both<`insert into c (k, n) values ('a', 1) on conflict (k) do update set n = excluded.k`>
-expectType<SetKey extends [DbtyperError<2507, string>, DbtyperError<2510, string>] ? true : false>(toBe<true>())
+expectType<Matches<SetKey, [DbtyperError<2507, string>, DbtyperError<2510, string>]>>(toBe<true>())
 type SetNull = Both<`insert into c (k, n) values ('a', 1) on conflict (k) do update set n = null`>
-expectType<SetNull extends [DbtyperError<2700, string>, DbtyperError<2700, string>] ? true : false>(toBe<true>())
+expectType<Matches<SetNull, [DbtyperError<2700, string>, DbtyperError<2700, string>]>>(toBe<true>())
 
 // Check DML-17: a column listed twice, both dialects
 type Dup<Where extends string> = DbtyperError<3306, `Column ${string} is listed more than once in ${Where}`>
-type DupBoth<S extends string, Where extends string> = Both<S> extends [Dup<Where>, Dup<Where>] ? true : false
+type DupBoth<S extends string, Where extends string> = Matches<Both<S>, [Dup<Where>, Dup<Where>]>
 expectType<DupBoth<`insert into users (id, name, id) values ('1', 'a', '2')`, "INSERT">>(toBe<true>())
 expectType<Pg<`insert into users (id, name, id) values ('1', 'a', '2')`>>(
 	toBe<DbtyperError<3306, "Column id is listed more than once in INSERT">>(),
@@ -91,4 +91,4 @@ type NeedsAs<Verb extends string> = DbtyperError<
 expectType<Lite<`update users u set name = 'x'`>>(toBe<NeedsAs<"UPDATE">>())
 expectType<Lite<`delete from users u where u.id = '1'`>>(toBe<NeedsAs<"DELETE">>())
 type TableName = Both<`update users as u set name = 'x' where users.id = '1'`>
-expectType<TableName extends [DbtyperError<2307, string>, DbtyperError<2307, string>] ? true : false>(toBe<true>())
+expectType<Matches<TableName, [DbtyperError<2307, string>, DbtyperError<2307, string>]>>(toBe<true>())

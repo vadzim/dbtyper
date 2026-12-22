@@ -3,6 +3,7 @@
 import { sqlMigrations, type GetApplyError } from "../../src/core/sql-database.ts"
 import { mockDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
+import type { ErrorCode, ErrorMessage } from "../test-utils/error-test-utils.ts"
 
 // PGT-48: the label 'public.mood' is a label, not a mark of the type
 const db = sqlMigrations({ driver: mockDriver })
@@ -17,8 +18,8 @@ const db = sqlMigrations({ driver: mockDriver })
 const _rows = await db.query(`select m from t`)
 expectType<typeof _rows>(toBe<{ m: "public.mood" | "ok" }[]>())
 
-type Code<S extends string> = GetApplyError<typeof _base, S> extends { __sql_parser_error_code__: infer C } ? C : null
-type Message<S extends string> = GetApplyError<typeof _base, S> extends { __sql_parser_error__: infer M } ? M : null
+type Code<S extends string> = ErrorCode<GetApplyError<typeof _base, S>>
+type Message<S extends string> = ErrorMessage<GetApplyError<typeof _base, S>>
 const _base = sqlMigrations({ driver: mockDriver }).apply(
 	`create type mood as enum ('x'); create domain pos as int check (value > 0); create type pair as (a int, b int);`,
 )

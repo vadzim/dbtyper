@@ -3,6 +3,7 @@ import { sqlMigrations, jsonType, type GetQueryError } from "../../src/core/sql-
 import type { JsonValue } from "../../src/postgres/postgres-type-map.ts"
 import { mockDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
+import type { ErrorCode, ErrorMessage } from "../test-utils/error-test-utils.ts"
 
 type Settings = { theme: "dark" | "light"; size?: number; tags: string[] }
 type Meta = { v: number; title: string | null }
@@ -16,9 +17,9 @@ const db = sqlMigrations({
 	.apply(schema)
 	.database()
 
-type Code<S extends string> = GetQueryError<typeof db, S> extends { __sql_parser_error_code__: infer C } ? C : null
+type Code<S extends string> = ErrorCode<GetQueryError<typeof db, S>>
 type IsJson<T> = [T] extends [JsonValue] ? ([JsonValue] extends [T] ? true : false) : false
-type Message<S extends string> = GetQueryError<typeof db, S> extends { __sql_parser_error__: infer M } ? M : null
+type Message<S extends string> = ErrorMessage<GetQueryError<typeof db, S>>
 
 // Check JSON-12: declared
 const _a = await db.query(

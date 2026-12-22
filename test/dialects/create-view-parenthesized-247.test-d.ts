@@ -3,6 +3,7 @@
 import { sqlMigrations, type GetApplyError } from "../../src/core/sql-database.ts"
 import { mockDriver, sqliteMockDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
+import type { ErrorCode } from "../test-utils/error-test-utils.ts"
 
 const pg = sqlMigrations({ driver: mockDriver })
 	.apply(
@@ -19,5 +20,5 @@ expectType<typeof _w>(toBe<Array<{ n: number }>>())
 
 // DSEL-5: SQLite rejects `AS (` ("near \"(\": syntax error"), so it is the other-dialect error there
 const _lite = sqlMigrations({ driver: sqliteMockDriver }).apply(`create table t (id integer primary key, name text);`)
-type Code<S extends string> = GetApplyError<typeof _lite, S> extends { __sql_parser_error_code__: infer C } ? C : null
+type Code<S extends string> = ErrorCode<GetApplyError<typeof _lite, S>>
 expectType<Code<`create view v as (select id, name from t);`>>(toBe<1900>())
