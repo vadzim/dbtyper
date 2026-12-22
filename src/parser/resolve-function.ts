@@ -298,9 +298,9 @@ type UnknownFunction<
  * qualifying GROUP BY for its second pass over the list; a windowed call never is.
  *
  * Why a mark on the node and not a flag on `Db` (#395): a new `Db` made the second pass share no cache with the first
- * (every name, operator and dialect fact resolved again, about 700 instantiations per grouped query), while a marked
- * tree differs from the first only on the path from the root to each aggregate call. A subquery of the list keeps no
- * mark: the mark stops at another query level (test/dialects/core-30-grouped-rows-subquery-372.test-d.ts).
+ * (every name, operator and dialect fact was resolved again), while a marked tree differs from the first only on the
+ * path from the root to each aggregate call. A subquery of the list keeps no mark: the mark stops at another query
+ * level (test/dialects/core-30-grouped-rows-subquery-372.test-d.ts).
  */
 export type ResolveFunctionCall<
 	Name extends string,
