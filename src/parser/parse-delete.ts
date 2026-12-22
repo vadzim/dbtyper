@@ -1,4 +1,3 @@
-import type { UnexpectedWordError } from "./unexpected-word.ts"
 import type { DbDialectOnlyError } from "../core/dialect.ts"
 import type { JsqlDatabaseShape, JsqlDataShape, JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
 import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
@@ -156,17 +155,7 @@ type FinishDeleteSemicolon<
 		? [SkipToken<Tokens>, Db, Returning]
 		: [Db, PeekToken<Tokens>] extends [{ cteDml: true }, TokenKey<")">]
 			? [Tokens, Db, Returning] // PGT-26: the DELETE of a data-modifying CTE ends at `)`
-			: SkipFailedStatement<
-					Tokens,
-					Db,
-					// ERR-23: a misspelled clause keyword at the stop
-					UnexpectedWordError<
-						null,
-						PeekToken<Tokens>,
-						PeekToken<Tokens, "place">,
-						FormatError<Errors["EXPECTED_SEMICOLON"], ["DELETE"]>
-					>
-				>
+			: SkipFailedStatement<Tokens, Db, FormatError<Errors["EXPECTED_SEMICOLON"], ["DELETE"]>>
 
 type ParseDeleteFromTableRef<
 	Tokens extends ParserMonad,

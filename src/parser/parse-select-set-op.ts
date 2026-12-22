@@ -7,6 +7,7 @@ import type { FormatError, Errors, DbtyperError, DbtyperErrorShape, WithPlaceOf 
 import type { ExpressionParamsShape } from "./parse-expression.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { SkipFailedExpression } from "./skip-statement.ts"
+import type { ExpectedWordError } from "./unexpected-word.ts"
 import type { MergeSetOperation } from "./set-operation-types.ts"
 import type { ParseParenEnclosedSelect } from "./parse-select-subquery.ts"
 import type { ParseSelectArm } from "./parse-select.ts"
@@ -158,7 +159,16 @@ type ParseSetOperationSelect<
 					? [R, Res]
 					: never
 				: never
-			: SkipFailedExpression<R0, FormatError<Errors["EXPECTED_SELECT_AFTER_SET_OPERATOR"], []>>
+			: // ERR-23: `union selct` names the word, with SELECT suggested
+				SkipFailedExpression<
+					R0,
+					ExpectedWordError<
+						PeekToken<R0>,
+						PeekToken<R0, "place">,
+						["select"],
+						FormatError<Errors["EXPECTED_SELECT_AFTER_SET_OPERATOR"], []>
+					>
+				>
 
 /**
  * #157, #247, #244: `(SELECT …) [UNION (SELECT …) …]` after its `(`, typed like the query without the parentheses; the text

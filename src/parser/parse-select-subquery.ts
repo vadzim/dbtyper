@@ -1,5 +1,5 @@
 import type { JsqlDatabaseShape, JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
-import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAt, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { FormatError, Errors, DbtyperError, DbtyperErrorShape, WithPlaceOf } from "../dbtyper-error.ts"
@@ -54,11 +54,17 @@ export type ConsumeClosingParen<Tokens extends ParserMonad, Result, Open = null>
 	PeekToken<Tokens> extends TokenKey<")">
 		? [SkipToken<Tokens>, Result]
 		: Result extends JsqlSelectStatementResult
-			? SkipFailedExpression<
-					Tokens,
-					BracketErrorOr<Open, FormatError<Errors["EXPECTED_CLOSE_PAREN_AFTER_SUBQUERY"], []>>
-				>
-			: [Tokens, BracketErrorOr<Open, FormatError<Errors["EXPECTED_CLOSE_PAREN_AFTER_SUBQUERY"], []>>]
+			? SkipFailedExpression<Tokens, BracketErrorOr<Open, CloseParenError<Tokens>>>
+			: [Tokens, BracketErrorOr<Open, CloseParenError<Tokens>>]
+
+/**
+ * 4901 at the token where the `)` was expected (ERR-13), so that ERR-23 can read the word that caused it
+ * (src/parser/unexpected-word.ts: `(select id from users wher id = 1)` is 1007 at `wher`). Error path only.
+ */
+type CloseParenError<Tokens extends ParserMonad> = ErrorAt<
+	FormatError<Errors["EXPECTED_CLOSE_PAREN_AFTER_SUBQUERY"], []>,
+	PeekToken<Tokens, "place">
+>
 
 /** Helper: Validate that a SELECT result has exactly one column (for scalar subqueries). */
 type ValidateSingleColumn<Result extends JsqlSelectStatementResult> = Result["returning"] extends infer Cols

@@ -1,9 +1,17 @@
 // ERR-23: a word where the parser expects another keyword or clause is reported as that word, with the clause keyword
-// one edit away suggested (ERR-Q12 B), not as STMT-9's "Expected semicolon after SELECT", which names the wrong cause.
-import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
-import type { ErrorAt, ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+// one edit away suggested (ERR-Q12 B), not as a later problem such as STMT-9's "Expected semicolon after SELECT", which
+// names the wrong cause. Error path only (ERR-21, P-12): nothing here runs for valid SQL.
+import type {
+	DbtyperErrorShape,
+	ErrorPlace,
+	Errors,
+	FormatError,
+	StatementPlace,
+	TokenPlace,
+	UnexpectedWordCodes,
+} from "../dbtyper-error.ts"
+import type { CreateParserMonad, ErrorAt, ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenEot } from "../lexer/sql-lexer.ts"
-import type { TokenPlace } from "../dbtyper-error.ts"
 import type { ClosestName } from "./name-suggest.ts"
 
 /**
@@ -35,50 +43,74 @@ type SelectClauseKeywords = readonly [
 ]
 
 /**
- * ERR-23: the error of a statement whose stream `Start` (`PeekToken<_, "stream">`) begins it and that stopped before its
- * end at the token `Stop` of place `StopPlace` (`E`, STMT-9's 1105). A word read as an implicit alias that is one edit
- * away from a clause keyword (`from users WHER id`, where the parse stops at `id`) is the unexpected word; else the word
- * at `Stop` is (`where id = 1 grup by`). It is 1007 naming the word, at it, with "; did you mean <KEYWORD>?" when a
- * keyword is one edit away (STMT-19's rule). `E` stays when neither is a word (`select id from users 2`) or `Stop` is
- * a closing bracket (1009, src/parser/skip-statement.ts). Error path only: the walk back to the token before `Stop`
- * reads the tokens the parse read already (cached).
+ * ERR-23: error `E` as the parser reported it, read again for the word that caused it. `E` is placed at the token the
+ * parse stopped at and its code is one whose registry entry names `UNEXPECTED_TOKEN` in `didYouMean` (the end of a
+ * statement, 1105; FROM after a SELECT list, 1106; the end of an UPDATE assignment, 1305; the `)` of a subquery, 4901).
+ * The tokens of its statement `S` are read again up to that token: a word before it, read as an implicit alias, one
+ * edit away from a clause keyword (`from users WHER id`, where the parse stops at `id`) is the unexpected word; else the
+ * word at the stop is (`where id = 1 grup by`), when a keyword is one edit away from it. That is 1007 naming the word,
+ * at it, with "; did you mean <KEYWORD>?" (STMT-19's rule). With no keyword near, `E` stays: a trailing word is 1105
+ * (DML-6; the Checks of SCHEMA-9 and ERR-11 pin `create schema s extra` to it). `E` also stays when its token is not
+ * found within {@link WalkLimit} tokens of the statement (or in its text at all: a DO body is parsed from a text of
+ * its own). One place for every statement, so the parser keeps no statement start for it; applied where an error
+ * becomes text or is returned (src/core/error-statement.ts).
  */
-export type UnexpectedWordError<Start, Stop, StopPlace extends TokenPlace, E extends DbtyperErrorShape> = Stop extends {
-	kind: "key"
-	value: ")" | "]"
-}
-	? E
-	: Start extends [infer M extends ParserMonad]
-		? TokenBefore<M, StopPlace["after"]> extends [infer _Rest extends ParserMonad, infer Found]
-			? Found extends [infer Prev, infer PrevPlace extends TokenPlace]
-				? NearClause<WordOf<Prev>> extends infer K extends string
-					? [K] extends [never]
-						? WordAt<Stop, StopPlace, E>
-						: ErrorAt<SuggestWord<WordOf<Prev> & string, K>, PrevPlace>
-					: E
-				: WordAt<Stop, StopPlace, E>
+export type UnexpectedWordError<
+	E extends DbtyperErrorShape,
+	S,
+	Syntax extends string,
+> = E["__sql_parser_error_code__"] extends UnexpectedWordCodes
+	? [E, S] extends [ErrorPlace<infer At extends string>, StatementPlace<infer StmtAt extends string>]
+		? TokenBefore<CreateParserMonad<StmtAt, Syntax>, At> extends [infer Stop extends ParserMonad, infer Found]
+			? PeekToken<Stop, "after"> extends At
+				? Found extends [infer Prev, infer PrevPlace extends TokenPlace]
+					? NearClause<WordOf<Prev>> extends infer K extends string
+						? [K] extends [never]
+							? WordAtStop<Stop, E>
+							: ErrorAt<SuggestWord<WordOf<Prev> & string, K>, PrevPlace>
+						: E
+					: WordAtStop<Stop, E>
+				: E
 			: E
-		: SuggestedWordAt<Stop, StopPlace, E>
+		: E
+	: E
 
-/**
- * ERR-23 where the statement's start is not at hand (`Start` `null`: the end of INSERT, UPDATE, DELETE): the word at
- * `Stop` when a clause keyword is one edit away (`values (1) retrning id`); else `E`, since the word at the stop may
- * not be the cause (an implicit alias before it can be).
- */
-type SuggestedWordAt<Tok, Place extends TokenPlace, E extends DbtyperErrorShape> =
-	NearClause<WordOf<Tok>> extends infer K extends string
+/** The error for the word at stream `Stop` when a clause keyword is one edit away from it, else `E`. */
+type WordAtStop<Stop extends ParserMonad, E extends DbtyperErrorShape> =
+	NearClause<WordOf<PeekToken<Stop>>> extends infer K extends string
 		? [K] extends [never]
 			? E
-			: ErrorAt<SuggestWord<WordOf<Tok> & string, K>, Place>
+			: ErrorAt<SuggestWord<WordOf<PeekToken<Stop>> & string, K>, PeekToken<Stop, "place">>
 		: E
 
-/** The error for the word of token `Tok` at `Place`, or `E` when `Tok` is no word. */
-type WordAt<Tok, Place extends TokenPlace, E extends DbtyperErrorShape> =
+/**
+ * ERR-23 at a parser site that knows the words it expects (`Candidates`, the words its branch tests: SELECT after
+ * UNION, FIRST or LAST after NULLS): the word of `Tok` at `Place` as 1007 with "; did you mean <WORD>?" when one of
+ * them is one edit away (STMT-19's rule); else `E`, placed at `Place`. Built on the error branch only.
+ */
+export type ExpectedWordError<
+	Tok,
+	Place extends TokenPlace,
+	Candidates extends readonly string[],
+	E extends DbtyperErrorShape,
+> =
 	WordOf<Tok> extends infer W extends string
 		? [W] extends [never]
-			? E
-			: ErrorAt<SuggestWord<W, NearClause<W>>, Place>
-		: E
+			? ErrorAt<E, Place>
+			: ClosestName<W, Candidates> extends infer K extends string
+				? [K] extends [never]
+					? ErrorAt<E, Place>
+					: ErrorAt<SuggestWord<W, K>, Place>
+				: ErrorAt<E, Place>
+		: ErrorAt<E, Place>
+
+/** {@link ExpectedWordError} where a clause may start (`delete from users wher id = 1`, SQLite's 1309 at `wher`). */
+export type ClauseWordError<Tok, Place extends TokenPlace, E extends DbtyperErrorShape> = ExpectedWordError<
+	Tok,
+	Place,
+	SelectClauseKeywords,
+	E
+>
 
 type SuggestWord<W extends string, K extends string> = [K] extends [never]
 	? FormatError<Errors["UNEXPECTED_TOKEN"], [W]>
@@ -123,9 +155,9 @@ type Letter =
 	| "_"
 
 /**
- * `[stream, [token, place]]` of the token before the one with the text `StopAfter` after it, walking from `M`; `null`
- * in the second slot when it is not found within {@link WalkLimit} tokens (a longer statement then names the word at
- * the stop).
+ * `[stream, [token, place]]`, walking from `M`: the stream at the token with the text `StopAfter` after it, and the
+ * token before it (`null` when there is none). Not found (the end of the text, or {@link WalkLimit} tokens walked): the
+ * stream there and `null`.
  */
 type TokenBefore<
 	M extends ParserMonad,
