@@ -57,10 +57,11 @@ export type SqliteFunctions = {
 	random: ["integer", "args", "scalar", null, null]
 	max: ["common", "args", "scalar", null, "peer"]
 	min: ["common", "args", "scalar", null, "peer"]
-	ceil: ["real", "args", "scalar", null, null]
-	ceiling: ["real", "args", "scalar", null, null]
-	floor: ["real", "args", "scalar", null, null]
-	trunc: ["real", "args", "scalar", null, null] // SQLT-46 (SQLite 3.35+, as ceil and floor)
+	// SQLT-46 (#407): `sum`'s rule, INTEGER for an INTEGER argument (SQLite 3.35+ keeps the integer), else REAL
+	ceil: ["sum", "args", "scalar", null, null]
+	ceiling: ["sum", "args", "scalar", null, null]
+	floor: ["sum", "args", "scalar", null, null]
+	trunc: ["sum", "args", "scalar", null, null]
 	sqrt: ["real", "null", "scalar", null, null] // SQLT-46: NULL out of domain (#319)
 	pow: ["real", "null", "scalar", null, null]
 	power: ["real", "null", "scalar", null, null]

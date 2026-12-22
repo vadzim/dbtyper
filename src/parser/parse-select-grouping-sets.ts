@@ -18,10 +18,9 @@ import type { WithoutPlaces } from "./ast-children.ts"
  * of the sets an item stands for, so the sets are never expanded (`CUBE` of n keys is 2ⁿ sets):
  * - `always`: the keys (place-free trees, a union) that are in every one of its sets; a key that is not in the
  *   `always` of some item is missing from a set of the whole GROUP BY, so it is nullable in the result;
- * - `qual`: none of its sets is empty. CORE-30 counts the whole GROUP BY as qualifying only when every item does:
- *   any `ROLLUP`, `CUBE` or `()` makes it not qualify, also next to a plain key (`region, cube (city)`), although
- *   no set of that whole is empty and PostgreSQL returns no row for it over an empty table (the precise rule would be
- *   "some item qualifies"; the spec's is the safe one, reported as a SPEC-Q in #407).
+ * - `qual`: none of its sets is empty. CORE-30 counts the whole GROUP BY as qualifying when some item does (the
+ *   cross product of the items' sets has an empty set only when every item has one): `region, cube (city)` does,
+ *   `rollup (region)` alone does not (`SetsWith`, parse-select-group-by.ts).
  * `ROLLUP` and `CUBE` always include `()`; a `GROUPING SETS` list keeps the keys all its elements keep.
  */
 export type GroupingSetInfo = { keys: readonly ScalarExprAst[]; always: unknown; qual: boolean }
