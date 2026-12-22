@@ -30,7 +30,10 @@ import type { FoldedNames, OutputOrder, OutputRelation } from "./parser-scope.ts
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { JsqlDbWidenViews, UntrackedRead } from "../core/jsql-view-lineage.ts"
 import type { FromEntries } from "../core/type-utils.ts"
+import type { JsqlViewSelectNamed } from "../core/jsql-view-follow-names.ts"
 import type { FollowByName } from "./parse-select-follow.ts"
+import type { ArmStars } from "./parse-select-set-op.ts"
+import type { JsqlViewBreaksOf, ViewUse } from "../core/jsql-view-breaks.ts"
 
 type ViewNameRow = {
 	name: FormatError<Errors["EXPECTED_VIEW_NAME_IN_CREATE_VIEW"], []>
@@ -72,16 +75,18 @@ type ParseCreateViewAfterSelect<
 		: never
 ) extends infer Dup
 	? [Dup] extends [never]
-		? ApplyCteColumnList<Sel, Cols> extends infer Named extends JsqlSelectStatementResult
+		? ApplyCteColumnList<Sel, Cols> extends infer Listed extends JsqlSelectStatementResult
 			? ParseCreateViewStore<
 					Tokens,
 					Db,
 					Schema,
 					Name,
-					Named,
+					JsqlViewSelectNamed<Db, Listed>,
 					PositionalReads<Sel>,
 					// SQLT-84: a column-list name is the view's own: SQLite neither renames it nor re-expands under it
-					Cols extends readonly string[] ? [] : PositionalFollow<Sel>
+					Cols extends readonly string[] ? [] : PositionalFollow<Sel>,
+					// SQLT-86: but a `*` under it still widens the select, and the list no longer matches
+					Cols extends readonly string[] ? [{ [I in keyof Cols]: "" }, ...SelectArms<Sel>] : SelectArms<Sel>
 				>
 			: SkipFailedStatement<
 					Tokens,
@@ -124,6 +129,12 @@ type PositionalFollow<Sel> = Sel extends {
 		: []
 	: []
 
+/** The view's own user types: its select's, without the column references SQLT-86 marks there. */
+type ViewUserTypes<U> = { [K in keyof U as K extends `${ViewUse}${string}` ? never : K]: U[K] }
+
+/** SQLT-86: the arms of the view's select (one, or each of a set operation's, `ArmStars`). */
+type SelectArms<Sel> = Sel extends { arms: infer A extends readonly unknown[] } ? A : [ArmStars<Sel>]
+
 /**
  * The view's `lineage` keyed by its column names (`Order`); a column without a known read is untracked. Built with
  * `FromEntries` (exported by the package), so a declaration file can name it (#312).
@@ -142,15 +153,16 @@ type ParseCreateViewStore<
 	Sel extends JsqlSelectStatementResult,
 	Reads extends readonly unknown[],
 	Follow extends readonly unknown[] = [],
+	Arms extends readonly unknown[] = [],
 > =
 	PeekToken<Tokens> extends TokenIdent<"with">
 		? // PGT-20: `CREATE MATERIALIZED VIEW … WITH [NO] DATA`
 			SkipToken<Tokens> extends infer R1 extends ParserMonad
 			? PeekToken<R1> extends TokenIdent<"no"> | TokenKey<"no">
 				? SkipToken<R1> extends infer R2 extends ParserMonad
-					? ParseCreateViewStore<SkipToken<R2>, Db, Schema, Name, Sel, Reads, Follow>
+					? ParseCreateViewStore<SkipToken<R2>, Db, Schema, Name, Sel, Reads, Follow, Arms>
 					: never
-				: ParseCreateViewStore<SkipToken<R1>, Db, Schema, Name, Sel, Reads, Follow>
+				: ParseCreateViewStore<SkipToken<R1>, Db, Schema, Name, Sel, Reads, Follow, Arms>
 			: never
 		: PeekToken<Tokens> extends TokenKey<";"> | TokenEot
 			? JsqlDbReplaceData<
@@ -164,11 +176,13 @@ type ParseCreateViewStore<
 								Rel["columns"],
 								Rel extends { order: infer O extends readonly string[] } ? O : readonly string[],
 								Rel extends { spelled: infer Sp } ? Sp : {},
-								Sel extends { user_types: infer U } ? U : {},
+								Sel extends { user_types: infer U } ? ViewUserTypes<U> : {},
 								Rel extends { order: infer O extends readonly string[] }
 									? ViewLineage<O, Reads>
 									: { [K in keyof Rel["columns"]]: UntrackedRead },
-								Rel extends { order: infer O extends readonly string[] } ? FollowByName<O, Follow> : {}
+								Rel extends { order: infer O extends readonly string[] } ? FollowByName<O, Follow> : {},
+								JsqlViewBreaksOf<Sel extends { user_types: infer U } ? keyof U : never, Arms> &
+									(Sel extends { view_bases: infer B } ? { bases: B } : {})
 							>
 						: never
 				> extends infer NewDb

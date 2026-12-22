@@ -19,6 +19,7 @@ import type { ColumnNameToken, WithColumnSpelling } from "./parse-create-table-p
 import type { ParseAlterActions, ParseAlterAfterOptionalColumnKw, ParseAlterSkipAction } from "./parse-alter-table.ts"
 import type { PartitionGuard } from "./parse-alter-table-partition.ts"
 import type { JsqlDbViewsDropColumn } from "../core/jsql-view-follow.ts"
+import type { JsqlDbViewsWidth, JsqlViewBlockingDrop } from "../core/jsql-view-breaks.ts"
 import type { ParseAlterAddConstraint } from "./parse-alter-table-add-constraint.ts"
 
 export type ParseAlterAddColumn<
@@ -183,16 +184,34 @@ type ParseAlterDropColumnNamed<
 				: [R1, Db, ErrorAt<FormatError<Errors["COLUMN_DOES_NOT_EXIST"], [Col]>, PeekToken<R1, "place">>]
 			: PartitionGuard<Db, Sch, Tab, Col, "drop"> extends infer PartErr extends DbtyperErrorShape
 				? SkipFailedStatement<R1, Db, ErrorAt<PartErr, PeekToken<R1, "place">>>
-				: ParseAlterDropColumnTail<
-						SkipToken<R1>,
-						// SPEC-Q SQLT-84 (A): SQLite's `*` views lose the column
-						JsqlDbViewsDropColumn<JsqlDbReplaceColumn<Db, Sch, Tab, Col, null>, `${Sch}.${Tab}`, Col>,
-						Sch,
-						Tab,
-						Db,
-						Col,
-						PeekToken<R1, "after">
-					>
+				: JsqlViewBlockingDrop<Db, `${Sch}.${Tab}`, Col> extends infer View extends string
+					? SkipFailedStatement<
+							R1,
+							Db,
+							ErrorAt<
+								FormatError<Errors["VIEW_BLOCKS_DROP_COLUMN"], [Tab, Col, View, Col]>,
+								PeekToken<R1, "place">
+							>
+						>
+					: ParseAlterDropColumnTail<
+							SkipToken<R1>,
+							// SPEC-Q SQLT-84 (A): SQLite's `*` views lose the column; SQLT-86: a column-list or set-operation
+							// view whose `*` narrows no longer reads
+							JsqlDbViewsWidth<
+								JsqlDbViewsDropColumn<
+									JsqlDbReplaceColumn<Db, Sch, Tab, Col, null>,
+									`${Sch}.${Tab}`,
+									Col
+								>,
+								`${Sch}.${Tab}`,
+								"drop"
+							>,
+							Sch,
+							Tab,
+							Db,
+							Col,
+							PeekToken<R1, "after">
+						>
 		: SkipFailedStatement<R1, Db, FormatError<Errors["EXPECTED_COLUMN_NAME"], ["after DROP COLUMN"]>>
 
 /**

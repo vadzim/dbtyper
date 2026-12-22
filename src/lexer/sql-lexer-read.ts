@@ -346,6 +346,16 @@ type ReadSqliteWord<Word extends string, Tail extends string, L extends string, 
 		: never
 
 /** A quoted identifier (`"x"`, and in SQLite `` `x` `` and `[x]`): its case is kept, except in SQLite, where names match case-insensitively (SQLT-27). */
+/**
+ * A quoted name after its opening `"`: `[name, rest]`, `null` when it is never closed. A doubled `""` inside is one `"`
+ * (`"b""c"` is the name `b"c`, #415), as in both engines.
+ */
+export type ReadQuotedName<S extends string, Acc extends string = ""> = S extends `${infer P}"${infer R}`
+	? R extends `"${infer R2}`
+		? ReadQuotedName<R2, `${Acc}${P}"`>
+		: [`${Acc}${P}`, R]
+	: null
+
 export type QuotedIdent<Name extends string, Rest extends string, Syntax extends string> =
 	LexerFact<Syntax, "foldQuoted"> extends true
 		? FoldAsciiCase<Name> extends infer L extends string

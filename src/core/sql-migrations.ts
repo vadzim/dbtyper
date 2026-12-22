@@ -197,6 +197,8 @@ type FlattenedJsqlDatabase<Db extends JsqlDatabaseShape> = {
 														: {}) &
 													// SCHEMA-17, #315: what each view column reads
 													(Table extends { lineage: infer L } ? { lineage: L } : {}) &
+													// SQLT-86: why a SQLite view no longer reads
+													(Table extends { broken: infer Br } ? { broken: Br } : {}) &
 													// SQLT-58: an FTS5 table and the name of its table-name column
 													(Table extends { fts5: infer F } ? { fts5: F } : {})
 											: never

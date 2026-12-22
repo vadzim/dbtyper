@@ -90,6 +90,12 @@ export type JsqlDataShape<Kind extends "table" | "view" = "table" | "view"> = {
 	follow?: unknown
 	/** A SQLite view: the base name of each column SQLite named `name:n` (SQLT-84, #408, src/core/jsql-view-follow-names.ts). */
 	bases?: unknown
+	/** A SQLite view: the table columns its SQL names, `>` when through a view, CTE or subquery (SQLT-86, src/core/jsql-view-breaks.ts). */
+	uses?: unknown
+	/** A SQLite view with a column list or a set operation: per arm, the table of each `*` column (SQLT-86). */
+	arms?: unknown
+	/** A SQLite view an accepted ALTER broke: why it can no longer be read (SQLT-86, 3914). */
+	broken?: unknown
 	/** SQLite: an FTS5 table (`CREATE VIRTUAL TABLE … USING fts5`, SQLT-57): the name of its table-name column (SQLT-58). */
 	fts5?: unknown
 }

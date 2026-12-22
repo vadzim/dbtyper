@@ -24,6 +24,7 @@ import type {
 	ReadIndexedParam,
 	ReadDollarString,
 	QuotedIdent,
+	ReadQuotedName,
 	ReadSingleQuotedString,
 } from "./sql-lexer-read.ts"
 
@@ -99,7 +100,7 @@ type ReadTokenOther<
 				: Head extends "$"
 					? ReadDollar<S, Rest, Syntax>
 					: Head extends '"'
-						? Rest extends `${infer String}"${infer Rest}`
+						? ReadQuotedName<Rest> extends [infer String extends string, infer Rest extends string]
 							? QuotedIdent<String, Rest, Syntax>
 							: [FormatError<Errors["UNCLOSED_QUOTED_IDENTIFIER"], []>, S]
 						: Head extends "["

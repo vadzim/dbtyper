@@ -1,5 +1,10 @@
 import type { AsciiChar, Digit, FoldAsciiCase, IdentChar, Whitespace } from "../lexer/sql-lexer-chars.ts"
-import type { ObjectOf, PropertyPair as Pair } from "./type-utils.ts"
+import type { ObjectOf, PropertyPair as Pair, ReplaceProp } from "./type-utils.ts"
+import type { JsqlSelectStatementResult } from "./jsql-shapes.ts"
+import type { DialectFact } from "./dialect.ts"
+import type { SqlTypeShape } from "./sql-type-shape.ts"
+import type { FirstDuplicateName } from "../parser/set-operation-types.ts"
+import type { FoldedNames } from "../parser/parser-scope.ts"
 
 /**
  * SQLT-84, #408: the output names of a SQLite view after an ALTER, as SQLite derives them again from the view's
@@ -144,6 +149,53 @@ type Deduped<
 		? Deduped<R, B, Taken | FoldAsciiCase<N>, Names | [K, N], [...Order, FoldAsciiCase<N>]>
 		: never
 	: [Names, Order]
+
+/**
+ * #415: the names SQLite gives a new view's output names `O` (as written): one already taken, case-insensitively, gets
+ * `:n` (`select a, c as A` is `a, A:1`), as after an ALTER. `[names, bases]`: the names in order, and `[folded name,
+ * base]` of each that is not its base. Tail-recursive (#192).
+ */
+type JsqlViewNewNames<
+	O extends readonly string[],
+	Taken extends string = never,
+	Acc extends readonly string[] = [],
+	Bases extends Pair = never,
+> = O extends readonly [infer K extends string, ...infer R extends readonly string[]]
+	? Unique<K, Taken> extends infer N extends string
+		? JsqlViewNewNames<
+				R,
+				Taken | FoldAsciiCase<N>,
+				[...Acc, N],
+				N extends K ? Bases : Bases | [FoldAsciiCase<N>, K]
+			>
+		: never
+	: [Acc, Bases]
+
+/**
+ * #415: SQLite names a view's columns as it names them after an ALTER: an output name that
+ * meets an earlier one case-insensitively (`select a, c as A`) gets `:1`, so neither column is lost when the view's
+ * columns are keyed by their folded names; `view_bases` keeps the names as written for the view's `bases`.
+ */
+export type JsqlViewSelectNamed<Db, Sel extends JsqlSelectStatementResult> =
+	DialectFact<Db, "viewsFollowTables"> extends true
+		? Sel extends { order: infer O extends readonly string[] }
+			? [FirstDuplicateName<FoldedNames<O>>] extends [never]
+				? Sel
+				: JsqlViewNewNames<O> extends [infer N extends readonly string[], infer B extends Pair]
+					? {
+							[I in keyof O & `${number}`]: [N[I & keyof N], Sel["returning"][O[I]]]
+						}[keyof O & `${number}`] extends infer Ret extends readonly [string, SqlTypeShape]
+						? ReplaceProp<
+								ReplaceProp<ReplaceProp<Sel, "returning", ObjectOf<Ret>>, "order", N>,
+								"view_bases",
+								ObjectOf<B>
+							> extends infer S2 extends JsqlSelectStatementResult
+							? S2
+							: Sel
+						: Sel
+					: Sel
+			: Sel
+		: Sel
 
 type Unique<N extends string, Taken extends string> = FoldAsciiCase<N> extends Taken ? Numbered<Stem<N>, Taken> : N
 
