@@ -33,19 +33,21 @@ type TypedByRows<
 			? ProbeLeft<Rows, Rv, K, S>
 			: Rv extends { type: "param-probe"; arg: infer K extends string | number }
 				? ProbeRight<Rows, Lv, K, S>
-				: PickRow<Rows, Lv, Rv> extends infer Picked
-					? [Picked] extends [never]
-						? [NoOwnType<Lv>, NoOwnType<Rv>, [TextPairRow<Rows>] extends [never] ? false : true] extends [
-								true,
-								true,
-								true,
-							]
-							? Nullability<Lv, Rv, TextPairRow<Rows>> // #395: `'a' @@ 'b'` is `text @@ text`
-							: S extends true
-								? FormatError<Errors["PGVECTOR_OPERATOR_OPERANDS"], [Op, Lv["type"], Rv["type"]]>
-								: never
-						: Nullability<Lv, Rv, Picked>
-					: never
+				: DialectFact<Db, "operandRules">[Op] extends { probeOnly: true }
+					? never // SQLT-85: the rows only type a bare parameter; the operator's `operatorRows` rule types the rest
+					: PickRow<Rows, Lv, Rv> extends infer Picked
+						? [Picked] extends [never]
+							? [
+									NoOwnType<Lv>,
+									NoOwnType<Rv>,
+									[TextPairRow<Rows>] extends [never] ? false : true,
+								] extends [true, true, true]
+								? Nullability<Lv, Rv, TextPairRow<Rows>> // #395: `'a' @@ 'b'` is `text @@ text`
+								: S extends true
+									? FormatError<Errors["PGVECTOR_OPERATOR_OPERANDS"], [Op, Lv["type"], Rv["type"]]>
+									: never
+							: Nullability<Lv, Rv, Picked>
+						: never
 		: never
 	: never
 

@@ -60,6 +60,7 @@ export type SqliteFunctions = {
 	ceil: ["real", "args", "scalar", null, null]
 	ceiling: ["real", "args", "scalar", null, null]
 	floor: ["real", "args", "scalar", null, null]
+	trunc: ["real", "args", "scalar", null, null] // SQLT-46 (SQLite 3.35+, as ceil and floor)
 	sqrt: ["real", "null", "scalar", null, null] // SQLT-46: NULL out of domain (#319)
 	pow: ["real", "null", "scalar", null, null]
 	power: ["real", "null", "scalar", null, null]
@@ -190,6 +191,12 @@ export type SqliteOperators = {
 	"||": ["text", "args"]
 	"->": ["text", "null"]
 	"->>": ["any", "null"]
+	// SQLT-85: the bit operators (prefix `~` too, over the parser's TRUE left side); a parameter operand: SqliteOperandRules
+	"&": ["op-bit", "non-null"]
+	"|": ["op-bit", "non-null"]
+	"<<": ["op-bit", "non-null"]
+	">>": ["op-bit", "non-null"]
+	"~": ["op-bit", "non-null"]
 }
 
 /**
@@ -209,6 +216,7 @@ export type SqlitePgOnlyFunctions = {
 	to_char: "use strftime(format, x)"
 	to_timestamp: "use datetime(x, 'unixepoch')"
 	date_trunc: "use date(x) or strftime(format, x)"
+	grouping: { construct: "pg-grouping-call" } // SEL-50: 1900, as ROLLUP / CUBE / GROUPING SETS
 	initcap: ""
 	left: "use substr(x, 1, n)"
 	right: "use substr(x, -n)"

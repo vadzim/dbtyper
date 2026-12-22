@@ -123,8 +123,11 @@ export type UnexpectedWordCodes = Extract<ErrorEntry, { didYouMean: "UNEXPECTED_
 /** The codes of the errors whose entry has `placedBy: "name"`. Not generic: worked out once per program. */
 export type NamePlacedCodes = Extract<ErrorEntry, { placedBy: "name" }>["code"]
 
-/** ERR-19, ERR-Q20: the codes of the errors that have no place in the SQL text (`placedBy: "none"`): 2501, 3506. */
+/** ERR-19, ERR-Q20: the codes of the errors that have no place in the SQL text (`placedBy: "none"`): 3506. */
 export type NoPlaceCodes = Extract<ErrorEntry, { placedBy: "none" }>["code"]
+
+/** ERR-19: the codes of the errors placed at their operand where it is known, else with no place (`placedBy: "operand"`): 2501. */
+export type OperandPlacedCodes = Extract<ErrorEntry, { placedBy: "operand" }>["code"]
 
 /** The codes of the errors whose entry has `placedBy: "stop"`. Not generic: worked out once per program. */
 export type StopPlacedCodes = Extract<ErrorEntry, { placedBy: "stop" }>["code"]
@@ -152,9 +155,10 @@ type ErrorDescription = {
 	 * (`ExpressionPlaced`, src/parser/expression-place.ts). `"stop"` (#393, ERR-14) on a syntax error outside 1000-1899
 	 * (a construct's "Expected …"): placed at the token the parser stopped at, as a 1xxx error is
 	 * ({@link StopPlacedCodes}, `SyntaxErrorAt` in src/parser/skip-statement.ts).
-	 * `"none"` (ERR-19, ERR-Q20 A): an error with no place in the SQL text ({@link NoPlaceCodes}: 2501, 3506).
+	 * `"none"` (ERR-19, ERR-Q20 A): an error with no place in the SQL text ({@link NoPlaceCodes}: 3506).
+	 * `"operand"` (ERR-19): placed at the operand an expression read finds, else no place, never the statement's first word ({@link OperandPlacedCodes}: 2501).
 	 */
-	placedBy?: "name" | "stop" | "none"
+	placedBy?: "name" | "stop" | "none" | "operand"
 }
 
 /**
@@ -1222,7 +1226,7 @@ const errors = {
 	INCOMPATIBLE_TYPES_IN_ARITHMETIC: {
 		code: 2501,
 		msg: ["Incompatible types in arithmetic"],
-		placedBy: "none",
+		placedBy: "operand",
 	},
 	INCOMPATIBLE_TYPES_IN_CASE: {
 		code: 2502,
