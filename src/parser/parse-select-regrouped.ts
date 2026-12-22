@@ -1,7 +1,7 @@
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { FormatError, Errors, DbtyperErrorShape, WithPlaceOf } from "../dbtyper-error.ts"
-import type { ExpressionParamsShape, ScalarExprAst } from "./parse-expression.ts"
+import type { ExpressionParamsShape, ScalarExprAst } from "./parse-expression-ast.ts"
 import type { HiddenColumnsOf, MergeScope, ScopeMap } from "./parser-scope.ts"
 import type { SelectGroupClauseMeta } from "./parse-select-group-by.ts"
 import type { GroupedColumnsOnly, GroupedProjKeys } from "./parse-select-grouped.ts"

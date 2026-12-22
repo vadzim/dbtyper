@@ -14,7 +14,7 @@
  * (`DerivedInOnePass`). Every other parameter is typed by the rounds described above, as before.
  */
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
-import type { EmptyExpressionParams, ExpressionParamsShape } from "../parser/parse-expression.ts"
+import type { EmptyExpressionParams, ExpressionParamsShape } from "../parser/parse-expression-ast.ts"
 import type { ApplyStatements } from "../parser/parse-sql-statement.ts"
 import type { ParserSyntax, SyntaxDialectFact } from "./dialect.ts"
 import type { JsqlDatabaseShape } from "./jsql-shapes.ts"

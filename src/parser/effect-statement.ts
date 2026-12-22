@@ -2,7 +2,7 @@ import type { PeekToken, ParserMonad } from "../lexer/parser-monad.ts"
 import type { TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { Errors, FormatError } from "../dbtyper-error.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
-import type { ExpressionParamsShape } from "./parse-expression.ts"
+import type { ExpressionParamsShape } from "./parse-expression-ast.ts"
 import type { ParseSqlStatement } from "./parse-sql-statement-dispatch.ts"
 import type { SkipFailedStatement } from "./skip-statement.ts"
 

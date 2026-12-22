@@ -10,7 +10,7 @@ import type { ParseParenQuery } from "./parse-select-set-op.ts"
 import type { ParseUpdate } from "./parse-update.ts"
 import type { ParseWithStatement } from "./parse-select-cte.ts"
 import type { SkipFailedStatement } from "./skip-statement.ts"
-import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expression.ts"
+import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expression-ast.ts"
 import type {
 	AsDdlResult,
 	ParseOtherStatement,

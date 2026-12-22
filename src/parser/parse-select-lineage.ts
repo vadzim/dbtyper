@@ -1,5 +1,5 @@
 import type { UntrackedRead } from "../core/jsql-view-lineage.ts"
-import type { ScalarIdentParts } from "./parse-expression.ts"
+import type { ScalarIdentParts } from "./parse-expression-ast.ts"
 import type {
 	HiddenColumnsOf,
 	ScopeEntry,

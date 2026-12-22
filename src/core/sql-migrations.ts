@@ -1,7 +1,7 @@
 import { addSyncMethods } from "./sql-database-sync.ts"
 import type { JsqlDatabaseShape, JsqlSchemaShape, JsqlDataShape } from "./jsql-shapes.ts"
 import type { ParsedSql } from "./sql-query-types.ts"
-import type { EmptyExpressionParams } from "../parser/parse-expression.ts"
+import type { EmptyExpressionParams } from "../parser/parse-expression-ast.ts"
 import type { ApplyStatements } from "../parser/parse-sql-statement.ts"
 import type { ParserSyntaxOf } from "./dialect.ts"
 import type { JsonTypesConfig, JsonTypesThis, WithJsonTypes } from "./json-types.ts"

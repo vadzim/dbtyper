@@ -9,7 +9,7 @@ import type {
 	ScalarCmpOp,
 	ScalarExprAst,
 	ScalarIdentParts,
-} from "./parse-expression.ts"
+} from "./parse-expression-ast.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { ResolveCastAst } from "./resolve-cast.ts"
 import type { ZeroDivisorResult } from "./zero-divisor.ts"

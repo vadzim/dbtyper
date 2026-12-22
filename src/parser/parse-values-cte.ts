@@ -5,7 +5,6 @@
  * 3409 "… in VALUES for column …"). A cell is an expression without FROM. A parameter cell takes its column's type from
  * the other cells (CORE-6); a column of parameters and NULL only is CORE-7.
  */
-import type { ExprEnvOf } from "./parse-expression-ast.ts"
 import type { ComparisonClassesOf } from "../core/dialect.ts"
 import type { JsqlDatabaseShape, JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
 import type { CollectParamProbes, ParamProbeFound, ParamUnresolved, ProbeKeyOf } from "../core/param-probe.ts"
@@ -14,7 +13,7 @@ import type { Inc } from "../core/type-utils.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { ErrorAt, ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
-import type { ExpressionParamsShape, ScalarExprAst } from "./parse-expression.ts"
+import type { ExprEnvOf, ExpressionParamsShape, ScalarExprAst } from "./parse-expression-ast.ts"
 import type { ParseExpressionAST } from "./parse-expression.ts"
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
 import type { WithErrorClause } from "./resolve-column-ref.ts"

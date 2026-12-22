@@ -3,7 +3,7 @@ import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { FormatError, Errors } from "../dbtyper-error.ts"
 import type { InsertTargetColumns, MergeScope, ScopeMap, TableScopeColumns, VisibleColumnsOf } from "./parser-scope.ts"
-import type { ExpressionParamsShape } from "./parse-expression.ts"
+import type { ExpressionParamsShape } from "./parse-expression-ast.ts"
 import type { ParseAlias } from "./parse-alias.ts"
 import type { ParseTableRef, TableRefTarget } from "./parse-table-ref.ts"
 

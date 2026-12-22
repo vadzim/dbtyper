@@ -4,8 +4,8 @@ import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { DbtyperErrorShape, Errors } from "../dbtyper-error.ts"
 import type { ValueMismatchError } from "../core/dialect-types.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
-import type { ExprEnvOf } from "./parse-expression-ast.ts"
-import type { EmptyExpressionParams, ParseExpressionAST } from "./parse-expression.ts"
+import type { EmptyExpressionParams, ExprEnvOf } from "./parse-expression-ast.ts"
+import type { ParseExpressionAST } from "./parse-expression.ts"
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
 
 /**

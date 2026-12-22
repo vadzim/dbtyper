@@ -3,7 +3,7 @@ import type { JsqlDatabaseShape } from "./jsql-shapes.ts"
 import type { DbtyperError, DbtyperErrorShape, Errors, FormatError, WithoutPlace } from "../dbtyper-error.ts"
 import type { SqlTypeShape } from "./sql-type-shape.ts"
 import type { SqlTypeShapeToTs } from "./sql-to-ts-conversion.ts"
-import type { ExpressionParamsShape } from "../parser/parse-expression.ts"
+import type { ExpressionParamsShape } from "../parser/parse-expression-ast.ts"
 import type { ApplyStatements } from "../parser/parse-sql-statement.ts"
 import type { SqlSelectResultTs, IsNoRowsResult } from "./sql-select-result-helper.ts"
 import type {

@@ -1,13 +1,9 @@
-import type { WindowSpecAst } from "./parse-expression-ast.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { AsIdent, TokenEot, TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
-import type {
-	ExprParseEnv,
-	ParseOrScalarUntyped,
-	ParseOtherOpScalarUntyped,
-	ScalarExprAst,
-} from "./parse-expression.ts"
+import type { ExprParseEnv, ScalarExprAst, WindowSpecAst } from "./parse-expression-ast.ts"
+import type { ParseOrScalarUntyped } from "./parse-expression-bool.ts"
+import type { ParseOtherOpScalarUntyped } from "./parse-expression-other-op.ts"
 import type { SkipFailedExpressionWithEnv } from "./skip-statement.ts"
 import type { ParseOrderModifiers } from "./parse-order-modifiers.ts"
 import type { NodeAt } from "./expression-place.ts"

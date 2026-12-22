@@ -5,7 +5,6 @@
  * list. The two kinds differ only in the clause name, the error codes and the tokens that end the list ({@link SetKinds}).
  */
 import type { WithTableColumnSuggestion } from "./name-suggest.ts"
-import type { ExprEnvOf } from "./parse-expression-ast.ts"
 import type { WithErrorClause } from "./resolve-column-ref.ts"
 import type { JsqlDatabaseShape, JsqlDataShape } from "../core/jsql-shapes.ts"
 import type { ErrorAt, PeekToken, SkipToken, ParserMonad } from "../lexer/parser-monad.ts"
@@ -13,7 +12,8 @@ import type { TokenEot, TokenIdent, AsIdent, TokenKey } from "../lexer/sql-lexer
 import type { FormatError, FormatErrorOf, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
 import type { SkipFailedExpression, SkipFailedStatement } from "./skip-statement.ts"
 import type { ScopeMap } from "./parser-scope.ts"
-import type { ExpressionParamsShape, ParseExpressionAST, ScalarExprAst } from "./parse-expression.ts"
+import type { ExprEnvOf, ExpressionParamsShape, ScalarExprAst } from "./parse-expression-ast.ts"
+import type { ParseExpressionAST } from "./parse-expression.ts"
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
 import type { JsqlDataGetColumnType } from "../core/jsql-utils.ts"
 import type { IsGeneratedColumn, ValidateMutationValueForColumn } from "./parser-validate-mutation-value.ts"

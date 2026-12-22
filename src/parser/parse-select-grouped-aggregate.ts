@@ -1,7 +1,7 @@
 import type { FunctionCatalogOf } from "./declared-functions.ts"
 import type { AstChildren } from "./ast-children.ts"
 import type { SelectGroupClauseMeta } from "./parse-select-group-by.ts"
-import type { ScalarExprAst } from "./parse-expression.ts"
+import type { ScalarExprAst } from "./parse-expression-ast.ts"
 import type { RawSelectItem } from "./parse-select.ts"
 import type { IsAggregateCall } from "./function-catalog.ts"
 

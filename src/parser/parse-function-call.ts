@@ -1,15 +1,11 @@
 import type { TokenText } from "./error-message-args.ts"
-import type { AstCol, AstLeaf, AstString } from "./parse-expression-ast.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { ErrorAt, ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { AsIdent, TokenIdent, TokenKey, TokenString } from "../lexer/sql-lexer.ts"
 import type { DbDialectOnlyError, DialectFact } from "../core/dialect.ts"
-import type {
-	ExprParseEnv,
-	ParseOrScalarUntyped,
-	ParseOtherOpScalarUntyped,
-	ScalarExprAst,
-} from "./parse-expression.ts"
+import type { AstCol, AstLeaf, AstString, ExprParseEnv, ScalarExprAst } from "./parse-expression-ast.ts"
+import type { ParseOrScalarUntyped } from "./parse-expression-bool.ts"
+import type { ParseOtherOpScalarUntyped } from "./parse-expression-other-op.ts"
 import type { SkipFailedExpressionWithEnv } from "./skip-statement.ts"
 import type { ExpressionErrorAt } from "./expression-place.ts"
 import type { ParseWindowOrderByList } from "./parse-window-spec.ts"

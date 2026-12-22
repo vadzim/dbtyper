@@ -1,4 +1,4 @@
-import type { ScalarExprAst, ScalarIdentParts } from "./parse-expression.ts"
+import type { ScalarExprAst, ScalarIdentParts } from "./parse-expression-ast.ts"
 import type { AstChildren } from "./ast-children.ts"
 import type { KnownAggregateName } from "./parse-select-grouped-aggregate.ts"
 import type { AstEqualsGroupKey, GroupKeySetContainsColParts } from "./parse-select-grouped.ts"

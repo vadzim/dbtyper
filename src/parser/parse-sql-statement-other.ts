@@ -25,7 +25,7 @@ import type { ParseDropView, ParseDropDomain } from "./parse-drop.ts"
 import type { ParseCreateIndex, ParseDropIndex } from "./parse-index.ts"
 import type { ParseSkipStatement, ParseSkipTrigger, SkipBracketedUntil, SkipFailedStatement } from "./skip-statement.ts"
 import type { ParseDoBlock } from "./parse-do-block.ts"
-import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expression.ts"
+import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expression-ast.ts"
 import type { RenameUntracked, StatementVerb, UnknownFormError, UnknownStatementError } from "./statement-keywords.ts"
 
 /** The result of a statement that returns no rows and no row list (DDL, skipped statements). */

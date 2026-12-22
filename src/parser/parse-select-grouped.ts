@@ -1,6 +1,6 @@
 import type { WithoutPlaces } from "./ast-children.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
-import type { ScalarExprAst, ScalarIdentParts } from "./parse-expression.ts"
+import type { ScalarExprAst, ScalarIdentParts } from "./parse-expression-ast.ts"
 import type { DialectFact } from "../core/dialect.ts"
 import type { RawSelectItem } from "./parse-select.ts"
 import type { SelectGroupClauseMeta } from "./parse-select-group-by.ts"
