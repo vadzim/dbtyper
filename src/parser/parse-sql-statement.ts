@@ -18,7 +18,7 @@ import type { ParseSelectStatement } from "./parse-select.ts"
 import type { ParseParenQuery } from "./parse-select-set-op.ts"
 import type { ParseUpdate } from "./parse-update.ts"
 import type { ParseWithStatement } from "./parse-select-cte.ts"
-import type { SkipBracketedUntil, SkipFailedStatement, StoppedInsideStatement } from "./skip-statement.ts"
+import type { SkipFailedStatement, SkipToStatementEnd, StoppedInsideStatement } from "./skip-statement.ts"
 import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expression.ts"
 import type { Inc } from "../core/type-utils.ts"
 import type { ParseStatementOrEffect } from "./effect-statement.ts"
@@ -206,8 +206,9 @@ type ApplyParsedStatementsInner<
 							PeekToken<Rest>,
 							PeekToken<Rest, "after">
 						> extends true
-						? PeekToken<Tokens, "stream"> extends [infer Kept extends ParserMonad]
-							? SkipBracketedUntil<Kept> extends [infer End extends ParserMonad, unknown]
+						? // to the statement's end, past a closing bracket never opened (#388)
+							PeekToken<Tokens, "stream"> extends [infer Kept extends ParserMonad]
+							? SkipToStatementEnd<Kept> extends [infer End extends ParserMonad, null]
 								? ApplyAfterFailedStatement<
 										End,
 										NewDB,

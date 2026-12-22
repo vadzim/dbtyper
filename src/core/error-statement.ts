@@ -13,6 +13,7 @@ import type { DbtyperErrorShape, ErrorPlace, ErrorPlaceFrom, StatementPlace, Wit
 import type { JsqlDatabaseShape } from "./jsql-shapes.ts"
 import type { EmptyExpressionParams, ExpressionParamsShape } from "../parser/parse-expression.ts"
 import type { Inc } from "./type-utils.ts"
+import type { StatementEnd } from "../parser/skip-statement.ts"
 import type { ParseStatementOrEffect } from "../parser/effect-statement.ts"
 import type { ApplyParsedStatements } from "../parser/parse-sql-statement.ts"
 import type { DriverConfig } from "./sql-driver.ts"
@@ -169,26 +170,29 @@ type StatementWalk<
 		: PeekToken<Tokens> extends TokenKey<";">
 			? StatementWalk<SkipToken<Tokens>, Db, Params, Effect, Goal, Last, Count>
 			: ParseStatementOrEffect<Tokens, Db, Params, Effect> extends [
-						infer Rest extends ParserMonad,
+						infer Stopped extends ParserMonad,
 						infer NewDB extends JsqlDatabaseShape,
 						unknown,
 				  ]
-				? StatementPlace<
-						PeekToken<Tokens, "place">["after"],
-						PeekToken<Rest, "place">,
-						[0, Count]
-					> extends infer S
-					? [Goal, PeekToken<Rest, "recorded">] extends ["recorded", DbtyperErrorShape]
-						? [Rest, S]
-						: StatementWalk<
-								Rest,
-								NewDB,
-								Params,
-								Effect,
-								Goal,
-								S extends StatementPlace ? S : null,
-								Inc<Count>
-							>
+				? // a statement ends at its `;` only, not where a failed parse stopped (#388)
+					StatementEnd<Stopped, PeekToken<Tokens, "stream">> extends [infer Rest extends ParserMonad, null]
+					? StatementPlace<
+							PeekToken<Tokens, "place">["after"],
+							PeekToken<Rest, "place">,
+							[0, Count]
+						> extends infer S
+						? [Goal, PeekToken<Rest, "recorded">] extends ["recorded", DbtyperErrorShape]
+							? [Rest, S]
+							: StatementWalk<
+									Rest,
+									NewDB,
+									Params,
+									Effect,
+									Goal,
+									S extends StatementPlace ? S : null,
+									Inc<Count>
+								>
+						: never
 					: never
 				: never
 

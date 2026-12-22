@@ -10,6 +10,7 @@ import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expre
 import type { ParseAlias } from "./parse-alias.ts"
 import type { IndexNamesOf } from "./parse-index.ts"
 import type { ParserRefErrorThirdSentinel } from "./parser-ref-error-third-sentinel.ts"
+import type { BracketErrorOr } from "./skip-statement.ts"
 import type {
 	CteDefsOnly,
 	FromItemsOnly,
@@ -41,7 +42,7 @@ export type ParseFromTableRef<
 	PeekToken<Tokens> extends infer Tok
 		? SkipToken<Tokens> extends infer R1 extends ParserMonad
 			? Tok extends TokenKey<"(">
-				? ParseParenFromItem<R1, Db, Scope, Params, Enclosing>
+				? ParseParenFromItem<R1, Db, Scope, Params, Enclosing, PeekToken<Tokens, "stream">>
 				: Tok extends TokenKey<"lateral">
 					? IsFromFunctionName<Db, PeekToken<R1>> extends true
 						? ParseFromTableRef<R1, Db, Scope, Params, Enclosing> // PGT-53: a function is always LATERAL
@@ -130,14 +131,15 @@ type ParseLateralDerived<
 	Enclosing extends ScopeMap,
 > =
 	PeekToken<R1> extends TokenKey<"(">
-		? ParseParenDerivedSelect<SkipToken<R1>, Db, Scope, Params, true, Enclosing>
+		? ParseParenDerivedSelect<SkipToken<R1>, Db, Scope, Params, true, Enclosing, PeekToken<R1, "stream">>
 		: [R1, FormatError<Errors["EXPECTED_TABLE_NAME_OR_OPEN_PAREN_IN_FROM"], []>, ParserRefErrorThirdSentinel]
 
 /**
  * #283: after `(` in FROM, a parenthesized joined table (`(a JOIN b ON …)`, PostgreSQL's `'(' joined_table ')'`,
  * SQLite's `( join-clause )`) when a name or another `(` follows; else a derived table (`(SELECT …) alias`, 1102).
  * The group is parsed on its own (only the CTEs in scope), so a RIGHT/FULL join inside it does not touch the items
- * before the group; its items then join the scope like one item.
+ * before the group; its items then join the scope like one item. `Open`: `PeekToken<M, "stream">` at the `(` (ERR-17:
+ * a `(` never closed is 1008 at it).
  */
 type ParseParenFromItem<
 	R1 extends ParserMonad,
@@ -145,6 +147,7 @@ type ParseParenFromItem<
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
 	Enclosing extends ScopeMap,
+	Open,
 > =
 	JoinGroupStart<PeekToken<R1>> extends true
 		? ParseFromJoinScope<R1, Db, CteDefsOnly<Scope>, Params> extends [
@@ -157,10 +160,14 @@ type ParseParenFromItem<
 					? Inner extends ScopeMap
 						? [SkipToken<R2>, null, MergeScope<FromItemsOnly<Inner>, Scope>]
 						: never
-					: [R2, FormatError<Errors["EXPECTED_CLOSE_PAREN"], []>, ParserRefErrorThirdSentinel]
+					: [
+							R2,
+							BracketErrorOr<Open, FormatError<Errors["EXPECTED_CLOSE_PAREN"], []>>,
+							ParserRefErrorThirdSentinel,
+						]
 				: [R2, E, Inner]
 			: never
-		: ParseParenDerivedSelect<R1, Db, Scope, Params, false, Enclosing>
+		: ParseParenDerivedSelect<R1, Db, Scope, Params, false, Enclosing, Open>
 
 /** Words that start a query or statement, not a table: after `(` they stay the derived-table path (1102). */
 type QueryStartWord = "with" | "select" | "values" | "table" | "insert" | "update" | "delete" | "merge" | "from"

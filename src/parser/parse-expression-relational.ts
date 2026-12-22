@@ -14,7 +14,7 @@ import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts
 import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParseParenEnclosedSelect } from "./parse-select-subquery.ts"
-import type { SkipFailedExpressionWithEnv } from "./skip-statement.ts"
+import type { SkipFailedExpressionWithEnv, UnclosedOr } from "./skip-statement.ts"
 import type {
 	TokenToCmpOp,
 	ParseInListUntypedAfterInKw,
@@ -318,7 +318,7 @@ export type ParseExistsOperand<Tokens extends ParserMonad, Env extends ExprParse
 							infer Sub,
 						]
 						? Sub extends DbtyperErrorShape
-							? SkipFailedExpressionWithEnv<Rex2, Sub, Env>
+							? SkipFailedExpressionWithEnv<Rex2, UnclosedOr<PeekToken<Rex0, "stream">, Sub>, Env> // ERR-17
 							: Sub extends JsqlSelectStatementResult
 								? [Rex2, AstExists<Sub>, Env]
 								: never

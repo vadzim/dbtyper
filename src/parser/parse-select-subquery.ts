@@ -16,7 +16,7 @@ import type {
 	ScopeEntry,
 	ScopeMap,
 } from "./parser-scope.ts"
-import type { SkipFailedExpression } from "./skip-statement.ts"
+import type { BracketErrorOr, SkipFailedExpression } from "./skip-statement.ts"
 import type { ParseSelectExpression } from "./parse-select.ts"
 
 /** A CTE definition: visible by name in FROM, but not itself a FROM item (see `FromItemsOnly`). */
@@ -46,13 +46,19 @@ type SelectResultToDerivedScopeEntry<Db extends JsqlDatabaseShape, Res extends J
 } & OutputRelation<Db, Res["returning"], OutputOrder<Res>> &
 	ResUserTypes<Res>
 
-/** Helper: Consume closing `)` after subquery. Returns [Tokens, Result] or error. */
-export type ConsumeClosingParen<Tokens extends ParserMonad, Result> =
+/**
+ * Helper: Consume closing `)` after subquery. Returns [Tokens, Result] or error. `Open`: `PeekToken<M, "stream">` at
+ * the `(` when the caller has it (ERR-17: a `(` never closed is 1008 at it).
+ */
+export type ConsumeClosingParen<Tokens extends ParserMonad, Result, Open = null> =
 	PeekToken<Tokens> extends TokenKey<")">
 		? [SkipToken<Tokens>, Result]
 		: Result extends JsqlSelectStatementResult
-			? SkipFailedExpression<Tokens, FormatError<Errors["EXPECTED_CLOSE_PAREN_AFTER_SUBQUERY"], []>>
-			: [Tokens, FormatError<Errors["EXPECTED_CLOSE_PAREN_AFTER_SUBQUERY"], []>]
+			? SkipFailedExpression<
+					Tokens,
+					BracketErrorOr<Open, FormatError<Errors["EXPECTED_CLOSE_PAREN_AFTER_SUBQUERY"], []>>
+				>
+			: [Tokens, BracketErrorOr<Open, FormatError<Errors["EXPECTED_CLOSE_PAREN_AFTER_SUBQUERY"], []>>]
 
 /** Helper: Validate that a SELECT result has exactly one column (for scalar subqueries). */
 type ValidateSingleColumn<Result extends JsqlSelectStatementResult> = Result["returning"] extends infer Cols
@@ -189,6 +195,8 @@ export type ParseParenDerivedSelect<
 	Lateral extends boolean = false,
 	/** PGT-37: the enclosing queries' scope (marked outer): a LATERAL subquery sees it, a plain one gets the SEL-19 hint. */
 	Enclosing extends ScopeMap = {},
+	/** `PeekToken<M, "stream">` at the `(` (ERR-17), or `null`. */
+	Open = null,
 > =
 	ParseInnerQuery<
 		R1,
@@ -205,7 +213,7 @@ export type ParseParenDerivedSelect<
 					ParserRefErrorThirdSentinel,
 				]
 			: Result extends JsqlSelectStatementResult
-				? ConsumeClosingParen<R2, Result> extends [infer R3 extends ParserMonad, infer Validated]
+				? ConsumeClosingParen<R2, Result, Open> extends [infer R3 extends ParserMonad, infer Validated]
 					? Validated extends DbtyperErrorShape
 						? [R3, Validated, ParserRefErrorThirdSentinel]
 						: Validated extends JsqlSelectStatementResult
