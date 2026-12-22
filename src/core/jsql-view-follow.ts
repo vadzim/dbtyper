@@ -7,17 +7,18 @@ import type { JsqlDbGetData } from "./jsql-utils.ts"
 import type { WithoutName } from "./jsql-columns.ts"
 import type { FoldAsciiCase } from "../lexer/sql-lexer-chars.ts"
 import type { JsqlViewSettled, RewrittenText, ViewBase } from "./jsql-view-follow-names.ts"
+import type { ViewColumn, ViewColumnOf, ViewColumns } from "./jsql-view-lineage.ts"
 
 /**
  * SQLT-84: SQLite keeps a view as SQL text. `ALTER TABLE … RENAME COLUMN` rewrites the text, so a column the view
  * shows by its own name (no alias, no column-list name) takes the new name, and so does an expression named by its
  * text (`upper(a)` → `upper(b)`, #408); and every prepare expands `*` / `t.*` again, so the view gains (and, SPEC-Q
  * SQLT-84 A, loses) the columns ADD / DROP COLUMN change at that place. SQLite then names the columns again
- * (jsql-view-follow-names.ts: a name taken twice gets `:1`). A view of such a dialect (`viewsFollowTables`) keeps
- * `follow`: per such column, `schema.table.column` (a bare reference), a {@link StarRef} (the `schema.table` its `*`
- * expands; through a view's, a CTE's or a subquery's `*`, what that column follows there) or an {@link ExprRef}.
- * Columns that follow nothing are left out; a PostgreSQL view has no `follow`, so its names and column set stay as at
- * CREATE VIEW. `Change`: what happened to the table `tab` (`schema.table`) the views follow.
+ * (jsql-view-follow-names.ts: a name taken twice gets `:1`). A view of such a dialect (`viewsFollowTables`) keeps,
+ * per such column, its `follow` (in its {@link ViewColumn}): `schema.table.column` (a bare reference), a
+ * {@link StarRef} (the `schema.table` its `*` expands; through a view's, a CTE's or a subquery's `*`, what that column
+ * follows there) or an {@link ExprRef}. Columns that follow nothing, and every PostgreSQL column, have `null`, so a
+ * PostgreSQL view's names and column set stay as at CREATE VIEW. `Change`: what happened to the table `tab` (`schema.table`) the views follow.
  */
 type Change =
 	| { kind: "rename"; tab: string; old: string; new: string; spelling: string; quoted: boolean }
@@ -119,8 +120,8 @@ type Touches<R, Ch extends Change> = R extends { star: Ch["tab"] }
 /** The follow refs of every view (one walk; never in a chain whose views do not follow their tables). */
 type AnyFollows<Db extends JsqlDatabaseShape> = {
 	[S in keyof Db["schemas"]]: JsqlSchemaRelations<Db["schemas"][S]> extends infer Data
-		? Data extends { kind: "view"; follow: infer F }
-			? F[keyof F]
+		? Data extends { kind: "view"; view_columns: infer VC extends ViewColumns }
+			? VC[keyof VC]["follow"]
 			: never
 		: never
 }[keyof Db["schemas"]]
@@ -151,27 +152,33 @@ type ChangedSchemas<Schemas, Ch extends Change> = {
 type ChangedSchema<Schema, Sets, Ch extends Change> = {
 	[T in keyof Sets]-?: [
 		T,
-		Sets[T] extends { follow: infer F }
-			? [Touches<F[keyof F], Ch>] extends [never]
+		Sets[T] extends { kind: "view"; view_columns: infer VC extends ViewColumns }
+			? [Touches<VC[keyof VC]["follow"], Ch>] extends [never]
 				? Sets[T]
-				: ViewChanged<Sets[T], F, Ch>
+				: ViewChanged<Sets[T], VC, Ch>
 			: Sets[T],
 	]
 }[keyof Sets] extends infer E extends Pair
 	? JsqlSchemaWithSets<Schema, ObjectOf<E>>
 	: never
 
-type ViewChanged<V, F, Ch extends Change> = V extends { order: infer O extends readonly string[] }
+/** `VC`: the view's {@link ViewColumn}s. */
+type ViewChanged<V, VC extends ViewColumns, Ch extends Change> = V extends { order: infer O extends readonly string[] }
 	? Ch extends Extract<Change, { kind: "rename" }>
-		? RenamedView<V, F, O, Ch>
+		? RenamedView<V, VC, O, Ch>
 		: Ch extends Extract<Change, { kind: "add" }>
-			? AddedView<V, F, O, Ch, { [K in keyof F]: F[K] extends { star: Ch["tab"] } ? K : never }[keyof F]>
+			? AddedView<V, VC, O, Ch, StarKeys<VC, Ch["tab"]>>
 			: Ch extends Extract<Change, { kind: "drop" }>
-				? DroppedView<V, F, O, Ch>
+				? DroppedView<V, VC, O, Ch>
 				: Ch extends { kind: "table"; new: infer N extends string; spelling: infer Sp extends string }
-					? RetabledView<V, F, O, Ch["tab"], N, Sp>
+					? RetabledView<V, VC, O, Ch["tab"], N, Sp>
 					: V
 	: V
+
+/** The keys of the view columns `VC` a `*` over `Tab` gives. */
+export type StarKeys<VC extends ViewColumns, Tab extends string> = {
+	[K in keyof VC]-?: VC[K]["follow"] extends { star: Tab } ? K : never
+}[keyof VC]
 
 /** The new name as SQLite writes it in the view (its spelling, else the name). */
 type Written<Ch extends Extract<Change, { kind: "rename" }>> = [Ch["spelling"]] extends [never]
@@ -183,14 +190,19 @@ type Written<Ch extends Extract<Change, { kind: "rename" }>> = [Ch["spelling"]] 
  * name it are rewritten ({@link RewrittenText}; when another table the expression names has a column `old` too, only
  * `table.old` is), then the view is named again.
  */
-type RenamedView<V, F, O extends readonly string[], Ch extends Extract<Change, { kind: "rename" }>> = {
-	[K in keyof F]-?: [
+type RenamedView<
+	V,
+	VC extends ViewColumns,
+	O extends readonly string[],
+	Ch extends Extract<Change, { kind: "rename" }>,
+> = {
+	[K in keyof VC]-?: [
 		K,
-		F[K] extends `${Ch["tab"]}.${Ch["old"]}` | { star: Ch["tab"] }
+		VC[K]["follow"] extends `${Ch["tab"]}.${Ch["old"]}` | { star: Ch["tab"] }
 			? FoldAsciiCase<ViewBase<V, K> & string> extends Ch["old"]
 				? Written<Ch>
 				: never
-			: F[K] extends { expr: infer E }
+			: VC[K]["follow"] extends { expr: infer E }
 				? `${Ch["tab"]}.${Ch["old"]}` extends E
 					? RewrittenText<
 							ViewBase<V, K> & string,
@@ -203,23 +215,32 @@ type RenamedView<V, F, O extends readonly string[], Ch extends Extract<Change, {
 									Exclude<Extract<E, `${string}.${Ch["old"]}`>, `${Ch["tab"]}.${Ch["old"]}`>,
 								] extends [never]
 									? string
-									: QualifiersOf<F[K], Ch["tab"]>
+									: QualifiersOf<VC[K]["follow"], Ch["tab"]>
 							}
 						>
 					: never
 				: never,
 	]
-}[keyof F] extends infer E extends Pair
+}[keyof VC] extends infer E extends Pair
 	? Exclude<E, readonly [unknown, never]> extends infer Hit extends Pair
 		? [Hit] extends [never]
 			? V
 			: JsqlViewSettled<
-					ReplaceProp<V, "follow", ObjectOf<{ [K in keyof F]-?: [K, RenamedRef<F[K], Ch>] }[keyof F]>>,
+					ReplaceProp<
+						V,
+						"view_columns",
+						ObjectOf<
+							{ [K in keyof VC]-?: [K, WithFollow<VC[K], RenamedRef<VC[K]["follow"], Ch>>] }[keyof VC]
+						>
+					>,
 					O,
 					Hit
 				>
 		: V
 	: V
+
+/** The view column `X` with the follow ref `F`. */
+type WithFollow<X, F> = X extends ViewColumn<infer R, unknown, infer B> ? ViewColumnOf<R, F, B> : X
 
 type RenamedRef<R, Ch extends Extract<Change, { kind: "rename" }>> = R extends `${Ch["tab"]}.${Ch["old"]}`
 	? `${Ch["tab"]}.${Ch["new"]}`
@@ -240,15 +261,19 @@ type AddedKey<Col extends string> = `\u0000${Col}`
  * ADD COLUMN: the `*` columns `Hits` of the table gain `Ch["col"]` after the last of them (in `order`): under its own
  * key, or, when its name is taken or the view has a `:n` name, under {@link AddedKey} until the view is named again.
  */
-type AddedView<V, F, O extends readonly string[], Ch extends Extract<Change, { kind: "add" }>, Hits> = [Hits] extends [
-	never,
-]
+type AddedView<
+	V,
+	VC extends ViewColumns,
+	O extends readonly string[],
+	Ch extends Extract<Change, { kind: "add" }>,
+	Hits,
+> = [Hits] extends [never]
 	? V
-	: V extends { columns: infer C; lineage: infer L }
-		? LastIn<O, Hits> extends infer Last extends keyof F & string
-			? F[Last] extends { nullable: infer N extends boolean }
+	: V extends { columns: infer C }
+		? LastIn<O, Hits> extends infer Last extends keyof VC & string
+			? VC[Last]["follow"] extends { nullable: infer N extends boolean }
 				? (
-						V extends { bases: unknown }
+						HasBases<VC> extends true
 							? AddedKey<Ch["col"]>
 							: Ch["col"] extends keyof C
 								? AddedKey<Ch["col"]>
@@ -258,19 +283,15 @@ type AddedView<V, F, O extends readonly string[], Ch extends Extract<Change, { k
 						? ReplaceProp<
 								ReplaceProp<
 									ReplaceProp<
-										ReplaceProp<
-											V,
-											"columns",
-											ReplaceProp<C, Key, N extends true ? Nullable<Ch["type"]> : Ch["type"]>
-										>,
-										"order",
-										O2
+										V,
+										"columns",
+										ReplaceProp<C, Key, N extends true ? Nullable<Ch["type"]> : Ch["type"]>
 									>,
-									"lineage",
-									ReplaceProp<L, Key, `${Ch["tab"]}.${Ch["col"]}`>
+									"order",
+									O2
 								>,
-								"follow",
-								ReplaceProp<F, Key, StarRef<Ch["tab"], N>>
+								"view_columns",
+								ReplaceProp<VC, Key, ViewColumnOf<`${Ch["tab"]}.${Ch["col"]}`, StarRef<Ch["tab"], N>>>
 							> extends infer V2
 							? Key extends Ch["col"]
 								? [Ch["spelling"]] extends [never]
@@ -295,27 +316,24 @@ type AddedView<V, F, O extends readonly string[], Ch extends Extract<Change, { k
 		: V
 
 /** DROP COLUMN: the view without the `*` column `col` of the table, named again. */
-type DroppedView<V, F, O extends readonly string[], Ch extends Extract<Change, { kind: "drop" }>> = {
-	[K in keyof F]-?: F[K] extends { star: Ch["tab"] }
-		? FoldAsciiCase<ViewBase<V, K> & string> extends Ch["col"]
-			? K
-			: never
-		: never
-}[keyof F] extends infer K extends string
+type DroppedView<
+	V,
+	VC extends ViewColumns,
+	O extends readonly string[],
+	Ch extends Extract<Change, { kind: "drop" }>,
+> = {
+	[K in StarKeys<VC, Ch["tab"]>]-?: FoldAsciiCase<ViewBase<V, K> & string> extends Ch["col"] ? K : never
+}[StarKeys<VC, Ch["tab"]>] extends infer K extends string
 	? [K] extends [never]
 		? V
-		: V extends { columns: infer C; lineage: infer L }
+		: V extends { columns: infer C }
 			? WithoutName<O, K> extends infer O2 extends readonly string[]
 				? JsqlViewSettled<
 						WithoutSpelled<
 							ReplaceProp<
-								ReplaceProp<
-									ReplaceProp<ReplaceProp<V, "columns", OmitProp<C, K>>, "order", O2>,
-									"lineage",
-									OmitProp<L, K>
-								>,
-								"follow",
-								OmitProp<F, K>
+								ReplaceProp<ReplaceProp<V, "columns", OmitProp<C, K>>, "order", O2>,
+								"view_columns",
+								OmitProp<VC, K>
 							>,
 							K
 						>,
@@ -333,10 +351,21 @@ type WithoutSpelled<V, K extends string> = V extends { spelled: infer S }
 	: V
 
 /** RENAME TABLE: the refs follow the new name; an expression that qualifies a column by the table is rewritten. */
-type RetabledView<V, F, O extends readonly string[], Tab extends string, New extends string, Spelling extends string> =
-	ReplaceProp<V, "follow", ObjectOf<{ [K in keyof F]-?: [K, RetabledRef<F[K], Tab, New>] }[keyof F]>> extends infer V2
+type RetabledView<
+	V,
+	VC extends ViewColumns,
+	O extends readonly string[],
+	Tab extends string,
+	New extends string,
+	Spelling extends string,
+> =
+	ReplaceProp<
+		V,
+		"view_columns",
+		ObjectOf<{ [K in keyof VC]-?: [K, WithFollow<VC[K], RetabledRef<VC[K]["follow"], Tab, New>>] }[keyof VC]>
+	> extends infer V2
 		? {
-				[K in keyof F]-?: F[K] extends { expr: infer E }
+				[K in keyof VC]-?: VC[K]["follow"] extends { expr: infer E }
 					? [Extract<E, `${Tab}.${string}`>] extends [never]
 						? never
 						: [
@@ -347,7 +376,7 @@ type RetabledView<V, F, O extends readonly string[], Tab extends string, New ext
 								>,
 							]
 					: never
-			}[keyof F] extends infer Hit extends Pair
+			}[keyof VC] extends infer Hit extends Pair
 			? [Hit] extends [never]
 				? V2
 				: JsqlViewSettled<V2, O, Hit>
@@ -364,6 +393,9 @@ type RetabledRef<R, Tab extends string, New extends string> = R extends `${Tab}.
 					Q extends readonly [infer N, Tab] ? readonly [N, New] : Q
 				>
 			: R
+
+/** Whether a column of the view columns `VC` has a base name other than its name (the view has a `:n` name). */
+export type HasBases<VC extends ViewColumns> = [Extract<VC[keyof VC]["base"], string>] extends [never] ? false : true
 
 /** The last name of `Names` in `Hits`. Tail-recursive (#192). */
 type LastIn<Names extends readonly string[], Hits, Last = never> = Names extends readonly [

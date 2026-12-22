@@ -5,18 +5,22 @@ import type { DialectFact } from "./dialect.ts"
 import type { SqlTypeShape } from "./sql-type-shape.ts"
 import type { FirstDuplicateName } from "../parser/set-operation-types.ts"
 import type { FoldedNames } from "../parser/parser-scope.ts"
+import type { ViewColumn, ViewColumnOf, ViewColumns } from "./jsql-view-lineage.ts"
+import type { HasBases } from "./jsql-view-follow.ts"
 
 /**
  * SQLT-84, #408: the output names of a SQLite view after an ALTER, as SQLite derives them again from the view's
- * rewritten SQL. Each column has a base name (`bases`, else its spelling, else its key): what its select item is
- * called (the column name, or the expression text as written, SQLT-67). SQLite names the columns in output order and
- * gives a name already taken (case-insensitively) a `:n` suffix (`k`, `k:1`), so a RENAME or an ADD can rename another
- * column too, and a later change can give a column its base name back. A view keeps `bases` only for the columns whose
- * name is not their base name.
+ * rewritten SQL. Each column has a base name (the `base` of its {@link ViewColumn}, else its spelling, else its key):
+ * what its select item is called (the column name, or the expression text as written, SQLT-67). SQLite names the
+ * columns in output order and gives a name already taken (case-insensitively) a `:n` suffix (`k`, `k:1`), so a RENAME
+ * or an ADD can rename another column too, and a later change can give a column its base name back. A column keeps a
+ * `base` only when its name is not its base name.
  */
-export type ViewBase<V, K> = V extends { bases: infer B }
-	? K extends keyof B
-		? B[K]
+export type ViewBase<V, K> = V extends { view_columns: infer VC extends ViewColumns }
+	? K extends keyof VC
+		? VC[K] extends { base: infer B extends string }
+			? B
+			: ViewSpelling<V, K>
 		: ViewSpelling<V, K>
 	: ViewSpelling<V, K>
 
@@ -28,15 +32,18 @@ type ViewSpelling<V, K> = V extends { spelled: infer S } ? (K extends keyof S ? 
  * column's, only the moved keys change ({@link MovedView}); else the whole view is named again ({@link JsqlViewNamed}).
  * The common case stays a few edits: a long chain of ADD and RENAME over wide `*` views must stay cheap (#404).
  */
-export type JsqlViewSettled<V, O extends readonly string[], Moved extends Pair> = V extends { bases: unknown }
-	? JsqlViewNamed<V, BasesWith<V, O, ObjectOf<Moved>>>
-	: V extends { columns: infer C }
-		? [Extract<NewKeys<Moved>, Exclude<keyof C, Moved[0]>>] extends [never]
+export type JsqlViewSettled<V, O extends readonly string[], Moved extends Pair> = V extends {
+	columns: infer C
+	view_columns: infer VC extends ViewColumns
+}
+	? HasBases<VC> extends true
+		? JsqlViewNamed<V, BasesWith<V, O, ObjectOf<Moved>>>
+		: [Extract<NewKeys<Moved>, Exclude<keyof C, Moved[0]>>] extends [never]
 			? [Moved] extends [never]
 				? V
 				: MovedView<V, ObjectOf<Moved>, Moved[0]>
 			: JsqlViewNamed<V, BasesWith<V, O, ObjectOf<Moved>>>
-		: V
+	: V
 
 type NewKeys<Moved extends Pair> = Moved extends readonly [unknown, infer N extends string] ? FoldAsciiCase<N> : never
 
@@ -49,16 +56,14 @@ type BasesWith<V, O extends readonly string[], Base> = {
 type MovedView<V, M, MK> = V extends {
 	columns: infer C
 	order: infer O extends readonly string[]
-	lineage: infer L
-	follow: infer F
+	view_columns: infer VC extends ViewColumns
 }
 	? { [P in keyof V]-?: [P, V[P]] }[keyof V] extends infer Own extends Pair
 		? ObjectOf<
 				| Exclude<Own, readonly [NameFields, unknown]>
 				| ["columns", Moved<C, M, MK>]
 				| ["order", MovedNames<O, M, MK>]
-				| ["lineage", Moved<L, M, MK>]
-				| ["follow", Moved<F, M, MK>]
+				| ["view_columns", Moved<VC, M, MK>]
 				| Field<"spelled", MovedSpelled<V, M, MK>>
 			>
 		: V
@@ -83,17 +88,17 @@ type MovedNames<O extends readonly string[], M, MK, Acc extends readonly string[
 	: Acc
 
 /** The fields of a view {@link JsqlViewNamed} builds again. */
-type NameFields = "columns" | "order" | "lineage" | "follow" | "spelled" | "bases"
+type NameFields = "columns" | "order" | "view_columns" | "spelled"
 
 /**
  * The view `V` (its `order` may hold new keys) named from `Bases` (`[key, base name]` per key of `order`): the keys of
- * `columns`, `lineage` and `follow` become the folded names, `spelled` and `bases` are built again. #192: from pairs.
+ * `columns` and `view_columns` become the folded names, `spelled` and each column's `base` are built again. #192:
+ * from pairs.
  */
 type JsqlViewNamed<V, Bases extends Pair> = V extends {
 	columns: infer C
 	order: infer O extends readonly string[]
-	lineage: infer L
-	follow: infer F
+	view_columns: infer VC extends ViewColumns
 }
 	? Deduped<O, ObjectOf<Bases>> extends [infer Names extends Pair, infer Order extends readonly string[]]
 		? { [P in keyof V]-?: [P, V[P]] }[keyof V] extends infer Own extends Pair
@@ -101,10 +106,8 @@ type JsqlViewNamed<V, Bases extends Pair> = V extends {
 					| Exclude<Own, readonly [NameFields, unknown]>
 					| ["columns", ObjectOf<Rekeyed<Names, C>>]
 					| ["order", Order]
-					| ["lineage", ObjectOf<Rekeyed<Names, L>>]
-					| ["follow", ObjectOf<Rekeyed<Names, F>>]
+					| ["view_columns", ObjectOf<Rebased<Names, VC, ObjectOf<Bases>>>]
 					| Field<"spelled", SpelledPairs<Names>>
-					| Field<"bases", BasePairs<Names, ObjectOf<Bases>>>
 				>
 			: V
 		: V
@@ -125,11 +128,12 @@ type SpelledPairs<Names extends Pair> = Names extends readonly [unknown, infer N
 		: [FoldAsciiCase<N>, N]
 	: never
 
-type BasePairs<Names extends Pair, B> = Names extends readonly [infer K, infer N extends string]
-	? K extends keyof B
-		? B[K] extends N
-			? never
-			: [FoldAsciiCase<N>, B[K]]
+/** The view columns under the new keys, each with its base name `B[key]` (`null` when that is its new name). */
+type Rebased<Names extends Pair, VC, B> = Names extends readonly [infer K, infer N extends string]
+	? K extends keyof VC
+		? VC[K] extends ViewColumn<infer R, infer F, unknown>
+			? [FoldAsciiCase<N>, ViewColumnOf<R, F, K extends keyof B ? (B[K] extends N ? null : B[K]) : null>]
+			: never
 		: never
 	: never
 
@@ -174,7 +178,7 @@ type JsqlViewNewNames<
 /**
  * #415: SQLite names a view's columns as it names them after an ALTER: an output name that
  * meets an earlier one case-insensitively (`select a, c as A`) gets `:1`, so neither column is lost when the view's
- * columns are keyed by their folded names; `view_bases` keeps the names as written for the view's `bases`.
+ * columns are keyed by their folded names; `view_bases` keeps the names as written for the columns' `base`.
  */
 export type JsqlViewSelectNamed<Db, Sel extends JsqlSelectStatementResult> =
 	DialectFact<Db, "viewsFollowTables"> extends true

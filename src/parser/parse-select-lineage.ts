@@ -94,9 +94,11 @@ type EntryColumnReads<Db, E, C extends string> = [E] extends [never]
 				: Data extends { kind: "view" }
 					? // the view's own column too: replacing the view widens the readers (JsqlDbWidenViews)
 						| `${S}.${T}.${C}`
-						| (Data extends { lineage: infer L }
-								? C extends keyof L
-									? L[C] & string
+						| (Data extends { view_columns: infer VC }
+								? C extends keyof VC
+									? VC[C] extends { reads: infer R }
+										? R & string
+										: UntrackedRead
 									: UntrackedRead
 								: UntrackedRead)
 					: UntrackedRead

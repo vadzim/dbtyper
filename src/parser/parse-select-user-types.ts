@@ -4,6 +4,7 @@ import type { ScopeEntryOfSingle } from "./parse-select-returning.ts"
 import type { EntryData, ColumnRefEntry, LastPart } from "./parse-select-names.ts"
 import type { DialectFact } from "../core/dialect.ts"
 import type { ViewUse } from "../core/jsql-view-breaks.ts"
+import type { ViewColumns } from "../core/jsql-view-lineage.ts"
 
 /** The user types an item reads (distributes over a union of items). */
 export type ItemUserTypes<H, Db, FromScope extends ScopeMap, Scope extends ScopeMap> = H extends { kind: "star" }
@@ -82,17 +83,19 @@ type ColumnUse<Db, E, Col extends string> =
 				? EntryData<Db, E> extends infer Data
 					? Data extends { kind: "table" }
 						? `${ViewUse}${S}.${T}.${Col}`
-						: Data extends { kind: "view"; follow: infer F }
-							? ThroughUse<F, Col>
+						: Data extends { kind: "view"; view_columns: infer VC extends ViewColumns }
+							? Col extends keyof VC
+								? ThroughRef<VC[Col]["follow"], Col>
+								: never
 							: never
 					: never
 				: never
 		: never
 
-type ThroughUse<F, Col extends string> = Col extends keyof F
-	? F[Col] extends `${infer Ref}`
-		? `${ViewUse}>${Ref}`
-		: F[Col] extends { star: infer St extends string }
-			? `${ViewUse}>${St}.${Col}`
-			: never
-	: never
+type ThroughUse<F, Col extends string> = Col extends keyof F ? ThroughRef<F[Col], Col> : never
+
+type ThroughRef<R, Col extends string> = R extends `${infer Ref}`
+	? `${ViewUse}>${Ref}`
+	: R extends { star: infer St extends string }
+		? `${ViewUse}>${St}.${Col}`
+		: never

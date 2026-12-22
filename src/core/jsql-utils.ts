@@ -98,9 +98,9 @@ export type JsqlCreateRowidTable<
 	({} extends Spelled ? {} : { spelled: Spelled })
 
 /**
- * A view; `UserTypes`: the domain and composite types it reads, keyed by themselves (TYPE-18, #207); `Lineage`: what
- * each column reads (SCHEMA-17, #315, src/core/jsql-view-lineage.ts); `Follow`: what SQLite renames or re-expands
- * (SQLT-84, src/core/jsql-view-follow.ts); `Breaks`: what SQLite rejects or cannot read after an ALTER (SQLT-86,
+ * A view; `UserTypes`: the domain and composite types it reads, keyed by themselves (TYPE-18, #207); `ViewColumns`:
+ * per column, what it reads, follows and is named after (`ViewColumn`, SCHEMA-17, SQLT-84, #419,
+ * src/core/jsql-view-lineage.ts); `Breaks`: what SQLite rejects or cannot read after an ALTER (SQLT-86,
  * src/core/jsql-view-breaks.ts).
  */
 export type JsqlCreateView<
@@ -108,16 +108,14 @@ export type JsqlCreateView<
 	Order extends readonly string[] = readonly string[],
 	Spelled = {},
 	UserTypes = {},
-	Lineage = {},
-	Follow = {},
+	ViewColumns = {},
 	Breaks = {},
 > = Breaks &
 	({} extends UserTypes
 		? {} extends Spelled
-			? { kind: "view"; columns: Columns; order: Order; lineage: Lineage }
-			: { kind: "view"; columns: Columns; order: Order; spelled: Spelled; lineage: Lineage }
-		: { kind: "view"; columns: Columns; order: Order; user_types: UserTypes; lineage: Lineage }) &
-	({} extends Follow ? {} : { follow: Follow })
+			? { kind: "view"; columns: Columns; order: Order; view_columns: ViewColumns }
+			: { kind: "view"; columns: Columns; order: Order; spelled: Spelled; view_columns: ViewColumns }
+		: { kind: "view"; columns: Columns; order: Order; user_types: UserTypes; view_columns: ViewColumns })
 
 /** The result key of column `Key` of `Data`: its declared spelling in SQLite (SQLT-67, #151), else the key. */
 export type JsqlColumnResultKey<Data, Key extends string> = Data extends { spelled: infer S }
