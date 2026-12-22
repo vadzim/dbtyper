@@ -1,5 +1,14 @@
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
-import type { FirstInOrder } from "./function-catalog-result.ts"
+
+/** The first type of `Order` (a dialect's `numericOrder`: widest first) that is in the union `U`; `never` for none. */
+export type FirstInOrder<Order extends readonly string[], U extends string> = Order extends readonly [
+	infer H extends string,
+	...infer T extends readonly string[],
+]
+	? H extends U
+		? H
+		: FirstInOrder<T, U>
+	: never
 
 /**
  * #316: of two value shapes the one PostgreSQL's UNION / CASE resolution (docs 10.5 "UNION, CASE, and Related

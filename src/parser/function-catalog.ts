@@ -11,7 +11,7 @@ import type { DeclaredRowByCount, IsDeclaredFunction } from "./declared-function
  *
  * - `result`: a type name of the dialect's type map, or a code (`arg` the type of the first argument, `arg2` of the
  *   second, `common` the common type of all arguments, `common-tail` of all but the first, `numeric-or-double` (`numeric` when an argument is, else `double precision`), `at-time-zone` (timestamptz ↔ timestamp, time → timetz, #250), `first-value` the first
- *   argument that is not a NULL literal, `sum`/`avg` per argument type, `array-of-arg`, `text[]`, and the array
+ *   argument that is not a NULL literal (a wider numeric later one wins, #330), `sum`/`avg` per argument type, `array-of-arg`, `text[]`, and the array
  *   functions `array-length`, `array-append`, `array-prepend`, `unnest`, which can give their own error, FN-19…FN-21), the `op-…` codes of operator rows (function-catalog-operators.ts, #281), or `<base>/<build>` (`json/object`,
  *   `jsonb/array`, …, with kind `"json"`): a JSON-building call with a structural JSON type (resolve-json.ts); base
  *   `text` is SQLite's JSON text (`text/object`, `text/parse`, …, JSON-13).
@@ -104,6 +104,13 @@ type IsAggregateRow<Row> = [Row] extends [never]
 	: Row extends readonly [unknown, string, "aggregate" | "json-aggregate", ...unknown[]]
 		? true
 		: false
+
+/**
+ * #400: whether a call `L(...N arguments)` is an aggregate whose row says `non-null` (`count`: a result for every
+ * group and for no rows too, CORE-2), read from the catalog, not from the function's name.
+ */
+export type IsNonNullAggregateCall<D extends FunctionCatalogFacts, L extends string, N extends number> =
+	CatalogRow<D, L, N> extends readonly [unknown, "non-null", "aggregate", ...unknown[]] ? true : false
 
 /**
  * CORE-6: the SQL type a parameter gets as argument `Index` of a call; `never` when the row gives none. `"peer"`
