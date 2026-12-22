@@ -84,6 +84,28 @@ const _l3 = listed.apply(add).apply(`alter table t drop column c;`).database()
 const _w = await _l3.query(`select * from w4`)
 expectType<typeof _w>(toBe<{ x: T; y: T }[]>())
 
+// SQLT-86: a view read by name in an arm of a set operation (a view column follows nothing, which once made the arm
+// a `*` of every table and stopped every later ALTER from breaking a view)
+const _a = m
+	.apply(
+		`create view v (x, y) as select * from t;
+		 create view w as select x from v union select a from t;
+		 create view w2 as with c as (select a from t except select x from v) select * from c;`,
+	)
+	.apply(add)
+	.database()
+expectType<GetQueryError<typeof _a, `select * from w`>>(toBe<ListBroken>())
+expectType<GetQueryError<typeof _a, `select * from w2`>>(toBe<ListBroken>())
+// SQLT-86: the views a read view reads are looked up as they are now (dropped and created again over `v`)
+const _n = m
+	.apply(
+		`create view v (x, y) as select * from t; create view v2 as select * from t; create view w as select * from v2;
+		 drop view v2; create view v2 as select * from v;`,
+	)
+	.apply(add)
+	.database()
+expectType<GetQueryError<typeof _n, `select * from w`>>(toBe<ListBroken>())
+
 // SQLT-86: a union view, and a view whose table was re-created without a column it names
 const _u = m
 	.apply(`create view v as select * from t union select a, b from t; create view w as select * from v;`)

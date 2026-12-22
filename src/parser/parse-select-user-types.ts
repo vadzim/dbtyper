@@ -109,8 +109,8 @@ export type SubqueryUserTypes<Res> =
 
 /**
  * SQLT-86, #419: in a SQLite CREATE VIEW, the marks of what the FROM items `FromScope` read whether or not the select
- * names their columns: `@schema.view` of a view and of the views it reads, and a CTE's or subquery's own marks of
- * views and arms. SQLite fails on such a view when the view it reads fails.
+ * names their columns: `@schema.view` of a view, and a CTE's or subquery's own marks of views and arms. SQLite fails
+ * on such a view when a view it reads fails (the views that one reads are looked up at the read, jsql-view-reads.ts).
  */
 export type FromItemReads<Db, FromScope extends ScopeMap> =
 	DialectFact<Db, "viewsFollowTables"> extends true
@@ -118,9 +118,8 @@ export type FromItemReads<Db, FromScope extends ScopeMap> =
 				[K in keyof FromScope]: FromScope[K] extends { schema: "__subquery__" | "__cte__" }
 					? Extract<AllUserTypes<FromScope[K]>, `${ViewUse}${"@" | "#"}${string}`>
 					: FromScope[K] extends { schema: infer S extends string; table: infer T extends string }
-						? EntryData<Db, FromScope[K]> extends infer Data extends { kind: "view" }
-							? | `${ViewUse}@${S}.${T}`
-								| (Data extends { uses: infer U } ? `${ViewUse}${Extract<U, `@${string}`>}` : never)
+						? EntryData<Db, FromScope[K]> extends { kind: "view" }
+							? `${ViewUse}@${S}.${T}`
 							: never
 						: never
 			}[keyof FromScope]

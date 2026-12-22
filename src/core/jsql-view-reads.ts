@@ -9,7 +9,7 @@ import type { JsqlDbGetData } from "./jsql-utils.ts"
  * carries them), each starting with {@link ViewUse}:
  * - `schema.table.column` / `>schema.table.column`: a table column the view names, directly or through a view's,
  *   CTE's or subquery's column (the view's `uses`, jsql-view-breaks.ts);
- * - `@schema.view`: a view the select reads in FROM, at any depth, and the views that one reads (in `uses` too);
+ * - `@schema.view`: a view the select reads in FROM, at any depth (in `uses` too);
  * - `#arms`: the arms of a set operation inside a CTE or subquery ({@link ArmsMark}), which join the view's `arms`.
  */
 export type ViewUse = "\u0001"
@@ -90,8 +90,19 @@ export type JsqlViewUnreadable<Db extends JsqlDatabaseShape, Tbl, Name extends s
 				: null
 			: null
 
-type BrokenReads<Db extends JsqlDatabaseShape, U> = U extends `@${infer S}.${infer V}`
-	? JsqlDbGetData<Db, S, V> extends { broken: infer Why extends string }
-		? [V, Why]
+/**
+ * The broken views among the views `U` names (`@schema.view`), and among the views they read, as they are now (a view
+ * dropped and created again reads what its new SQL reads). The depth is capped at 8 views (`D`): a chain of views over
+ * views that deep is rare, and each level is one lookup per view read.
+ */
+type BrokenReads<Db extends JsqlDatabaseShape, U, D extends readonly 1[] = []> = U extends `@${infer S}.${infer V}`
+	? JsqlDbGetData<Db, S, V> extends infer Data
+		? Data extends { broken: infer Why extends string }
+			? [V, Why]
+			: D["length"] extends 8
+				? never
+				: Data extends { uses: infer U2 }
+					? BrokenReads<Db, U2, [...D, 1]>
+					: never
 		: never
 	: never

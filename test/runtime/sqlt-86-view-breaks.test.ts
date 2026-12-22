@@ -106,6 +106,12 @@ test("SQLT-86, #419: a set operation inside a CTE or subquery, and a view over a
 		assert.throws(() => names(listed, w), { message: /expected 2 columns for 'v' but got 3/ })
 	listed.exec(`alter table t drop column c`)
 	assert.deepEqual(names(listed, "w4"), ["x", "y"])
+	const arm = db(`create view v (x, y) as select * from t; create view w as select x from v union select a from t;
+		create view w2 as with c as (select a from t except select x from v) select * from c;
+		create view v2 as select * from t; create view w3 as select * from v2; drop view v2;
+		create view v2 as select * from v; ${add}`)
+	for (const w of ["w", "w2", "w3"])
+		assert.throws(() => names(arm, w), { message: /expected 2 columns for 'v' but got 3/ })
 	const u = db(`create view v as select * from t union select a, b from t; create view w as select * from v; ${add}`)
 	assert.throws(() => names(u, "w"), { message: union })
 	const r = db(`create view v as select a from t; create view w as select * from v; drop table t;
