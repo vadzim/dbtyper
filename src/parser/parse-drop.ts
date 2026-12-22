@@ -275,7 +275,9 @@ type DropTarget<
 	: JsqlDbGetData<Db, Sch, Name> extends infer D
 		? D extends JsqlDataShape<Exclude<K, "type" | "domain">>
 			? (
-					K extends "table" ? DropTable<Db, Sch, Name, Cascade, Listed> : JsqlDbReplaceData<Db, Sch, Name, null>
+					K extends "table"
+						? DropTable<Db, Sch, Name, Cascade, Listed>
+						: JsqlDbReplaceData<Db, Sch, Name, null>
 				) extends infer Res
 				? Res extends JsqlDatabaseShape
 					? JsqlDbViewsSourceDropped<Res, Sch, Name> // SQLT-86 (#423): the views that read it break

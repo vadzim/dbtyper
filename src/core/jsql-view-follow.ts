@@ -8,7 +8,7 @@ import type { WithoutName } from "./jsql-columns.ts"
 import type { FoldAsciiCase } from "../lexer/sql-lexer-chars.ts"
 import type { HasBases, JsqlViewSettled, ViewBase } from "./jsql-view-follow-names.ts"
 import type { RewrittenText } from "./jsql-view-text.ts"
-import type { ViewColumn, ViewColumnOf, ViewColumns } from "./jsql-view-lineage.ts"
+import type { AnyRef, ExprRef, StarRef, SubRef, ViewColumn, ViewColumnOf, ViewColumns } from "./jsql-view-lineage.ts"
 
 /**
  * SQLT-84: SQLite keeps a view as SQL text. `ALTER TABLE … RENAME COLUMN` rewrites the text, so a column the view
@@ -26,22 +26,6 @@ type Change =
 	| { kind: "add"; tab: string; col: string; type: SqlTypeShape; spelling: string }
 	| { kind: "drop"; tab: string; col: string }
 	| { kind: "table"; tab: string; new: string; spelling: string }
-
-/** A follow ref of a `*` column (an alias, so the stored object keeps nothing of the walk, #192). */
-export type StarRef<Tab, N> = { star: Tab; nullable: N }
-
-/**
- * #408: a column named by its expression's text; `Refs`: the table columns (`schema.table.column`) it names, those
- * it names inside a subquery marked {@link SubRef} (#423), with `~schema.table.` for each table a subquery reads;
- * `Quals`: `[qualifier, schema.table]` of the qualified ones outside the subqueries.
- */
-export type ExprRef<Refs, Quals> = { expr: Refs; quals: Quals }
-
-/** #423: the mark of a ref an expression's subquery names (`~schema.table.column`). */
-export type SubRef = "~"
-
-/** A ref of the table column (or with `C` `""`, of the table) either outside or inside a subquery. */
-type AnyRef<Tab extends string, C extends string> = `${"" | SubRef}${Tab}.${C}`
 
 /**
  * SQLT-84: views show `Old` of `schema.table` `Tab` as `New` (`Spelling`: as written, SQLite; `Quoted`: the new name
@@ -260,7 +244,9 @@ type RenamedRef<R, Ch extends Extract<Change, { kind: "rename" }>> = R extends `
 	? `${Ch["tab"]}.${Ch["new"]}`
 	: R extends { expr: infer E; quals: infer Q }
 		? ExprRef<
-				E extends `${infer P extends "" | SubRef}${Ch["tab"]}.${Ch["old"]}` ? `${P}${Ch["tab"]}.${Ch["new"]}` : E,
+				E extends `${infer P extends "" | SubRef}${Ch["tab"]}.${Ch["old"]}`
+					? `${P}${Ch["tab"]}.${Ch["new"]}`
+					: E,
 				Q
 			>
 		: R

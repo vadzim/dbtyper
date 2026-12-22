@@ -9,8 +9,8 @@ import type {
 	JsqlSchemaWithSets,
 } from "./jsql-sets.ts"
 import type { JsqlDbGetData } from "./jsql-utils.ts"
-import type { StarKeys, StarRef } from "./jsql-view-follow.ts"
-import type { ViewColumnOf, ViewColumns } from "./jsql-view-lineage.ts"
+import type { StarKeys } from "./jsql-view-follow.ts"
+import type { StarRef, ViewColumnOf, ViewColumns } from "./jsql-view-lineage.ts"
 import type { JsqlViewSettled } from "./jsql-view-follow-names.ts"
 import type { ArmEntry, ExpandedArms, JsqlArmsBreak, RenamedArmList, WidenedArms } from "./jsql-view-reads.ts"
 
@@ -132,14 +132,12 @@ export type JsqlDbViewsWidth<
 	Kind extends "add" | "drop",
 > = ViewsBroken<Db, { kind: Kind; tab: Tab }>
 
-/**
- * SQLT-86, #423: after DROP TABLE or DROP VIEW `Sch`.`Tab`, the views that read it can no longer be read, and block
- * later ALTERs, until it is created again ({@link JsqlDbViewsTableCreated}, {@link JsqlDbViewsViewCreated}).
- */
-export type JsqlDbViewsSourceDropped<Db extends JsqlDatabaseShape, Sch extends string, Tab extends string> = ViewsBroken<
-	Db,
-	{ kind: "dropped"; tab: `${Sch}.${Tab}` }
->
+/** SQLT-86, #423: after DROP TABLE or VIEW `Sch`.`Tab`, the views that read it break until it is created again. */
+export type JsqlDbViewsSourceDropped<
+	Db extends JsqlDatabaseShape,
+	Sch extends string,
+	Tab extends string,
+> = ViewsBroken<Db, { kind: "dropped"; tab: `${Sch}.${Tab}` }>
 
 /** SQLT-86, #423: after CREATE VIEW `Sch`.`Tab`, the views a DROP VIEW of that name broke read again. */
 export type JsqlDbViewsViewCreated<Db extends JsqlDatabaseShape, Sch extends string, Tab extends string> = ViewsBroken<
@@ -226,7 +224,9 @@ type ViewChanged<V, Ch extends Change> = Ch extends { kind: "column" | "table"; 
 					? WithBreak<V, [W, W]>
 					: V
 				: V extends { broken: `no such table: ${Ch["tab"]}` }
-					? V extends { arms: infer A } ? Rebroken<V, A, never> : WithBreak<V, never>
+					? V extends { arms: infer A }
+						? Rebroken<V, A, never>
+						: WithBreak<V, never>
 					: V
 
 type WithUses<V, U> = [U] extends [never] ? V : ReplaceProp<V, "uses", U>
@@ -299,12 +299,12 @@ type Recreated<V, Tab extends string, D> = D extends {
 				: never
 		) extends infer Found
 		? ([Found] extends [never] ? KeptMissing<V, Tab> : Found) extends infer Missing
-		? Reexpanded<V, Tab, D, DC, DO> extends infer V2
-			? V2 extends { arms: infer A extends readonly unknown[] }
-				? Rebroken<V2, ExpandedArms<A, Tab, DO>, OneOf<Missing>>
-				: WithBreak<V2, [Missing] extends [never] ? never : [OneOf<Missing>, OneOf<Missing>]>
+			? Reexpanded<V, Tab, D, DC, DO> extends infer V2
+				? V2 extends { arms: infer A extends readonly unknown[] }
+					? Rebroken<V2, ExpandedArms<A, Tab, DO>, OneOf<Missing>>
+					: WithBreak<V2, [Missing] extends [never] ? never : [OneOf<Missing>, OneOf<Missing>]>
+				: V
 			: V
-		: V
 		: V
 	: V
 

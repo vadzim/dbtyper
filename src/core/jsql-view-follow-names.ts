@@ -209,7 +209,10 @@ export type JsqlViewSelectNamed<Db, Sel extends JsqlSelectStatementResult> =
 							infer B extends Pair,
 					  ]
 					? {
-							[J in keyof Kept & `${number}`]: [Kept[J][0], Sel["returning"][O[Kept[J][1] & keyof O] & keyof Sel["returning"]]]
+							[J in keyof Kept & `${number}`]: [
+								Kept[J][0],
+								Sel["returning"][O[Kept[J][1] & keyof O] & keyof Sel["returning"]],
+							]
 						}[keyof Kept & `${number}`] extends infer Ret extends readonly [string, SqlTypeShape]
 						? ReplaceProp<
 								ReplaceProp<

@@ -25,6 +25,22 @@ export interface ViewColumn<Reads, Follow = null, Base = null> {
 	base: Base
 }
 
+/** SQLT-84 (jsql-view-follow.ts): a follow ref of a `*` column (an alias, so the stored object keeps nothing of the walk, #192). */
+export type StarRef<Tab, N> = { star: Tab; nullable: N }
+
+/**
+ * #408: a column named by its expression's text; `Refs`: the table columns (`schema.table.column`) it names, those
+ * it names inside a subquery marked {@link SubRef} (#423), with `~schema.table.` for each table a subquery reads;
+ * `Quals`: `[qualifier, schema.table]` of the qualified ones outside the subqueries.
+ */
+export type ExprRef<Refs, Quals> = { expr: Refs; quals: Quals }
+
+/** #423: the mark of a ref an expression's subquery names (`~schema.table.column`). */
+export type SubRef = "~"
+
+/** A ref of the table column (or with `C` `""`, of the table) either outside or inside a subquery. */
+export type AnyRef<Tab extends string, C extends string> = `${"" | SubRef}${Tab}.${C}`
+
 /**
  * A {@link ViewColumn} built by an alias of its parts (TLVL-5): a reference written inside a conditional type is
  * deferred with that type's whole scope, which the state then keeps, and every query over it instantiated it again

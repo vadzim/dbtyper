@@ -82,8 +82,7 @@ type ParseCreateViewAfterSelect<
 					Schema,
 					Name,
 					JsqlViewSelectNamed<Db, Listed>,
-					// #423: without a column list, the select as named (a column SQLite numbers at random is left out)
-					PositionalReads<Cols extends readonly string[] ? Sel : JsqlViewSelectNamed<Db, Listed>>,
+					PositionalReads<Cols extends readonly string[] ? Sel : JsqlViewSelectNamed<Db, Listed>>, // #423: as named
 					// SQLT-84: a column-list name is the view's own: SQLite neither renames it nor re-expands under it
 					Cols extends readonly string[] ? [] : PositionalFollow<JsqlViewSelectNamed<Db, Listed>>,
 					// SQLT-86: but a `*` under it still widens the select, and the list no longer matches
@@ -202,20 +201,17 @@ type ParseCreateViewStore<
 						: never
 				> extends infer NewDb
 				? NewDb extends JsqlDatabaseShape
-					? // SCHEMA-17, #315: views that read an earlier view of this name now read this one
-						// SQLT-86 (#423): and those a DROP VIEW of the name broke read again
-						[
-							SkipToken<Tokens>,
-							JsqlDbViewsViewCreated<
-								JsqlDbWidenViews<NewDb, `${Schema}.${Name}.${string}`, false>,
-								Schema,
-								Name
-							>,
-							null,
-						]
+					? [SkipToken<Tokens>, ViewsReadIt<NewDb, Schema, Name>, null]
 					: never
 				: never
 			: SkipFailedStatement<Tokens, Db, FormatError<Errors["EXPECTED_SEMICOLON"], ["CREATE VIEW"]>>
+
+/** SCHEMA-17, #315: views over an earlier view of this name read this one (SQLT-86, #423: a DROP VIEW broke them). */
+type ViewsReadIt<Db extends JsqlDatabaseShape, S extends string, N extends string> = JsqlDbViewsViewCreated<
+	JsqlDbWidenViews<Db, `${S}.${N}.${string}`, false>,
+	S,
+	N
+>
 
 /** The view's query: after `SELECT`, or after `(` of a parenthesized query (#247). */
 type ParseViewQuery<

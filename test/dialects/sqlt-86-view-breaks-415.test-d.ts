@@ -64,7 +64,9 @@ expectType<GetApplyError<typeof _d7, `alter table t2 drop column c`>>(
 const _b1 = m
 	.apply(`create view w as select * from t union select id, a, b from t; alter table t add column c text;`)
 	.database()
-expectType<GetQueryError<typeof _b1, `select * from w`>>(toBe<Unread<"w", "expected 4 columns but got 3">>())
+expectType<GetQueryError<typeof _b1, `select * from w`>>(
+	toBe<Unread<"w", "SELECTs to the left and right of UNION do not have the same number of result columns">>(),
+)
 const _b2 = m
 	.apply(`create view w as select * from t union select * from t; alter table t add column c text;`)
 	.database()

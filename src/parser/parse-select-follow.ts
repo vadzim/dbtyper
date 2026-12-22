@@ -1,6 +1,5 @@
 import type { DialectFact } from "../core/dialect.ts"
-import type { ExprRef, StarRef, SubRef } from "../core/jsql-view-follow.ts"
-import type { ViewColumns } from "../core/jsql-view-lineage.ts"
+import type { ExprRef, StarRef, SubRef, ViewColumns } from "../core/jsql-view-lineage.ts"
 import type { FromEntries } from "../core/type-utils.ts"
 import type { ScalarIdentParts } from "./parse-expression-ast.ts"
 import type { ViewUse } from "../core/jsql-view-reads.ts"
