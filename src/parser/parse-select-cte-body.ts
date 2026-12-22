@@ -41,27 +41,39 @@ type RecursiveCteAfterAnchor<
 > =
 	PeekToken<Ra> extends TokenKey<"union">
 		? SkipToken<Ra> extends infer R0 extends ParserMonad
-			? ParseSetOperationRightArm<
-					R0,
-					Db,
-					Params,
-					MergeScope<Record<CteName, SelectResultToCteScopeEntry<Db, Named>>, Visible>,
-					{}
-				> extends [infer Rb extends ParserMonad, infer Res2]
-				? RecursiveCteAfterUnion<
-						Rb,
+			? PeekToken<R0> extends TokenKey<"all" | "distinct">
+				? RecursiveCteArm<
+						SkipToken<R0>,
 						Db,
 						Params,
+						CteName,
+						Visible,
 						Named,
-						Res2,
-						PeekToken<R0> extends TokenKey<"all"> ? true : false,
-						PeekToken<R0> extends TokenKey<"all" | "distinct">
-							? PeekToken<SkipToken<R0>, "place">
-							: PeekToken<R0, "place">
+						PeekToken<R0> extends TokenKey<"all"> ? true : false
 					>
-				: never
+				: RecursiveCteArm<R0, Db, Params, CteName, Visible, Named, false>
 			: never
 		: ConsumeClosingParen<Ra, Named>
+
+/** The recursive arm (`R1` at its first word, after `ALL` / `DISTINCT`), merged with the anchor `Named`. */
+type RecursiveCteArm<
+	R1 extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Params extends ExpressionParamsShape,
+	CteName extends string,
+	Visible extends ScopeMap,
+	Named extends JsqlSelectStatementResult,
+	All extends boolean,
+> =
+	ParseSetOperationRightArm<
+		R1,
+		Db,
+		Params,
+		MergeScope<Record<CteName, SelectResultToCteScopeEntry<Db, Named>>, Visible>,
+		{}
+	> extends [infer Rb extends ParserMonad, infer Res2]
+		? RecursiveCteAfterUnion<Rb, Db, Params, Named, Res2, All, PeekToken<R1, "place">>
+		: never
 
 /** `ArmAt`: the first word of the recursive arm, where a column count or type mismatch points (ERR-14, #390, as #391 for set operations). */
 type RecursiveCteAfterUnion<
