@@ -13,7 +13,7 @@ import type { MultiplePrimaryKeys, PendingPkName } from "./parse-create-table.ts
 import type { SqlTypeOf } from "../core/sql-type-shape.ts"
 import type { FinishAlterStatement, ParseAlterActions } from "./parse-alter-table.ts"
 import type { JsqlColumnFactsOf, JsqlDbAddColumn } from "../core/jsql-add-column.ts"
-import type { JsqlDbViewsAddColumn } from "../core/jsql-view-follow.ts"
+import type { JsqlDbViewsAddColumn } from "../core/jsql-view-walk.ts"
 import type { JsqlDbViewsWidth } from "../core/jsql-view-breaks.ts"
 import type { ColumnFail } from "./parse-column-constraint-clauses.ts"
 import type { ColumnCtx, ColumnState } from "./parse-column-constraints.ts"

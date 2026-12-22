@@ -6,9 +6,7 @@ import type {
 } from "../core/jsql-shapes.ts"
 import type { JsqlCreateView, JsqlDbGetSchema, JsqlDbGetData, JsqlDbReplaceData } from "../core/jsql-utils.ts"
 import type { ErrorAt, ErrorAtName, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
-import type { TokenEot } from "../lexer/sql-lexer.ts"
-import type { TokenIdent } from "../lexer/sql-lexer.ts"
-import type { TokenKey } from "../lexer/sql-lexer.ts"
+import type { TokenEot, TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { ErrorAtRepeatedName } from "./error-at-listed-name.ts"
 import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
@@ -22,13 +20,14 @@ import type { ParseParenQuery } from "./parse-select-set-op.ts"
 import type { FirstDuplicateName } from "./set-operation-types.ts"
 import type { FoldedNames, OutputOrder, OutputRelation } from "./parser-scope.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
-import type { JsqlDbWidenViews, UntrackedRead, ViewColumnOf } from "../core/jsql-view-lineage.ts"
+import type { UntrackedRead, ViewColumnOf } from "../core/jsql-view-lineage.ts"
+import type { JsqlDbWidenViews } from "../core/jsql-view-walk.ts"
 import type { FromEntries } from "../core/type-utils.ts"
-import type { JsqlViewSelectNamed } from "../core/jsql-view-follow-names.ts"
+import type { JsqlViewSelectNamed, JsqlViewWithLeftOut } from "../core/jsql-view-new-names.ts"
 import type { ViewQueryDb } from "./parse-select-follow.ts"
 import type { FirstArm } from "./parse-select-set-op.ts"
 import type { ArmsHead, JsqlViewBreaksOf, ViewUse } from "../core/jsql-view-reads.ts"
-import type { JsqlDbViewsViewCreated } from "../core/jsql-view-breaks.ts"
+import type { JsqlDbViewsSourceCreated } from "../core/jsql-view-breaks.ts"
 
 type ViewNameRow = {
 	name: FormatError<Errors["EXPECTED_VIEW_NAME_IN_CREATE_VIEW"], []>
@@ -192,7 +191,9 @@ type ParseCreateViewStore<
 									? ViewColumns<O, Reads, Follow, Sel extends { view_bases: infer B } ? B : {}>
 									: { [K in keyof Rel["columns"]]: ViewColumnOf<UntrackedRead> },
 								JsqlViewBreaksOf<Sel extends { user_types: infer U } ? keyof U : never, Arms>
-							>
+							> extends infer View extends JsqlDataShape
+							? JsqlViewWithLeftOut<View, Sel> // #425: with the columns SQLite numbers at random
+							: never
 						: never
 				> extends infer NewDb
 				? NewDb extends JsqlDatabaseShape
@@ -202,7 +203,7 @@ type ParseCreateViewStore<
 			: SkipFailedStatement<Tokens, Db, FormatError<Errors["EXPECTED_SEMICOLON"], ["CREATE VIEW"]>>
 
 /** SCHEMA-17, #315: views over an earlier view of this name read this one (SQLT-86, #423: a DROP VIEW broke them). */
-type ViewsReadIt<Db extends JsqlDatabaseShape, S extends string, N extends string> = JsqlDbViewsViewCreated<
+type ViewsReadIt<Db extends JsqlDatabaseShape, S extends string, N extends string> = JsqlDbViewsSourceCreated<
 	JsqlDbWidenViews<Db, `${S}.${N}.${string}`, false>,
 	S,
 	N
