@@ -1,6 +1,6 @@
 import type { AsDb, JsqlDatabaseShape } from "./jsql-shapes.ts"
 import type { SqlTypeOf, SqlTypeShape } from "./sql-type-shape.ts"
-import type { FromEntries, ReplaceProp } from "./type-utils.ts"
+import type { ObjectOf, PropertyPair as Pair, ReplaceProp } from "./type-utils.ts"
 import type { JsqlSchemaRelations, JsqlSchemaWithSets } from "./jsql-sets.ts"
 
 /**
@@ -25,11 +25,10 @@ type ViewWidened<Data, Match extends string> = Data extends {
 			]
 			? [Hit] extends [never]
 				? Data
-				: ReplaceProp<
-						Data,
-						"columns",
-						FromEntries<{ [K in keyof C]-?: [K, K extends Hit ? DeepNullable<C[K]> : C[K]] }[keyof C]>
-					>
+				: { [K in keyof C]-?: [K, K extends Hit ? DeepNullable<C[K]> : C[K]] }[keyof C] extends infer E extends
+							Pair
+					? ReplaceProp<Data, "columns", ObjectOf<E>>
+					: Data
 			: Data
 		: Data
 	: Data
@@ -59,18 +58,7 @@ export type JsqlDbWidenViews<Db extends JsqlDatabaseShape, Refs extends string, 
 	Refs | (Untracked extends true ? UntrackedRead : never) extends infer Match extends string
 	? [AnyViewReads<Db, Match>] extends [never]
 		? Db
-		: AsDb<
-				ReplaceProp<
-					Db,
-					"schemas",
-					{
-						[S in keyof Db["schemas"]]: Db["schemas"][S] extends { sets: infer Sets }
-							? JsqlSchemaWithSets<Db["schemas"][S], { [T in keyof Sets]: ViewWidened<Sets[T], Match> }>
-							: Db["schemas"][S]
-					}
-				>,
-				Db
-			>
+		: AsDb<ReplaceProp<Db, "schemas", WidenedSchemas<Db["schemas"], Match>>, Db>
 	: never
 
 /**
@@ -85,34 +73,50 @@ export type JsqlDbRenameViewLineage<
 > = (Table extends true ? `${From}.${string}` : From) extends infer Match extends string
 	? [AnyViewReads<Db, Match>] extends [never]
 		? Db
-		: AsDb<
-				ReplaceProp<
-					Db,
-					"schemas",
-					{
-						[S in keyof Db["schemas"]]: Db["schemas"][S] extends { sets: infer Sets }
-							? JsqlSchemaWithSets<
-									Db["schemas"][S],
-									{
-										[T in keyof Sets]: Sets[T] extends { kind: "view"; lineage: infer L }
-											? ReplaceProp<
-													Sets[T],
-													"lineage",
-													FromEntries<
-														{
-															[K in keyof L]-?: [K, RenamedRead<L[K], From, To, Table>]
-														}[keyof L]
-													>
-												>
-											: Sets[T]
-									}
-								>
-							: Db["schemas"][S]
-					}
-				>,
-				Db
-			>
+		: AsDb<ReplaceProp<Db, "schemas", RenamedSchemas<Db["schemas"], From, To, Table>>, Db>
 	: never
+
+/**
+ * #192, #408: the new schemas, schema and relations are built from `[key, value]` pairs (`ObjectOf`); a mapped type
+ * over the earlier state keeps that state alive, and a long chain of DROP NOT NULL or view replacements hits TS2589,
+ * as the view follow walk did (113b2fb1).
+ */
+type WidenedSchemas<Schemas, Match extends string> = {
+	[S in keyof Schemas]-?: [
+		S,
+		Schemas[S] extends { sets: infer Sets }
+			? { [T in keyof Sets]-?: [T, ViewWidened<Sets[T], Match>] }[keyof Sets] extends infer E extends Pair
+				? JsqlSchemaWithSets<Schemas[S], ObjectOf<E>>
+				: Schemas[S]
+			: Schemas[S],
+	]
+}[keyof Schemas] extends infer E extends Pair
+	? ObjectOf<E>
+	: never
+
+/** {@link WidenedSchemas} for {@link JsqlDbRenameViewLineage}. */
+type RenamedSchemas<Schemas, From extends string, To extends string, Table extends boolean> = {
+	[S in keyof Schemas]-?: [
+		S,
+		Schemas[S] extends { sets: infer Sets }
+			? { [T in keyof Sets]-?: [T, RenamedLineage<Sets[T], From, To, Table>] }[keyof Sets] extends infer E extends
+					Pair
+				? JsqlSchemaWithSets<Schemas[S], ObjectOf<E>>
+				: Schemas[S]
+			: Schemas[S],
+	]
+}[keyof Schemas] extends infer E extends Pair
+	? ObjectOf<E>
+	: never
+
+type RenamedLineage<V, From extends string, To extends string, Table extends boolean> = V extends {
+	kind: "view"
+	lineage: infer L
+}
+	? { [K in keyof L]-?: [K, RenamedRead<L[K], From, To, Table>] }[keyof L] extends infer E extends Pair
+		? ReplaceProp<V, "lineage", ObjectOf<E>>
+		: V
+	: V
 
 type RenamedRead<R, From extends string, To extends string, Table extends boolean> = R extends string
 	? Table extends true

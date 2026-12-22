@@ -1,0 +1,262 @@
+import type { AsciiChar, Digit, FoldAsciiCase, IdentChar, Whitespace } from "../lexer/sql-lexer-chars.ts"
+import type { ObjectOf, PropertyPair as Pair } from "./type-utils.ts"
+
+/**
+ * SQLT-84, #408: the output names of a SQLite view after an ALTER, as SQLite derives them again from the view's
+ * rewritten SQL. Each column has a base name (`bases`, else its spelling, else its key): what its select item is
+ * called (the column name, or the expression text as written, SQLT-67). SQLite names the columns in output order and
+ * gives a name already taken (case-insensitively) a `:n` suffix (`k`, `k:1`), so a RENAME or an ADD can rename another
+ * column too, and a later change can give a column its base name back. A view keeps `bases` only for the columns whose
+ * name is not their base name.
+ */
+export type ViewBase<V, K> = V extends { bases: infer B }
+	? K extends keyof B
+		? B[K]
+		: ViewSpelling<V, K>
+	: ViewSpelling<V, K>
+
+type ViewSpelling<V, K> = V extends { spelled: infer S } ? (K extends keyof S ? S[K] : K) : K
+
+/**
+ * The view `V` after a change: `Moved` (`[key, new base name]`) are the columns whose base name changed (an added
+ * column: under a key of its own, `O` is the order). When the view has no `:n` name and no moved name meets another
+ * column's, only the moved keys change ({@link MovedView}); else the whole view is named again ({@link JsqlViewNamed}).
+ * The common case stays a few edits: a long chain of ADD and RENAME over wide `*` views must stay cheap (#404).
+ */
+export type JsqlViewSettled<V, O extends readonly string[], Moved extends Pair> = V extends { bases: unknown }
+	? JsqlViewNamed<V, BasesWith<V, O, ObjectOf<Moved>>>
+	: V extends { columns: infer C }
+		? [Extract<NewKeys<Moved>, Exclude<keyof C, Moved[0]>>] extends [never]
+			? [Moved] extends [never]
+				? V
+				: MovedView<V, ObjectOf<Moved>, Moved[0]>
+			: JsqlViewNamed<V, BasesWith<V, O, ObjectOf<Moved>>>
+		: V
+
+type NewKeys<Moved extends Pair> = Moved extends readonly [unknown, infer N extends string] ? FoldAsciiCase<N> : never
+
+/** The base names of the keys `O` (`[key, base]`): `Base` for the keys it has, else the view's own. */
+type BasesWith<V, O extends readonly string[], Base> = {
+	[I in keyof O]: [O[I], O[I] extends keyof Base ? Base[O[I]] : ViewBase<V, O[I]>]
+}[number]
+
+/** `V` with the keys `MK` renamed to the folded names `M` gives them, and their spellings. #192: from pairs. */
+type MovedView<V, M, MK> = V extends {
+	columns: infer C
+	order: infer O extends readonly string[]
+	lineage: infer L
+	follow: infer F
+}
+	? { [P in keyof V]-?: [P, V[P]] }[keyof V] extends infer Own extends Pair
+		? ObjectOf<
+				| Exclude<Own, readonly [NameFields, unknown]>
+				| ["columns", Moved<C, M, MK>]
+				| ["order", MovedNames<O, M, MK>]
+				| ["lineage", Moved<L, M, MK>]
+				| ["follow", Moved<F, M, MK>]
+				| Field<"spelled", MovedSpelled<V, M, MK>>
+			>
+		: V
+	: V
+
+type Moved<Obj, M, MK> = {
+	[P in keyof Obj]-?: [P extends MK ? FoldAsciiCase<M[P & keyof M] & string> : P, Obj[P]]
+}[keyof Obj] extends infer E extends Pair
+	? ObjectOf<E>
+	: never
+
+type MovedSpelled<V, M, MK> =
+	| (V extends { spelled: infer S } ? { [P in keyof S]-?: P extends MK ? never : [P, S[P]] }[keyof S] : never)
+	| SpelledPairs<{ [P in keyof M]-?: [P, M[P]] }[keyof M]>
+
+/** Tail-recursive (#192). */
+type MovedNames<O extends readonly string[], M, MK, Acc extends readonly string[] = []> = O extends readonly [
+	infer H extends string,
+	...infer R extends readonly string[],
+]
+	? MovedNames<R, M, MK, [...Acc, H extends MK ? FoldAsciiCase<M[H & keyof M] & string> : H]>
+	: Acc
+
+/** The fields of a view {@link JsqlViewNamed} builds again. */
+type NameFields = "columns" | "order" | "lineage" | "follow" | "spelled" | "bases"
+
+/**
+ * The view `V` (its `order` may hold new keys) named from `Bases` (`[key, base name]` per key of `order`): the keys of
+ * `columns`, `lineage` and `follow` become the folded names, `spelled` and `bases` are built again. #192: from pairs.
+ */
+export type JsqlViewNamed<V, Bases extends Pair> = V extends {
+	columns: infer C
+	order: infer O extends readonly string[]
+	lineage: infer L
+	follow: infer F
+}
+	? Deduped<O, ObjectOf<Bases>> extends [infer Names extends Pair, infer Order extends readonly string[]]
+		? { [P in keyof V]-?: [P, V[P]] }[keyof V] extends infer Own extends Pair
+			? ObjectOf<
+					| Exclude<Own, readonly [NameFields, unknown]>
+					| ["columns", ObjectOf<Rekeyed<Names, C>>]
+					| ["order", Order]
+					| ["lineage", ObjectOf<Rekeyed<Names, L>>]
+					| ["follow", ObjectOf<Rekeyed<Names, F>>]
+					| Field<"spelled", SpelledPairs<Names>>
+					| Field<"bases", BasePairs<Names, ObjectOf<Bases>>>
+				>
+			: V
+		: V
+	: V
+
+type Field<K extends string, E extends Pair> = [E] extends [never] ? never : [K, ObjectOf<E>]
+
+/** The entries of `Obj` under the new keys (`Names`: `[old key, new name]`). */
+type Rekeyed<Names extends Pair, Obj> = Names extends readonly [infer K, infer N extends string]
+	? K extends keyof Obj
+		? [FoldAsciiCase<N>, Obj[K]]
+		: never
+	: never
+
+type SpelledPairs<Names extends Pair> = Names extends readonly [unknown, infer N extends string]
+	? FoldAsciiCase<N> extends N
+		? never
+		: [FoldAsciiCase<N>, N]
+	: never
+
+type BasePairs<Names extends Pair, B> = Names extends readonly [infer K, infer N extends string]
+	? K extends keyof B
+		? B[K] extends N
+			? never
+			: [FoldAsciiCase<N>, B[K]]
+		: never
+	: never
+
+/**
+ * The names of the keys `O` in order (`[key, name]` pairs) and the new order (folded names). SQLite (`sqlite3ColumnsFromExprList`)
+ * strips a `:digits` suffix from a taken name and tries `:1`, `:2`, …; after the fourth try it takes a random number,
+ * which no type can say, so the count goes on here. Tail-recursive (#192).
+ */
+type Deduped<
+	O extends readonly string[],
+	B,
+	Taken extends string = never,
+	Names extends Pair = never,
+	Order extends readonly string[] = [],
+> = O extends readonly [infer K extends string, ...infer R extends readonly string[]]
+	? Unique<(K extends keyof B ? B[K] : K) & string, Taken> extends infer N extends string
+		? Deduped<R, B, Taken | FoldAsciiCase<N>, Names | [K, N], [...Order, FoldAsciiCase<N>]>
+		: never
+	: [Names, Order]
+
+type Unique<N extends string, Taken extends string> = FoldAsciiCase<N> extends Taken ? Numbered<Stem<N>, Taken> : N
+
+type Numbered<S extends string, Taken extends string, I extends readonly 1[] = [1]> =
+	FoldAsciiCase<`${S}:${I["length"]}`> extends Taken ? Numbered<S, Taken, [...I, 1]> : `${S}:${I["length"]}`
+
+/** `N` without a final `:digits`. */
+type Stem<N extends string, Head extends string = ""> = N extends `${infer A}:${infer R}`
+	? R extends `${string}:${string}`
+		? Stem<R, `${Head}${A}:`>
+		: AllDigits<R> extends true
+			? `${Head}${A}`
+			: `${Head}${N}`
+	: `${Head}${N}`
+
+type AllDigits<S extends string> = S extends `${Digit}${infer R}` ? (R extends "" ? true : AllDigits<R>) : false
+
+/**
+ * SQLT-84, #408: an expression's text (its name, SQLT-67) as SQLite rewrites it. `column`: RENAME COLUMN of `old`
+ * (folded) to `out`: each reference to it, unqualified or qualified (by `qual` only, when another table the expression
+ * reads has a column of that name too); a quoted reference, or a quoted new name, is written `"new"`. `table`: RENAME
+ * TO of the table `old` to `out`: each qualifier `old.` is written `"out".`. Words before `(` (functions), string
+ * literals and other names stay. Runs only when the folded text holds `old` (one test otherwise).
+ */
+export type TextRule =
+	| { kind: "column"; old: string; out: string; quoted: boolean; qual: string }
+	| { kind: "table"; old: string; out: string }
+
+export type RewrittenText<Text extends string, R extends TextRule> =
+	FoldAsciiCase<Text> extends `${string}${R["old"]}${string}` ? Scan<Text, R> : Text
+
+/** `Last`: the folded word just read (a qualifier when `.` follows); `Q`: the qualifier of the next word. */
+type Scan<
+	S extends string,
+	R extends TextRule,
+	Acc extends string = "",
+	Last = false,
+	Q = false,
+> = S extends `${infer C}${infer Rest}`
+	? C extends "'"
+		? Rest extends `${infer Body}'${infer After}`
+			? Scan<After, R, `${Acc}'${Body}'`>
+			: `${Acc}${S}`
+		: C extends '"' | "`"
+			? Rest extends `${infer Body}${C}${infer After}`
+				? Name<Body, `${C}${Body}${C}`, true, After, R, Acc, Q>
+				: `${Acc}${S}`
+			: C extends "["
+				? Rest extends `${infer Body}]${infer After}`
+					? Name<Body, `[${Body}]`, true, After, R, Acc, Q>
+					: `${Acc}${S}`
+				: C extends Digit
+					? Word<Rest, C, R, Acc, Q, true>
+					: C extends IdentChar
+						? Word<Rest, C, R, Acc, Q, false>
+						: C extends AsciiChar
+							? C extends "."
+								? Scan<Rest, R, `${Acc}.`, false, Last>
+								: C extends Whitespace
+									? Scan<Rest, R, `${Acc}${C}`, Last, Q>
+									: Scan<Rest, R, `${Acc}${C}`>
+							: Word<Rest, C, R, Acc, Q, false>
+	: Acc
+
+type Word<
+	S extends string,
+	W extends string,
+	R extends TextRule,
+	Acc extends string,
+	Q,
+	Num extends boolean,
+> = S extends `${infer C}${infer Rest}`
+	? C extends IdentChar
+		? Word<Rest, `${W}${C}`, R, Acc, Q, Num>
+		: C extends AsciiChar
+			? Num extends true
+				? Scan<S, R, `${Acc}${W}`>
+				: Name<W, W, false, S, R, Acc, Q>
+			: Word<Rest, `${W}${C}`, R, Acc, Q, Num>
+	: Num extends true
+		? `${Acc}${W}`
+		: Name<W, W, false, "", R, Acc, Q>
+
+/** A name `N` (written `Orig`) followed by `After`. */
+type Name<
+	N extends string,
+	Orig extends string,
+	Quoted extends boolean,
+	After extends string,
+	R extends TextRule,
+	Acc extends string,
+	Q,
+> = Scan<
+	After,
+	R,
+	`${Acc}${FoldAsciiCase<N> extends R["old"] ? NewName<Orig, Quoted, Next<After>, R, Q> : Orig}`,
+	FoldAsciiCase<N>
+>
+
+type NewName<Orig extends string, Quoted extends boolean, Next, R extends TextRule, Q> = R extends {
+	kind: "column"
+	out: infer Out extends string
+}
+	? Next extends "(" | "."
+		? Orig
+		: [Q] extends [false] | [R["qual"]]
+			? [Quoted, R["quoted"]] extends [false, false]
+				? Out
+				: `"${Out}"`
+			: Orig
+	: Next extends "."
+		? `"${R["out"]}"`
+		: Orig
+
+/** The first character after the spaces. */
+type Next<S extends string> = S extends `${infer C}${infer Rest}` ? (C extends Whitespace ? Next<Rest> : C) : ""

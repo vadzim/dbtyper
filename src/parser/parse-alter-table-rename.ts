@@ -9,6 +9,7 @@ import type {
 import type { ErrorAt, ErrorAtName, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenIdent, AsIdent } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
+import type { SkipSpaces } from "../lexer/sql-lexer-chars.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
 import type { DbDialectOnlyError } from "../core/dialect.ts"
@@ -67,7 +68,8 @@ type ParseAlterRenameAfterToKw<
 											`${Sch}.${Tab}`,
 											Old,
 											New,
-											PeekToken<R3> extends { written: infer W extends string } ? W : never
+											PeekToken<R3> extends { written: infer W extends string } ? W : never,
+											QuotedName<PeekToken<R3>>
 										>,
 										Sch,
 										Tab
@@ -90,6 +92,13 @@ type ParseAlterRenameAfterToKw<
 					: never
 			: never
 		: SkipFailedStatement<R2, Db, FormatError<Errors["EXPECTED_TO_IN_RENAME_COLUMN"], []>>
+
+/** #408: the token was written quoted (its text, after the spaces before it, starts with a quote). */
+type QuotedName<T> = T extends { from: infer F extends string }
+	? SkipSpaces<F> extends `${'"' | "`" | "["}${string}`
+		? true
+		: false
+	: false
 
 type ParseAlterRenameAfterOldName<
 	R2 extends ParserMonad,

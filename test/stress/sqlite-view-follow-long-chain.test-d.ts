@@ -1,6 +1,7 @@
 // #404 (TS2589 in bench:editor after 965ad865): a SQLite chain of 80 ADD COLUMN and 80 RENAME COLUMN steps over a
 // table that `*` views and a view over a view read; each step rewrites the views (src/core/jsql-view-follow.ts) and
-// the depth must not grow with the chain (#192).
+// the depth must not grow with the chain (#192). #408: and a view named by expressions (rewritten on every RENAME)
+// and one whose alias the rename collides with on the way (`n5`, `n5:1`, then `n5` again).
 import { sqlMigrations } from "../../src/core/sql-database.ts"
 import { sqliteMockDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
@@ -10,7 +11,9 @@ const db = sqlMigrations({ driver: sqliteMockDriver })
 		`create table users (id integer primary key, n0 text);
 		 create view v as select * from users;
 		 create view w as select u.*, 1 as one from users u;
-		 create view x as select * from v;`,
+		 create view x as select * from v;
+		 create view e as select upper(n0), u.n0 || 'x' from users u;
+		 create view k as select n0, id as n5 from users;`,
 	)
 	.apply(`alter table users add column c0 integer;`)
 	.apply(`alter table users add column c1 integer;`)
@@ -178,3 +181,7 @@ const _x = await db.query(`select n80, c0, c79 from x`)
 expectType<typeof _x>(toBe<Array<{ n80: string | null; c0: number | null; c79: number | null }>>())
 const _w = await db.query(`select n80, c79, one from w`)
 expectType<typeof _w>(toBe<Array<{ n80: string | null; c79: number | null; one: number }>>())
+const _e = await db.query(`select * from e`)
+expectType<typeof _e>(toBe<Array<{ "upper(n80)": string | null; "u.n80 || 'x'": string | null }>>())
+const _k = await db.query(`select * from k`)
+expectType<typeof _k>(toBe<Array<{ n80: string | null; n5: number }>>())
