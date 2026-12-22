@@ -2,7 +2,7 @@ import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { JsqlDbGetData, JsqlDbReplaceData } from "../core/jsql-utils.ts"
 import type { DialectFact } from "../core/dialect.ts"
 import type { ObjectOf } from "../core/type-utils.ts"
-import type { PeekToken, SkipToken, ParserMonad } from "../lexer/parser-monad.ts"
+import type { ErrorAt, PeekToken, SkipToken, ParserMonad } from "../lexer/parser-monad.ts"
 import type { TokenEot, TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
 import type { ParseNameParts } from "./parse-qualified-name.ts"
@@ -65,7 +65,14 @@ type VirtualTableName<Tokens extends ParserMonad, Db extends JsqlDatabaseShape, 
 				? [IfNotExists, JsqlDbGetData<Db, Sch, Tab>] extends [false, {}]
 					? SkipFailedStatement<R, Db, FormatError<Errors["TABLE_ALREADY_EXISTS_USE_IF_NOT_EXISTS"], []>>
 					: VirtualTableModule<R, Db, Sch, Tab>
-				: SkipFailedStatement<R, Db, FormatError<Errors["UNKNOWN_SCHEMA"], [Sch, "CREATE VIRTUAL TABLE"]>>
+				: SkipFailedStatement<
+						R,
+						Db,
+						ErrorAt<
+							FormatError<Errors["UNKNOWN_SCHEMA"], [Sch, "CREATE VIRTUAL TABLE"]>,
+							PeekToken<Tokens, "place">
+						>
+					>
 		: never
 
 /** After the name: `USING <module>(`; only a module of the `virtualTables` fact is typed. */

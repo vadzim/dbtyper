@@ -7,9 +7,9 @@ import type {
 	ParserMonad,
 	TokenEotWithDialectError,
 } from "../lexer/parser-monad.ts"
-import type { EffectOnlyFlag, ParserSyntax, ParserSyntaxOf, SingleStatementFlag } from "./dialect.ts"
+import type { EffectOnlyFlag, ParserSyntax, ParserSyntaxOf, PlaceNamesFlag, SingleStatementFlag } from "./dialect.ts"
 import type { TokenEot, TokenKey } from "../lexer/sql-lexer.ts"
-import type { DbtyperErrorShape, StatementPlace } from "../dbtyper-error.ts"
+import type { DbtyperErrorShape, ErrorPlace, ErrorPlaceFrom, StatementPlace, WithPlaceOf } from "../dbtyper-error.ts"
 import type { JsqlDatabaseShape } from "./jsql-shapes.ts"
 import type { EmptyExpressionParams, ExpressionParamsShape } from "../parser/parse-expression.ts"
 import type { Inc } from "./type-utils.ts"
@@ -61,7 +61,11 @@ type LoopParams<Params extends ExpressionParamsShape | null> = Params extends nu
 
 type EffectOf<Syntax extends ParserSyntax> = [Extract<Syntax, EffectOnlyFlag>] extends [never] ? false : true
 
-/** ERR-13: the text of error `E` with its place (src/core/error-place-text.ts). */
+/**
+ * ERR-13: the text of error `E` with its place (src/core/error-place-text.ts). An error found after parsing has no
+ * place of its own yet (ERR-Q10 A, #384: a name of the parsed statement keeps none, ERR-21); the text is parsed again
+ * with `place-names`, and the same error found there gives its place.
+ */
 export type PlacedErrorText<
 	E extends DbtyperErrorShape,
 	Config extends DriverConfig,
@@ -69,7 +73,56 @@ export type PlacedErrorText<
 	Stmt extends string,
 	Params extends ExpressionParamsShape | null,
 	AboutLast extends boolean,
-> = ErrorText<E, Stmt, ParserSyntaxOf<Config>, StatementOfError<Db, Stmt, Params, ParserSyntaxOf<Config>, AboutLast>>
+> = ErrorText<
+	E extends ErrorPlace | ErrorPlaceFrom ? E : NamePlaced<E, Db, Stmt, Params, ParserSyntaxOf<Config>>,
+	Stmt,
+	ParserSyntaxOf<Config>,
+	StatementOfError<Db, Stmt, Params, ParserSyntaxOf<Config>, AboutLast>
+>
+
+/** `E` with the place of the same error (its code; a hint aside, ERR-25) found in the run with `place-names`. */
+type NamePlaced<
+	E extends DbtyperErrorShape,
+	Db extends JsqlDatabaseShape,
+	Text extends string,
+	Params extends ExpressionParamsShape | null,
+	Syntax extends ParserSyntax,
+> = E["__sql_parser_error_code__"] extends NamePlacedCodes
+	? PlacedRun<Db, Text, Params, Syntax> extends infer Placed extends DbtyperErrorShape & ErrorPlace
+		? Placed["__sql_parser_error_code__"] extends E["__sql_parser_error_code__"]
+			? WithPlaceOf<Placed, E>
+			: E
+		: E
+	: E
+
+/**
+ * The codes of the errors a name node of the parsed statement places (#384): unknown column (2300, 2306, 2307), alias
+ * or table of `x.*` (2308, 2200), and the errors written from them (3403, 3414). Another error (an internal probe of
+ * a parameter, PARAM-14, among them) is not parsed again.
+ */
+type NamePlacedCodes = 2200 | 2300 | 2306 | 2307 | 2308 | 3403 | 3414
+
+/**
+ * #384: the error of the statement loop run again over `Text` with `place-names` (names keep their place), `null`
+ * when that run finds none; on the error path only.
+ */
+type PlacedRun<
+	Db extends JsqlDatabaseShape,
+	Text extends string,
+	Params extends ExpressionParamsShape | null,
+	Syntax extends ParserSyntax,
+> =
+	ApplyParsedStatements<
+		CreateParserMonad<Text, Syntax | PlaceNamesFlag>,
+		Db,
+		Params extends null ? EmptyExpressionParams : Params,
+		null,
+		null,
+		[Extract<Syntax, SingleStatementFlag>] extends [never] ? false : true,
+		[Extract<Syntax, EffectOnlyFlag>] extends [never] ? false : true
+	> extends [infer _Rest extends ParserMonad, unknown, infer Err extends DbtyperErrorShape, unknown, unknown]
+		? Err
+		: null
 
 /**
  * EREG-5, ERR-16: the statement of the error `ApplyStatements` reports (`null`: none), for its error text

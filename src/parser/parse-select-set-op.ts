@@ -3,7 +3,7 @@ import type { JsqlDatabaseShape, JsqlSelectStatementResult } from "../core/jsql-
 import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
-import type { FormatError, Errors, DbtyperError, DbtyperErrorShape } from "../dbtyper-error.ts"
+import type { FormatError, Errors, DbtyperError, DbtyperErrorShape, WithPlaceOf } from "../dbtyper-error.ts"
 import type { ExpressionParamsShape } from "./parse-expression.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { SkipFailedExpression } from "./skip-statement.ts"
@@ -108,7 +108,7 @@ export type ParseCompoundTrailing<
 /** CORE-8: an ORDER BY term after a set operation that is not an output column gets its own code, not the generic 2300. */
 type CompoundOrderByError<E> =
 	E extends DbtyperError<Errors["UNKNOWN_COLUMN"]["code"], `Unknown column ${string} in ORDER BY`>
-		? FormatError<Errors["COMPOUND_ORDER_BY_NOT_AN_OUTPUT_COLUMN"], []>
+		? WithPlaceOf<E, FormatError<Errors["COMPOUND_ORDER_BY_NOT_AN_OUTPUT_COLUMN"], []>>
 		: E
 
 type ParseSetOperationSelect<

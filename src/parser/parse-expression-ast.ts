@@ -28,10 +28,15 @@ export type ExprParseEnv = {
  * alias (it "could contain type variables"); an interface instance with concrete arguments is known to be final, so a
  * finished AST costs nothing to hand on. The shapes are the same as the members of {@link ScalarExprAst}.
  */
-export interface AstCol<Parts, W> {
+export interface AstCol<Parts, W, At = string | null> {
 	kind: "col"
 	parts: Parts
 	written: W
+	/**
+	 * #384, ERR-Q10 A: where the name is written, for an error about it (`ErrorAtName`, src/lexer/parser-monad.ts):
+	 * the text after its first token, in a text parsed again for the place of an error only (else `null`).
+	 */
+	at: At
 }
 export interface AstNumber<Raw> {
 	kind: "number"
@@ -193,14 +198,18 @@ export interface AstWindowCall<Name, Args, Over> {
 	args: Args
 	over: Over
 }
-export interface AstAliasStar<Al> {
+/** `at`: where `alias.*` is written, as at {@link AstCol}. */
+export interface AstAliasStar<Al, At = string | null> {
 	kind: "alias_table_star"
 	alias: Al
+	at: At
 }
-export interface AstQualifiedStar<Sch, Tab> {
+/** `at`: where `schema.table.*` is written, as at {@link AstCol}. */
+export interface AstQualifiedStar<Sch, Tab, At = string | null> {
 	kind: "qualified_table_star"
 	schema: Sch
 	table: Tab
+	at: At
 }
 
 /** The plain {@link ExprParseEnv} a statement parser starts an expression with; an interface for the reason given at `AstCol`. */

@@ -1,5 +1,5 @@
 import type { JsqlDatabaseShape, JsqlSchemaShape, JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
-import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAtName, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenEot } from "../lexer/sql-lexer.ts"
 import type { OutputRelation } from "./parser-scope.ts"
 import type { TokenIdent } from "../lexer/sql-lexer.ts"
@@ -127,6 +127,7 @@ type ParseCreateTableQualifiedWhenSchKnown<
 				: SkipFailedStatement<R, Db, FormatError<Errors["TABLE_ALREADY_EXISTS_USE_IF_NOT_EXISTS"], []>>
 		: never
 
+/** `NameAt`: the text after the name's first token, where an unknown schema points (#384). */
 type ParseCreateTableQualifiedWhenNameOk<
 	R extends ParserMonad,
 	Db extends JsqlDatabaseShape,
@@ -134,12 +135,13 @@ type ParseCreateTableQualifiedWhenNameOk<
 	Sch extends string,
 	Tab extends string,
 	Params extends ExpressionParamsShape,
+	NameAt extends string,
 > =
 	JsqlDbGetSchema<Db, Sch> extends JsqlSchemaShape
 		? Sch extends keyof Db["schemas"]
 			? ParseCreateTableQualifiedWhenSchKnown<R, Db, IfNotExists, Sch & keyof Db["schemas"] & string, Tab, Params>
 			: never
-		: SkipFailedStatement<R, Db, FormatError<Errors["UNKNOWN_SCHEMA"], [Sch, "CREATE TABLE"]>>
+		: SkipFailedStatement<R, Db, ErrorAtName<FormatError<Errors["UNKNOWN_SCHEMA"], [Sch, "CREATE TABLE"]>, NameAt>>
 
 type ParseCreateTableQualified<
 	Tokens extends ParserMonad,
@@ -155,7 +157,15 @@ type ParseCreateTableQualified<
 		infer Tab extends string,
 	]
 		? E extends null
-			? ParseCreateTableQualifiedWhenNameOk<R, Db, IfNotExists, Temp extends true ? "temp" : Sch, Tab, Params>
+			? ParseCreateTableQualifiedWhenNameOk<
+					R,
+					Db,
+					IfNotExists,
+					Temp extends true ? "temp" : Sch,
+					Tab,
+					Params,
+					PeekToken<Tokens, "after">
+				>
 			: [R, Db, E extends DbtyperErrorShape ? E : FormatError<Errors["INVALID_CREATE_TABLE_NAME_PARSE"], []>]
 		: never
 

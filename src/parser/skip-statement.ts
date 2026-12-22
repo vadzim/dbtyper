@@ -58,6 +58,23 @@ type SyntaxErrorAt<
 
 type Digit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"
 
+/**
+ * #384, ERR-14, ERR-16: did a statement whose first token has the text `At` after it stop inside itself, at a stream
+ * with token `RestToken` and the text `RestAfter` after it (an error about a name returns at the name), not at its
+ * `;` or past it, nor at the end of the text. Then the statement loop goes on at the statement's end, skipped to from
+ * its start (an inner bracket the parse stopped in is no end), so that the rest of it is not read as
+ * statements of its own (a wrong `statement <n>`) and the excerpt goes on to the statement's end. A `;` in a string
+ * of the statement reads as one past it: the rest is then read as before. Error path only.
+ */
+export type StoppedInsideStatement<At extends string, RestToken, RestAfter extends string> = RestToken extends
+	TokenEot | TokenKey<";">
+	? false
+	: At extends `${infer Read}${RestAfter}`
+		? Read extends `${string};${string}`
+			? false
+			: true
+		: false
+
 export type SkipFailedExpression<
 	Tokens extends ParserMonad,
 	Error extends DbtyperErrorShape,
