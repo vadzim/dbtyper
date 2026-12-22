@@ -2,20 +2,28 @@ import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { ExpressionParamsShape, ScalarExprAst } from "./parse-expression-ast.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { RawSelectItem } from "./parse-select.ts"
-import type { ResolveSelectList, ResolveSelectListFrom } from "./parse-select-resolve.ts"
+import type { OutNameFromExprAst, ResolveSelectList, ResolveSelectListFrom } from "./parse-select-resolve.ts"
 import type {
 	AstContainsAggregateCall,
 	KnownAggregateName,
 	RawSelectItemsHaveAggregateCall,
 } from "./parse-select-grouped-aggregate.ts"
 import type { AstLeafKeys } from "./ast-children.ts"
-import type { NarrowPair, NarrowScope, NarrowSelectByPairs, WithReturningOf } from "./narrow-not-null.ts"
+import type {
+	HavingKeyTargets,
+	NarrowPair,
+	NarrowScope,
+	NarrowSelectByPairs,
+	WithReturningOf,
+} from "./narrow-not-null.ts"
+import type { AstEqualsGroupKey, GroupKeysWithPositionsResolved } from "./parse-select-grouped.ts"
+import type { Nullable } from "../core/sql-type-shape.ts"
 import type { DialectFact } from "../core/dialect.ts"
 import type { NullableScopeEntry } from "./parse-select-join-using.ts"
 
 /**
  * CORE-30: the select list of a SELECT after its GROUP BY and HAVING. With a qualifying GROUP BY (at least one key;
- * GROUPING SETS, ROLLUP, CUBE and `()` are not accepted by the parser, so every accepted key list qualifies) every
+ * a GROUP BY with a grouping-set form is {@link GroupingSetsSelectResult}, so every key list here qualifies) every
  * group holds at least one input row, so a value aggregate can be non-null: the list is resolved again with its
  * aggregate calls marked ({@link MarkGroupedCalls}, read by `ResolveFunctionCall`) over the scope the HAVING narrowed
  * (CORE-24). That second pass
@@ -184,3 +192,113 @@ type MarkGroupedItems<Db, Items extends readonly RawSelectItem[]> = {
 }
 
 type MarkChildren<Db, T> = { [K in keyof T]: K extends AstLeafKeys ? T[K] : MarkGroupedCalls<Db, T[K]> }
+
+/**
+ * SEL-50, CORE-30 (#407): the select list after a GROUP BY with a grouping-set form (`grouping_sets` of its meta).
+ * The list is resolved again over the FROM items whose key columns missing from some set are nullable (the rows of
+ * that set hold NULL there), then narrowed by the HAVING (CORE-24: `having region is not null` drops those rows); an
+ * item equal to such a key that is no column (`lower(city)`, an output position) is made nullable by its name. The
+ * aggregates are resolved as grouped only when no set is empty (`qualifying`): the empty set's one group exists even
+ * without input rows. An expression that holds such a key inside a larger one (`upper(lower(city))` for the key
+ * `lower(city)`) is not seen: only columns and whole items are.
+ */
+export type GroupingSetsSelectResult<
+	Res,
+	Items extends readonly RawSelectItem[],
+	Db extends JsqlDatabaseShape,
+	From extends ScopeMap,
+	Scope extends ScopeMap,
+	Params extends ExpressionParamsShape,
+	HavingTargets,
+	Keys extends readonly ScalarExprAst[],
+	Sets extends { readonly nullable: readonly ScalarExprAst[]; readonly qualifying: boolean },
+	NK extends readonly ScalarExprAst[] = GroupKeysWithPositionsResolved<Sets["nullable"], Items>,
+> = [WidenKeyColumns<From, NK>, WidenKeyColumns<Scope, NK>] extends [
+	infer WF extends ScopeMap,
+	infer WS extends ScopeMap,
+]
+	? HavingKeyTargets<WS, HavingTargets, Keys> extends infer Pairs extends NarrowPair
+		? NullableKeyItems<
+				WithReturningOf<
+					Res,
+					Sets["qualifying"] extends true
+						? GroupedPass<
+								MarkGroupedItems<Db, Items>,
+								Db,
+								NarrowScope<WF, Pairs>,
+								NarrowScope<WS, Pairs>,
+								Params
+							>
+						: ResolveSelectListFrom<Items, Db, NarrowScope<WF, Pairs>, NarrowScope<WS, Pairs>, Params>
+				>,
+				Items,
+				ExpressionKeys<NK[number]>,
+				Scope,
+				Db
+			>
+		: never
+	: never
+
+type KeyColumnRefs<K> = K extends { kind: "col"; parts: infer P } ? P : never
+
+/** The column of FROM item `A` that a key's parts name (`c`, `a.c`, `s.a.c`). */
+type KeyColumnOf<A, P> = P extends readonly [infer C extends string]
+	? C
+	: P extends readonly [A, infer C extends string]
+		? C
+		: P extends readonly [string, A, infer C extends string]
+			? C
+			: never
+
+/** `S` with the columns the keys `NK` name nullable in the FROM items of this level (not a CTE, not an outer scope). */
+type WidenKeyColumns<S extends ScopeMap, NK extends readonly ScalarExprAst[]> = [KeyColumnRefs<NK[number]>] extends [
+	never,
+]
+	? S
+	: {
+				[A in keyof S]: S[A] extends { schema: "__cte__" } | { outerDepth: unknown }
+					? S[A]
+					: WidenEntry<S[A], KeyColumnOf<A, KeyColumnRefs<NK[number]>>>
+		  } extends infer W extends ScopeMap
+		? W
+		: S
+
+/** The entry with its columns `C` nullable, the merged USING columns too (CORE-9). */
+type WidenEntry<E, C> = [C] extends [never]
+	? E
+	: { [F in keyof E]: F extends "columns" | "using" ? WidenColumns<E[F], C> : E[F] }
+
+type WidenColumns<Cols, C> = { [K in keyof Cols]: K extends C ? Nullable<Cols[K] & SqlTypeShapeLike> : Cols[K] }
+
+type SqlTypeShapeLike = { type: string; arg: unknown; nullable: boolean }
+
+type ExpressionKeys<K> = K extends { kind: "col" } ? never : K extends ScalarExprAst ? K : never
+
+/** The result with the items equal to one of the keys `NK` nullable (by their output name). */
+type NullableKeyItems<Res, Items extends readonly RawSelectItem[], NK, Scope extends ScopeMap, Db> = [NK] extends [
+	never,
+]
+	? Res
+	: Res extends { returning: infer Ret }
+		? KeyItemNames<Items, NK & ScalarExprAst, Scope, Db> extends infer Names
+			? WithReturningOf<
+					Res,
+					{ returning: { [K in keyof Ret]: K extends Names ? Nullable<Ret[K] & SqlTypeShapeLike> : Ret[K] } }
+				>
+			: Res
+		: Res
+
+type KeyItemNames<Items extends readonly RawSelectItem[], NK extends ScalarExprAst, Scope extends ScopeMap, Db> = {
+	[I in keyof Items]: Items[I] extends { kind: "expr"; ast: infer A extends ScalarExprAst }
+		? AstEqualsGroupKey<A, [NK]> extends true
+			? OutNameFromExprAst<
+					A,
+					Items[I] extends { as: infer As extends string } ? As : undefined,
+					Items["length"] extends 1 ? true : false,
+					Scope,
+					never,
+					Db
+				>
+			: never
+		: never
+}[number]

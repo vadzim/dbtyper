@@ -1,6 +1,6 @@
 import type { DialectFact } from "../core/dialect.ts"
 import type { ParamProbeFound } from "../core/param-probe.ts"
-import type { Nullable, SqlBoolean, SqlText, SqlTypeShape, SqlUnknown } from "../core/sql-type-shape.ts"
+import type { Nullable, SqlBoolean, SqlInteger, SqlText, SqlTypeShape, SqlUnknown } from "../core/sql-type-shape.ts"
 import type { Errors, FormatError } from "../dbtyper-error.ts"
 import type { IsSqlTextType, PgNullableIfEither } from "./resolve-operators.ts"
 
@@ -17,6 +17,9 @@ import type { IsSqlTextType, PgNullableIfEither } from "./resolve-operators.ts"
  * - `op-concat` (`||`): jsonb with jsonb (#242: a string literal counts as jsonb), an array with its element or an
  *   array, text with anything else (EXPR-Q6).
  * - `op-jsonb-delete` (`-` after the numeric and datetime rules, #242): `jsonb - text | integer | text[]` is jsonb.
+ * - `op-bit` (SQLite `&`, `|`, `<<`, `>>`, prefix `~`, SQLT-85): INTEGER, nullable when an operand is (CORE-2); a
+ *   TEXT or BLOB operand is 2501. SQLite itself turns any operand into an integer (`'a' << 1` is 0, `1.7 & 3` is 1),
+ *   so the error is ours: a string there is a mistake. The TRUE the parser puts left of a prefix `~` is no operand.
  */
 export interface OperatorResultCodes<Args extends readonly SqlTypeShape[]> {
 	"op-json-path": Args extends readonly [infer Lv extends SqlTypeShape, SqlTypeShape]
@@ -40,7 +43,19 @@ export interface OperatorResultCodes<Args extends readonly SqlTypeShape[]> {
 	"op-jsonb-delete": Args extends readonly [infer Lv extends SqlTypeShape, infer Rv extends SqlTypeShape]
 		? JsonbDelete<Lv, Rv>
 		: never
+	"op-bit": Args extends readonly [infer Lv extends SqlTypeShape, infer Rv extends SqlTypeShape]
+		? [IsBitOperand<Lv>, IsBitOperand<Rv>] extends [true, true]
+			? PgNullableIfEither<Lv, Rv, SqlInteger>
+			: FormatError<Errors["INCOMPATIBLE_TYPES_IN_ARITHMETIC"], []>
+		: never
 }
+
+/** SQLT-85: an operand of a bit operator is anything but a TEXT or BLOB value (a string literal included). */
+type IsBitOperand<V extends SqlTypeShape> = V["type"] extends "blob"
+	? false
+	: IsSqlTextType<V> extends true
+		? false
+		: true
 
 type PgJsonTypes = "json" | "jsonb"
 
