@@ -85,10 +85,10 @@ expectType<CheckedSql<typeof pg, `select 1 + 2) from users; select 'abc`>>(
 )
 // ERR-16: a statement whose parse stopped inside it (a name error found before WHERE) is still the only one
 expectType<CheckedSql<typeof pg, `select id, ghost from users where id = 1`>>(
-	toBe<"error [dbtyper:2300]: Unknown column ghost in SELECT list (line 1, col 1): ▶select◀ id, ghost from users…">(),
+	toBe<"error [dbtyper:2300]: Unknown column ghost in SELECT list (line 1, col 12): select id, ▶ghost◀ from users where id = 1">(),
 )
 expectType<CheckedSql<typeof pg, `select id, ghost from users where id = 1; select 1`>>(
-	toBe<"error [dbtyper:2300]: Unknown column ghost in SELECT list (statement 1, line 1, col 1): ▶select◀ id, ghost from users…">(),
+	toBe<"error [dbtyper:2300]: Unknown column ghost in SELECT list (statement 1, line 1, col 12): select id, ▶ghost◀ from users where id =…">(),
 )
 // ERR-16: a statement skipped past its `;` after a syntax error
 expectType<CheckedSql<typeof pg, `select 1; select from from; select 2`>>(
