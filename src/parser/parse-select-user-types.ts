@@ -31,7 +31,7 @@ export type ItemUserTypes<H, Db, FromScope extends ScopeMap, Scope extends Scope
 		: never
 
 /** Every user type of a relation (a table's columns, a view's or a subquery's types). */
-export type AllUserTypes<Data> = Data extends { user_types: infer U } ? U[keyof U] & string : never
+type AllUserTypes<Data> = Data extends { user_types: infer U } ? U[keyof U] & string : never
 
 /** The SQLite view marks of a select result or of a CTE's or subquery's scope entry. */
 export type MarksOf<Data> = Data extends { view_marks: infer M } ? M : never
@@ -53,7 +53,7 @@ type SplitReads<S, M> = ([S] extends [never] ? {} : { user_types: { [K in S & st
  * `Res` with the reads `U` added. The `user_types` merge by intersection; a union of marks does not, so `view_marks`
  * is rebuilt as one union when `Res` has it already.
  */
-export type WithReads<Res, U> = [U] extends [never] ? Res : AddReads<Res, Extract<U, string>, Exclude<U, string>>
+type WithReads<Res, U> = [U] extends [never] ? Res : AddReads<Res, Extract<U, string>, Exclude<U, string>>
 
 type AddReads<Res, S, M> = [M] extends [never]
 	? Res & SplitReads<S, never>
@@ -62,7 +62,7 @@ type AddReads<Res, S, M> = [M] extends [never]
 		: Res & SplitReads<S, M>
 
 /** The user types and marks an expression reads: its column references, and the subqueries in it (their own reads). */
-export type AstUserTypes<A, Db, Scope extends ScopeMap> = A extends {
+type AstUserTypes<A, Db, Scope extends ScopeMap> = A extends {
 	kind: "col"
 	parts: infer P extends ScalarIdentParts
 }

@@ -2,14 +2,12 @@ import type { LastOf } from "./type-utils.ts"
 import type { JsqlDatabaseShape } from "./jsql-shapes.ts"
 import type { JsqlDbGetData } from "./jsql-utils.ts"
 
-/**
+/*
  * SQLT-86, #419, #428: what a SQLite CREATE VIEW collects about its select, besides `follow` (jsql-view-follow.ts), and
- * whether a view can be read (3914). A select result carries them in its own field, `view_marks` (a union of
- * {@link ViewMark}), next to the user types (#207) that travel the same way (parse-select-user-types.ts: every clause,
- * subquery and CTE of a CREATE VIEW); the view keeps them as `uses` and `arms` ({@link JsqlViewBreaksOf}).
+ * whether a view can be read (3914). A select result carries them in its own field, `view_marks` (a union of the
+ * marks below), next to the user types (#207) that travel the same way (parse-select-user-types.ts: every clause,
+ * subquery and CTE of a CREATE VIEW); the view keeps them as `uses` and `arms` (`JsqlViewBreaksOf`).
  */
-export type ViewMark =
-	ColumnMark<string> | ThroughMark<string> | ViewReadMark<string> | TableMark<string> | ArmsMark<ArmList>
 
 /** A table column the view names, `schema.table.column` (the view's `uses`, jsql-view-breaks.ts). */
 export type ColumnMark<R extends string> = { column: R }
@@ -27,7 +25,7 @@ export type ViewReadMark<R extends string> = { view: R }
 export type TableMark<R extends string> = { table: R }
 
 /** The arms of a set operation or of a column list inside a CTE or subquery, which join the view's `arms`. */
-export type ArmsMark<A extends ArmList> = { arms: A }
+type ArmsMark<A extends ArmList> = { arms: A }
 
 /**
  * SQLT-86, #422: an arm list is `[head, ...arms]`: per arm, per output column, the `schema.table` whose `*` gives the
