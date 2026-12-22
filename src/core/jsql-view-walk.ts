@@ -104,11 +104,8 @@ export type JsqlDbWidenViews<
 > = ViewsChanged<Db, { kind: "widen"; match: Refs | (Untracked extends true ? UntrackedRead : never) }>
 
 /** SQLT-86, #423: after DROP TABLE or VIEW `Sch`.`Tab`, the views that read it break until it is created again. */
-export type JsqlDbViewsSourceDropped<
-	Db extends JsqlDatabaseShape,
-	Sch extends string,
-	Tab extends string,
-> = ViewsChanged<Db, { kind: "dropped"; tab: `${Sch}.${Tab}` }>
+export type JsqlDbViewsSourceDropped<Db extends JsqlDatabaseShape, Sch extends string, Tab extends string> =
+	DialectFact<Db, "viewsFollowTables"> extends true ? ViewsChanged<Db, { kind: "dropped"; tab: `${Sch}.${Tab}` }> : Db
 
 /**
  * SQLT-86, SCHEMA-Q6, #427: after CREATE TABLE or CREATE VIEW `Sch`.`Tab` of a name views still read (it was dropped,
@@ -122,7 +119,13 @@ export type JsqlDbViewsSourceCreated<
 	Sch extends string,
 	Tab extends string,
 	Widen extends string = never,
-> =
+> = [Widen] extends [never]
+	? DialectFact<Db, "viewsFollowTables"> extends true
+		? Created<Db, Sch, Tab, Widen>
+		: Db
+	: Created<Db, Sch, Tab, Widen>
+
+type Created<Db extends JsqlDatabaseShape, Sch extends string, Tab extends string, Widen extends string> =
 	JsqlDbGetData<Db, Sch, Tab> extends infer D extends { kind: "table" | "view" }
 		? ViewsChanged<Db, { kind: "created"; tab: `${Sch}.${Tab}`; data: D; match: Widen }>
 		: Db
