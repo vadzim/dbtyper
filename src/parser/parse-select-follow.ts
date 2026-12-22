@@ -1,4 +1,5 @@
 import type { DialectFact } from "../core/dialect.ts"
+import type { StarRef } from "../core/jsql-view-follow.ts"
 import type { ScalarIdentParts } from "./parse-expression-ast.ts"
 import type { ScopeEntry, ScopeEntryForQualifiedName, ScopeMap, VisibleColumnsOf } from "./parser-scope.ts"
 import type { RawSelectItem } from "./parse-select.ts"
@@ -76,11 +77,11 @@ type ColumnsFollow<Db, E, Cols extends readonly string[]> = { [I in keyof Cols]:
 type StarColumnFollow<Db, E, C> = E extends { schema: infer S extends string; table: infer T extends string }
 	? EntryData<Db, E> extends infer Data
 		? Data extends { kind: "table" }
-			? { star: `${S}.${T}`; nullable: E extends { optional: object } ? true : false }
+			? StarRef<`${S}.${T}`, E extends { optional: object } ? true : false>
 			: Data extends { kind: "view"; follow: infer F }
 				? C extends keyof F
 					? F[C] extends { star: infer St; nullable: infer N }
-						? { star: St; nullable: E extends { optional: object } ? true : N }
+						? StarRef<St, E extends { optional: object } ? true : N>
 						: F[C]
 					: never
 				: never

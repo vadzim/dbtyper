@@ -13,7 +13,7 @@ import type { GroupedProjValidationOutcome } from "./parse-select-grouped.ts"
 import type { ParseOptionalOrderByTokens, ParseOptionalPagingTokens } from "./parse-select-order-limit.ts"
 import type { ParseOptionalWindowClause, WindowDefs, WindowUsesError } from "./parse-select-window.ts"
 import type { HavingKeyTargets, NarrowSelect, ReadsOf, TargetsOf } from "./narrow-not-null.ts"
-import type { GroupedSelectResult } from "./parse-select-grouped-rows.ts"
+import type { GroupedSelectResult, GroupingSetsSelectResult } from "./parse-select-grouped-rows.ts"
 import type { RawSelectItem, SelectTrailing } from "./parse-select.ts"
 import type { ParseLockingClauses } from "./parse-select-locking.ts"
 import type { SelectItemsNeedGroupedProjRules } from "./parse-select-grouped-aggregate.ts"
@@ -33,6 +33,9 @@ type SelectTail = {
 	grouping: boolean
 	relist: unknown
 }
+
+/** SEL-50: the grouping-set facts of a GROUP BY meta. */
+type GroupingSetsOf<Meta extends SelectGroupClauseMeta> = NonNullable<Meta["grouping_sets"]>
 
 /** PGT-52: the context a `grouping` call is checked in (`null` when the text never names the word). */
 type GroupingCtxOf<Sel extends SelectTail, Keys extends readonly ScalarExprAst[] | null> = Sel["grouping"] extends true
@@ -99,16 +102,32 @@ type SelectAfterGroupClauses<
 									AddViewReads<
 										AddViewReads<
 											// CORE-24: a HAVING test of a GROUP BY key column narrows it; CORE-30: grouped aggregates
-											GroupedSelectResult<
-												Res0,
-												Sel["items"],
-												Db,
-												NFrom,
-												NScope,
-												Params,
-												HavingKeyTargets<NScope, HavingTargetsOf<Meta>, Meta["group_key_asts"]>,
-												Meta["group_key_asts"]
-											>,
+											Meta extends { grouping_sets: infer Gs extends GroupingSetsOf<Meta> }
+												? GroupingSetsSelectResult<
+														Res0,
+														Sel["items"],
+														Db,
+														NFrom,
+														NScope,
+														Params,
+														HavingTargetsOf<Meta>,
+														Meta["group_key_asts"],
+														Gs
+													> // SEL-50
+												: GroupedSelectResult<
+														Res0,
+														Sel["items"],
+														Db,
+														NFrom,
+														NScope,
+														Params,
+														HavingKeyTargets<
+															NScope,
+															HavingTargetsOf<Meta>,
+															Meta["group_key_asts"]
+														>,
+														Meta["group_key_asts"]
+													>,
 											Gh
 										>,
 										ViewReads<Db, Meta["group_key_asts"], Scope>

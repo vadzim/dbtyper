@@ -133,6 +133,10 @@ export type DialectOnlyConstructs = {
 		name: "ALTER TABLE … SET (…) / RESET (…) / SET TABLESPACE"
 		hint: ""
 	}
+	// SEL-50 (#407): checked by the GROUP BY parser (parse-select-grouping-sets.ts) and, for the call, by its
+	// `SqlitePgOnlyFunctions` row (`rollup`, `cube`, `grouping` are no keywords, so no phrase of the monad sees them)
+	"pg-grouping-sets": { only: "postgres"; name: "ROLLUP / CUBE / GROUPING SETS"; hint: "" }
+	"pg-grouping-call": { only: "postgres"; name: "grouping()"; hint: "" }
 	"pg-default-expression": {
 		only: "postgres"
 		name: "DEFAULT expression without parentheses"

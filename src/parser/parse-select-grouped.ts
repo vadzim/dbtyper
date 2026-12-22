@@ -62,7 +62,7 @@ type GroupKeyWithPositionResolved<K extends ScalarExprAst, Items extends readonl
 	: K
 
 /** SEL-28: replace every integer-literal GROUP BY key by the select item at that position (index walk, #208). */
-type GroupKeysWithPositionsResolved<
+export type GroupKeysWithPositionsResolved<
 	Keys extends readonly ScalarExprAst[],
 	Items extends readonly RawSelectItem[],
 	Before extends readonly 1[] = [],
@@ -86,12 +86,13 @@ export type AstEqualsGroupKey<Ast, Keys extends readonly ScalarExprAst[]> = [Ast
 	? true
 	: false
 
-/** `true` when the item is allowed next to the group keys, the error otherwise. */
+/** `true` when the item is allowed next to the group keys, the error otherwise (`GroupingErr`: of a `grouping` call). */
 type GroupedSelectItemOutcome<
 	Db,
 	Item,
 	GroupKeys extends readonly ScalarExprAst[],
 	Scope extends ScopeMap,
+	GroupingErr extends DbtyperErrorShape,
 > = Item extends {
 	kind: "expr"
 	ast: infer Ast extends ScalarExprAst
@@ -101,7 +102,7 @@ type GroupedSelectItemOutcome<
 		: ExprValidInsideGroupedSelection<Db, Ast, GroupKeys, false> extends true
 			? true
 			: HasGroupingCall<Ast> extends true
-				? ExpressionErrorAt<FormatError<Errors["GROUPING_ARGUMENT_NOT_GROUP_KEY"], []>, Ast> // PGT-52
+				? ExpressionErrorAt<GroupingErr, Ast> // PGT-52, SEL-50
 				: ExpressionErrorAt<
 						FormatError<
 							Errors["GROUPED_SELECT_REQUIRES_COLUMN_TO_APPEAR_IN_GROUP_BY_OR_INSIDE_AN_AGGREGATE"],
@@ -158,14 +159,15 @@ type ValidateGroupedSelectItemsAgainstKeys<
 	Items extends readonly RawSelectItem[],
 	GroupKeys extends readonly ScalarExprAst[],
 	Scope extends ScopeMap,
+	GroupingErr extends DbtyperErrorShape,
 	Before extends readonly 1[] = [],
 > = Before["length"] extends Items["length"]
 	? true
-	: GroupedSelectItemOutcome<Db, Items[Before["length"]], GroupKeys, Scope> extends infer R
+	: GroupedSelectItemOutcome<Db, Items[Before["length"]], GroupKeys, Scope, GroupingErr> extends infer R
 		? [R] extends [never]
 			? never
 			: R extends true
-				? ValidateGroupedSelectItemsAgainstKeys<Db, Items, GroupKeys, Scope, [...Before, 1]>
+				? ValidateGroupedSelectItemsAgainstKeys<Db, Items, GroupKeys, Scope, GroupingErr, [...Before, 1]>
 				: R
 		: never
 
@@ -180,6 +182,14 @@ export type GroupKeysForCheck<
 		? WithPkGroupedColumns<Db, Scope, K>
 		: never
 
+/**
+ * The error of a `grouping` call with an argument that is no key, in the select list: PGT-52's 3419, and SEL-50's
+ * 3403 under a grouping-set form (the two requirements name different codes; SPEC-Q in #407).
+ */
+type SelectListGroupingError<Meta extends SelectGroupClauseMeta> = Meta extends { grouping_sets: object }
+	? FormatError<Errors["GROUPED_SELECT_REQUIRES_COLUMN_TO_APPEAR_IN_GROUP_BY_OR_INSIDE_AN_AGGREGATE"], [""]>
+	: FormatError<Errors["GROUPING_ARGUMENT_NOT_GROUP_KEY"], []>
+
 type GroupedProjRulesOutcome<
 	Db,
 	Items extends readonly RawSelectItem[],
@@ -187,7 +197,7 @@ type GroupedProjRulesOutcome<
 	Scope extends ScopeMap,
 > =
 	GroupedProjKeys<Db, Items, Meta, Scope> extends infer Keys extends readonly ScalarExprAst[]
-		? ValidateGroupedSelectItemsAgainstKeys<Db, Items, Keys, Scope>
+		? ValidateGroupedSelectItemsAgainstKeys<Db, Items, Keys, Scope, SelectListGroupingError<Meta>>
 		: true // SQLT-67: SQLite allows bare columns next to an aggregate; or the list is not grouped
 
 /**
