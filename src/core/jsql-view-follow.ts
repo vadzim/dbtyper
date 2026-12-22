@@ -1,7 +1,7 @@
 import type { JsqlDatabaseShape } from "./jsql-shapes.ts"
 import type { DialectFact } from "./dialect.ts"
 import type { Nullable, SqlTypeShape } from "./sql-type-shape.ts"
-import type { OmitProp, ReplaceProp } from "./type-utils.ts"
+import type { ObjectOf, OmitProp, PropertyPair as Pair, ReplaceProp } from "./type-utils.ts"
 import type { JsqlSchemaRelations, JsqlSchemaWithSets } from "./jsql-sets.ts"
 import type { JsqlDbGetData } from "./jsql-utils.ts"
 import type { RenameName, WithoutName } from "./jsql-columns.ts"
@@ -69,8 +69,16 @@ export type JsqlDbViewsRenameTable<Db extends JsqlDatabaseShape, Tab extends str
 	{ kind: "table"; tab: Tab; new: New }
 >
 
-/** What a view follows of `Tab`: its star, or a bare reference of one of its columns. */
-type Touches<Tab extends string> = { star: Tab } | `${Tab}.${string}`
+/**
+ * The follow refs a change can act on: ADD / DROP COLUMN only a `*` over the table, RENAME COLUMN that and the bare
+ * references of the column, RENAME TABLE every ref of the table. The guard keeps the walk off the views a change
+ * cannot reach: a long SQLite chain whose views name their columns must not walk on every ADD (TS2589, #404).
+ */
+type Touches<Ch extends Change> = Ch extends { kind: "add" | "drop" }
+	? { star: Ch["tab"] }
+	: Ch extends { kind: "rename"; old: infer O extends string }
+		? { star: Ch["tab"] } | `${Ch["tab"]}.${O}`
+		: { star: Ch["tab"] } | `${Ch["tab"]}.${string}`
 
 /** The follow refs of every view (one walk; never in a chain whose views do not follow their tables). */
 type AnyFollows<Db extends JsqlDatabaseShape> = {
@@ -83,27 +91,35 @@ type AnyFollows<Db extends JsqlDatabaseShape> = {
 
 type ViewsChanged<Db extends JsqlDatabaseShape, Ch extends Change> =
 	DialectFact<Db, "viewsFollowTables"> extends true
-		? [Extract<AnyFollows<Db>, Touches<Ch["tab"]>>] extends [never]
+		? [Extract<AnyFollows<Db>, Touches<Ch>>] extends [never]
 			? Db
-			: ReplaceProp<
-						Db,
-						"schemas",
-						{
-							[S in keyof Db["schemas"]]: Db["schemas"][S] extends { sets: infer Sets }
-								? JsqlSchemaWithSets<
-										Db["schemas"][S],
-										{
-											[T in keyof Sets]: Sets[T] extends { follow: infer F }
-												? ViewChanged<Sets[T], F, Ch>
-												: Sets[T]
-										}
-									>
-								: Db["schemas"][S]
-						}
-				  > extends infer R extends JsqlDatabaseShape
+			: ReplaceProp<Db, "schemas", ChangedSchemas<Db["schemas"], Ch>> extends infer R extends JsqlDatabaseShape
 				? R
 				: Db
 		: Db
+
+/**
+ * #192: every object of the new state is built from `[key, value]` pairs (`ObjectOf`) or by an alias of its parts
+ * ({@link StarRef}); a mapped or literal object type here would keep the earlier state alive, and a long chain of
+ * ALTERs over a `*` view would hit TS2589.
+ */
+type ChangedSchemas<Schemas, Ch extends Change> = {
+	[S in keyof Schemas]-?: [
+		S,
+		Schemas[S] extends { sets: infer Sets } ? ChangedSchema<Schemas[S], Sets, Ch> : Schemas[S],
+	]
+}[keyof Schemas] extends infer E extends Pair
+	? ObjectOf<E>
+	: never
+
+type ChangedSchema<Schema, Sets, Ch extends Change> = {
+	[T in keyof Sets]-?: [T, Sets[T] extends { follow: infer F } ? ViewChanged<Sets[T], F, Ch> : Sets[T]]
+}[keyof Sets] extends infer E extends Pair
+	? JsqlSchemaWithSets<Schema, ObjectOf<E>>
+	: never
+
+/** A follow ref of a `*` column (an alias, so the stored object keeps nothing of the walk, #192). */
+export type StarRef<Tab, N> = { star: Tab; nullable: N }
 
 type ViewChanged<V, F, Ch extends Change> =
 	Ch extends Extract<Change, { kind: "rename" }>
@@ -125,13 +141,15 @@ type ViewChanged<V, F, Ch extends Change> =
 					? Without<V, F, Ch["col"]>
 					: V
 				: Ch extends { kind: "table"; new: infer N extends string }
-					? ReplaceProp<V, "follow", { [K in keyof F]: RetabledRef<F[K], Ch["tab"], N> }>
+					? { [K in keyof F]-?: [K, RetabledRef<F[K], Ch["tab"], N>] }[keyof F] extends infer E extends Pair
+						? ReplaceProp<V, "follow", ObjectOf<E>>
+						: V
 					: V
 
 type RetabledRef<R, Tab extends string, New extends string> = R extends `${Tab}.${infer C}`
 	? `${New}.${C}`
 	: R extends { star: Tab; nullable: infer N }
-		? { star: New; nullable: N }
+		? StarRef<New, N>
 		: R
 
 /**
@@ -179,7 +197,7 @@ type WithSpelled<V, Old extends string, New extends string, Spelling extends str
 		>
 	: [Spelling] extends [never]
 		? V
-		: ReplaceProp<V, "spelled", { [P in New]: Spelling }>
+		: ReplaceProp<V, "spelled", ObjectOf<[New, Spelling]>>
 
 /** The `*` columns `Hits` of the table gain `Ch["col"]` after the last of them (in `order`). */
 type AddedView<V, F, Ch extends Extract<Change, { kind: "add" }>, Hits> = [Hits] extends [never]
@@ -209,7 +227,7 @@ type AddedView<V, F, Ch extends Extract<Change, { kind: "add" }>, Hits> = [Hits]
 									ReplaceProp<L, Ch["col"], `${Ch["tab"]}.${Ch["col"]}`>
 								>,
 								"follow",
-								ReplaceProp<F, Ch["col"], { star: Ch["tab"]; nullable: N }>
+								ReplaceProp<F, Ch["col"], StarRef<Ch["tab"], N>>
 							>,
 							never,
 							Ch["col"],
