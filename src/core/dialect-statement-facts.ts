@@ -6,7 +6,7 @@ export type FunctionCatalogFacts = {
 	tables: object
 	hints: object
 	anyType: string
-	unlikeTypes: "first" | "any"
+	unlikeTypes: "first" | "union"
 	sum: { else: string }
 	numericOrder: readonly string[]
 	/** CORE-21: the dialect's `numericChoices` fact (`NumericChoice` of src/parser/common-numeric-type.ts). */

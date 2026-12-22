@@ -218,6 +218,8 @@ type SqliteNumericOrder = readonly ["real", "numeric", "integer or real", "integ
  * mode, where the row holds `0n` for `coalesce(real_col, 0)` (checked on node:sqlite `setReadBigInts(true)`).
  * NUMERIC with REAL is NUMERIC (#411): the chosen NUMERIC value may be text, or `5n` in big-integer mode (SQLT-7).
  * `[wider][other]`, read by `NumericChoice` (src/parser/common-numeric-type.ts); arithmetic stays REAL (SQLT-35).
+ * Two unlike classes are `[a][b]`, read by `CommonTypeName`: NUMERIC with TEXT is NUMERIC (SQLT-7: it holds text too,
+ * #414); any other pair is the union of both (`unlikeTypes: "union"`, src/core/dialect.ts).
  */
 type SqliteNumericChoices = {
 	real: {
@@ -226,6 +228,8 @@ type SqliteNumericChoices = {
 		"integer or real": "integer or real"
 		numeric: "numeric"
 	}
+	numeric: { text: "numeric" }
+	text: { numeric: "numeric" }
 }
 
 /** A dialect's number facts, in its `Dialects` row and in its `functionCatalog` (src/core/dialect.ts). */

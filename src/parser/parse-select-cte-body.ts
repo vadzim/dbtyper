@@ -1,6 +1,6 @@
 import type { ApplyCteColumnList } from "./parse-select-cte.ts"
 import type { ComparisonClassesOf } from "../core/dialect.ts"
-import type { NumericChoicesOf } from "../core/dialect-lookup.ts"
+import type { NumberFactsOf } from "../core/dialect-lookup.ts"
 import type { JsqlDatabaseShape, JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
 import type { ErrorAt, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
@@ -88,14 +88,7 @@ type RecursiveCteAfterUnion<
 > = Res2 extends DbtyperErrorShape
 	? SkipFailedExpression<Rb, Res2>
 	: Res2 extends JsqlSelectStatementResult
-		? MergeSetOperation<
-				Named,
-				Res2,
-				"UNION",
-				ComparisonClassesOf<Db>,
-				All,
-				NumericChoicesOf<Db>
-			> extends infer Merged
+		? MergeSetOperation<Named, Res2, "UNION", ComparisonClassesOf<Db>, All, NumberFactsOf<Db>> extends infer Merged
 			? Merged extends DbtyperErrorShape
 				? SkipFailedExpression<Rb, ErrorAt<Merged, ArmAt>>
 				: ParseCompoundTrailing<Rb, Db, Merged, Params> extends [

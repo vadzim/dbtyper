@@ -102,8 +102,16 @@ export type SyntaxDialectFact<Syntax extends string, Fact extends keyof Dialects
  */
 export type ComparisonClassesOf<Db> = [Db] extends [never] ? {} : DialectFact<Db, "comparisonClasses">
 
-/** The `numericChoices` fact of a database state's dialect (CORE-21); `{}` for no state, as {@link ComparisonClassesOf}. */
-export type NumericChoicesOf<Db> = [Db] extends [never] ? {} : DialectFact<Db, "numericChoices">
+/** A dialect's `numericOrder` and `numericChoices` facts: what the common-type rule reads (CORE-21). */
+export type NumberFacts = { numericOrder: readonly string[]; numericChoices: object }
+
+/** No dialect's number facts: no numeric order, no choices (a caller without a database). */
+export type NoNumberFacts = { numericOrder: readonly []; numericChoices: {} }
+
+/** The number facts of a database state's dialect (CORE-21); {@link NoNumberFacts} for no state, as {@link ComparisonClassesOf}. */
+export type NumberFactsOf<Db> = [Db] extends [never]
+	? NoNumberFacts
+	: { numericOrder: DialectFact<Db, "numericOrder">; numericChoices: DialectFact<Db, "numericChoices"> }
 
 /** The dialect of a database state; the default dialect when the state names none (see {@link DialectFact}). */
 type DialectOf<Db> = Db extends { dialect: infer D extends DialectName } ? D : DefaultDialect
