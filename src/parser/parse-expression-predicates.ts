@@ -17,7 +17,7 @@ import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts
 import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { AsIdent, TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParseParenEnclosedSelect } from "./parse-select-subquery.ts"
-import type { SkipFailedExpressionWithEnv } from "./skip-statement.ts"
+import type { SkipFailedExpressionWithEnv, UnclosedOr } from "./skip-statement.ts"
 import type { ParseOrScalarUntyped } from "./parse-expression-bool.ts"
 import type { ParseScalarExprUntypedFromIdent, ParseScalarExprUntypedNonIdent } from "./parse-expression-primary.ts"
 import type { ParseOtherOpScalarUntyped } from "./parse-expression-other-op.ts"
@@ -94,7 +94,11 @@ export type ParseInListUntypedAfterInKw<Tokens extends ParserMonad, L extends Sc
 						infer Env9 extends ExprParseEnv,
 					]
 					? ListRes extends DbtyperErrorShape
-						? SkipFailedExpressionWithEnv<R9, WithListColumn<ListRes, L, Env9["params"]>, Env9> // PARAM-23
+						? SkipFailedExpressionWithEnv<
+								R9,
+								WithListColumn<UnclosedOr<PeekToken<R8, "stream">, ListRes>, L, Env9["params"]>, // PARAM-23, ERR-17
+								Env9
+							>
 						: ListRes extends JsqlSelectStatementResult | readonly ScalarExprAst[]
 							? InOrRowIn<R9, L, ListRes, Env9>
 							: never
