@@ -1,4 +1,4 @@
-// Check FN-59 (verification/functions.md): PostgreSQL `tags[1]` is the element type, nullable; a missing `]` is dbtyper:1008 (ERR-17), see fn-59-array-subscript.test-d.skip.ts (#390).
+// Check FN-59 (verification/functions.md): PostgreSQL `tags[1]` is the element type, nullable; a missing `]` is dbtyper:1008 (ERR-17), see fn-59-array-subscript-unclosed.test-d.ts (#390).
 // Also product/postgres.md: a bare alias `glob` is dbtyper:1901 (PGT-38); `as glob` works.
 import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"

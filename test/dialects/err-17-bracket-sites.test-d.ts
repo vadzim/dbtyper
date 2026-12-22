@@ -1,5 +1,5 @@
 // ERR-17, ERR-16 (#388, remainder of #383): a bracket that is never closed is 1008 at that bracket wherever the parser
-// meets it (call arguments, IN list, row, DISTINCT ON, subqueries; a subscript keeps 4700 by FN-59's Check line); a
+// meets it (call arguments, IN list, row, DISTINCT ON, subqueries, subscripts: FN-59, #390); a
 // closing bracket that was never opened is 1009 at it, and it does not end its statement (ERR-16: no `statement 1`).
 import { sqlMigrations, type CheckedSql } from "../../src/index.ts"
 import { mockDriver, sqliteDriver } from "../test-utils/test-databases.ts"

@@ -47,7 +47,7 @@ export type FirstErrorStatement<
 	ErrorStatement extends StatementPlace | null,
 	Start extends TokenPlace,
 	Next extends TokenPlace,
-	Index extends readonly [number, number],
+	Index extends string,
 > = Error extends null ? StatementPlace<Start["after"], Next, Index> : ErrorStatement
 
 /**

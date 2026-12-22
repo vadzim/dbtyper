@@ -71,12 +71,13 @@ export type TokenPlace<After extends string = string, Kind extends "token" | "en
 /**
  * EREG-5, ERR-16, ERR-19: a statement of the SQL text: `at`, the text after its first word; `next`, the place of the
  * token after the statement (the next statement's first word, a `;` the statement stopped before, or the end);
- * `index`, `[batch, statement]` of the statement loop (src/parser/parse-sql-statement.ts).
+ * `index`, the statements before it, empty ones not counted (ERR-16), as a `Count` of src/core/text-measure.ts
+ * (decimal digits, lowest first; `""` for the first).
  */
 export type StatementPlace<
 	At extends string = string,
 	Next extends TokenPlace = TokenPlace,
-	Index extends readonly [number, number] = readonly [number, number],
+	Index extends string = string,
 > = { at: At; next: Next; index: Index }
 
 /**

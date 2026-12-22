@@ -7,20 +7,14 @@ import type {
 } from "../lexer/parser-monad.ts"
 import type { EffectOnlyFlag, ParserSyntax, SingleStatementFlag } from "../core/dialect.ts"
 import type { TokenEot } from "../lexer/sql-lexer.ts"
-import type { TokenIdent } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { DbtyperErrorShape, FormatError, Errors, StatementPlace } from "../dbtyper-error.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
-import type { ParseDelete } from "./parse-delete.ts"
-import type { ParseInsert } from "./parse-insert.ts"
-import type { ParseSelectStatement } from "./parse-select.ts"
-import type { ParseParenQuery } from "./parse-select-set-op.ts"
-import type { ParseUpdate } from "./parse-update.ts"
-import type { ParseWithStatement } from "./parse-select-cte.ts"
-import type { SkipFailedStatement, SkipToStatementEnd, StoppedInsideStatement } from "./skip-statement.ts"
+import type { SkipToStatementEnd, StoppedInsideStatement } from "./skip-statement.ts"
 import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expression.ts"
 import type { Inc } from "../core/type-utils.ts"
+import type { Count, CountAdd } from "../core/text-measure.ts"
 import type { ParseStatementOrEffect } from "./effect-statement.ts"
 import type { SchemaPlaceholderError } from "./schema-placeholder.ts"
 import type {
@@ -29,15 +23,7 @@ import type {
 	PlacedAtStop,
 	WithDoubleQuoteHint,
 } from "./statement-errors.ts"
-import type {
-	DdlMarker,
-	AsDdlResult,
-	ParseOtherStatement,
-	ConcatErrors,
-	ParseAlter,
-	ParseCreate,
-	ParseDrop,
-} from "./parse-sql-statement-other.ts"
+import type { DdlMarker, ConcatErrors } from "./parse-sql-statement-other.ts"
 
 export type ApplyStatements<
 	Db extends JsqlDatabaseShape,
@@ -112,6 +98,7 @@ export type ApplyParsedStatements<
 	Effect extends boolean,
 	BatchDepth extends number = 0,
 	ErrorStatement extends StatementPlace | null = null,
+	Seen extends Count = "", // ERR-16: the statements before `Tokens`, empty ones not counted
 > =
 	PeekToken<Tokens> extends TokenEot
 		? [Tokens, Db, Error, Result, ErrorStatement]
@@ -135,7 +122,7 @@ export type ApplyParsedStatements<
 						Result,
 						Single,
 						Effect,
-						BatchDepth,
+						Seen,
 						ErrorStatement
 				  > extends [
 						infer Rest extends ParserMonad,
@@ -143,6 +130,7 @@ export type ApplyParsedStatements<
 						infer NewError extends DbtyperErrorShape | null,
 						infer NewResult,
 						infer NewErrorStatement extends StatementPlace | null,
+						infer NewSeen extends Count,
 				  ]
 				? ApplyParsedStatements<
 						Rest,
@@ -153,7 +141,8 @@ export type ApplyParsedStatements<
 						Single,
 						Effect,
 						Inc<BatchDepth>,
-						NewErrorStatement
+						NewErrorStatement,
+						NewSeen
 					>
 				: never
 
@@ -168,7 +157,8 @@ type MaxStatements = 2500
 /**
  * TLVL-4: the `Depth extends StatementsPerBatch` bound below dodges the instantiation depth limit (TS2589);
  * the outer loop runs {@link StatementBatches} such batches (test/stress/migration-500-statements, migration-too-many-statements, STMT-16).
- * ERR-16, ERR-19: `ErrorStatement` is the statement of the first error ({@link FirstErrorStatement}).
+ * ERR-16, ERR-19: `ErrorStatement` is the statement of the first error ({@link FirstErrorStatement}); `Seen` counts the
+ * statements before `Tokens`, empty ones not (`Depth` counts them all: they cost depth too).
  */
 type ApplyParsedStatementsInner<
 	Tokens extends ParserMonad,
@@ -178,15 +168,15 @@ type ApplyParsedStatementsInner<
 	Result,
 	Single extends boolean,
 	Effect extends boolean,
-	Batch extends number,
+	Seen extends Count,
 	ErrorStatement extends StatementPlace | null,
 	Depth extends number = 0,
 > = Depth extends StatementsPerBatch
-	? [Tokens, Db, Error, Result, ErrorStatement]
+	? [Tokens, Db, Error, Result, ErrorStatement, Seen]
 	: PeekToken<Tokens> extends TokenEot
-		? [Tokens, Db, Error, Result, ErrorStatement]
+		? [Tokens, Db, Error, Result, ErrorStatement, Seen]
 		: PeekToken<Tokens> extends TokenKey<";">
-			? // STMT-8: an empty statement is ignored and does not replace the previous result
+			? // STMT-8: an empty statement is ignored and does not replace the previous result; ERR-16: nor counted in `Seen`
 				ApplyParsedStatementsInner<
 					SkipToken<Tokens>,
 					Db,
@@ -195,7 +185,7 @@ type ApplyParsedStatementsInner<
 					Result,
 					Single,
 					Effect,
-					Batch,
+					Seen,
 					ErrorStatement,
 					Inc<Depth>
 				>
@@ -229,13 +219,13 @@ type ApplyParsedStatementsInner<
 										>,
 										Single,
 										Effect,
-										Batch,
+										CountAdd<Seen, 1>,
 										FirstErrorStatement<
 											Error,
 											ErrorStatement,
 											PeekToken<Tokens, "place">,
 											PeekToken<End, "place">,
-											[Batch, Depth]
+											Seen
 										>,
 										Depth
 									>
@@ -256,13 +246,13 @@ type ApplyParsedStatementsInner<
 								>,
 								Single,
 								Effect,
-								Batch,
+								CountAdd<Seen, 1>,
 								FirstErrorStatement<
 									Error,
 									ErrorStatement,
 									PeekToken<Tokens, "place">,
 									PeekToken<Rest, "place">,
-									[Batch, Depth]
+									Seen
 								>,
 								Depth
 							>
@@ -277,7 +267,7 @@ type ApplyParsedStatementsInner<
 									NewResult,
 									Single,
 									Effect,
-									Batch,
+									CountAdd<Seen, 1>,
 									ErrorStatement,
 									Inc<Depth>
 								>
@@ -289,13 +279,13 @@ type ApplyParsedStatementsInner<
 									NewResult,
 									Single,
 									Effect,
-									Batch,
+									CountAdd<Seen, 1>,
 									FirstErrorStatement<
 										Error,
 										ErrorStatement,
 										PeekToken<Tokens, "place">,
 										PeekToken<Rest, "place">,
-										[Batch, Depth]
+										Seen
 									>,
 									Inc<Depth>
 								>
@@ -307,7 +297,7 @@ type ApplyParsedStatementsInner<
 								NewResult,
 								Single,
 								Effect,
-								Batch,
+								CountAdd<Seen, 1>,
 								ErrorStatement,
 								Inc<Depth>
 							>
@@ -321,79 +311,7 @@ type ApplyAfterFailedStatement<
 	Error extends DbtyperErrorShape | null,
 	Single extends boolean,
 	Effect extends boolean,
-	Batch extends number,
+	Seen extends Count,
 	ErrorStatement extends StatementPlace | null,
 	Depth extends number,
-> = ApplyParsedStatementsInner<Next, Db, Params, Error, null, Single, Effect, Batch, ErrorStatement, Inc<Depth>>
-
-export type ParseSqlStatement<
-	Tokens extends ParserMonad,
-	Db extends JsqlDatabaseShape,
-	Params extends ExpressionParamsShape = EmptyExpressionParams,
-> =
-	PeekToken<Tokens> extends TokenEot
-		? [Tokens, Db, null]
-		: PeekToken<Tokens> extends TokenKey<"alter">
-			? ParseAlter<SkipToken<Tokens>, Db> extends [
-					infer R extends ParserMonad,
-					infer D extends JsqlDatabaseShape,
-					infer Res,
-				]
-				? AsDdlResult<R, D, Res>
-				: never
-			: PeekToken<Tokens> extends TokenKey<"create">
-				? ParseCreate<SkipToken<Tokens>, Db, Params> extends [
-						infer R extends ParserMonad,
-						infer D extends JsqlDatabaseShape,
-						infer Res,
-					]
-					? AsDdlResult<R, D, Res>
-					: never
-				: PeekToken<Tokens> extends TokenKey<"drop">
-					? ParseDrop<SkipToken<Tokens>, Db> extends [
-							infer R extends ParserMonad,
-							infer D extends JsqlDatabaseShape,
-							infer Res,
-						]
-						? AsDdlResult<R, D, Res>
-						: never
-					: PeekToken<Tokens> extends TokenKey<"delete">
-						? ParseDelete<SkipToken<Tokens>, Db, Params>
-						: PeekToken<Tokens> extends TokenKey<"insert">
-							? ParseInsert<SkipToken<Tokens>, Db, Params>
-							: PeekToken<Tokens> extends TokenIdent<"with">
-								? ParseWithStatement<Tokens, Db, Params> // SEL-20, DML-21
-								: PeekToken<Tokens> extends TokenKey<"select">
-									? ParseSelectStatement<SkipToken<Tokens>, Db, Params>
-									: PeekToken<Tokens> extends TokenKey<"update">
-										? ParseUpdate<SkipToken<Tokens>, Db, Params>
-										: PeekToken<Tokens> extends TokenKey<"replace">
-											? // SQLT-39: `REPLACE INTO` is `INSERT OR REPLACE INTO`
-												ParseInsert<SkipToken<Tokens>, Db, Params>
-											: PeekToken<Tokens> extends TokenKey<"(">
-												? ParseParenthesizedQuery<SkipToken<Tokens>, Db, Params>
-												: ParseOtherStatement<Tokens, Db> extends [
-															infer R extends ParserMonad,
-															infer D extends JsqlDatabaseShape,
-															infer Res,
-													  ]
-													? // STMT-20: a skipped statement keeps its first word for the 3501 message of `stream`
-														AsDdlResult<R, D, Res, StatementKeyword<PeekToken<Tokens>>>
-													: never
-
-/** #157: `(SELECT …) [UNION (SELECT …) …];` is typed like the query without the parentheses (`Tokens` after `(`). */
-type ParseParenthesizedQuery<
-	Tokens extends ParserMonad,
-	Db extends JsqlDatabaseShape,
-	Params extends ExpressionParamsShape,
-> =
-	ParseParenQuery<Tokens, Db, Params> extends [infer R2 extends ParserMonad, infer _Db, infer Res2]
-		? Res2 extends DbtyperErrorShape
-			? [R2, Db, Res2]
-			: PeekToken<R2> extends TokenKey<";"> | TokenEot
-				? [SkipToken<R2>, Db, Res2]
-				: SkipFailedStatement<R2, Db, FormatError<Errors["EXPECTED_SEMICOLON"], ["SELECT"]>>
-		: never
-
-/** STMT-20: the first word of a statement, as the 3501 message of `stream` names it (`PRAGMA`, `EXPLAIN`). */
-type StatementKeyword<Tok> = Tok extends { value: infer Word extends string } ? Uppercase<Word> : never
+> = ApplyParsedStatementsInner<Next, Db, Params, Error, null, Single, Effect, Seen, ErrorStatement, Inc<Depth>>

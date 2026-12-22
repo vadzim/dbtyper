@@ -1,10 +1,10 @@
 import type { ApplyCteColumnList } from "./parse-select-cte.ts"
 import type { ComparisonClassesOf } from "../core/dialect.ts"
 import type { JsqlDatabaseShape, JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
-import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAt, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
-import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
+import type { FormatError, Errors, DbtyperErrorShape, TokenPlace } from "../dbtyper-error.ts"
 import type { ExpressionParamsShape } from "./parse-expression.ts"
 import type { MergeScope, ScopeMap } from "./parser-scope.ts"
 import type { DialectFact } from "../core/dialect.ts"
@@ -54,12 +54,16 @@ type RecursiveCteAfterAnchor<
 						Params,
 						Named,
 						Res2,
-						PeekToken<R0> extends TokenKey<"all"> ? true : false
+						PeekToken<R0> extends TokenKey<"all"> ? true : false,
+						PeekToken<R0> extends TokenKey<"all" | "distinct">
+							? PeekToken<SkipToken<R0>, "place">
+							: PeekToken<R0, "place">
 					>
 				: never
 			: never
 		: ConsumeClosingParen<Ra, Named>
 
+/** `ArmAt`: the first word of the recursive arm, where a column count or type mismatch points (ERR-14, #390, as #391 for set operations). */
 type RecursiveCteAfterUnion<
 	Rb extends ParserMonad,
 	Db extends JsqlDatabaseShape,
@@ -67,12 +71,13 @@ type RecursiveCteAfterUnion<
 	Named extends JsqlSelectStatementResult,
 	Res2,
 	All extends boolean,
+	ArmAt extends TokenPlace,
 > = Res2 extends DbtyperErrorShape
 	? SkipFailedExpression<Rb, Res2>
 	: Res2 extends JsqlSelectStatementResult
 		? MergeSetOperation<Named, Res2, "UNION", ComparisonClassesOf<Db>, All> extends infer Merged
 			? Merged extends DbtyperErrorShape
-				? SkipFailedExpression<Rb, Merged>
+				? SkipFailedExpression<Rb, ErrorAt<Merged, ArmAt>>
 				: ParseCompoundTrailing<Rb, Db, Merged, Params> extends [
 							infer Rc extends ParserMonad,
 							infer _Db3,

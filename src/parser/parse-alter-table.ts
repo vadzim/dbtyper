@@ -1,6 +1,6 @@
 import type { JsqlDatabaseShape, JsqlDataShape } from "../core/jsql-shapes.ts"
 import type { JsqlDbGetTable, JsqlDbGetData } from "../core/jsql-utils.ts"
-import type { ErrorUpTo, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAt, ErrorUpTo, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenEot } from "../lexer/sql-lexer.ts"
 import type { TokenIdent } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
@@ -110,8 +110,20 @@ type ParseAlterOneAction<
 												FormatError<Errors["UNSUPPORTED_ALTER_TABLE_ACTION"], []>
 											>
 		: JsqlDbGetData<Db, Sch, Tab> extends null
-			? [Tokens, Db, FormatError<Errors["TABLE_KEY_MISMATCH_IN_ALTER_TABLE"], []>]
-			: SkipFailedStatement<Tokens, Db, FormatError<Errors["ALTER_TABLE_APPLIES_ONLY_TO_BASE_TABLES"], []>>
+			? // ERR-14 (#390): 3504 and 3503 point at the action that cannot be applied
+				[
+					Tokens,
+					Db,
+					ErrorAt<FormatError<Errors["TABLE_KEY_MISMATCH_IN_ALTER_TABLE"], []>, PeekToken<Tokens, "place">>,
+				]
+			: SkipFailedStatement<
+					Tokens,
+					Db,
+					ErrorAt<
+						FormatError<Errors["ALTER_TABLE_APPLIES_ONLY_TO_BASE_TABLES"], []>,
+						PeekToken<Tokens, "place">
+					>
+				>
 
 /**
  * `StartAt`: the text after the name's first token (or after `ONLY` before it), where an unknown table points (ERR-14,
