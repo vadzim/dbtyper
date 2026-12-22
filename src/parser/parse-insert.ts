@@ -1,5 +1,4 @@
-import type { UnionToStringTuple } from "./set-operation-types.ts"
-import type { WithTableColumnSuggestion } from "./name-suggest.ts"
+import type { SortedNames, WithTableColumnSuggestion } from "./name-suggest.ts"
 import type { JsqlDatabaseShape, JsqlInsertStatementResult, JsqlDataShape } from "../core/jsql-shapes.ts"
 import type { ErrorAt, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenEot } from "../lexer/sql-lexer.ts"
@@ -120,9 +119,9 @@ type ValidateInsertRequiredColumns<Tbl extends JsqlDataShape, Cols extends reado
 /** #150: an INSERT without a column list fills the real columns in declaration order. */
 type InsertColumnOrder<Tbl extends JsqlDataShape> = Tbl extends { order: infer O extends readonly string[] }
 	? string[] extends O
-		? UnionToStringTuple<Extract<keyof InsertRealColumns<Tbl>, string>>
+		? SortedNames<Extract<keyof InsertRealColumns<Tbl>, string>>
 		: O
-	: UnionToStringTuple<Extract<keyof InsertRealColumns<Tbl>, string>>
+	: SortedNames<Extract<keyof InsertRealColumns<Tbl>, string>>
 
 type ParseInsertAfterOpenParenCols<
 	Tokens extends ParserMonad,

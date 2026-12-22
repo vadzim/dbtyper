@@ -6,7 +6,6 @@ import type { FormatError, Errors } from "../dbtyper-error.ts"
 import type { BuiltinSchemaName } from "./builtin-schema.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { EntryData } from "./parse-select-names.ts"
-import type { UnionToStringTuple } from "./set-operation-types.ts"
 
 /**
  * Name hints of the error messages: a word one edit away from a known name (STMT-19's statement keywords, #311's
@@ -67,9 +66,73 @@ type FirstNear<Word extends string, Candidates extends readonly string[]> = Cand
 		: FirstNear<Word, Tail>
 	: never
 
-/** The characters of keyword words, in the order {@link AlphabeticallyFirst} compares them. */
+/** The printable ASCII characters in code order: the order {@link AlphabeticallyFirst} compares them in. */
 type WordChars = [
+	" ",
+	"!",
+	'"',
+	"#",
+	"$",
+	"%",
+	"&",
+	"'",
+	"(",
+	")",
+	"*",
+	"+",
+	",",
+	"-",
+	".",
+	"/",
+	"0",
+	"1",
+	"2",
+	"3",
+	"4",
+	"5",
+	"6",
+	"7",
+	"8",
+	"9",
+	":",
+	";",
+	"<",
+	"=",
+	">",
+	"?",
+	"@",
+	"A",
+	"B",
+	"C",
+	"D",
+	"E",
+	"F",
+	"G",
+	"H",
+	"I",
+	"J",
+	"K",
+	"L",
+	"M",
+	"N",
+	"O",
+	"P",
+	"Q",
+	"R",
+	"S",
+	"T",
+	"U",
+	"V",
+	"W",
+	"X",
+	"Y",
+	"Z",
+	"[",
+	"\\",
+	"]",
+	"^",
 	"_",
+	"`",
 	"a",
 	"b",
 	"c",
@@ -96,12 +159,16 @@ type WordChars = [
 	"x",
 	"y",
 	"z",
+	"{",
+	"|",
+	"}",
+	"~",
 ]
 
 /**
  * #400: the alphabetically first word of the union `U` (a prefix before a longer word), `never` for none. A fixed rule
- * for a tie between words one edit away (ERR-23), so no output depends on the order TypeScript lists a union in.
- * Lowercase words of letters and `_` only.
+ * for a tie between words one edit away (ERR-23, ERR-24), so no output depends on the order TypeScript lists a union
+ * in. Compared by code unit (printable ASCII); a name with other characters in a tie gives any one of them.
  */
 export type AlphabeticallyFirst<U extends string, Prefix extends string = ""> = [U] extends [never]
 	? never
@@ -116,7 +183,14 @@ type FirstCharOf<U extends string, Prefix extends string, Chars extends readonly
 	? [Extract<U, `${Prefix}${C}${string}`>] extends [never]
 		? FirstCharOf<U, Prefix, Rest>
 		: AlphabeticallyFirst<U, `${Prefix}${C}`>
-	: never
+	: LastOf<U> & string
+
+/** The names of the union `U` in alphabetical order ({@link AlphabeticallyFirst}): no order of TypeScript's is used. */
+export type SortedNames<U extends string, Acc extends readonly string[] = []> = [U] extends [never]
+	? Acc
+	: AlphabeticallyFirst<U> extends infer F extends string
+		? SortedNames<Exclude<U, F>, [...Acc, F]>
+		: Acc
 
 /** `S` has at most 20 characters (no 21st one). */
 type AtMost20<S extends string> =
@@ -194,7 +268,7 @@ export type MissingTableError<Db extends JsqlDatabaseShape, Tab extends string, 
  */
 export type NearColumnName<Db, Scope extends ScopeMap, Col extends string> = ClosestName<
 	Col,
-	ScopeColumnNames<Db, Scope, UnionToStringTuple<keyof Scope & string>>
+	ScopeColumnNames<Db, Scope, SortedNames<keyof Scope & string>>
 >
 
 /**
@@ -217,12 +291,12 @@ type ScopeColumnNames<
 			: Acc
 	: Acc
 
-/** The names of `Columns` in the order `Data` keeps (SCHEMA-10, DML-20), else in the order TypeScript lists them. */
+/** The names of `Columns` in the order `Data` keeps (SCHEMA-10, DML-20), else alphabetical (ERR-24, #400). */
 type OrderedNames<Data, Columns> = Data extends { order: infer O extends readonly string[] }
 	? string[] extends O
-		? UnionToStringTuple<keyof Columns & string>
+		? SortedNames<keyof Columns & string>
 		: O
-	: UnionToStringTuple<keyof Columns & string>
+	: SortedNames<keyof Columns & string>
 
 /** `Acc` and then `Names`, up to 50 names in all. */
 type AppendUpTo50<Acc extends readonly string[], Names extends readonly string[]> = Acc["length"] extends 50
