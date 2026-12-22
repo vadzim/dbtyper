@@ -220,7 +220,12 @@ type ApplyParsedStatementsInner<
 										Params,
 										ConcatErrors<
 											ErrorWithSecondStatement<Single, Error, Result>,
-											PlacedAtStop<NewResult, Tokens, Rest>
+											PlacedAtStop<
+												NewResult,
+												PeekToken<Tokens, "after">,
+												PeekToken<Rest>,
+												PeekToken<Rest, "place">
+											>
 										>,
 										Single,
 										Effect,
@@ -242,7 +247,12 @@ type ApplyParsedStatementsInner<
 								Params,
 								ConcatErrors<
 									ErrorWithSecondStatement<Single, Error, Result>,
-									PlacedAtStop<NewResult, Tokens, Rest>
+									PlacedAtStop<
+										NewResult,
+										PeekToken<Tokens, "after">,
+										PeekToken<Rest>,
+										PeekToken<Rest, "place">
+									>
 								>,
 								Single,
 								Effect,
