@@ -7,7 +7,7 @@ import type { ExpressionParamsShape, ScalarExprAst } from "./parse-expression-as
 import type { ScopeMap } from "./parser-scope.ts"
 import type { SkipFailedExpression, SkipFailedStatement } from "./skip-statement.ts"
 import type { ConditionClauses, ParseWhereExpression } from "./parse-where-expression.ts"
-import type { AddViewReads, ViewReads } from "./parse-select-resolve.ts"
+import type { AddViewReads, MergeViewReads, ViewReads } from "./parse-select-user-types.ts"
 import type { HavingTargetsOf, ParseOptionalGroupHaving, SelectGroupClauseMeta } from "./parse-select-group-by.ts"
 import type { GroupedProjValidationOutcome } from "./parse-select-grouped.ts"
 import type { ParseOptionalOrderByTokens, ParseOptionalPagingTokens } from "./parse-select-order-limit.ts"
@@ -216,11 +216,11 @@ export type ParseSelectTrailingClauses<
 								Db,
 								Scope,
 								Params,
-								E1,
+								MergeViewReads<E1, E2>,
 								LockBanIn<LockCtx>,
 								PeekToken<T1> extends PagingToken ? true : false
 							>
-						: AfterTrailing<T2, E1, PeekToken<T1> extends PagingToken ? true : false>
+						: AfterTrailing<T2, MergeViewReads<E1, E2>, PeekToken<T1> extends PagingToken ? true : false>
 				: never
 		: never
 
@@ -242,13 +242,13 @@ type TrailingLocks<
 				: ParseOptionalPagingTokens<T3, Db, Scope, Params> extends [infer T4 extends ParserMonad, infer E4]
 					? E4 extends DbtyperErrorShape
 						? SkipFailedExpression<T4, E4>
-						: AfterTrailing<T4, E1, PeekToken<T3> extends PagingToken ? true : false>
+						: AfterTrailing<T4, MergeViewReads<E1, E4>, PeekToken<T3> extends PagingToken ? true : false>
 					: never
 		: never
 
 type PagingToken = TokenKey<"limit" | "offset" | "fetch">
 
-/** E1: the user types a CREATE VIEW's ORDER BY reads (#212), else null; `Paged`: was there paging (CORE-31). */
+/** E1: the user types a CREATE VIEW's ORDER BY and paging read (#212, #428), else null; `Paged`: was there paging (CORE-31). */
 type AfterTrailing<T extends ParserMonad, E1, Paged extends boolean> =
 	PeekToken<T> extends TokenKey<"window">
 		? SkipFailedExpression<T, FormatError<Errors["WINDOW_CLAUSE_MISPLACED"], []>> // FN-34

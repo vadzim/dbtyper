@@ -9,7 +9,7 @@ import type { AggregateCallAt, AstContainsAggregateCall } from "./parse-select-g
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
 import type { ConditionProbeOr, IsConditionType } from "./resolve-operators.ts"
 import type { WithErrorClause } from "./resolve-column-ref.ts"
-import type { ViewReads } from "./parse-select-resolve.ts"
+import type { ViewReads } from "./parse-select-user-types.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { SkipFailedExpression } from "./skip-statement.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"

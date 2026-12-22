@@ -31,7 +31,7 @@ import type { JsqlDbWidenViews } from "../core/jsql-view-walk.ts"
 import type { FromEntries } from "../core/type-utils.ts"
 import type { JsqlViewSelectNamed, JsqlViewWithLeftOut } from "../core/jsql-view-new-names.ts"
 import type { FirstArm } from "./parse-select-set-op.ts"
-import type { ArmsHead, JsqlViewBreaksOf, ViewUse } from "../core/jsql-view-reads.ts"
+import type { ArmsHead, JsqlViewBreaksOf } from "../core/jsql-view-reads.ts"
 import type { JsqlDbViewsSourceCreated } from "../core/jsql-view-breaks.ts"
 
 type ViewNameRow = {
@@ -131,9 +131,6 @@ type PositionalFollow<Sel> = Sel extends {
 		: []
 	: []
 
-/** The view's own user types: its select's, without the column references SQLT-86 marks there. */
-type ViewUserTypes<U> = { [K in keyof U as K extends `${ViewUse}${string}` ? never : K]: U[K] }
-
 /** SQLT-86: the arm list of the view's set operation (`never`: none). */
 type SetOpArms<Sel> = Sel extends { arms: infer A extends readonly unknown[] } ? A : never
 
@@ -191,11 +188,11 @@ type ParseCreateViewStore<
 								Rel["columns"],
 								Rel extends { order: infer O extends readonly string[] } ? O : readonly string[],
 								Rel extends { spelled: infer Sp } ? Sp : {},
-								Sel extends { user_types: infer U } ? ViewUserTypes<U> : {},
+								Sel extends { user_types: infer U } ? { [K in keyof U]: U[K] } : {},
 								Rel extends { order: infer O extends readonly string[] }
 									? ViewColumns<O, Reads, Follow, Sel extends { view_bases: infer B } ? B : {}>
 									: { [K in keyof Rel["columns"]]: ViewColumnOf<UntrackedRead> },
-								JsqlViewBreaksOf<Sel extends { user_types: infer U } ? keyof U : never, Arms>
+								JsqlViewBreaksOf<Sel extends { view_marks: infer M } ? M : never, Arms>
 							> extends infer View extends JsqlDataShape
 							? JsqlViewWithLeftOut<View, Sel> // #425: with the columns SQLite numbers at random
 							: never

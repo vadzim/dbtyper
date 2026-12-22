@@ -11,6 +11,7 @@ import type { SkipFailedExpression } from "./skip-statement.ts"
 import type { ExpectedWordError } from "./unexpected-word.ts"
 import type { MergeSetOperation } from "./set-operation-types.ts"
 import type { ArmsHead } from "../core/jsql-view-reads.ts"
+import type { AddViewReads, MarksOf } from "./parse-select-user-types.ts"
 import type { ParseParenEnclosedSelect } from "./parse-select-subquery.ts"
 import type { ParseSelectArm } from "./parse-select.ts"
 import type { SelectOutputNames, ParseSelectTrailingClauses } from "./parse-select-finish.ts"
@@ -88,8 +89,7 @@ type SetOperationArm<
 								Db,
 								// #210: a view reads the types of both arms; SQLT-84: and follows the first arm's names
 								Merged &
-									ArmUserTypes<Left> &
-									ArmUserTypes<Right> &
+									ArmReads<Left, Right> &
 									ArmFollow<Left, Right> &
 									SetArms<Left, Right, All extends true ? `${Op} ALL` : Op>,
 								Params,
@@ -108,13 +108,18 @@ type SetOperationArm<
 
 /**
  * #422: what a recursive CTE's `UNION` keeps in a SQLite CREATE VIEW, like any set operation: what both arms read
- * (`user_types`, the marks of SQLT-86) and its arm list, so an ADD COLUMN under the anchor's `*` breaks the view.
+ * (`user_types`, and `view_marks`, the marks of SQLT-86) and its arm list, so an ADD COLUMN under the anchor's `*` breaks the view.
  */
-export type SetOperationViewParts<Left, Right, Op extends string> = ArmUserTypes<Left> &
-	ArmUserTypes<Right> &
-	SetArms<Left, Right, Op>
+export type SetOperationViewParts<Left, Right, Op extends string> = ArmReads<Left, Right> & SetArms<Left, Right, Op>
 
-/** The `user_types` of a CREATE VIEW's select arms (#207), which a set operation's merged result keeps. */
+/**
+ * What a CREATE VIEW's select arms read, which a set operation's merged result keeps: the `user_types` (#207) of both,
+ * which merge by intersection, and one union of their `view_marks` (SQLT-86, #428).
+ */
+type ArmReads<Left, Right> = ArmUserTypes<Left> &
+	ArmUserTypes<Right> &
+	(MarksOf<Left> | MarksOf<Right> extends infer M ? ([M] extends [never] ? {} : { view_marks: M }) : {})
+
 type ArmUserTypes<Arm> = Arm extends { user_types: infer U } ? { user_types: U } : {}
 
 /**
@@ -195,7 +200,7 @@ export type ParseCompoundTrailing<
 	]
 		? Te extends DbtyperErrorShape
 			? [Rt, Db, CompoundOrderByError<Te>]
-			: [Rt, Db, Res]
+			: [Rt, Db, AddViewReads<Res, Te>] // #428: what a subquery in its ORDER BY or paging reads
 		: never
 
 /** CORE-8: an ORDER BY term after a set operation that is not an output column gets its own code, not the generic 2300. */
