@@ -11,6 +11,8 @@ export {
 	type CheckedSql,
 	type QueryRow,
 	type GetQueryError,
+	type GetStreamError,
+	type GetApplyError,
 	type JsonText,
 	type JsonValue,
 	type Queryable,

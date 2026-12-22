@@ -5,11 +5,12 @@ import { sqlMigrations, jsonType, type GetQueryError, type JsonText } from "../.
 import type { JsonValue } from "../../src/postgres/postgres-type-map.ts"
 import { mockDriver, sqliteDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
+import type { DataBaseAsync } from "../../src/core/sql-database.ts"
 import type { ErrorCode } from "../test-utils/error-test-utils.ts"
 
 type Row<T> = T extends readonly (infer R)[] ? R : never
 type IsJson<T> = [T] extends [JsonValue] ? ([JsonValue] extends [T] ? true : false) : false
-type Code<D, S extends string> = ErrorCode<GetQueryError<D, S>>
+type Code<D extends DataBaseAsync<any, any>, S extends string> = ErrorCode<GetQueryError<D, S>>
 
 // JSON-12: a key read through an index signature may be absent, so it is nullable (declared and nested)
 type Doc = { [k: string]: number }

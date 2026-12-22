@@ -17,7 +17,7 @@ import type { Dialects, ParserSyntax, ParserSyntaxOf } from "./dialect.ts"
 import type { DriverConfig, ParamsDriverConfig } from "./sql-driver.ts"
 import type { SqlMigrations } from "./sql-migrations.ts"
 import type { ParserErrorReadAgain, PlacedErrorText } from "./error-statement.ts"
-import type { DataBase } from "./sql-database.ts"
+import type { DataBase, DataBaseAsync } from "./sql-database.ts"
 
 export type SqlSelectRowObject<
 	Config extends DriverConfig,
@@ -302,7 +302,8 @@ export type QueryReturnType<
 type LiteralSqlError<Stmt extends string> =
 	true extends HasSqlHole<Stmt> ? FormatError<Errors["SQL_NOT_STRING_LITERAL"], []> : null
 
-export type GetApplyError<D, Stmt extends string> =
+/** RUN-61: `D` must be a `sqlMigrations(…)` value; anything else is a compile error here, not a `never` result. */
+export type GetApplyError<D extends SqlMigrations<any, any>, Stmt extends string> =
 	D extends SqlMigrations<infer Db, infer Config>
 		? Stmt extends unknown
 			? true extends HasSqlHole<Stmt>
@@ -312,7 +313,7 @@ export type GetApplyError<D, Stmt extends string> =
 		: never
 
 export type GetQueryError<
-	D,
+	D extends DataBaseAsync<any, any>,
 	Stmt extends string,
 	ParamsValues extends Record<string, unknown> | readonly unknown[] | null = null,
 > =
@@ -330,7 +331,7 @@ export type GetQueryError<
 		: never
 
 export type GetStreamError<
-	D,
+	D extends DataBaseAsync<any, any>,
 	Stmt extends string,
 	ParamsValues extends Record<string, unknown> | readonly unknown[] | null = null,
 > =
