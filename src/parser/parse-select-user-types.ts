@@ -1,7 +1,7 @@
 import type { ScalarIdentParts } from "./parse-expression.ts"
 import type { ScopeEntry, ScopeEntryForQualifiedName, ScopeMap } from "./parser-scope.ts"
 import type { ScopeEntryOfSingle } from "./parse-select-returning.ts"
-import type { EntryData, ColumnRefEntry } from "./parse-select-names.ts"
+import type { EntryData, ColumnRefEntry, LastPart } from "./parse-select-names.ts"
 
 /** The user types an item reads (distributes over a union of items). */
 export type ItemUserTypes<H, Db, FromScope extends ScopeMap, Scope extends ScopeMap> = H extends { kind: "star" }
@@ -38,8 +38,6 @@ export type AstUserTypes<A, Db, Scope extends ScopeMap> = A extends {
 			: A extends object
 				? { [K in keyof A]: K extends "kind" ? never : AstUserTypes<A[K], Db, Scope> }[keyof A]
 				: never
-
-type LastPart<P extends ScalarIdentParts> = P extends readonly [...unknown[], infer L extends string] ? L : never
 
 /**
  * The user type of column `Col` of a table (a domain or composite type by its `user_types`, an enum by its column type,

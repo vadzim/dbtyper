@@ -1,6 +1,7 @@
 import type { DialectFact } from "../core/dialect.ts"
 import type { Nullable, SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { AstBinary } from "./parse-expression-ast.ts"
+import type { NonZeroDigit } from "../lexer/sql-lexer-chars.ts"
 
 /**
  * #319 (SQLT-35): `a / b` and `a % b` where the dialect returns NULL for a zero divisor (its `zeroDivisor` fact;
@@ -48,8 +49,6 @@ type IsNonZeroInteger<R> = R extends { kind: "number"; raw: infer Raw extends st
 	: R extends { kind: "neg"; inner: infer I }
 		? IsNonZeroInteger<I>
 		: false
-
-type NonZeroDigit = "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"
 
 /** A literal is non-zero when its digits before an exponent hold one that is not 0. */
 type NonZeroRaw<Raw extends string> = (

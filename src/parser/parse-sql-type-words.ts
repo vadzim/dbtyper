@@ -32,7 +32,7 @@ type CollectSqlTypeWords<Tokens extends ParserMonad, Acc extends readonly string
 						: [Tokens, Acc]
 		: [Tokens, Acc]
 
-type ContinuationOf<Words, Prefix extends string> = Prefix extends keyof Words ? Words[Prefix] : never
+export type ContinuationOf<Words, Prefix extends string> = Prefix extends keyof Words ? Words[Prefix] : never
 
 /** PGT-8: the fields of an interval (`interval day to second`) do not change its type. */
 type WithoutIntervalFields<Name extends string> = Name extends `interval ${string}` ? "interval" : Name
