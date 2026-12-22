@@ -131,7 +131,7 @@ type ParseGroupByTermsAcc<
 	Acc extends readonly ScalarExprAst[] = readonly [],
 	S extends SetsSoFar = null,
 > =
-	GroupingSetForm<Tokens> extends infer Form extends string
+	GroupingSetForm<PeekToken<Tokens>, PeekToken<Tokens, "after">> extends infer Form extends string
 		? [Form] extends [never]
 			? ParseExpressionAST<Tokens, ExprEnvOf<Db, Params, Scope>> extends [
 					infer R1 extends ParserMonad,

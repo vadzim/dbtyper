@@ -99,46 +99,45 @@ type ElementAsts<A> = A extends { kind: "row"; items: infer I extends readonly S
 		? readonly [A]
 		: never
 
-/** Which grouping-set form starts at `Tokens` (`never`: a plain expression). */
-export type GroupingSetForm<Tokens extends ParserMonad> =
-	PeekToken<Tokens> extends TokenIdent<"rollup" | "cube">
-		? PeekToken<SkipToken<Tokens>> extends TokenKey<"(">
+/** The text with its leading whitespace dropped, lower-cased. */
+type NextText<S> = S extends `${" " | "\t" | "\n" | "\r"}${infer R}` ? NextText<R> : Lowercase<S & string>
+
+/**
+ * Which grouping-set form starts at the token `Tok` with the text `After` after it (`PeekToken<M, "after">`, so the
+ * word after it is read without consuming the stream, check-monad); `never`: a plain expression (a column named
+ * `rollup`, a call `grouping(…)`). A comment between the word and its `(` is not looked through.
+ */
+export type GroupingSetForm<Tok, After> =
+	Tok extends TokenIdent<"rollup" | "cube">
+		? NextText<After> extends `(${string}`
 			? "rollup"
 			: never
-		: PeekToken<Tokens> extends TokenIdent<"grouping">
-			? PeekToken<SkipToken<Tokens>> extends TokenIdent<"sets">
-				? "sets"
+		: Tok extends TokenIdent<"grouping">
+			? NextText<After> extends `sets${infer R}`
+				? NextText<R> extends `(${string}`
+					? "sets"
+					: never
 				: never
-			: PeekToken<Tokens> extends TokenKey<"(">
-				? PeekToken<SkipToken<Tokens>> extends TokenKey<")">
+			: Tok extends TokenKey<"(">
+				? NextText<After> extends `)${string}`
 					? "empty"
 					: never
 				: never
 
 /**
- * One grouping-set form at `Tokens` (its {@link GroupingSetForm} is `Form`): `[rest, info or error]`. `Nested`: an
- * element of `GROUPING SETS`, where an expression element is one set (a row `(a, b)` the set of its items).
- * SQLite has none of these forms: `dbtyper:1900` at the word.
+ * One grouping-set form at `Tokens` (its {@link GroupingSetForm} is `Form`): `[rest, info or error]`. SQLite has
+ * none of these forms: `dbtyper:1900` at the word.
  */
 export type ParseGroupingSetForm<Tokens extends ParserMonad, G extends GroupKeyCtx, Form extends string> =
 	DbDialectOnlyError<G["db"], "pg-grouping-sets"> extends infer OnlyErr extends DbtyperErrorShape
 		? readonly [Tokens, ErrorAt<OnlyErr, PeekToken<Tokens, "place">>]
-		: Form extends "empty"
-			? readonly [SkipToken<SkipToken<Tokens>>, { keys: readonly []; always: never; qual: false }]
-			: Form extends "rollup"
-				? ParseRollupItems<SkipToken<SkipToken<Tokens>>, G>
-				: PeekToken<SkipToken<SkipToken<Tokens>>> extends TokenKey<"(">
-					? ParseSetsElements<SkipToken<SkipToken<SkipToken<Tokens>>>, G>
-					: readonly [
-							SkipToken<SkipToken<Tokens>>,
-							ErrorAt<
-								FormatError<
-									Errors["UNEXPECTED_TOKEN"],
-									[PeekToken<SkipToken<SkipToken<Tokens>>>["value"]]
-								>,
-								PeekToken<SkipToken<SkipToken<Tokens>>, "place">
-							>,
-						]
+		: SkipToken<Tokens> extends infer R1 extends ParserMonad
+			? Form extends "empty"
+				? readonly [SkipToken<R1>, { keys: readonly []; always: never; qual: false }]
+				: Form extends "rollup"
+					? ParseRollupItems<SkipToken<R1>, G>
+					: ParseSetsElements<SkipToken<SkipToken<R1>>, G> // `grouping sets (`, read by GroupingSetForm
+			: never
 
 /** After `ROLLUP (` / `CUBE (`: keys and key lists up to `)`. Both include `()`: nothing is always there. */
 type ParseRollupItems<Tokens extends ParserMonad, G extends GroupKeyCtx, Acc extends readonly ScalarExprAst[] = []> =
@@ -170,7 +169,7 @@ type ParseRollupItems<Tokens extends ParserMonad, G extends GroupKeyCtx, Acc ext
 
 /** One element of `GROUPING SETS (…)`: a nested form, or an expression that is one set. */
 type ParseSetsElement<Tokens extends ParserMonad, G extends GroupKeyCtx> =
-	GroupingSetForm<Tokens> extends infer F extends string
+	GroupingSetForm<PeekToken<Tokens>, PeekToken<Tokens, "after">> extends infer F extends string
 		? [F] extends [never]
 			? ParseSetsExpression<Tokens, G>
 			: ParseGroupingSetForm<Tokens, G, F>
