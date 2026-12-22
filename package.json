@@ -62,7 +62,7 @@
 		"build": "tsc -p tsconfig.build.json",
 		"clean": "rm -rf dist",
 		"smoke:dist": "node scripts/smoke-dist.mjs",
-		"prepack": "npm run build",
+		"prepack": "npm run clean && npm run build",
 		"pr": "bash scripts/create-pr.sh",
 		"typecheck": "tsc --noEmit -p tsconfig.json",
 		"typecheck:full": "npm run --silent typecheck && npm run --silent monadcheck-log && npm run --silent typecheck:test && npm run --silent typecheck:stress",
