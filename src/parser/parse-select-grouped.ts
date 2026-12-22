@@ -86,13 +86,12 @@ export type AstEqualsGroupKey<Ast, Keys extends readonly ScalarExprAst[]> = [Ast
 	? true
 	: false
 
-/** `true` when the item is allowed next to the group keys, the error otherwise (`GroupingErr`: of a `grouping` call). */
+/** `true` when the item is allowed next to the group keys, the error otherwise. */
 type GroupedSelectItemOutcome<
 	Db,
 	Item,
 	GroupKeys extends readonly ScalarExprAst[],
 	Scope extends ScopeMap,
-	GroupingErr extends DbtyperErrorShape,
 > = Item extends {
 	kind: "expr"
 	ast: infer Ast extends ScalarExprAst
@@ -102,7 +101,7 @@ type GroupedSelectItemOutcome<
 		: ExprValidInsideGroupedSelection<Db, Ast, GroupKeys, false> extends true
 			? true
 			: HasGroupingCall<Ast> extends true
-				? ExpressionErrorAt<GroupingErr, Ast> // PGT-52, SEL-50
+				? ExpressionErrorAt<FormatError<Errors["GROUPING_ARGUMENT_NOT_GROUP_KEY"], []>, Ast> // PGT-52, SEL-50
 				: ExpressionErrorAt<
 						FormatError<
 							Errors["GROUPED_SELECT_REQUIRES_COLUMN_TO_APPEAR_IN_GROUP_BY_OR_INSIDE_AN_AGGREGATE"],
@@ -159,36 +158,48 @@ type ValidateGroupedSelectItemsAgainstKeys<
 	Items extends readonly RawSelectItem[],
 	GroupKeys extends readonly ScalarExprAst[],
 	Scope extends ScopeMap,
-	GroupingErr extends DbtyperErrorShape,
 	Before extends readonly 1[] = [],
 > = Before["length"] extends Items["length"]
 	? true
-	: GroupedSelectItemOutcome<Db, Items[Before["length"]], GroupKeys, Scope, GroupingErr> extends infer R
+	: GroupedSelectItemOutcome<Db, Items[Before["length"]], GroupKeys, Scope> extends infer R
 		? [R] extends [never]
 			? never
 			: R extends true
-				? ValidateGroupedSelectItemsAgainstKeys<Db, Items, GroupKeys, Scope, GroupingErr, [...Before, 1]>
+				? ValidateGroupedSelectItemsAgainstKeys<Db, Items, GroupKeys, Scope, [...Before, 1]>
 				: R
 		: never
 
-/** The GROUP BY keys as the select-list rule reads them: positions resolved, a covered primary key added. */
+/**
+ * The GROUP BY keys as the select-list rule reads them: positions resolved, a covered primary key added. `PkKeys`:
+ * the keys a primary key may be covered by (SEL-50, #410: only those in every grouping set, as PostgreSQL's
+ * functional-dependency check reads them; under `rollup (u.id)` the rows of `()` hold NULL for `u.name` too).
+ */
 export type GroupKeysForCheck<
 	Db,
 	Items extends readonly RawSelectItem[],
 	Scope extends ScopeMap,
 	Keys extends readonly ScalarExprAst[],
+	PkKeys extends readonly ScalarExprAst[] = Keys,
 > =
 	GroupKeysWithPositionsResolved<Keys, Items> extends infer K extends readonly ScalarExprAst[]
-		? WithPkGroupedColumns<Db, Scope, K>
+		? WithPkGroupedColumns<Db, Scope, K, GroupKeysWithPositionsResolved<PkKeys, Items>>
 		: never
 
-/**
- * The error of a `grouping` call with an argument that is no key, in the select list: PGT-52's 3419, and SEL-50's
- * 3403 under a grouping-set form (the two requirements name different codes; SPEC-Q in #407).
- */
-type SelectListGroupingError<Meta extends SelectGroupClauseMeta> = Meta extends { grouping_sets: object }
-	? FormatError<Errors["GROUPED_SELECT_REQUIRES_COLUMN_TO_APPEAR_IN_GROUP_BY_OR_INSIDE_AN_AGGREGATE"], [""]>
-	: FormatError<Errors["GROUPING_ARGUMENT_NOT_GROUP_KEY"], []>
+/** SEL-50: the keys of a GROUP BY that are in every grouping set (all of them without a grouping-set form). */
+type KeysInEverySet<Meta extends SelectGroupClauseMeta> = Meta extends {
+	grouping_sets: { nullable: infer N extends readonly ScalarExprAst[] }
+}
+	? KeysOutside<Meta["group_key_asts"], N[number]>
+	: Meta["group_key_asts"]
+
+/** The keys of `Keys` that are not one of `Drop`, in order (a tuple: the position walk reads its length). */
+type KeysOutside<
+	Keys extends readonly ScalarExprAst[],
+	Drop,
+	Acc extends readonly ScalarExprAst[] = [],
+> = Keys extends readonly [infer H extends ScalarExprAst, ...infer T extends readonly ScalarExprAst[]]
+	? KeysOutside<T, Drop, [H] extends [Drop] ? Acc : [...Acc, H]>
+	: Acc
 
 type GroupedProjRulesOutcome<
 	Db,
@@ -197,7 +208,7 @@ type GroupedProjRulesOutcome<
 	Scope extends ScopeMap,
 > =
 	GroupedProjKeys<Db, Items, Meta, Scope> extends infer Keys extends readonly ScalarExprAst[]
-		? ValidateGroupedSelectItemsAgainstKeys<Db, Items, Keys, Scope, SelectListGroupingError<Meta>>
+		? ValidateGroupedSelectItemsAgainstKeys<Db, Items, Keys, Scope>
 		: true // SQLT-67: SQLite allows bare columns next to an aggregate; or the list is not grouped
 
 /**
@@ -232,7 +243,7 @@ export type GroupedProjKeys<
 	DialectFact<Db, "groupByRule"> extends false
 		? null
 		: SelectItemsNeedGroupedProjRules<Db, Meta, Items> extends true
-			? GroupKeysForCheck<Db, Items, Scope, Meta["group_key_asts"]>
+			? GroupKeysForCheck<Db, Items, Scope, Meta["group_key_asts"], KeysInEverySet<Meta>>
 			: null
 
 /**
@@ -265,8 +276,13 @@ export type GroupedColumnsOnly<From extends ScopeMap, Keys extends readonly Scal
  * is grouped too (it depends on the key). `Keys` gets one more key whose parts are every such column, qualified by
  * the alias and bare (and the whole row `u` / `u.*`, JSON-6); a scope without such a table adds nothing.
  */
-type WithPkGroupedColumns<Db, Scope extends ScopeMap, Keys extends readonly ScalarExprAst[]> =
-	PkGroupedAliases<Db, Scope, Keys> extends infer A extends keyof Scope & string
+type WithPkGroupedColumns<
+	Db,
+	Scope extends ScopeMap,
+	Keys extends readonly ScalarExprAst[],
+	PkKeys extends readonly ScalarExprAst[],
+> =
+	PkGroupedAliases<Db, Scope, PkKeys> extends infer A extends keyof Scope & string
 		? [A] extends [never]
 			? Keys
 			: [
