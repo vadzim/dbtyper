@@ -9,7 +9,7 @@ import type {
 	ParseExpressionAST,
 	ScalarExprAst,
 } from "./parse-expression.ts"
-import type { AstContainsAggregateCall } from "./parse-select-grouped-aggregate.ts"
+import type { AggregateCallAt, AstContainsAggregateCall } from "./parse-select-grouped-aggregate.ts"
 import type { ConditionEnvOf, ExprEnvOf } from "./parse-expression-ast.ts"
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
 import type { ConditionProbeOr, IsConditionType } from "./resolve-operators.ts"
@@ -18,6 +18,7 @@ import type { ViewReads } from "./parse-select-resolve.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { SkipFailedExpression } from "./skip-statement.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
+import type { AggregateErrorAt, ExpressionErrorAt } from "./expression-place.ts"
 import type { NarrowTargets } from "./narrow-not-null.ts"
 import type { GroupingContext, GroupingPlacementError, NoGroupingClause } from "./parse-select-grouping.ts"
 
@@ -91,7 +92,10 @@ type AggregateInClause<Db, Ast, Clause extends string> = Clause extends "HAVING"
 	? null
 	: Ast extends ScalarExprAst
 		? AstContainsAggregateCall<Db, Ast> extends true
-			? FormatError<Errors["AGGREGATE_NOT_ALLOWED_IN_CLAUSE"], [Clause]>
+			? AggregateErrorAt<
+					FormatError<Errors["AGGREGATE_NOT_ALLOWED_IN_CLAUSE"], [Clause]>,
+					AggregateCallAt<Db, Ast>
+				>
 			: null
 		: null
 
@@ -109,8 +113,11 @@ type ConditionError<
 			: R extends SqlTypeShape
 				? IsConditionType<Db, R> extends true
 					? null
-					: // CORE-6 (#164): a parameter as the whole condition is a boolean
-						ConditionProbeOr<Db, R, FormatError<Errors["EXPRESSION_MUST_BE_BOOLEAN"], [R["type"]]>>
+					: // CORE-6 (#164): a parameter as the whole condition is a boolean; ERR-14: at the condition
+						ExpressionErrorAt<
+							ConditionProbeOr<Db, R, FormatError<Errors["EXPRESSION_MUST_BE_BOOLEAN"], [R["type"]]>>,
+							Ast
+						>
 				: FormatError<Errors["EXPRESSION_MUST_BE_BOOLEAN"], ["unknown"]>
 		: never
 

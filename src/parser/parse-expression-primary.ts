@@ -2,7 +2,6 @@ import type {
 	AstAliasStar,
 	AstArrayCtor,
 	AstArraySubquery,
-	AstArrayIndex,
 	AstCol,
 	AstQualifiedStar,
 	ExprParseEnv,
@@ -11,11 +10,12 @@ import type {
 } from "./parse-expression-ast.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
-import type { AsIdent, TokenIdent, TokenKey, TokenString } from "../lexer/sql-lexer.ts"
+import type { TokenIdent, TokenKey, TokenString } from "../lexer/sql-lexer.ts"
 import type { CallTail, ParseCallArgs } from "./parse-function-call.ts"
 import type { ParseOptionalOverClause } from "./parse-function-call-tail.ts"
 import type { CastGivesText, SqlCastTypeNorm } from "./resolve-cast.ts"
 import type { MaximalIdentChain } from "./resolve-expression.ts"
+import type { NodeAt } from "./expression-place.ts"
 import type {
 	SkipBracketedUntil,
 	SkipFailedExpressionWithEnv,
@@ -33,7 +33,7 @@ import type {
 	ParseArithTailAfterFirstScalarUntyped,
 } from "./parse-expression-arith.ts"
 import type { NestedTooDeepError, NestedEnv, EnvDepthIsAtLimit } from "./parse-expression-paren.ts"
-import type { ParseAtTimeZone } from "./parse-expression-at-time-zone.ts"
+import type { ParsePostfixArrayIndexTail, ParsePostfixWordTail, PostfixWordToken } from "./parse-expression-postfix.ts"
 import type { ParseParenScalarSelect } from "./parse-select-subquery.ts"
 import type { JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
 
@@ -139,68 +139,18 @@ type ParseArraySubquery<Tokens extends ParserMonad, Env extends ExprParseEnv> =
 			: never
 		: [Tokens, FormatError<Errors["EXPECTED_SELECT_IN_SUBQUERY"], []>, Env]
 
-export type ParsePostfixArrayIndexTail<
-	Tokens extends ParserMonad,
-	Acc extends ScalarExprAst,
-	Env extends ExprParseEnv,
-> =
-	PeekToken<Tokens> extends TokenKey<"[">
-		? SkipToken<Tokens> extends infer Ri extends ParserMonad
-			? ParseOrScalarUntyped<Ri, Env> extends [
-					infer Rj extends ParserMonad,
-					infer Idx,
-					infer EnvIdx extends ExprParseEnv,
-				]
-				? Idx extends DbtyperErrorShape
-					? SkipFailedExpressionWithEnv<Rj, Idx, EnvIdx>
-					: Idx extends ScalarExprAst
-						? PeekToken<Rj> extends TokenKey<"]">
-							? ParsePostfixArrayIndexTail<SkipToken<Rj>, AstArrayIndex<Acc, Idx>, EnvIdx>
-							: SkipFailedExpressionWithEnv<
-									Rj,
-									// FN-59's Check line keeps 4700 for a `[` never closed (not ERR-17's 1008, #388 SPEC-Q)
-									FormatError<Errors["EXPECTED_CLOSE_BRACKET_AFTER_ARRAY_SUBSCRIPT"], []>,
-									EnvIdx
-								>
-						: never
-				: never
-			: never
-		: ParsePostfixWordTail<Tokens, Acc, Env>
-
 /**
- * `<expr> COLLATE <name>` (name: identifier or quoted identifier): a postfix that keeps the operand's type, so it is
- * read and dropped. May repeat (`x COLLATE a COLLATE b`). Also `AT TIME ZONE` / `AT LOCAL` (#250), which bind as
- * tightly ({@link ParseAtTimeZone}).
+ * A function call (`Call`) and what may follow it: `::type`, `COLLATE`, an arithmetic tail (#235: nesting depth).
+ * `At`: where the call's name is (#385, expression-place.ts), kept on the call in a text parsed again for an error.
  */
-type ParsePostfixWordTail<Tokens extends ParserMonad, Acc extends ScalarExprAst, Env extends ExprParseEnv> =
-	PeekToken<Tokens> extends TokenIdent<"collate">
-		? SkipToken<Tokens> extends infer R1 extends ParserMonad
-			? AsIdent<PeekToken<R1>> extends TokenIdent<string>
-				? ParsePostfixWordTail<SkipToken<R1>, Acc, Env>
-				: SkipFailedExpressionWithEnv<R1, FormatError<Errors["EXPECTED_COLLATION_NAME"], []>, Env>
-			: never
-		: PeekToken<Tokens> extends TokenKey<"at time zone" | "at local">
-			? ParseAtTimeZone<Tokens, Acc, Env> extends [
-					infer R2 extends ParserMonad,
-					infer A2,
-					infer Env2 extends ExprParseEnv,
-				]
-				? A2 extends ScalarExprAst
-					? ParsePostfixWordTail<R2, A2, Env2>
-					: [R2, A2, Env2]
-				: never
-			: [Tokens, Acc, Env]
-
-/** A token that starts a postfix of {@link ParsePostfixWordTail}: the one list of them (#281). */
-export type PostfixWordToken = TokenIdent<"collate"> | TokenKey<"at time zone" | "at local">
-
-/** A function call (`Call`) and what may follow it: `::type`, `COLLATE`, an arithmetic tail (#235: nesting depth). */
 type CallSuffixes<
 	Rcall extends ParserMonad,
-	Call,
+	Call0,
+	At,
 	Env extends ExprParseEnv,
 	EnvCall extends ExprParseEnv,
 	ArithTail extends boolean,
+	Call = NodeAt<Call0, At>,
 > = Call extends ScalarExprAst
 	? PeekToken<Rcall> extends TokenKey<"::"> | PostfixWordToken
 		? ParsePgCastSuffixTail<Rcall, Call, Env["db"]> extends [
@@ -235,6 +185,7 @@ export type ParseCallAfterName<
 	Parts extends ScalarIdentParts,
 	Env extends ExprParseEnv,
 	ArithTail extends boolean,
+	At = null,
 > =
 	EnvDepthIsAtLimit<Env> extends true
 		? SkipFailedExpressionWithEnv<SkipToken<Rm>, NestedTooDeepError, Env>
@@ -255,7 +206,7 @@ export type ParseCallAfterName<
 								Env,
 								ArgTail extends [infer T extends CallTail] ? T : {}
 							> extends [infer Rcall extends ParserMonad, infer Call, infer EnvCall extends ExprParseEnv]
-							? CallSuffixes<Rcall, Call, Env, EnvCall, ArithTail>
+							? CallSuffixes<Rcall, Call, At, Env, EnvCall, ArithTail>
 							: never
 						: SkipFailedExpressionWithEnv<
 								After,
@@ -315,7 +266,7 @@ type ParseIdentChainTail<
 			: [Rm, AstQualifiedStar<Sch, Tab, NameAt>, Env]
 		: Parts extends ScalarIdentParts
 			? PeekToken<Rm> extends TokenKey<"(">
-				? ParseCallAfterName<Rm, Parts, Env, true>
+				? ParseCallAfterName<Rm, Parts, Env, true, NameAt>
 				: PeekToken<Rm> extends infer Pa
 					? Pa extends TokenString<infer Lit extends string>
 						? Parts extends readonly [infer TypeName extends TypedLiteralName]

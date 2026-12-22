@@ -86,7 +86,7 @@ export type UnknownQualifiedStar<Name extends string, At> = NameErrorAt<
 >
 
 /** The tokens of a name of `Parts` parts, the dots counted. */
-type NameTokens<Parts extends readonly unknown[]> = Parts extends readonly [unknown]
+export type NameTokens<Parts extends readonly unknown[]> = Parts extends readonly [unknown]
 	? 1
 	: Parts extends readonly [unknown, unknown]
 		? 3

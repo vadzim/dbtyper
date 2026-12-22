@@ -14,7 +14,7 @@ import type { WithListColumn } from "./resolve-expression-dynamic.ts"
 import type { InOrRowIn } from "./parse-expression-row.ts"
 import type { JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
-import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAt, ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { AsIdent, TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParseParenEnclosedSelect } from "./parse-select-subquery.ts"
 import type { SkipFailedExpressionWithEnv, UnclosedOr } from "./skip-statement.ts"
@@ -70,7 +70,11 @@ type ParseInListUntypedAccum<
 
 type ParseInListUntypedTail<Tokens extends ParserMonad, Env extends ExprParseEnv> =
 	PeekToken<Tokens> extends TokenKey<")">
-		? SkipFailedExpressionWithEnv<Tokens, FormatError<Errors["IN_LIST_MUST_NOT_BE_EMPTY"], []>, Env>
+		? SkipFailedExpressionWithEnv<
+				Tokens,
+				ErrorAt<FormatError<Errors["IN_LIST_MUST_NOT_BE_EMPTY"], []>, PeekToken<Tokens, "place">>, // ERR-14: at `)`
+				Env
+			>
 		: PeekToken<Tokens> extends TokenKey<"select"> | TokenIdent<"with">
 			? ParseParenEnclosedSelect<Tokens, Env["db"], Env["params"], Env["outerScope"]> extends [
 					infer R9 extends ParserMonad,
