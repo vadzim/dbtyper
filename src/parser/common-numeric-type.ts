@@ -15,7 +15,7 @@ export type FirstInOrder<Order extends readonly string[], U extends string> = Or
  * dialect's `numericChoices` fact (`Choices[Wide][Other]`); `Wide` when the fact has no entry. SQLite hands the chosen
  * value back unchanged, so INTEGER with REAL is "integer or real" (`number | bigint` in big-integer mode).
  */
-export type NumericChoice<Choices, Wide extends string, Other extends string> = Wide extends keyof Choices
+type NumericChoice<Choices, Wide extends string, Other extends string> = Wide extends keyof Choices
 	? Other extends keyof Choices[Wide]
 		? Choices[Wide][Other] & string
 		: Wide
