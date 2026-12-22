@@ -172,7 +172,7 @@ expectType<
 expectType<
 	At<
 		CheckedSql<typeof pg, `create view w (a, a) as select id, name from users`>,
-		3410, // CORE-11, #441 (was 3911)
+		3911, // SCHEMA-17, #442
 		"line 1, col 19",
 		"create view w (a, ▶a◀) as select id, name…"
 	>
