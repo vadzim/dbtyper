@@ -140,6 +140,12 @@ type JsqlViewNamed<V, Bases extends Pair> = V extends {
 		: V
 	: V
 
+/**
+ * The key a column added (ADD COLUMN, jsql-view-follow.ts) or re-expanded (a source created again,
+ * jsql-view-reexpand.ts) has until the view is named again (no column key holds a NUL).
+ */
+export type PendingKey<Col extends string> = `\u0000${Col}`
+
 /** #425: the key of a column SQLite left out, by its place `I` in the view's full order (no column key holds a SOH). */
 export type LeftOutKey<I extends number> = `\u0001${I}`
 

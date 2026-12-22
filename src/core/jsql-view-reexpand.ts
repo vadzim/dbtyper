@@ -1,8 +1,8 @@
 import type { Nullable, SqlTypeShape } from "./sql-type-shape.ts"
-import type { ObjectOf, ReplaceProp } from "./type-utils.ts"
+import type { ObjectOf, OmitProp, ReplaceProp } from "./type-utils.ts"
 import type { StarKeys } from "./jsql-view-follow.ts"
 import type { OptionalRead, StarRef, StarViewRead, ViewColumn, ViewColumnOf, ViewColumns } from "./jsql-view-lineage.ts"
-import type { JsqlViewSettled } from "./jsql-view-follow-names.ts"
+import type { JsqlViewSettled, PendingKey } from "./jsql-view-follow-names.ts"
 
 /*
  * SQLT-84, SQLT-86 (SCHEMA-Q6): after a source of a SQLite view is created again, a `*` over it gives the new
@@ -10,9 +10,6 @@ import type { JsqlViewSettled } from "./jsql-view-follow-names.ts"
  * over a view too (its columns keep {@link StarViewRead}: their `follow` is what the view's column follows, passed
  * on), and a bare reference to a column of the source takes the new source's type (SQLite reads the view again).
  */
-
-/** The key a re-expanded column has until the view is named again (no column key holds a NUL). */
-type NewKey<Col extends string> = `\u0000${Col}`
 
 /**
  * The view's `*` columns of `Tab` replaced, at the place of the first, by the new source's columns (nullable where the
@@ -41,12 +38,13 @@ export type JsqlViewReexpanded<
 				  ) extends infer N extends boolean
 				? {
 						[I in keyof DO]: [
-							NewKey<DO[I]>,
+							PendingKey<DO[I]>,
 							N extends true ? Nullable<DC[DO[I] & keyof DC]> : DC[DO[I] & keyof DC],
 							DO[I] extends keyof Spelled<D> ? Spelled<D>[DO[I]] : DO[I],
 						]
 					}[number] extends infer New extends readonly [string, SqlTypeShape, unknown]
-					? Spliced<O, Gone, { [I in keyof DO]: NewKey<DO[I]> }> extends infer O2 extends readonly string[]
+					? Spliced<O, Gone, { [I in keyof DO]: PendingKey<DO[I]> }> extends infer O2 extends
+							readonly string[]
 						? Retyped<
 								JsqlViewSettled<
 									ReplaceProp<
@@ -55,7 +53,7 @@ export type JsqlViewReexpanded<
 												WithOrderAll<
 													WithoutSpelled<V, Gone>,
 													Gone,
-													{ [I in keyof DO]: NewKey<DO[I]> }
+													{ [I in keyof DO]: PendingKey<DO[I]> }
 												>,
 												"columns",
 												ObjectOf<Exclude<Own<C>, readonly [Gone, unknown]> | Two<New, 1>>
@@ -72,7 +70,7 @@ export type JsqlViewReexpanded<
 															NewColumn<
 																Tab,
 																D,
-																K extends NewKey<infer Col> ? Col : never,
+																K extends PendingKey<infer Col> ? Col : never,
 																N
 															>,
 														]
@@ -146,8 +144,8 @@ type Own<T> = { [P in keyof T]-?: [P, T[P]] }[keyof T]
 type Two<New, I extends 1 | 2> = New extends readonly [infer K, infer T, infer S] ? [K, I extends 1 ? T : S] : never
 
 /** The view without the `spelled` entries of the keys `K`. */
-type WithoutSpelled<V, K> = V extends { spelled: infer S }
-	? ReplaceProp<V, "spelled", ObjectOf<Exclude<Own<S>, readonly [K, unknown]>>>
+type WithoutSpelled<V, K extends string> = V extends { spelled: infer S }
+	? ReplaceProp<V, "spelled", OmitProp<S, K>>
 	: V
 
 /**
