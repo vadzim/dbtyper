@@ -216,10 +216,16 @@ type SqliteNumericOrder = readonly ["real", "numeric", "integer or real", "integ
  * CORE-21, EXPR-20 (#405): a choice (set operation, `coalesce`, `ifnull`, `iif`, two-argument `max`/`min`, CASE)
  * hands the chosen value back unchanged, so INTEGER with REAL is "integer or real": `number | bigint` in big-integer
  * mode, where the row holds `0n` for `coalesce(real_col, 0)` (checked on node:sqlite `setReadBigInts(true)`).
+ * NUMERIC with REAL is NUMERIC (#411): the chosen NUMERIC value may be text, or `5n` in big-integer mode (SQLT-7).
  * `[wider][other]`, read by `NumericChoice` (src/parser/common-numeric-type.ts); arithmetic stays REAL (SQLT-35).
  */
 type SqliteNumericChoices = {
-	real: { integer: "integer or real"; bigint: "integer or real"; "integer or real": "integer or real" }
+	real: {
+		integer: "integer or real"
+		bigint: "integer or real"
+		"integer or real": "integer or real"
+		numeric: "numeric"
+	}
 }
 
 /** A dialect's number facts, in its `Dialects` row and in its `functionCatalog` (src/core/dialect.ts). */
