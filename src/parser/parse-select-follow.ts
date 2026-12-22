@@ -162,12 +162,10 @@ type ItemText<Marks, H, Db> = H extends { key: infer K extends string; keyAt: in
 export type ViewQueryDb<Db extends JsqlDatabaseShape, Tok, Cols> =
 	DialectFact<Db, "viewsFollowTables"> extends true
 		? Tok extends { from: infer F extends string }
-			? JsqlDbSetProp<JsqlDbSetProp<Db, "pendingView", true>, "viewFrom", F> extends infer D
-				? // SQLT-84, #437: without a column list the select list names the columns, repeats included
-					Cols extends readonly string[]
-					? D
-					: JsqlDbSetProp<D, "viewOwnNames", true>
-				: never
+			? Cols extends readonly string[]
+				? JsqlDbSetProp<JsqlDbSetProp<Db, "pendingView", true>, "viewFrom", F>
+				: // SQLT-84, #437: without a column list the select list names the columns, repeats included
+					JsqlDbSetProp<JsqlDbSetProp<Db, "pendingView", true>, "viewFrom", F> & { viewOwnNames: true }
 			: JsqlDbSetProp<Db, "pendingView", true>
 		: JsqlDbSetProp<Db, "pendingView", true>
 
