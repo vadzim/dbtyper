@@ -87,6 +87,7 @@
 		"check:packaging": "node scripts/check-packaging.ts",
 		"docs:check": "node scripts/docs-check.ts",
 		"docs:quick-start": "node scripts/docs-quick-start.ts",
+		"test:packed-entry-points": "node scripts/packed-entry-points.ts",
 		"typecheck:watch": "nodemon -w src -w test -w tsconfig.json -w package.json -e ts,tsx,json -x \"sh -c 'clear && MI=1 npm run --silent typecheck:full || exit 1'\"",
 		"test:watch": "nodemon -w src -w test -w tsconfig.json -w package.json -e ts,tsx,json -x \"sh -c 'clear && MI=1 npm run --silent test || exit 1'\"",
 		"test:verbose": "npm run --silent test:ci && npm run --silent test -w @dbtyper/example-postgres && npm run --silent test -w @dbtyper/example-nest-postgres",

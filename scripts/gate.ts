@@ -60,6 +60,14 @@ const jobs: Job[] = [
 		),
 		run: npm("docs:quick-start"),
 	},
+	// RUN-20 (#141): the packed package's three entry points, and a project without `postgres` installed.
+	{
+		name: "packed-entry-points",
+		when: any(
+			/(^|\/)package\.json$|^package-lock\.json$|^tsconfig\.build\.json$|^scripts\/(check-packaging|packed-entry-points)\.ts$|^src\/(postgres\/|sqlite\/)?index\.ts$/,
+		),
+		run: npm("test:packed-entry-points"),
+	},
 	// LIM-20 (#219): the editor-speed budget; type-level code of the core, migrations, views and DDL moves it (965ad865).
 	{
 		name: "editor-budget",
