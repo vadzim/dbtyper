@@ -7,15 +7,15 @@ import {
 	type GetQueryError,
 	type JsonText,
 } from "../../src/core/sql-database.ts"
-import type { DataBaseAsync } from "../../src/core/sql-database.ts"
+import type { DatabaseBound } from "../../src/core/sql-query-types.ts"
 import type { JsonValue } from "../../src/core/json-value.ts"
 import { sqliteBigintDriver, sqliteDriver } from "../test-utils/test-databases.ts"
 import type { QueryParamTypes } from "../test-utils/query-param-types.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
 import type { ErrorCode, ErrorMessage } from "../test-utils/error-test-utils.ts"
 
-type Code<D extends DataBaseAsync<any, any>, S extends string> = ErrorCode<GetQueryError<D, S>>
-type Message<D extends DataBaseAsync<any, any>, S extends string> = ErrorMessage<GetQueryError<D, S>>
+type Code<D extends DatabaseBound, S extends string> = ErrorCode<GetQueryError<D, S>>
+type Message<D extends DatabaseBound, S extends string> = ErrorMessage<GetQueryError<D, S>>
 
 const tSchema = `create table t (id integer primary key, nick text, score real, pic blob)`
 const db = sqlMigrations({ driver: sqliteDriver }).apply(tSchema).database()
