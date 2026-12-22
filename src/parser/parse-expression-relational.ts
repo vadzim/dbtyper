@@ -23,6 +23,7 @@ import type {
 	ParseNotPostfix,
 } from "./parse-expression-predicates.ts"
 import type { ParseOrScalarUntyped } from "./parse-expression-bool.ts"
+import type { NodeAt } from "./expression-place.ts"
 import type { ParseOtherOpScalarUntyped } from "./parse-expression-other-op.ts"
 import type { IsAfterPredicate, ParseAfterIsUntyped } from "./parse-expression-is.ts"
 
@@ -343,7 +344,7 @@ export type ParseNotScalarUntyped<Tokens extends ParserMonad, Env extends ExprPa
 				? U extends DbtyperErrorShape
 					? SkipFailedExpressionWithEnv<Ru, U, EnvU>
 					: U extends ScalarExprAst
-						? [Ru, AstUnary<"not", U>, EnvU]
+						? [Ru, NodeAt<AstUnary<"not", U>, PeekToken<Tokens, "name">>, EnvU] // #385: at `not`
 						: never
 				: never
 			: never

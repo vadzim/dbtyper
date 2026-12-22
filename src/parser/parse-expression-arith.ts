@@ -16,13 +16,10 @@ import type { MaximalIdentChain } from "./resolve-expression.ts"
 import type { SkipFailedExpressionWithEnv } from "./skip-statement.ts"
 import type { ParsePgCastSuffixTail } from "./parse-expression-cast.ts"
 import type { FinishChain, PushChainOperand } from "./parse-expression-chain.ts"
-import type {
-	ScalarAstNonNumericForMulHead,
-	ParseCallAfterName,
-	ParsePostfixArrayIndexTail,
-	PostfixWordToken,
-} from "./parse-expression-primary.ts"
+import type { ScalarAstNonNumericForMulHead, ParseCallAfterName } from "./parse-expression-primary.ts"
+import type { ParsePostfixArrayIndexTail, PostfixWordToken } from "./parse-expression-postfix.ts"
 import type { TryOperandScalarUntyped } from "./parse-expression-paren.ts"
+import type { WithNodeAt } from "./expression-place.ts"
 import type { DivisionNode, IsZeroNullDivisor, ZeroNullBinary } from "./zero-divisor.ts"
 
 /** PGT-30: type names that start a typed literal (`interval '1 day'`, `date '2020-01-01'`). */
@@ -60,7 +57,7 @@ export type TryColumnOperandScalarUntyped<Tokens extends ParserMonad, Env extend
 	MaximalIdentChain<Tokens> extends [infer Rm extends ParserMonad, infer Parts, infer W extends string, infer NameAt]
 		? Parts extends ScalarIdentParts
 			? PeekToken<Rm> extends TokenKey<"(">
-				? ParseCallAfterName<Rm, Parts, Env, false>
+				? ParseCallAfterName<Rm, Parts, Env, false, NameAt>
 				: PeekToken<Rm> extends TokenString<infer Lit extends string>
 					? Parts extends readonly [infer TypeName extends TypedLiteralName]
 						? [SkipToken<Rm>, TypedLiteralCast<TypeName, Lit>, Env]
@@ -69,7 +66,13 @@ export type TryColumnOperandScalarUntyped<Tokens extends ParserMonad, Env extend
 			: SkipFailedExpressionWithEnv<Rm, FormatError<Errors["UNEXPECTED_TOKEN"], ["*"]>, Env>
 		: never
 
+/** #385, ERR-14: a unary operand keeps the place of its first token in a text parsed again for an error (expression-place.ts). */
 type ParseUnaryScalarUntyped<Tokens extends ParserMonad, Env extends ExprParseEnv> =
+	PeekToken<Tokens, "name"> extends infer At extends string
+		? WithNodeAt<ParseUnaryOperand<Tokens, Env>, At>
+		: ParseUnaryOperand<Tokens, Env>
+
+type ParseUnaryOperand<Tokens extends ParserMonad, Env extends ExprParseEnv> =
 	PeekToken<Tokens> extends TokenKey<"!!">
 		? SkipToken<Tokens> extends infer Rn extends ParserMonad
 			? // PGT-61: prefix `!! tsquery`, a custom operator over a TRUE left side (postgres-operand-rules.ts)

@@ -9,6 +9,7 @@ import type { ResolveExpressionAST } from "./resolve-expression.ts"
 import type { FirstExprError, ResolveFunctionCall } from "./resolve-function.ts"
 import type { ConditionProbeOr, IsConditionType } from "./resolve-operators.ts"
 import type { WithErrorClause } from "./resolve-column-ref.ts"
+import type { ExpressionErrorAt } from "./expression-place.ts"
 
 /** A plain call (`function_call`) and its tail; FILTER is passed on, as a filtered aggregate stays nullable (CORE-30). */
 export type ResolveCallWithTail<
@@ -182,7 +183,10 @@ type FilterError<
 			: C extends SqlTypeShape
 				? IsConditionType<Db, C> extends true
 					? R
-					: ConditionProbeOr<Db, C, FormatError<Errors["EXPRESSION_MUST_BE_BOOLEAN"], [C["type"]]>>
+					: ExpressionErrorAt<
+							ConditionProbeOr<Db, C, FormatError<Errors["EXPRESSION_MUST_BE_BOOLEAN"], [C["type"]]>>,
+							F
+						> // ERR-14: at the condition
 				: FormatError<Errors["EXPRESSION_MUST_BE_BOOLEAN"], ["unknown"]>
 		: never
 	: R
