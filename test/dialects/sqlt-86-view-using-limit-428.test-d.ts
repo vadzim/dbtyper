@@ -59,12 +59,15 @@ expectType<GetApplyError<typeof _compound, `alter table u drop column n`>>(
 // SQLT-86: USING after a chain, and over a subquery: the item SQLite binds the column to is named; an item left of the
 // join that SQLite does not bind it to is not
 const _chain = sqlMigrations({ driver: sqliteMockDriver }).apply(
-	`create table u (a text, n integer); create table w (a text, m integer); create table x (a text, q integer); create view v as select u.n from u join w on u.n = w.m join x using (a); create view s as select n from (select * from u) b join x using (a);`,
+	`create table u (a text, n integer); create table w (a text, m integer); create table x (a text, q integer); create view v as select u.n from u join w on u.n = w.m join x using (a);`,
 )
 expectType<GetApplyError<typeof _chain, `alter table x drop column a`>>(
 	toBe<DbtyperError<3913, "ALTER TABLE x DROP COLUMN a: view v uses a">>(),
 )
 expectType<GetApplyError<typeof _chain, `alter table w drop column a`>>(toBe<null>())
-expectType<GetApplyError<typeof _chain, `alter table u rename column a to z`>>(
+const _sub = sqlMigrations({ driver: sqliteMockDriver }).apply(
+	`create table u (a text, n integer); create table x (a text, q integer); create view s as select n from (select * from u) b join x using (a);`,
+)
+expectType<GetApplyError<typeof _sub, `alter table u rename column a to z`>>(
 	toBe<DbtyperError<3912, "ALTER TABLE u RENAME COLUMN a: view s reads a through a view, CTE or subquery">>(),
 )
