@@ -81,7 +81,7 @@ const median = (xs: number[]) => {
 }
 const ms = (x: number) => `${Math.round(x)}`
 
-/** `tsc --extendedDiagnostics` of one fixture: instantiations, types, check time, memory. */
+/** `tsc --extendedDiagnostics` of one fixture: instantiations, types, symbols, check time, memory. */
 function compilerDiagnostics(project: FixtureProject, label: string, command: string, args: string[]) {
 	const result = spawnSync(
 		command,
@@ -98,6 +98,7 @@ function compilerDiagnostics(project: FixtureProject, label: string, command: st
 	const column = `${project.name}`
 	put(`${label} instantiations`, column, Number(field("Instantiations")).toLocaleString("en-US"))
 	put(`${label} types`, column, Number(field("Types")).toLocaleString("en-US"))
+	put(`${label} symbols`, column, Number(field("Symbols")).toLocaleString("en-US"))
 	put(`${label} check time, s`, column, field("Check time").replace(/s$/, ""))
 	put(`${label} total time, s`, column, field("Total time").replace(/s$/, ""))
 	put(`${label} memory used, MB`, column, `${Math.round(Number(field("Memory used").replace(/K$/, "")) / 1024)}`)
@@ -234,7 +235,8 @@ for (const p of fixtures) {
 }
 for (const project of projects) {
 	console.error(`bench:editor: ${project.name}: ${project.migrations} migrations in ${project.dir}`)
-	compilerDiagnostics(project, "tsc 7", TS7_EXE, [])
+	// single-threaded: one checker, so memory and symbols do not depend on the core count (budget below, #227)
+	compilerDiagnostics(project, "tsc 7", TS7_EXE, ["--singleThreaded"])
 	if (!opts["no-ts6"] && !CHECK)
 		compilerDiagnostics(project, "tsc 6", process.execPath, ["--max-old-space-size=8192", TS6_TSC])
 	const kinds: RequestKind[] = CHECK
@@ -270,7 +272,9 @@ if (CHECK) {
 	)
 	if (opts.completion)
 		limits.push(`SQL completion warm <= ${Math.round(BUDGET.sqlCompletionMs * scale)} ms, after an edit as hover`)
-	console.log(`\nbudget (LIM-20): ${limits.join(", ")}, peak RSS <= ${BUDGET.peakRssMb} MB`)
+	console.log(
+		`\nbudget (LIM-20): ${limits.join(", ")}, peak RSS <= ${BUDGET.peakRssMb} MB; tsc 7 memory <= ${BUDGET.tsc7MemoryMb} MB, symbols <= ${BUDGET.tsc7Symbols.toLocaleString("en-US")}`,
+	)
 	const rssLimits: Record<string, number> = opts["ts6-rss-mb"] ? { "tsserver 6": opts["ts6-rss-mb"] } : {}
 	const failures = budgetFailures(
 		rows,
