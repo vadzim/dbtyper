@@ -23,6 +23,8 @@ Use **`migration(sql)`** (it returns the string unchanged and is the marker migr
 
 For **PostgreSQL** at runtime (typed `query` / `stream` with the [postgres](https://github.com/porsager/postgres) client), import **`postgresSqlDriver`** from **`dbtyper/postgres`** (optional **`postgres`** peer dependency), see [`../examples/typed-postgres/`](../examples/typed-postgres/).
 
+Running the checks and delivering a branch: [`TESTING.md`](./TESTING.md) (`npm run gate`).
+
 ## Performance rule
 
 Type-level utilities in this project are helpers and must never become the bottleneck.
