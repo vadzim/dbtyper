@@ -1,3 +1,4 @@
+import type { JsqlDbOmitProps } from "../core/jsql-utils.ts"
 import type { JsqlDatabaseShape, JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
 import type { ErrorAt, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
@@ -165,13 +166,18 @@ type ParseInnerSelect<
 	Rank extends string,
 	Tok,
 > =
-	ParseSelectExpression<R1, Db, Params, OuterScope, CteBase> extends [
+	ParseSelectExpression<R1, InnerDb<Db>, Params, OuterScope, CteBase> extends [
 		infer R2 extends ParserMonad,
 		infer D2,
 		infer Res,
 	]
 		? [R2, D2, InnerSources<Res, Db, Rank, Tok>]
 		: never
+
+/** SQLT-84, #437: a nested query names no column of the view, so a repeated name there stays CORE-11's 3410. */
+type InnerDb<Db extends JsqlDatabaseShape> = Db extends { viewOwnNames: true }
+	? JsqlDbOmitProps<Db, "viewOwnNames">
+	: Db
 
 /** SQLT-86, #431: in a SQLite CREATE VIEW, the query's sources one level down, at its place (`Tok`, its first word). */
 type InnerSources<Res, Db, Rank extends string, Tok> = Db extends { viewFrom: string }

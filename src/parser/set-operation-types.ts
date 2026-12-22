@@ -66,6 +66,11 @@ type CommonSqlType<
 				}
 			: never
 
+/**
+ * `LTypes` (#437): the left side's type at each position (`view_types`: a SQLite view's own select list may repeat a
+ * name, SQLT-84), read in place of its type by name, and kept, merged, as the result's `view_types` (`VAcc`); `null`
+ * elsewhere, where the names are unique.
+ */
 type MergeColumns<
 	LNames extends readonly string[],
 	RNames extends readonly string[],
@@ -75,30 +80,39 @@ type MergeColumns<
 	Classes,
 	All extends boolean,
 	Numbers extends NumberFacts,
+	LTypes extends readonly SqlTypeShape[] | null,
 	Acc extends Record<string, SqlTypeShape> = {},
+	VAcc extends readonly SqlTypeShape[] = [],
 > = LNames extends readonly [infer Ln extends string, ...infer LRest extends readonly string[]]
 	? RNames extends readonly [infer Rn extends string, ...infer RRest extends readonly string[]]
-		? SameComparisonClass<LRet[Ln], RRet[Rn], never, never, Classes> extends true
-			? // JSON-8: `UNION`, `INTERSECT` and `EXCEPT` without `ALL` over a `json` column: PostgreSQL has no equality for json
-				("json" extends LRet[Ln]["type"] | RRet[Rn]["type"] ? All : true) extends true
-				? MergeColumns<
-						LRest,
-						RRest,
-						LRet,
-						RRet,
-						Op,
-						Classes,
-						All,
-						Numbers,
-						Acc & Record<Ln, CommonSqlType<LRet[Ln], RRet[Rn], Classes, Numbers>>
-					>
-				: FormatError<
-						Errors["SET_OPERATION_INCOMPATIBLE_TYPES"],
-						[Op, `${Ln} (json has no equality operator, use UNION ALL or jsonb)`]
-					>
-			: FormatError<Errors["SET_OPERATION_INCOMPATIBLE_TYPES"], [Op, Ln]>
+		? (LTypes extends readonly SqlTypeShape[] ? LTypes[VAcc["length"]] : LRet[Ln]) extends infer LT extends
+				SqlTypeShape
+			? SameComparisonClass<LT, RRet[Rn], never, never, Classes> extends true
+				? // JSON-8: `UNION`, `INTERSECT` and `EXCEPT` without `ALL` over a `json` column: PostgreSQL has no equality for json
+					("json" extends LT["type"] | RRet[Rn]["type"] ? All : true) extends true
+					? CommonSqlType<LT, RRet[Rn], Classes, Numbers> extends infer C extends SqlTypeShape
+						? MergeColumns<
+								LRest,
+								RRest,
+								LRet,
+								RRet,
+								Op,
+								Classes,
+								All,
+								Numbers,
+								LTypes,
+								Ln extends keyof Acc ? Acc : Acc & Record<Ln, C>,
+								LTypes extends null ? VAcc : [...VAcc, C]
+							>
+						: never
+					: FormatError<
+							Errors["SET_OPERATION_INCOMPATIBLE_TYPES"],
+							[Op, `${Ln} (json has no equality operator, use UNION ALL or jsonb)`]
+						>
+				: FormatError<Errors["SET_OPERATION_INCOMPATIBLE_TYPES"], [Op, Ln]>
+			: never
 		: never
-	: { [K in keyof Acc]: Acc[K] }
+	: [{ [K in keyof Acc]: Acc[K] }, VAcc]
 
 /**
  * CORE-8: result of `Left <Op> Right`: names from the left, common types, nullable when either side is.
@@ -125,12 +139,15 @@ export type MergeSetOperation<
 						Op,
 						Classes,
 						All,
-						Numbers
+						Numbers,
+						Left extends { view_types: infer VT extends readonly SqlTypeShape[] } ? VT : null
 					> extends infer M
 					? M extends DbtyperErrorShape
 						? M
-						: M extends Record<string, SqlTypeShape>
-							? { kind: "select"; returning: M; order: LNames }
+						: M extends readonly [infer Ret extends Record<string, SqlTypeShape>, infer VT]
+							? Left extends { view_types: readonly SqlTypeShape[] }
+								? { kind: "select"; returning: Ret; order: LNames; view_types: VT }
+								: { kind: "select"; returning: Ret; order: LNames }
 							: never
 					: never
 				: FormatError<Errors["SET_OPERATION_COLUMN_COUNT_MISMATCH"], [Op]>
