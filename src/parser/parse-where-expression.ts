@@ -3,12 +3,7 @@ import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts
 import type { IsParamProbeFound, ProbeBindingsOf } from "../core/param-probe.ts"
 import type { BindOnceProbes } from "../core/param-probe-once.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
-import type {
-	EmptyExpressionParams,
-	ExpressionParamsShape,
-	ParseExpressionAST,
-	ScalarExprAst,
-} from "./parse-expression.ts"
+import type { ExpressionParamsShape, ParseExpressionAST, ScalarExprAst } from "./parse-expression.ts"
 import type { AggregateCallAt, AstContainsAggregateCall } from "./parse-select-grouped-aggregate.ts"
 import type { ConditionEnvOf, ExprEnvOf } from "./parse-expression-ast.ts"
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
