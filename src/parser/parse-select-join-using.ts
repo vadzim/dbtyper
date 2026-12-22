@@ -64,7 +64,8 @@ export type MarkJoinNullable<Kind extends JoinKind, Old extends ScopeMap, New ex
 					: New[K]
 		}
 
-type NewJoinKey<Old extends ScopeMap, Merged extends ScopeMap> = Exclude<keyof Merged, keyof Old>
+// #426: of the FROM items only: a SQLite view's FROM table also adds the hidden entry of the reads
+type NewJoinKey<Old extends ScopeMap, Merged extends ScopeMap> = Exclude<keyof FromItemsOnly<Merged>, keyof Old>
 
 /** Scope keys (FROM items of the left side) that expose `Col` as a visible column. */
 type LeftKeysWithColumn<Old extends ScopeMap, Col extends string> = {

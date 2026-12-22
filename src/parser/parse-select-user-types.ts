@@ -5,6 +5,7 @@ import type { EntryData, ColumnRefEntry, LastPart } from "./parse-select-names.t
 import type { DialectFact } from "../core/dialect.ts"
 import type { ArmsMarkOf, ColumnMark, TableMark, ThroughMark, ViewReadMark } from "../core/jsql-view-reads.ts"
 import type { ViewColumns } from "../core/jsql-view-lineage.ts"
+import type { ColumnTextMark } from "./parse-select-follow.ts"
 
 /**
  * The user types and marks an item reads (distributes over a union of items). What a CREATE VIEW's select reads is one
@@ -68,6 +69,7 @@ type AstUserTypes<A, Db, Scope extends ScopeMap> = A extends {
 }
 	? | ColumnUserType<EntryData<Db, ColumnRefEntry<Scope, P, LastPart<P>>>, LastPart<P>>
 		| ColumnUse<Db, ColumnRefEntry<Scope, P, LastPart<P>>, LastPart<P>>
+		| ColumnTextMark<Db, ColumnRefEntry<Scope, P, LastPart<P>>, P, A> // #426: where SQLite rewrites the name
 	: A extends { kind: "select" }
 		? SubqueryUserTypes<A>
 		: A extends readonly (infer E)[]

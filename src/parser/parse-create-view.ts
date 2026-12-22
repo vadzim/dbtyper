@@ -4,13 +4,7 @@ import type {
 	JsqlSchemaShape,
 	JsqlSelectStatementResult,
 } from "../core/jsql-shapes.ts"
-import type {
-	JsqlCreateView,
-	JsqlDbGetSchema,
-	JsqlDbGetData,
-	JsqlDbReplaceData,
-	JsqlDbSetProp,
-} from "../core/jsql-utils.ts"
+import type { JsqlCreateView, JsqlDbGetSchema, JsqlDbGetData, JsqlDbReplaceData } from "../core/jsql-utils.ts"
 import type { ErrorAt, ErrorAtName, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenEot, TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
@@ -30,6 +24,7 @@ import type { UntrackedRead, ViewColumnOf } from "../core/jsql-view-lineage.ts"
 import type { JsqlDbWidenViews } from "../core/jsql-view-walk.ts"
 import type { FromEntries } from "../core/type-utils.ts"
 import type { JsqlViewSelectNamed, JsqlViewWithLeftOut } from "../core/jsql-view-new-names.ts"
+import type { ViewQueryDb } from "./parse-select-follow.ts"
 import type { FirstArm } from "./parse-select-set-op.ts"
 import type { ArmsHead, JsqlViewBreaksOf } from "../core/jsql-view-reads.ts"
 import type { JsqlDbViewsSourceCreated } from "../core/jsql-view-breaks.ts"
@@ -240,7 +235,7 @@ type ParseCreateViewSelectAndSemi<
 			: false
 ) extends true
 	? // #207: the select names the domain and composite types it reads (`pendingView`, see `WithViewUserTypes`)
-		ParseViewQuery<R2, JsqlDbSetProp<Db, "pendingView", true>, Params, Paren> extends [
+		ParseViewQuery<R2, ViewQueryDb<Db, PeekToken<R2>>, Params, Paren> extends [
 			infer R3 extends ParserMonad,
 			infer _Db2,
 			infer Res,

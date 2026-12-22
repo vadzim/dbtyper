@@ -14,7 +14,7 @@ import type { TokenIdent, TokenKey, TokenString } from "../lexer/sql-lexer.ts"
 import type { CallTail, ParseCallArgs } from "./parse-function-call.ts"
 import type { ParseOptionalOverClause } from "./parse-function-call-tail.ts"
 import type { CastGivesText, SqlCastTypeNorm } from "./resolve-cast.ts"
-import type { MaximalIdentChain } from "./parse-ident-chain.ts"
+import type { MaximalIdentChain, NamePos } from "./parse-ident-chain.ts"
 import type { NodeAt } from "./expression-place.ts"
 import type {
 	SkipBracketedUntil,
@@ -224,14 +224,21 @@ type IdentChainTailToken = TokenKey<"(" | "::" | "["> | TokenString<string> | Ar
  * An expression that starts with an identifier chain. The common case, a plain name followed by none of
  * {@link IdentChainTailToken}, is answered first (#231: the long chain of tests cost every column reference).
  */
-export type ParseScalarExprUntypedFromIdent<Tokens extends ParserMonad, Env extends ExprParseEnv> =
+export type ParseScalarExprUntypedFromIdent<Tokens extends ParserMonad, Env extends ExprParseEnv> = Env["db"] extends {
+	viewFrom: string
+}
+	? ExprFromIdentAt<Tokens, Env, NamePos<Env["db"], PeekToken<Tokens>>>
+	: ExprFromIdentAt<Tokens, Env, null>
+
+/** `Pos`: the name's place in a SQLite view's text (`NamePos`, #426), else `null`: the same node as before. */
+type ExprFromIdentAt<Tokens extends ParserMonad, Env extends ExprParseEnv, Pos> =
 	MaximalIdentChain<Tokens> extends [infer Rm extends ParserMonad, infer Parts, infer W extends string, infer NameAt]
 		? PeekToken<Rm> extends IdentChainTailToken
-			? ParseIdentChainTail<Rm, Parts, W, NameAt, Env>
+			? ParseIdentChainTail<Rm, Parts, W, NameAt, Env, Pos>
 			: Parts extends readonly ["__ats__" | "__qts__", ...unknown[]]
 				? ParseIdentChainTail<Rm, Parts, W, NameAt, Env>
 				: Parts extends ScalarIdentParts
-					? [Rm, AstCol<Parts, W, NameAt>, Env]
+					? [Rm, AstCol<Parts, W, NameAt, Pos>, Env]
 					: never
 		: never
 
@@ -241,6 +248,8 @@ type ParseIdentChainTail<
 	W extends string,
 	NameAt,
 	Env extends ExprParseEnv,
+	/** #426: the name's place in a SQLite view's text (`NamePos`). */
+	Pos = null,
 > = Parts extends readonly ["__ats__", infer Al extends string]
 	? PeekToken<Rm> extends TokenKey<"(">
 		? SkipBracketedUntil<SkipToken<Rm>, TokenKey<")">> extends [infer After extends ParserMonad, infer Rs]
@@ -272,9 +281,9 @@ type ParseIdentChainTail<
 					? Pa extends TokenString<infer Lit extends string>
 						? Parts extends readonly [infer TypeName extends TypedLiteralName]
 							? TypedLiteralTail<SkipToken<Rm>, TypeName, Lit, Env>
-							: [Rm, AstCol<Parts, W, NameAt>, Env]
+							: [Rm, AstCol<Parts, W, NameAt, Pos>, Env]
 						: Pa extends TokenKey<"::">
-							? ParsePgCastSuffixTail<Rm, AstCol<Parts, W, NameAt>, Env["db"]> extends [
+							? ParsePgCastSuffixTail<Rm, AstCol<Parts, W, NameAt, Pos>, Env["db"]> extends [
 									infer Rcast extends ParserMonad,
 									infer Casted,
 								]
@@ -299,11 +308,11 @@ type ParseIdentChainTail<
 										: never
 								: never
 							: Pa extends ArithOpToken
-								? ParseArithTailAfterFirstScalarUntyped<Rm, AstCol<Parts, W, NameAt>, Env>
+								? ParseArithTailAfterFirstScalarUntyped<Rm, AstCol<Parts, W, NameAt, Pos>, Env>
 								: Pa extends TokenKey<"[">
-									? ColumnSubscriptTail<Rm, AstCol<Parts, W, NameAt>, Env> // PGT-38: `tags[1]` is a subscript
+									? ColumnSubscriptTail<Rm, AstCol<Parts, W, NameAt, Pos>, Env> // PGT-38: `tags[1]` is a subscript
 									: Pa extends PostfixWordToken
-										? ParsePostfixWordTail<Rm, AstCol<Parts, W, NameAt>, Env> extends [
+										? ParsePostfixWordTail<Rm, AstCol<Parts, W, NameAt, Pos>, Env> extends [
 												infer Rcl extends ParserMonad,
 												infer Col,
 												infer EnvCl extends ExprParseEnv,
@@ -314,7 +323,7 @@ type ParseIdentChainTail<
 													: [Rcl, Col, EnvCl]
 												: [Rcl, Col, EnvCl]
 											: never
-										: [Rm, AstCol<Parts, W, NameAt>, Env]
+										: [Rm, AstCol<Parts, W, NameAt, Pos>, Env]
 					: never
 			: never
 

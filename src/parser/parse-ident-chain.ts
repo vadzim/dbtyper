@@ -44,3 +44,13 @@ type IdentChainAfterDot<R2 extends ParserMonad, A extends string, At> =
 
 /** SQLite (SQLT-67): how an identifier token was written in the query; "" when the token does not say. */
 type WrittenOf<T> = T extends { written: infer W extends string } ? W : ""
+
+/**
+ * SQLT-84, #426: the `pos` of a name whose first token is `Tok` (`AstCol`): the text from that token on, in the
+ * SELECT of a SQLite CREATE VIEW only (`viewFrom`); `null` elsewhere, so other queries keep one node per name.
+ */
+export type NamePos<Db, Tok> = Db extends { viewFrom: string }
+	? Tok extends { from: infer F extends string }
+		? F
+		: null
+	: null

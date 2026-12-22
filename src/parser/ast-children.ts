@@ -9,8 +9,8 @@
 export type AstLeafKeys =
 	"kind" | "parts" | "name" | "raw" | "value" | "op" | "written" | "type_parts" | "sel" | "sub" | PlaceKeys
 
-/** The fields of a name node that say where it is written (#384, `AstCol`). */
-type PlaceKeys = "at"
+/** The fields of a name node that say where it is written (#384, #426, `AstCol`). */
+type PlaceKeys = "at" | "pos"
 
 /**
  * The children of a node: the elements of a list, the sub-expression fields of an object, `never` for a scalar. A

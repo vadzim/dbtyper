@@ -3,7 +3,7 @@ import type { InsertAfter, LastIn, ObjectOf, OmitProp, PropertyPair as Pair, Rep
 import type { WithoutName } from "./jsql-columns.ts"
 import type { FoldAsciiCase } from "../lexer/sql-lexer-chars.ts"
 import type { HasBases, JsqlViewSettled, ViewBase, ViewFullOrder } from "./jsql-view-follow-names.ts"
-import type { RewrittenText } from "./jsql-view-text.ts"
+import type { SegmentsRenamedColumn, SegmentsRenamedTable, SegmentsText } from "./jsql-view-text.ts"
 import type { AnyRef, ExprRef, StarRef, SubRef, ViewColumn, ViewColumnOf, ViewColumns } from "./jsql-view-lineage.ts"
 
 /**
@@ -52,8 +52,8 @@ type Written<Ch extends Extract<FollowChange, { kind: "rename" }>> = [Ch["spelli
 
 /**
  * RENAME COLUMN: the columns named `old` that show it (by reference or `*`) take the new name, the expressions that
- * name it are rewritten ({@link RewrittenText}; when another table the expression names has a column `old` too, only
- * `table.old` is), then the view is named again.
+ * name it are rewritten at the names that resolved to it (src/core/jsql-view-text.ts, #426), then the view is named
+ * again.
  */
 type RenamedView<
 	V,
@@ -67,26 +67,10 @@ type RenamedView<
 			? FoldAsciiCase<ViewBase<V, K> & string> extends Ch["old"]
 				? Written<Ch>
 				: never
-			: VC[K]["follow"] extends { expr: infer E }
+			: VC[K]["follow"] extends { expr: infer E; text: infer S }
 				? [Extract<E, AnyRef<Ch["tab"], Ch["old"]>>] extends [never]
 					? never
-					: RewrittenText<
-							ViewBase<V, K> & string,
-							{
-								kind: "column"
-								old: Ch["old"]
-								out: Written<Ch>
-								quoted: Ch["quoted"]
-								qual: [
-									Exclude<Extract<E, `${string}.${Ch["old"]}`>, AnyRef<Ch["tab"], Ch["old"]>>,
-								] extends [never]
-									? string
-									: QualifiersOf<VC[K]["follow"], Ch["tab"]>
-								tn: TableName<Ch["tab"]>
-								has: TablesWith<E, Ch["old"]>
-								top: `${Ch["tab"]}.${Ch["old"]}` extends E ? true : false
-							}
-						>
+					: SegmentsText<RenamedText<S, Ch>>
 				: never,
 	]
 }[keyof VC] extends infer E extends Pair
@@ -107,28 +91,29 @@ type RenamedView<
 		: V
 	: V
 
-/** The tables (their names) whose column `C` the refs `E` name. */
-type TablesWith<E, C extends string> = E extends `${string}.${infer T}.${C}` ? T : never
-
 /** The view column `X` with the follow ref `F`. */
 type WithFollow<X, F> = X extends ViewColumn<infer R, unknown, infer B> ? ViewColumnOf<R, F, B> : X
 
 type RenamedRef<R, Ch extends Extract<FollowChange, { kind: "rename" }>> = R extends `${Ch["tab"]}.${Ch["old"]}`
 	? `${Ch["tab"]}.${Ch["new"]}`
-	: R extends { expr: infer E; quals: infer Q }
+	: R extends { expr: infer E; text: infer S }
 		? ExprRef<
 				E extends `${infer P extends "" | SubRef}${Ch["tab"]}.${Ch["old"]}`
 					? `${P}${Ch["tab"]}.${Ch["new"]}`
 					: E,
-				Q
+				RenamedText<S, Ch>
 			>
 		: R
 
-/** The names that qualify the table `Tab` in an expression. */
-type QualifiersOf<R, Tab> = R extends { quals: infer Q } ? (Q extends readonly [infer N, Tab] ? N : never) : never
-
-/** The table's name in `schema.table`. */
-type TableName<Tab extends string> = Tab extends `${string}.${infer T}` ? T : Tab
+/** #426: an expression's text after RENAME COLUMN (src/core/jsql-view-text.ts). */
+type RenamedText<S, Ch extends Extract<FollowChange, { kind: "rename" }>> = SegmentsRenamedColumn<
+	S,
+	Ch["tab"],
+	Ch["old"],
+	Ch["new"],
+	Written<Ch>,
+	Ch["quoted"]
+>
 
 /** The key the added column has until the view is named again (no column key holds a NUL). */
 type AddedKey<Col extends string> = `\u0000${Col}`
@@ -250,19 +235,15 @@ type RetabledView<
 	ReplaceProp<
 		V,
 		"view_columns",
-		ObjectOf<{ [K in keyof VC]-?: [K, WithFollow<VC[K], RetabledRef<VC[K]["follow"], Tab, New>>] }[keyof VC]>
+		ObjectOf<
+			{ [K in keyof VC]-?: [K, WithFollow<VC[K], RetabledRef<VC[K]["follow"], Tab, New, Spelling>>] }[keyof VC]
+		>
 	> extends infer V2
 		? {
-				[K in keyof VC]-?: VC[K]["follow"] extends { expr: infer E }
+				[K in keyof VC]-?: VC[K]["follow"] extends { expr: infer E; text: infer S }
 					? [Extract<E, AnyRef<Tab, string>>] extends [never]
 						? never
-						: [
-								K,
-								RewrittenText<
-									ViewBase<V, K> & string,
-									{ kind: "table"; old: TableName<Tab>; out: Spelling }
-								>,
-							]
+						: [K, SegmentsText<SegmentsRenamedTable<S, Tab, New, Spelling>>]
 					: never
 			}[keyof VC] extends infer Hit extends Pair
 			? [Hit] extends [never]
@@ -271,13 +252,13 @@ type RetabledView<
 			: V2
 		: V
 
-type RetabledRef<R, Tab extends string, New extends string> = R extends `${Tab}.${infer C}`
+type RetabledRef<R, Tab extends string, New extends string, Spelling extends string> = R extends `${Tab}.${infer C}`
 	? `${New}.${C}`
 	: R extends { star: Tab; nullable: infer N }
 		? StarRef<New, N>
-		: R extends { expr: infer E; quals: infer Q }
+		: R extends { expr: infer E; text: infer S }
 			? ExprRef<
 					E extends `${infer P extends "" | SubRef}${Tab}.${infer C}` ? `${P}${New}.${C}` : E,
-					Q extends readonly [infer N, Tab] ? readonly [N, New] : Q
+					SegmentsRenamedTable<S, Tab, New, Spelling>
 				>
 			: R

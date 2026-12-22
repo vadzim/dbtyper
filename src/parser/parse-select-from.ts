@@ -27,6 +27,8 @@ import type { FromFunctionName, ParseFromFunction, TableFunctionName } from "./p
 import type { MissingQualifiedTableError, MissingTableError } from "./name-suggest.ts"
 import type { BuiltinSchemaView } from "./builtin-schema.ts"
 import type { JsqlViewUnreadable } from "../core/jsql-view-reads.ts"
+import type { TableTextMark } from "./parse-select-follow.ts"
+import type { WithJoinReads } from "./parse-select-user-types.ts"
 
 /**
  * One FROM item (a `,` item too: SEL-43, SQLT-72), as `[rest, error | null, scope]`. `, LATERAL (select …)` is
@@ -52,8 +54,8 @@ export type ParseFromTableRef<
 						? IsFromFunctionWord<Db, A> extends true
 							? PeekToken<R1> extends TokenKey<"(">
 								? ParseFromFunction<R1, A, Db, Scope, Params>
-								: ParseFromTableAfterLeadingIdent<R1, Db, A, Scope, PeekToken<Tokens, "after">>
-							: ParseFromTableAfterLeadingIdent<R1, Db, A, Scope, PeekToken<Tokens, "after">>
+								: ParseFromTableAfterLeadingIdent<R1, Db, A, Scope, PeekToken<Tokens, "after">, Tok>
+							: ParseFromTableAfterLeadingIdent<R1, Db, A, Scope, PeekToken<Tokens, "after">, Tok>
 						: [
 								R1,
 								ErrorAt<
@@ -202,6 +204,8 @@ type ParseFromTableAfterLeadingIdent<
 	A extends string,
 	Scope extends ScopeMap,
 	NameAt extends string,
+	/** #426: the leading name's token (its `from`: where a SQLite view's text names the table). */
+	Tok = unknown,
 > =
 	PeekToken<R1> extends TokenKey<".">
 		? SkipToken<R1> extends infer R2 extends ParserMonad
@@ -215,7 +219,7 @@ type ParseFromTableAfterLeadingIdent<
 										ErrorAtName<FormatError<Errors["VIEW_CANNOT_BE_READ"], [V, Why]>, NameAt, 3>,
 										ParserRefErrorThirdSentinel,
 									]
-								: ParseAliasAfterTable<R3, Db, A, B, Tbl, Scope>
+								: ParseAliasAfterTable<R3, Db, A, B, Tbl, Scope, TokB>
 							: BuiltinSchemaView<Db, A, B> extends infer View extends JsqlDataShape
 								? ParseAliasAfterTable<R3, Db, A, B, View, Scope> // PGT-65
 								: SystemTableOf<Db, B> extends infer Sys extends JsqlDataShape
@@ -263,7 +267,7 @@ type ParseFromTableAfterLeadingIdent<
 							ErrorAtName<FormatError<Errors["VIEW_CANNOT_BE_READ"], [V, Why]>, NameAt>,
 							ParserRefErrorThirdSentinel,
 						]
-					: ParseAliasAfterTable<R1, Db, UnqualifiedSchema<Db, A>, A, Tbl, Scope>
+					: ParseAliasAfterTable<R1, Db, UnqualifiedSchema<Db, A>, A, Tbl, Scope, Tok>
 				: SystemTableOf<Db, A> extends infer Sys extends JsqlDataShape
 					? ParseAliasAfterTable<R1, Db, UnqualifiedSchema<Db, A>, A, Sys, Scope>
 					: [R1, ErrorAtName<MissingTableError<Db, A, "FROM">, NameAt>, ParserRefErrorThirdSentinel]
@@ -354,6 +358,8 @@ type ParseAliasAfterTable<
 	Tab extends string,
 	Tbl extends JsqlDataShape,
 	Scope extends ScopeMap,
+	/** #426: the table name's token. */
+	Tok = unknown,
 > =
 	ParseAlias<Tokens, Db, TableAliasRow, { table: Tab; indexes: IndexNamesOf<Tbl> }> extends [
 		infer R extends ParserMonad,
@@ -364,11 +370,28 @@ type ParseAliasAfterTable<
 			? [
 					R,
 					null,
-					WithScopeEntry<
-						Alias extends string ? Alias : Tab,
-						{ schema: Sch; table: Tab; columns: TableScopeColumns<Tbl> },
-						Scope
+					WithTableText<
+						WithScopeEntry<
+							Alias extends string ? Alias : Tab,
+							{ schema: Sch; table: Tab; columns: TableScopeColumns<Tbl> },
+							Scope
+						>,
+						Db,
+						Sch,
+						Tab,
+						Tok
 					>,
 				]
 			: [R, E, Alias]
 		: never
+
+/** SQLT-84, #426: a SQLite view's FROM table name as a `NameMark`, kept with the JOIN conditions' reads. */
+type WithTableText<Scope extends ScopeMap, Db, Sch extends string, Tab extends string, Tok> = Db extends {
+	viewFrom: string
+}
+	? Tok extends { from: infer F extends string }
+		? [TableTextMark<Db, Sch, Tab, F>] extends [never]
+			? Scope
+			: WithJoinReads<Scope, { viewTypes: TableTextMark<Db, Sch, Tab, F> }>
+		: Scope
+	: Scope
