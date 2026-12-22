@@ -34,11 +34,15 @@ expectType<typeof _u>(toBe<{ p: string | null; q: number }[]>())
 // a repeat that differs in case only (SQLite 3.54.1: `p`, `P:1`)
 const _w = await lite.apply(`create view w (p, P) as select a, a from t;`).database().query(`select * from w`)
 expectType<typeof _w>(toBe<{ p: string | null; "P:1": string | null }[]>())
-// review #441: a later arm's nullability reaches the column, and a count mismatch stays 3910
+// review #441: a later arm's nullability reaches the column; #442: a shorter list is 3910 on SQLite only
 const _un = await pg
 	.apply(`create view un (p, q) as select a, 1 as a from t union all select a, null from t;`)
 	.database()
 	.query(`select * from un`)
 expectType<typeof _un>(toBe<{ p: string | null; q: number | null }[]>())
-expectType<ErrorCode<GetApplyError<typeof pg, `create view m (p) as select a, a from t;`>>>(toBe<3910>())
+const _m = await pg.apply(`create view m (p) as select a, a from t;`).database().query(`select * from m`)
+expectType<typeof _m>(toBe<{ p: string | null; a: string | null }[]>())
 expectType<ErrorCode<GetApplyError<typeof lite, `create view m (p) as select a, a from t;`>>>(toBe<3910>())
+// #442: a shorter list whose kept name repeats a listed one is CORE-11's error on PostgreSQL
+const _pgTwo = sqlMigrations({ driver: mockDriver }).apply(`create table u (b text, a text);`)
+expectType<ErrorCode<GetApplyError<typeof _pgTwo, `create view k (a) as select b, a from u;`>>>(toBe<3410>())

@@ -101,13 +101,13 @@ const inlineAndTablePk = `create table x (a int primary key, b int, primary key 
 pg.apply(inlineAndTablePk)
 pg.apply(`create table x (a int, b int, primary key (a, b));`)
 
-// duplicate names in a view's column list: PostgreSQL rejects them (CORE-11, 3410; #441: was 3911), SQLite names
+// duplicate names in a view's column list: PostgreSQL rejects them (SCHEMA-17, 3911; #441 made it 3410, #442 back), SQLite names
 // the repeat `a:1` (SQLT-84)
 const dupView = `create view dv (a, a) as select id, title from y;` as const
-// @ts-expect-error 3410
+// @ts-expect-error 3911
 pg.apply(dupView)
 expectType<GetApplyError<typeof pg, typeof dupView>>(
-	toBe<DbtyperError<3410, "Duplicate output column `a`; use AS to give one of them an alias">>(),
+	toBe<DbtyperError<3911, "CREATE VIEW dv: column a is named more than once in the column list">>(),
 )
 const _dupLite = await lite.apply(dupView).database().query(`select * from dv`)
 expectType<keyof (typeof _dupLite)[number]>(toBe<"a" | "a:1">())

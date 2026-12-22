@@ -69,20 +69,61 @@ type ParseCreateViewAfterSelect<
 		: never
 ) extends infer Dup
 	? [Dup] extends [never]
-		? ParseCreateViewListed<Tokens, Db, Schema, Name, Sel, Cols, NameAt>
+		? ParseCreateViewPadded<Tokens, Db, Schema, Name, Sel, PadColumnList<Db, Cols, OutputOrder<Sel>>, NameAt>
 		: DialectFact<Db, "viewsFollowTables"> extends true
 			? // SQLT-84, #441: SQLite names a repeat in the column list `<name>:1` (JsqlViewSelectNamed), with its type
 				ParseCreateViewListed<Tokens, Db, Schema, Name, Sel & PositionalTypes<Sel>, Cols, NameAt>
-			: // CORE-11, #441: PostgreSQL rejects a name given twice in the view's column list
+			: // SCHEMA-17, #442: PostgreSQL rejects a name given twice in the view's column list (#441 made it 3410)
 				SkipFailedStatement<
 					Tokens,
 					Db,
 					ErrorAtRepeatedName<
-						FormatError<Errors["DUPLICATE_OUTPUT_COLUMN"], [`\`${Dup & string}\``]>,
+						FormatError<Errors["DUPLICATE_VIEW_COLUMN"], [Name, Dup & string]>,
 						ListAt,
 						Dup & string
 					>
 				>
+	: never
+
+/** The names the rest of the select keeps after a shorter list's names (`Old`, those of the select, from `Cols`' length on). */
+type KeptNames<Cols extends readonly unknown[], Old> = Cols extends readonly [
+	unknown,
+	...infer CRest extends readonly unknown[],
+]
+	? Old extends readonly [unknown, ...infer ORest]
+		? KeptNames<CRest, ORest>
+		: []
+	: Old extends readonly string[]
+		? Old
+		: []
+
+/**
+ * SCHEMA-17, #442: PostgreSQL renames the first columns by a shorter list and the rest keep their names (the list
+ * then has the select's length); a longer list stays as it is, 3910 (SQLite: every other length too).
+ */
+type PadColumnList<Db extends JsqlDatabaseShape, Cols, Old> = Cols extends readonly string[]
+	? DialectFact<Db, "shortViewColumnList"> extends true
+		? [...Cols, ...KeptNames<Cols, Old>]
+		: Cols
+	: Cols
+
+/** A padded list can repeat a kept name (`w (a) as select b, a`): PostgreSQL's CORE-11 error, the view's name. */
+type ParseCreateViewPadded<
+	Tokens extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Schema extends string,
+	Name extends string,
+	Sel extends JsqlSelectStatementResult,
+	Cols,
+	NameAt extends string,
+> = (Cols extends readonly string[] ? FirstDuplicateName<Cols> : never) extends infer Dup
+	? [Dup] extends [never]
+		? ParseCreateViewListed<Tokens, Db, Schema, Name, Sel, Cols, NameAt>
+		: SkipFailedStatement<
+				Tokens,
+				Db,
+				ErrorAtName<FormatError<Errors["DUPLICATE_OUTPUT_COLUMN"], [`\`${Dup & string}\``]>, NameAt>
+			>
 	: never
 
 /** The view's select `Sel` renamed by its column list `Cols` (SQLite: named), stored. */

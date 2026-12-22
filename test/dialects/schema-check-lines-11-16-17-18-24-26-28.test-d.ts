@@ -1,6 +1,6 @@
 // Integration Test: SCHEMA-11, SCHEMA-16, SCHEMA-17, SCHEMA-18, SCHEMA-24, SCHEMA-26, SCHEMA-28 Checks (verification/schema.md @ 2a941c8)
 import { sqlMigrations, type GetApplyError, type GetQueryError } from "../../src/core/sql-database.ts"
-import { mockDriver } from "../test-utils/test-databases.ts"
+import { mockDriver, sqliteMockDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 
@@ -33,13 +33,36 @@ const s17b = withT.apply(`create view v as select id, title from t;`).database()
 const _s17b = await s17b.query(`select * from v;`)
 expectType<typeof _s17b>(toBe<{ id: number; title: string }[]>())
 
-// ❌ ERROR: SCHEMA-17 column list count differs
+// SCHEMA-17 (#442): a shorter column list is 3910 on SQLite; on PostgreSQL it renames the first columns, the rest keep their names
+const s17lite = sqlMigrations({ driver: sqliteMockDriver }).apply(
+	`create table t (id int not null, title text not null);`,
+)
 const s17bad = `create view v (a) as select id, title from t;` as const
 // @ts-expect-error
-withT.apply(s17bad)
-expectType<GetApplyError<typeof withT, typeof s17bad>>(
+s17lite.apply(s17bad)
+expectType<GetApplyError<typeof s17lite, typeof s17bad>>(
 	toBe<DbtyperError<3910, "CREATE VIEW v: the column list has a different number of columns than the SELECT">>(),
 )
+const _s17short = await withT.apply(s17bad).database().query(`select * from v;`)
+expectType<typeof _s17short>(toBe<{ a: number; title: string }[]>())
+// a longer list is 3910 in both dialects
+const s17long = `create view v (a, b, c) as select id, title from t;` as const
+// @ts-expect-error
+withT.apply(s17long)
+expectType<GetApplyError<typeof withT, typeof s17long>>(
+	toBe<DbtyperError<3910, "CREATE VIEW v: the column list has a different number of columns than the SELECT">>(),
+)
+// @ts-expect-error
+s17lite.apply(s17long)
+// a name twice in the list is 3911 on PostgreSQL
+const s17dup = `create view v (a, a) as select id, title from t;` as const
+// @ts-expect-error
+withT.apply(s17dup)
+expectType<GetApplyError<typeof withT, typeof s17dup>>(
+	toBe<DbtyperError<3911, "CREATE VIEW v: column a is named more than once in the column list">>(),
+)
+const _s17lite = await s17lite.apply(s17dup).database().query(`select * from v;`)
+expectType<keyof (typeof _s17lite)[number]>(toBe<"a" | "a:1">())
 // ❌ ERROR: SCHEMA-17 unknown column in the view's SELECT
 const s17unk = `create view bad_v as select nope_col from t;` as const
 // @ts-expect-error

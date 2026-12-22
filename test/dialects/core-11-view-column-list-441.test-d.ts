@@ -1,6 +1,6 @@
 // CORE-11, SQLT-84 (#441, spec 44be23f): a view's column list names the columns, so it replaces repeated select-list
 // names. `create view x (p, q) as select a, a from t` is applied in both dialects; a repeat in the list itself,
-// `y (p, p)`, is `p`, `p:1` on SQLite and CORE-11's 3410 on PostgreSQL. Skipped until the implementer turns it on
+// `y (p, p)`, is `p`, `p:1` on SQLite and SCHEMA-17's 3911 on PostgreSQL (#442). Skipped until the implementer turns it on
 // (rename the file to `.test-d.ts`).
 import { sqlMigrations, type GetApplyError } from "../../src/core/sql-database.ts"
 import { mockDriver, sqliteMockDriver } from "../test-utils/test-databases.ts"
@@ -23,5 +23,5 @@ expectType<ErrorCode<GetApplyError<typeof pg, `create view x (p, q) as select a,
 const _liteY = await lite.apply(`create view y (p, p) as select a, a from t;`).database().query(`select * from y`)
 expectType<typeof _liteY>(toBe<{ p: string | null; "p:1": string | null }[]>())
 
-// Check CORE-11: the same repeat in the column list is 3410 on PostgreSQL
-expectType<ErrorCode<GetApplyError<typeof pg, `create view y (p, p) as select a, a from t;`>>>(toBe<3410>())
+// Check SQLT-84 (SCHEMA-17): and `dbtyper:3911` on PostgreSQL
+expectType<ErrorCode<GetApplyError<typeof pg, `create view y (p, p) as select a, a from t;`>>>(toBe<3911>())
