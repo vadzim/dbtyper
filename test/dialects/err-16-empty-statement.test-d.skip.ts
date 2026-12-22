@@ -5,7 +5,7 @@ import { sqlMigrations, type CheckedSql } from "../../src/index.ts"
 import { mockDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
 
-const pg = sqlMigrations({ driver: mockDriver })
+export const pg = sqlMigrations({ driver: mockDriver })
 	.apply(`create table users (id integer not null, name text);`)
 	.database()
 
