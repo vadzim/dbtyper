@@ -56,11 +56,15 @@ type ParseCommaGroupItem<
 		? Mid extends DbtyperErrorShape
 			? [R0, Mid, ParserRefErrorThirdSentinel]
 			: JoinScopeOnly<Third> extends infer WithItem extends ScopeMap
-				? ParseJoinChain<R0, Db, Omit<WithItem, keyof FromItemsOnly<Scope>>, Params, never, Enclosing> extends [
-						infer R1 extends ParserMonad,
-						infer Mid1,
-						infer Group,
-					]
+				? // `Omit` measured cheapest (#395): a flat `{ [K in Exclude<…>]: … }` cost +6 per comma, +12 for two
+					ParseJoinChain<
+						R0,
+						Db,
+						Omit<WithItem, keyof FromItemsOnly<Scope>>,
+						Params,
+						never,
+						Enclosing
+					> extends [infer R1 extends ParserMonad, infer Mid1, infer Group]
 					? Mid1 extends DbtyperErrorShape
 						? [R1, Mid1, ParserRefErrorThirdSentinel]
 						: Group extends ScopeMap
