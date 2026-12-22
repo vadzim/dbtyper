@@ -1,5 +1,6 @@
 import type { DialectFact } from "../core/dialect.ts"
-import type { StarRef } from "../core/jsql-view-follow.ts"
+import type { ExprRef, StarRef } from "../core/jsql-view-follow.ts"
+import type { FromEntries } from "../core/type-utils.ts"
 import type { ScalarIdentParts } from "./parse-expression-ast.ts"
 import type { ScopeEntry, ScopeEntryForQualifiedName, ScopeMap, VisibleColumnsOf } from "./parser-scope.ts"
 import type { RawSelectItem } from "./parse-select.ts"
@@ -9,8 +10,10 @@ import type { ColumnRefEntry, EntryData, LastPart, NamesIn } from "./parse-selec
 /**
  * SQLT-84: in the SELECT of a CREATE VIEW of a dialect whose views follow their tables (`viewsFollowTables`, SQLite),
  * per output column in output order, what SQLite rewrites or re-expands in the view's SQL (the `follow` of src/core/jsql-view-follow.ts):
- * a column a `*` or `t.*` gives, or a bare column reference without an alias (`never`: neither). `{}` elsewhere, and
- * when a `*` has no known column order.
+ * a column a `*` or `t.*` gives, a bare column reference without an alias, or an expression named by its text that
+ * names table columns (#408; `never`: none of them). `{}` elsewhere, and when a `*` has no known column order. A
+ * CTE's or subquery's select keeps its own (`follow` of its scope entry, {@link EntryFollow}), which a `*` over it
+ * passes on; a set operation keeps the first arm's (parse-select-set-op.ts).
  */
 export type SelectFollow<
 	Items extends readonly RawSelectItem[],
@@ -55,7 +58,9 @@ type ItemFollow<H, Db, FromScope extends ScopeMap, Scope extends ScopeMap> = H e
 					? [never] // an alias keeps the name (`select name as name`)
 					: Ast extends { kind: "col"; parts: infer P extends ScalarIdentParts }
 						? [NamedFollow<Db, ColumnRefEntry<Scope, P, LastPart<P> & string>, LastPart<P> & string>]
-						: [never]
+						: H extends { key: string }
+							? [ExprFollow<ExprTableRefs<Ast, Db, Scope>>]
+							: [never]
 		: [never]
 
 /** The columns a `*` over `E` gives, in the order `StarReads` (parse-select-lineage.ts) gives them. */
@@ -71,21 +76,75 @@ type StarFollow<Db, E> = E extends ScopeEntry
 type ColumnsFollow<Db, E, Cols extends readonly string[]> = { [I in keyof Cols]: StarColumnFollow<Db, E, Cols[I]> }
 
 /**
- * A table's column through `*`: the table, nullable on the optional side of an outer join; a view's column: what it
- * follows in that view (SQLite re-expands the view's `*` too). A CTE or a subquery: nothing (not followed).
+ * A table's column through `*`: the table, nullable on the optional side of an outer join; a view's, a CTE's or a
+ * subquery's column: what it follows there (SQLite re-expands their `*` too, and renames in their SQL).
  */
-type StarColumnFollow<Db, E, C> = E extends { schema: infer S extends string; table: infer T extends string }
-	? EntryData<Db, E> extends infer Data
-		? Data extends { kind: "table" }
-			? StarRef<`${S}.${T}`, E extends { optional: object } ? true : false>
-			: Data extends { kind: "view"; follow: infer F }
-				? C extends keyof F
-					? F[C] extends { star: infer St; nullable: infer N }
-						? StarRef<St, E extends { optional: object } ? true : N>
-						: F[C]
+type StarColumnFollow<Db, E, C> = E extends { follow: infer F }
+	? PassedFollow<F, C, E>
+	: E extends { schema: infer S extends string; table: infer T extends string }
+		? EntryData<Db, E> extends infer Data
+			? Data extends { kind: "table" }
+				? StarRef<`${S}.${T}`, E extends { optional: object } ? true : false>
+				: Data extends { kind: "view"; follow: infer F }
+					? PassedFollow<F, C, E>
 					: never
-				: never
+			: never
 		: never
+
+type PassedFollow<F, C, E> = C extends keyof F
+	? F[C] extends { star: infer St; nullable: infer N }
+		? StarRef<St, E extends { optional: object } ? true : N>
+		: F[C]
+	: never
+
+/**
+ * #408: the table columns an expression names (`never`: none; the columns of a subquery in it are not followed), and
+ * for each qualified one `[qualifier, schema.table]`.
+ */
+type ExprTableRefs<A, Db, Scope extends ScopeMap> = A extends { kind: "col"; parts: infer P extends ScalarIdentParts }
+	? NamedFollow<Db, ColumnRefEntry<Scope, P, LastPart<P> & string>, LastPart<P> & string> extends infer R extends
+			string
+		? P extends readonly [...unknown[], infer Q extends string, string]
+			? R | readonly [Q, R extends `${infer S}.${infer T}.${string}` ? `${S}.${T}` : never]
+			: R
+		: never
+	: A extends { kind: "select" | "exists_subquery" }
+		? never
+		: A extends readonly (infer E)[]
+			? ExprTableRefs<E, Db, Scope>
+			: A extends object
+				? { [K in keyof A]: K extends "kind" ? never : ExprTableRefs<A[K], Db, Scope> }[keyof A]
+				: never
+
+type ExprFollow<Refs> = [Extract<Refs, string>] extends [never]
+	? never
+	: ExprRef<Extract<Refs, string>, Exclude<Refs, string>>
+
+/**
+ * SQLT-84: a CTE's or a subquery's `follow` (#408), keyed by its output names (`Order`, folded), from its select's
+ * positional `follow`; none when the lengths differ (a column list renames it: SQLite renames nothing under it).
+ */
+export type EntryFollow<Order, Res> = Res extends { follow: infer F extends readonly unknown[] }
+	? Order extends readonly string[]
+		? F["length"] extends Order["length"]
+			? FollowByName<Order, F> extends infer N
+				? {} extends N
+					? {}
+					: { follow: N }
+				: {}
+			: {}
+		: {}
+	: {}
+
+/** The `follow` keyed by the names `Order`, the columns that follow nothing left out (`{}`: none follows). */
+export type FollowByName<Order extends readonly string[], Follow extends readonly unknown[]> = {
+	[I in keyof Order & `${number}`]: I extends keyof Follow
+		? [Follow[I]] extends [never]
+			? never
+			: [Order[I], Follow[I]]
+		: never
+}[keyof Order & `${number}`] extends infer P extends readonly [PropertyKey, unknown]
+	? FromEntries<P>
 	: never
 
 /** A bare reference to a table's column (`name`, `u.name`): SQLite renames it in the view's SQL. A view's: no. */

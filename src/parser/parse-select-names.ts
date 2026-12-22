@@ -36,15 +36,17 @@ export type EntryData<Db, E> = E extends { schema: "__subquery__" | "__cte__" }
 			: null
 		: null
 
-/** `Names` that are keys of `Keys`, in order. */
-export type NamesIn<Names extends readonly string[], Keys> = Names extends readonly [
-	infer H extends string,
-	...infer R extends readonly string[],
-]
-	? H extends Keys
-		? [H, ...NamesIn<R, Keys>]
-		: NamesIn<R, Keys>
-	: []
+/**
+ * `Names` that are keys of `Keys`, in order. Tail-recursive (#408: the nested form made `create view v as select *
+ * from t` TS2589 from about 40 columns of `t`, its depth added to the statement parser's).
+ */
+export type NamesIn<
+	Names extends readonly string[],
+	Keys,
+	Acc extends readonly string[] = [],
+> = Names extends readonly [infer H extends string, ...infer R extends readonly string[]]
+	? NamesIn<R, Keys, H extends Keys ? [...Acc, H] : Acc>
+	: Acc
 
 /**
  * The columns `*` / `alias.*` give: the visible columns, keyed by their declared spelling where the table has one
