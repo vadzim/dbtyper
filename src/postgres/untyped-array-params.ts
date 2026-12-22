@@ -23,14 +23,11 @@ type PostgresArrayClient = Pick<ReturnType<typeof postgres>, "typed">
  * both serializers hand to the element serializer (`JSON.stringify` for `json`/`jsonb`) instead of descending into it.
  */
 export function untypedArrayParams(sql: PostgresArrayClient, values: readonly unknown[]): readonly unknown[] {
-	return values.map(value =>
-		Array.isArray(value)
-			? sql.typed(
-					value.map(element =>
-						Array.isArray(element) ? sql.typed(element as never, jsonOid) : element,
-					) as never,
-					0,
-				)
-			: value,
-	)
+	return values.map(value => {
+		if (!Array.isArray(value)) return value
+		const elements = (value as readonly unknown[]).map((element): unknown =>
+			Array.isArray(element) ? sql.typed(element as never, jsonOid) : element,
+		)
+		return sql.typed(elements as never, 0)
+	})
 }
