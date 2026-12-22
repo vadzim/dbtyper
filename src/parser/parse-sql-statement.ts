@@ -9,7 +9,7 @@ import type { EffectOnlyFlag, ParserSyntax, SingleStatementFlag } from "../core/
 import type { TokenEot } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
-import type { DbtyperErrorShape, FormatError, Errors, StatementPlace } from "../dbtyper-error.ts"
+import type { DbtyperErrorShape, FormatError, Errors, StatementPlace, TokenPlace } from "../dbtyper-error.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { NeverClosedOr, SkipToStatementEnd, StoppedInsideStatement } from "./skip-statement.ts"
 import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expression.ts"
@@ -196,48 +196,14 @@ type ApplyParsedStatementsInner<
 						infer NewResult,
 				  ]
 				? NewResult extends DbtyperErrorShape
-					? StoppedInsideStatement<
-							PeekToken<Tokens, "after">,
-							PeekToken<Rest>,
-							PeekToken<Rest, "after">
-						> extends true
-						? // to the statement's end, past a closing bracket never opened (#388)
-							PeekToken<Tokens, "stream"> extends [infer Kept extends ParserMonad]
-							? SkipToStatementEnd<Kept> extends [infer End extends ParserMonad, null]
-								? ApplyAfterFailedStatement<
-										End,
-										NewDB,
-										Params,
-										ConcatErrors<
-											ErrorWithSecondStatement<Single, Error, Result>,
-											NeverClosedOr<
-												PeekToken<Tokens, "stream">,
-												PlacedAtStop<
-													NewResult,
-													PeekToken<Tokens, "after">,
-													PeekToken<Rest>,
-													PeekToken<Rest, "place">
-												>
-											>
-										>,
-										Single,
-										Effect,
-										CountAdd<Seen, 1>,
-										FirstErrorStatement<
-											Error,
-											ErrorStatement,
-											PeekToken<Tokens, "place">,
-											PeekToken<End, "place">,
-											Seen,
-											Db,
-											PeekToken<Tokens>
-										>,
-										Depth
-									>
-								: never
-							: never
-						: ApplyAfterFailedStatement<
-								Rest,
+					? FailedStatementNext<Rest, PeekToken<Tokens, "after">, PeekToken<Tokens, "stream">> extends [
+							infer Next extends ParserMonad,
+							infer _Ok,
+						]
+						? ApplyAfterErroredStatement<
+								Next,
+								PeekToken<Tokens, "place">,
+								PeekToken<Tokens>,
 								NewDB,
 								Params,
 								ConcatErrors<
@@ -252,20 +218,15 @@ type ApplyParsedStatementsInner<
 										>
 									>
 								>,
+								null,
 								Single,
 								Effect,
-								CountAdd<Seen, 1>,
-								FirstErrorStatement<
-									Error,
-									ErrorStatement,
-									PeekToken<Tokens, "place">,
-									PeekToken<Rest, "place">,
-									Seen,
-									Db,
-									PeekToken<Tokens>
-								>,
-								Depth
+								Seen,
+								ErrorStatement,
+								Depth,
+								Error
 							>
+						: never
 					: // STMT-22, #156: with the flag `single-statement` a statement that follows another one is an error
 						Single extends true
 						? [Error, Result] extends [null, null]
@@ -281,25 +242,20 @@ type ApplyParsedStatementsInner<
 									ErrorStatement,
 									Inc<Depth>
 								>
-							: ApplyParsedStatementsInner<
+							: ApplyAfterErroredStatement<
 									Rest,
+									PeekToken<Tokens, "place">,
+									PeekToken<Tokens>,
 									NewDB,
 									Params,
 									ConcatErrors<Error, FormatError<Errors["MULTIPLE_STATEMENTS_IN_QUERY"], []>>,
 									NewResult,
 									Single,
 									Effect,
-									CountAdd<Seen, 1>,
-									FirstErrorStatement<
-										Error,
-										ErrorStatement,
-										PeekToken<Tokens, "place">,
-										PeekToken<Rest, "place">,
-										Seen,
-										Db,
-										PeekToken<Tokens>
-									>,
-									Inc<Depth>
+									Seen,
+									ErrorStatement,
+									Depth,
+									Error
 								>
 						: ApplyParsedStatementsInner<
 								Rest,
@@ -315,15 +271,49 @@ type ApplyParsedStatementsInner<
 							>
 				: never
 
-/** The statement loop after a failed statement, at `Next` (#384: its end when it stopped inside it). */
-type ApplyAfterFailedStatement<
+/**
+ * The stream the loop goes on from after a failed statement `Tokens` (which stopped at `Rest`), with `null` (`never`
+ * when it cannot be told): `Rest`, or #384: the statement's end when it stopped inside it, past a closing bracket
+ * never opened (#388).
+ */
+type FailedStatementNext<Rest extends ParserMonad, After extends string, Stream> =
+	StoppedInsideStatement<After, PeekToken<Rest>, PeekToken<Rest, "after">> extends true
+		? Stream extends [infer Kept extends ParserMonad]
+			? SkipToStatementEnd<Kept> extends [infer End extends ParserMonad, null]
+				? [End, null]
+				: never
+			: never
+		: [Rest, null]
+
+/**
+ * The statement loop after the statement that started at `Start` (its first token `First`) ended in an error (a failed
+ * one, or a second one under `single-statement`), at `Next`: the one place that counts it in `Seen` and takes its
+ * place as the error statement when it is the first with an error (ERR-16, ERR-19). `Result` is `null` after a failed
+ * statement; `Error` is the error before it.
+ */
+type ApplyAfterErroredStatement<
 	Next extends ParserMonad,
+	Start extends TokenPlace,
+	First,
 	Db extends JsqlDatabaseShape,
 	Params extends ExpressionParamsShape,
-	Error extends DbtyperErrorShape | null,
+	NewError extends DbtyperErrorShape | null,
+	Result,
 	Single extends boolean,
 	Effect extends boolean,
 	Seen extends Count,
 	ErrorStatement extends StatementPlace | null,
 	Depth extends number,
-> = ApplyParsedStatementsInner<Next, Db, Params, Error, null, Single, Effect, Seen, ErrorStatement, Inc<Depth>>
+	Error extends DbtyperErrorShape | null,
+> = ApplyParsedStatementsInner<
+	Next,
+	Db,
+	Params,
+	NewError,
+	Result,
+	Single,
+	Effect,
+	CountAdd<Seen, 1>,
+	FirstErrorStatement<Error, ErrorStatement, Start, PeekToken<Next, "place">, Seen, Db, First>,
+	Inc<Depth>
+>
