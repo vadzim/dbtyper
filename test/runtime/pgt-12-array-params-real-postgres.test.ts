@@ -51,7 +51,7 @@ describe("#404 PGT-12: array parameters on a real PostgreSQL", { skip: url === u
 				d: ["2024-01-03", day],
 				tz: [moment],
 				j: [{ a: 1 }],
-				jb: [{ a: 1 }, { b: [true] }],
+				jb: [{ a: 1 }, { b: [true] }, [true]],
 				u: [uuid],
 				ba: [new Uint8Array([1, 2])],
 				jv: [true, 2],
@@ -65,7 +65,7 @@ describe("#404 PGT-12: array parameters on a real PostgreSQL", { skip: url === u
 		assert.deepEqual(row!.o, [true, false])
 		assert.equal(row!.d?.length, 2)
 		assert.equal(row!.tz?.[0]?.getTime(), moment.getTime())
-		assert.deepEqual(row!.jb, [{ a: 1 }, { b: [true] }])
+		assert.deepEqual(row!.jb, [{ a: 1 }, { b: [true] }, [true]]) // #409: an element that is a JS array
 		assert.deepEqual(row!.u, [uuid])
 		assert.deepEqual(row!.jv, [true, 2])
 	})
@@ -93,6 +93,30 @@ describe("#404 PGT-12: array parameters on a real PostgreSQL", { skip: url === u
 		assert.deepEqual(
 			await db().query(`select id from pgarr where ba[1] = any(:a)`, { a: [new Uint8Array([1, 2])] }),
 			[{ id: 1 }],
+		)
+	})
+
+	it("#409 PGT-12: a jsonb[] parameter whose elements are JS arrays or strings, as a value and on the right of `= any`", async () => {
+		await reset()
+		await db().query(`insert into pgarr (id, jb) values (1, :jb)`, { jb: [{ a: 1 }, [true], [[1], "x"], "s"] })
+		const [row] = await db().query(`select jb from pgarr where id = 1`)
+		assert.deepEqual(row!.jb, [{ a: 1 }, [true], [[1], "x"], "s"])
+		assert.deepEqual(await db().query(`select id from pgarr where jb[2] = any(:a)`, { a: [[true], { z: 1 }] }), [
+			{ id: 1 },
+		])
+	})
+
+	it("#409 PGT-12: an array parameter whose type the statement does not fix is rejected by the server, not read as text", async () => {
+		// `array_length(:a, 1)` gives the server no type for `:a`; it is sent untyped (untyped-array-params.ts), so the
+		// server answers with its "could not determine data type" family of errors (42P18 / 42804) instead of
+		// guessing text. dbtyper infers every array parameter's type from its context (FN-22, PARAM-21), so no query
+		// reaches this; the Check keeps it that way.
+		await assert.rejects(sql.unsafe(`select array_length($1, 1) as n`, [sql.typed(["a", "b"] as never, 0)]), {
+			code: /^(42P18|42804)$/,
+		})
+		assert.deepEqual(
+			[...(await sql.unsafe(`select array_length($1::text[], 1) as n`, [sql.typed(["a", "b"] as never, 0)]))],
+			[{ n: 2 }],
 		)
 	})
 
