@@ -1,8 +1,9 @@
-// SQLT-84 (#437): a SQLite view may repeat an output name; the columns are `a || 1` and `a || 1:1`. A plain SELECT and
+// SQLT-84 (#437, #441): a SQLite view may repeat an output name; the columns are `a || 1` and `a || 1:1`. A plain SELECT and
 // a PostgreSQL view keep CORE-11's 3410. Skipped until the implementer turns it on (rename the file to `.test-d.ts`).
-import { sqlMigrations, type CheckedSql } from "../../src/index.ts"
+import { sqlMigrations, type CheckedSql, type GetApplyError } from "../../src/index.ts"
 import { mockDriver, sqliteDriver, sqliteMockDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
+import type { ErrorCode } from "../test-utils/error-test-utils.ts"
 
 const lite = sqlMigrations({ driver: sqliteMockDriver }).apply(`create table t (a text);`)
 
@@ -18,5 +19,18 @@ expectType<
 
 // Check SQLT-84: so does a PostgreSQL view
 const pg = sqlMigrations({ driver: mockDriver }).apply(`create table t (a text);`)
-// @ts-expect-error 3410: the PostgreSQL view is refused (a repeated name)
-pg.apply(`create view v as select a || '1', a || '1' from t;`)
+expectType<ErrorCode<GetApplyError<typeof pg, `create view v as select a, a from t;`>>>(toBe<3410>())
+
+// #441: with a column list each column keeps its own type, by position, also when the names repeat
+const _z = await lite.apply(`create view z (p, p) as select a, 1 from t;`).database().query(`select * from z`)
+expectType<typeof _z>(toBe<{ p: string | null; "p:1": number }[]>())
+const _pz = await pg.apply(`create view z (p, q) as select a, 1 as a from t;`).database().query(`select * from z`)
+expectType<typeof _pz>(toBe<{ p: string | null; q: number }[]>())
+const _u = await pg
+	.apply(`create view u (p, q) as select a, 1 as a from t union all select a, 2 from t;`)
+	.database()
+	.query(`select * from u`)
+expectType<typeof _u>(toBe<{ p: string | null; q: number }[]>())
+// a repeat that differs in case only (SQLite 3.54.1: `p`, `P:1`)
+const _w = await lite.apply(`create view w (p, P) as select a, a from t;`).database().query(`select * from w`)
+expectType<typeof _w>(toBe<{ p: string | null; "P:1": string | null }[]>())
