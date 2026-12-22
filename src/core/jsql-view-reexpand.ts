@@ -52,7 +52,7 @@ export type JsqlViewReexpanded<
 									ReplaceProp<
 										ReplaceProp<
 											ReplaceProp<
-												WithoutSpelled<V, Gone>,
+												WithOrderAll<WithoutSpelled<V, Gone>, Gone, { [I in keyof DO]: NewKey<DO[I]> }>,
 												"columns",
 												ObjectOf<Exclude<Own<C>, readonly [Gone, unknown]> | Two<New, 1>>
 											>,
@@ -144,6 +144,17 @@ type Two<New, I extends 1 | 2> = New extends readonly [infer K, infer T, infer S
 /** The view without the `spelled` entries of the keys `K`. */
 type WithoutSpelled<V, K> = V extends { spelled: infer S }
 	? ReplaceProp<V, "spelled", ObjectOf<Exclude<Own<S>, readonly [K, unknown]>>>
+	: V
+
+/**
+ * #432: the view's full order (`order_all`, kept while SQLite leaves a column out, jsql-view-follow-names.ts) with the
+ * keys `Gone` replaced by `New` as in `order`, so a column left out of another source still comes back when a later
+ * change frees a name for it.
+ */
+type WithOrderAll<V, Gone extends string, New extends readonly string[]> = V extends {
+	order_all: infer A extends readonly string[]
+}
+	? ReplaceProp<V, "order_all", Spliced<A, Gone, New>>
 	: V
 
 /** `O` with the keys `Gone` out and `New` at the place of the first of them. Tail-recursive (#192). */

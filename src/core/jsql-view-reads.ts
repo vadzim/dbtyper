@@ -24,6 +24,16 @@ export type ThroughMark<R extends string> = { through: R }
  */
 export type UsingMark<R extends string> = { using: R }
 
+/**
+ * SQLT-86, #432: a USING column `R` (`schema.table.column`) of a left FROM item when another left item, the table
+ * `Other` (`[schema.table, schema, table]`), has it too: SQLite binds the column to the leftmost item that has it at
+ * each read, so a RENAME or DROP COLUMN of `R` fails only when no other such item has it then (one mark per other).
+ */
+export type UsingAnyMark<R extends string, Other extends readonly [string, string, string]> = {
+	usingAny: R
+	other: Other
+}
+
 /** A view the select reads in FROM, at any depth, `schema.view` (#423: a DROP breaks it). */
 export type ViewReadMark<R extends string> = { view: R }
 
@@ -152,7 +162,13 @@ export type ArmEntry<Arms> = Arms extends readonly (infer A)[] ? (A extends read
  * view, CTE and subquery columns and USING columns it names, and the views and tables it reads. #432: kept as the
  * typed marks of its select, not as prefixed strings.
  */
-export type UseMark = ColumnMark<string> | ThroughMark<string> | UsingMark<string> | ViewReadMark<string> | TableMark<string>
+export type UseMark =
+	| ColumnMark<string>
+	| ThroughMark<string>
+	| UsingMark<string>
+	| UsingAnyMark<string, readonly [string, string, string]>
+	| ViewReadMark<string>
+	| TableMark<string>
 
 /**
  * The `uses`, `arms` and (#431) `sources` of a new view from its select's marks `Marks` and its top-level arm lists

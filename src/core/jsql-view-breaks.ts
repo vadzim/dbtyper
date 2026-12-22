@@ -3,6 +3,7 @@ import type { DialectFact } from "./dialect.ts"
 import type { SqlTypeShape } from "./sql-type-shape.ts"
 import type { LastOf, ObjectOf, PropertyPair as Pair, ReplaceProp } from "./type-utils.ts"
 import type { JsqlSchemaRelationPairs, JsqlSchemaSetsOrder } from "./jsql-sets.ts"
+import type { JsqlDbGetColumnType } from "./jsql-columns-db.ts"
 import type { StarViewRead, ViewColumns } from "./jsql-view-lineage.ts"
 import type { JsqlViewReexpanded } from "./jsql-view-reexpand.ts"
 import type { ViewChange } from "./jsql-view-walk.ts"
@@ -14,6 +15,7 @@ import type {
 	RenamedArmList,
 	TableMark,
 	ThroughMark,
+	UsingAnyMark,
 	UsingMark,
 	ViewReadMark,
 	WidenedArms,
@@ -65,7 +67,12 @@ export type JsqlViewBlocking<
 > =
 	DialectFact<Db, "viewsFollowTables"> extends true
 		? {
-				[S in keyof Db["schemas"]]: Tagged<JsqlSchemaRelationPairs<Db["schemas"][S]>, Kind, `${Tab}.${Col}`> extends infer H extends Blocker
+				[S in keyof Db["schemas"]]: Tagged<
+					JsqlSchemaRelationPairs<Db["schemas"][S]>,
+					Kind,
+					`${Tab}.${Col}`,
+					[Db, Col]
+				> extends infer H extends Blocker
 					? [H] extends [never]
 						? never
 						: [Extract<H, AlterBlocker>] extends [never]
@@ -85,14 +92,17 @@ type Blocker = readonly [string, string] | AlterBlocker
 
 type AlterBlocker = readonly [string, "alter", string]
 
-/** `[name, how]` of a view of the relation pairs `P` that blocks the ALTER (see {@link JsqlViewBlocking}). */
-type Tagged<P, Kind, Ref extends string> = P extends readonly [infer N extends string, infer V extends { kind: "view" }]
+/**
+ * `[name, how]` of a view of the relation pairs `P` that blocks the ALTER of `Ref` (see {@link JsqlViewBlocking}); `At`:
+ * the state before it and the column.
+ */
+type Tagged<P, Kind, Ref extends string, At extends readonly [unknown, string]> = P extends readonly [infer N extends string, infer V extends { kind: "view" }]
 	? V extends { blocks: infer B extends string }
 		? [N, "alter", B]
 		: Kind extends "table"
 			? never
 			: V extends { uses: infer U }
-				? UseTag<U, Kind, Ref> extends infer How extends string
+				? UseTag<U, Kind, Ref, SharedBlocked<Extract<U, { usingAny: Ref }>, At>> extends infer How extends string
 					? [How] extends [never]
 						? never
 						: [N, How]
@@ -100,15 +110,39 @@ type Tagged<P, Kind, Ref extends string> = P extends readonly [infer N extends s
 				: never
 	: never
 
-type UseTag<U, Kind, Ref extends string> = Kind extends "drop"
+type UseTag<U, Kind, Ref extends string, Shared extends boolean> = Kind extends "drop"
 	? [Extract<U, ColumnMark<Ref> | ThroughMark<Ref> | UsingMark<Ref>>] extends [never]
-		? never
+		? Shared extends true
+			? "use"
+			: never
 		: "use"
 	: [Extract<U, UsingMark<Ref>>] extends [never]
-		? [Extract<U, ThroughMark<Ref>>] extends [never]
-			? never
-			: "through"
+		? Shared extends true
+			? "using"
+			: [Extract<U, ThroughMark<Ref>>] extends [never]
+				? never
+				: "through"
 		: "using"
+
+/**
+ * #432: whether the shared USING marks `M` of the column (`UsingAnyMark`) block its ALTER: there is one, and no other
+ * left item of its join has the column now (`At`: the state and the column).
+ */
+type SharedBlocked<M, At extends readonly [unknown, string]> = [M] extends [never]
+	? false
+	: [StillHas<M, At[0], At[1]>] extends [never]
+		? true
+		: false
+
+type StillHas<M, Db, Col extends string> = M extends {
+	other: readonly [string, infer S extends string, infer T extends string]
+}
+	? Db extends JsqlDatabaseShape
+		? JsqlDbGetColumnType<Db, S, T, Col> extends null
+			? never
+			: true
+		: never
+	: never
 
 /** The entry of `H` whose name comes first in `O` (a schema without an order: any). Tail-recursive (#192). */
 type FirstCreated<O extends readonly string[], H extends Blocker> = O extends readonly [
@@ -160,6 +194,8 @@ export type JsqlViewBreakMatch<Ch extends ViewChange> = Ch extends { kind: "rena
 						| ColumnMark<`${Ch["tab"]}.${string}`>
 						| ThroughMark<`${Ch["tab"]}.${string}`>
 						| UsingMark<`${Ch["tab"]}.${string}`>
+						| UsingAnyMark<`${Ch["tab"]}.${string}`, readonly [string, string, string]>
+						| UsingAnyMark<string, readonly [Ch["tab"], string, string]>
 						| TableMark<Ch["tab"]>
 						| ViewReadMark<Ch["tab"]>
 						| `*${Ch["tab"]}`
@@ -202,6 +238,13 @@ type WithUses<V, U> = [U] extends [never] ? V : ReplaceProp<V, "uses", U>
 
 type WithArms<V, A> = [A] extends [never] ? V : ReplaceProp<V, "arms", A>
 
+/** The other table of a shared USING mark after RENAME TO of `Tab` to `N` (the schema stays, SQLT-20). */
+type RenamedOther<O, Tab extends string, N extends string> = O extends readonly [Tab, infer S extends string, string]
+	? N extends `${S}.${infer T}`
+		? readonly [N, S, T]
+		: O
+	: O
+
 /** The uses after RENAME COLUMN `Old` of `Tab` to `N`, or with `Old` `never`, after RENAME TO `N` (`schema.table`). */
 type RenamedUses<V, Tab extends string, Old extends string, N extends string> = V extends { uses: infer U }
 	? [Old] extends [never]
@@ -213,7 +256,9 @@ type RenamedUses<V, Tab extends string, Old extends string, N extends string> = 
 					? UsingMark<`${N}.${C}`>
 					: U extends TableMark<Tab>
 						? TableMark<N>
-						: U
+						: U extends UsingAnyMark<infer R, infer O>
+							? UsingAnyMark<R extends `${Tab}.${infer C}` ? `${N}.${C}` : R, RenamedOther<O, Tab, N>>
+							: U
 		: U extends ColumnMark<`${Tab}.${Old}`>
 			? ColumnMark<`${Tab}.${N}`>
 			: U

@@ -11,7 +11,8 @@ import type {
 	EntryWith,
 } from "./parser-scope.ts"
 import type { ColumnUse } from "./parse-select-user-types.ts"
-import type { ColumnMark, ThroughMark, UsingMark } from "../core/jsql-view-reads.ts"
+import type { ColumnMark, ThroughMark, UsingAnyMark, UsingMark } from "../core/jsql-view-reads.ts"
+import type { EntryData } from "./parse-select-names.ts"
 
 /** The scope rules of a join's kind and of `JOIN … USING` / `NATURAL JOIN` (CORE-9, SEL-18, CORE-25). */
 
@@ -221,6 +222,9 @@ export type UsingReads<Db, Old extends ScopeMap, Merged extends ScopeMap, Cols e
 			Cols extends string
 				? | UsingColumnUse<Db, Old[OnlyKey<LeftKeysWithColumn<Old, Cols>>], Cols>
 					| UsingColumnUse<Db, Merged[NewJoinKey<Old, Merged>], Cols>
+					| ([OnlyKey<LeftKeysWithColumn<Old, Cols>>] extends [never]
+							? SharedUsingUses<Db, Old, LeftKeysWithColumn<Old, Cols>, Cols>
+							: never)
 				: never
 		) extends infer U
 		? [U] extends [never]
@@ -231,8 +235,7 @@ export type UsingReads<Db, Old extends ScopeMap, Merged extends ScopeMap, Cols e
 
 /**
  * The key `K` when it is the only one, else `never`. SQLite binds a USING column to the leftmost FROM item that has
- * it; the scope does not keep the order of its items, so with two such items neither is marked (a false 3913 for the
- * one SQLite does not bind would be worse than none).
+ * it, and at each read again, so with two such items neither alone is marked ({@link SharedUsingUses}).
  */
 type OnlyKey<K, All = K> = K extends unknown ? ([Exclude<All, K>] extends [never] ? K : never) : never
 
@@ -244,3 +247,38 @@ type UsingColumnUse<Db, E, Col extends string> =
 				? UsingMark<T> // through a view, CTE or subquery too: SQLite fails on the join first
 				: M
 		: never
+
+/**
+ * #432: the USING column `Col` of several left FROM items `Keys`: each table among them is marked with every other
+ * ({@link UsingAnyMark}), so that a RENAME or DROP COLUMN of it fails once no other has the column (SQLite binds it to
+ * the leftmost that has it at each read). An item that is a view, a CTE or a subquery may keep the column through any
+ * change of its tables, so with one of those no item is marked (a false 3913 or 3916 would be worse than none).
+ */
+type SharedUsingUses<Db, Old extends ScopeMap, Keys extends keyof Old, Col extends string> =
+	TableOf<Db, Old[Keys]> extends infer Tabs extends readonly [string, string, string]
+		? [Exclude<Keys, TableKeys<Db, Old, Keys>>] extends [never]
+			? SharedMarks<Tabs, Tabs, Col>
+			: never
+		: never
+
+/** A mark per table of `T` and other table of `All`. */
+type SharedMarks<T, All, Col extends string> = T extends readonly [infer Self extends string, string, string]
+	? Exclude<All, T> extends infer Other
+		? Other extends readonly [string, string, string]
+			? UsingAnyMark<`${Self}.${Col}`, Other>
+			: never
+		: never
+	: never
+
+/** `[schema.table, schema, table]` of each scope entry of `E` that is a table. */
+type TableOf<Db, E> = E extends { schema: infer S extends string; table: infer T extends string }
+	? EntryData<Db, E> extends { kind: "table" }
+		? readonly [`${S}.${T}`, S, T]
+		: never
+	: never
+
+type TableKeys<Db, Old extends ScopeMap, Keys extends keyof Old> = Keys extends unknown
+	? [TableOf<Db, Old[Keys]>] extends [never]
+		? never
+		: Keys
+	: never
