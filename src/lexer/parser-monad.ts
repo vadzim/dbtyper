@@ -187,26 +187,26 @@ type QuestionKey = TokenKey<"?">
  */
 type SpecialToken = DbtyperErrorShape | TokenEot | TokenKey<"?" | DialectPhraseHeads>
 
-/** What the lexer returns for a {@link SpecialToken} or with a dialect tag (a third element, and maybe its end). */
-type SpecialRead = readonly [SpecialToken, ...unknown[]] | readonly [unknown, unknown, unknown, ...unknown[]]
-
 /**
  * The stream at the next token of `_Rest`. Every token of every statement goes through here, so the common case (a
  * word, a number, a string, punctuation: nothing to record, nothing to count) is one test and one `Buffer`, written
  * inline (#338: an alias for this step cost one instantiation per token); {@link ReadSpecialToken} gives the same
- * stream for a {@link SpecialRead}, with more steps. In a SQLite chain the token remembers the text it was read from
+ * stream for a {@link SpecialToken} or a read with a dialect tag (a third element, and maybe its end), with more steps.
+ * #227: the read is matched as a pair first and only its token is tested. Testing the whole read against a union of
+ * tuple types made TypeScript resolve every read tuple's members to look for a discriminant (+39% symbols, +24%
+ * memory on a 189-migration SQLite chain). In a SQLite chain the token remembers the text it was read from
  * (lexer fact `keepWritten`, see {@link SourceSpan}). The lexer stays in the check position: passed as an alias
  * argument it is also instantiated where the text is still generic (+5.3% on the #219 chain, DECISIONS 2026-12-10).
  */
 type ReadToken<_Rest extends string, Ctx extends AnyParserContext> =
 	ReadTokenFromString<_Rest, Ctx["syntax"]> extends infer Read
-		? Read extends SpecialRead
-			? ReadSpecialToken<Read, _Rest, Ctx>
-			: Read extends [infer Token extends TokenStreamHead, infer Rest extends string]
-				? LexerFact<Ctx["syntax"], "keepWritten"> extends true
+		? Read extends [infer Token extends TokenStreamHead, infer Rest extends string]
+			? Token extends SpecialToken
+				? ReadSpecialToken<Read, _Rest, Ctx>
+				: LexerFact<Ctx["syntax"], "keepWritten"> extends true
 					? Buffer<Token & { from: _Rest }, Rest, Ctx>
 					: Buffer<Token, Rest, Ctx>
-				: never
+			: ReadSpecialToken<Read, _Rest, Ctx>
 		: never
 
 type ReadSpecialToken<Read, _Rest extends string, Ctx extends AnyParserContext> = Read extends [
