@@ -1,6 +1,5 @@
 import type { DialectFact } from "../core/dialect.ts"
-import type { ExprRef, StarRef } from "../core/jsql-view-follow.ts"
-import type { ViewColumns } from "../core/jsql-view-lineage.ts"
+import type { ExprRef, StarRef, SubRef, ViewColumns } from "../core/jsql-view-lineage.ts"
 import type { FromEntries } from "../core/type-utils.ts"
 import type { ScalarIdentParts } from "./parse-expression-ast.ts"
 import type { ViewUse } from "../core/jsql-view-reads.ts"
@@ -107,7 +106,9 @@ type PassedRef<R, E> = R extends { star: infer St; nullable: infer N }
 /**
  * #408: the table columns an expression names (`never`: none), and for each qualified one `[qualifier, schema.table]`;
  * #421: a subquery in it gives the table columns it names anywhere (its `uses` marks), as SQLite rewrites them in the
- * text too (`(select a from t)` → `(select z from t)`), without qualifiers.
+ * text too (`(select a from t)` → `(select z from t)`), without qualifiers. #423: those are marked {@link SubRef}
+ * (the rewrite resolves the text's names by scope and tells a name of the expression itself from one in a subquery),
+ * and each table a subquery reads gives `~schema.table.` (no column), so RENAME TO finds `(select count(*) from t)`.
  */
 type ExprTableRefs<A, Db, Scope extends ScopeMap> = A extends { kind: "col"; parts: infer P extends ScalarIdentParts }
 	? NamedFollow<Db, ColumnRefEntry<Scope, P, LastPart<P> & string>, LastPart<P> & string> extends infer R extends
@@ -127,9 +128,11 @@ type ExprTableRefs<A, Db, Scope extends ScopeMap> = A extends { kind: "col"; par
 type SubqueryRefs<Sel> = Sel extends { user_types: infer U }
 	? U[keyof U] extends infer M
 		? M extends `${ViewUse}${infer R}`
-			? R extends `${">" | "@" | "#"}${string}`
-				? never
-				: R
+			? R extends `%${infer Tab}`
+				? `${SubRef}${Tab}.`
+				: R extends `${">" | "@" | "#"}${string}`
+					? never
+					: `${SubRef}${R}`
 			: never
 		: never
 	: never

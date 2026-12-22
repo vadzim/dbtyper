@@ -31,7 +31,12 @@ expectType<GetApplyError<typeof _o4, Ren>>(toBe<Blocked<"v", SetOp<"INTERSECT">>
 const _l1 = m.apply(`create view v (x) as select * from t union select a from u;`).apply(add)
 expectType<GetApplyError<typeof _l1, Ren>>(toBe<Blocked<"v", SetOp<"UNION">>>())
 expectType<GetQueryError<ReturnType<typeof _l1.database>, `select * from v`>>(
-	toBe<DbtyperError<3914, "View v can no longer be read: expected 2 columns but got 1">>(),
+	toBe<
+		DbtyperError<
+			3914,
+			"View v can no longer be read: SELECTs to the left and right of UNION do not have the same number of result columns"
+		>
+	>(),
 )
 const _l2 = m.apply(`create view v (x) as select * from t union select * from t;`).apply(add)
 expectType<GetApplyError<typeof _l2, Ren>>(toBe<null>())

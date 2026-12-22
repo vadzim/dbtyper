@@ -18,6 +18,7 @@ import type { LastOf } from "../core/type-utils.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { DbDialectOnlyError, DialectFact } from "../core/dialect.ts"
 import type { ParseNameParts } from "./parse-qualified-name.ts"
+import type { JsqlDbViewsSourceDropped } from "../core/jsql-view-breaks.ts"
 import type { SkipFailedStatement } from "./skip-statement.ts"
 
 /**
@@ -273,9 +274,15 @@ type DropTarget<
 			: DropKinds[K]["missing"]
 	: JsqlDbGetData<Db, Sch, Name> extends infer D
 		? D extends JsqlDataShape<Exclude<K, "type" | "domain">>
-			? K extends "table"
-				? DropTable<Db, Sch, Name, Cascade, Listed>
-				: JsqlDbReplaceData<Db, Sch, Name, null>
+			? (
+					K extends "table"
+						? DropTable<Db, Sch, Name, Cascade, Listed>
+						: JsqlDbReplaceData<Db, Sch, Name, null>
+				) extends infer Res
+				? Res extends JsqlDatabaseShape
+					? JsqlDbViewsSourceDropped<Res, Sch, Name> // SQLT-86 (#423): the views that read it break
+					: Res
+				: never
 			: [D] extends [null]
 				? IfExists extends true
 					? Db

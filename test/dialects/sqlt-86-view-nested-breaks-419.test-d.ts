@@ -16,27 +16,37 @@ const _s1 = m
 	.apply(`create view w as select * from (select * from t union select a, b from t) x;`)
 	.apply(add)
 	.database()
-expectType<GetQueryError<typeof _s1, `select * from w`>>(toBe<Unread<"w", "expected 3 columns but got 2">>())
+expectType<GetQueryError<typeof _s1, `select * from w`>>(
+	toBe<Unread<"w", "SELECTs to the left and right of UNION do not have the same number of result columns">>(),
+)
 const _s2 = m
 	.apply(`create view w as with c as (select * from t union all select a, b from t) select * from c;`)
 	.apply(add)
 	.database()
-expectType<GetQueryError<typeof _s2, `select * from w`>>(toBe<Unread<"w", "expected 3 columns but got 2">>())
+expectType<GetQueryError<typeof _s2, `select * from w`>>(
+	toBe<Unread<"w", "SELECTs to the left and right of UNION ALL do not have the same number of result columns">>(),
+)
 const _s3 = m
 	.apply(`create view w as select a from t where a in (select a from (select * from t union select a, b from t) y);`)
 	.apply(add)
 	.database()
-expectType<GetQueryError<typeof _s3, `select * from w`>>(toBe<Unread<"w", "expected 3 columns but got 2">>())
+expectType<GetQueryError<typeof _s3, `select * from w`>>(
+	toBe<Unread<"w", "SELECTs to the left and right of UNION do not have the same number of result columns">>(),
+)
 const _s4 = m
 	.apply(`create view w as select (select count(*) from (select * from t union select a, b from t)) as n;`)
 	.apply(add)
 	.database()
-expectType<GetQueryError<typeof _s4, `select * from w`>>(toBe<Unread<"w", "expected 3 columns but got 2">>())
+expectType<GetQueryError<typeof _s4, `select * from w`>>(
+	toBe<Unread<"w", "SELECTs to the left and right of UNION do not have the same number of result columns">>(),
+)
 const _s5 = m
 	.apply(`create view w as select a from t where exists (select * from t union select a, b from t);`)
 	.apply(add)
 	.database()
-expectType<GetQueryError<typeof _s5, `select * from w`>>(toBe<Unread<"w", "expected 3 columns but got 2">>())
+expectType<GetQueryError<typeof _s5, `select * from w`>>(
+	toBe<Unread<"w", "SELECTs to the left and right of UNION do not have the same number of result columns">>(),
+)
 // SQLT-86: a CTE the select does not read, and nested arms that widen alike, still read
 const _s6 = m
 	.apply(`create view w as with c as (select * from t union all select a, b from t) select a from t;`)
@@ -52,13 +62,17 @@ const _s8 = m
 	.apply(`create view w as select * from (select * from t union select a, b from t) x;`)
 	.apply(`alter table t rename to t2; alter table t2 add column c text;`)
 	.database()
-expectType<GetQueryError<typeof _s8, `select * from w`>>(toBe<Unread<"w", "expected 3 columns but got 2">>())
+expectType<GetQueryError<typeof _s8, `select * from w`>>(
+	toBe<Unread<"w", "SELECTs to the left and right of UNION do not have the same number of result columns">>(),
+)
 // (a top-level set operation too: its arms lost their tuples at RENAME TO, so the ADD after it was missed)
 const _s10 = m
 	.apply(`create view w as select * from t union select a, b from t;`)
 	.apply(`alter table t rename to t2; alter table t2 add column c text;`)
 	.database()
-expectType<GetQueryError<typeof _s10, `select * from w`>>(toBe<Unread<"w", "expected 3 columns but got 2">>())
+expectType<GetQueryError<typeof _s10, `select * from w`>>(
+	toBe<Unread<"w", "SELECTs to the left and right of UNION do not have the same number of result columns">>(),
+)
 
 // SQLT-86: a view over a view that can no longer be read fails, naming that view (FROM, `*`, a WHERE subquery, a
 // view over that view)
@@ -111,7 +125,9 @@ const _u = m
 	.apply(`create view v as select * from t union select a, b from t; create view w as select * from v;`)
 	.apply(add)
 	.database()
-expectType<GetQueryError<typeof _u, `select * from w`>>(toBe<Unread<"v", "expected 3 columns but got 2">>())
+expectType<GetQueryError<typeof _u, `select * from w`>>(
+	toBe<Unread<"v", "SELECTs to the left and right of UNION do not have the same number of result columns">>(),
+)
 const _r = m
 	.apply(`create view v as select a from t; create view w as select * from v;`)
 	.apply(`drop table t; create table t (q integer);`)
