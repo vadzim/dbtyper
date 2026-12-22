@@ -8,6 +8,7 @@ import { execFile, spawn } from "node:child_process"
 import { glob, mkdir, open, readFile, rm, writeFile } from "node:fs/promises"
 import { promisify } from "node:util"
 import * as z from "zod"
+import { lockMismatches } from "./gate-lock.ts"
 import { postgresJob, type Sh } from "./gate-postgres.ts"
 
 const exec = promisify(execFile)
@@ -48,7 +49,7 @@ const jobs: Job[] = [
 	// The real-PostgreSQL job of test.yml: pgvector/pgvector:pg16, postgres 3 and 4 (#141).
 	{
 		name: "real-postgres",
-		when: any(/^(src\/postgres\/|test\/runtime\/|scripts\/test-real-postgres\.ts$)/),
+		when: any(/^(src\/postgres\/|test\/runtime\/|scripts\/(test-real-postgres|gate-postgres|pg-prefix-hook)\.ts$)/),
 		run: postgresJob,
 	},
 	// DOC-5 (#398): the packed packages run the quick starts; package.json files and packaging decide what is packed.
@@ -145,6 +146,16 @@ async function main(): Promise<void> {
 			return
 		}
 		done.push(job.name)
+	}
+	// #420: no job may have changed the installed tree.
+	const drift = await lockMismatches()
+	if (drift.length > 0) {
+		console.log(
+			`${drift.slice(0, 20).join("\n")}\nnode_modules no longer matches package-lock.json (a job changed it)`,
+		)
+		console.log("gate: FAIL node-modules-lock")
+		process.exitCode = 1
+		return
 	}
 	console.log(`gate: ok ${done.join(" ")}`)
 }

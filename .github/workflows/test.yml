@@ -136,8 +136,15 @@ jobs:
             - name: Install dependencies
               run: npm ci
 
+            # #420: into a folder outside the repository, never `npm install` in it (that re-resolves the tree and changes
+            # the locked packages the later steps use); scripts/pg-prefix-hook.ts resolves `postgres` from there.
             - name: Install postgres ${{ matrix.postgres }}
-              run: npm install --no-save --ignore-scripts postgres@${{ matrix.postgres }}
+              run: |
+                  mkdir "$RUNNER_TEMP/pg" && echo '{"private":true}' > "$RUNNER_TEMP/pg/package.json"
+                  npm install --prefix "$RUNNER_TEMP/pg" --ignore-scripts postgres@${{ matrix.postgres }}
+                  echo "DBTYPER_PG_PREFIX=$RUNNER_TEMP/pg" >> "$GITHUB_ENV"
+                  echo "NODE_OPTIONS=--import $GITHUB_WORKSPACE/scripts/pg-prefix-hook.ts" >> "$GITHUB_ENV"
+              shell: bash
 
             - name: Build
               run: npm run build
