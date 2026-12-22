@@ -20,7 +20,7 @@ import type { AnyRef, ExprRef, StarRef, SubRef, ViewColumn, ViewColumnOf, ViewCo
  */
 export type FollowChange =
 	| { kind: "rename"; tab: string; old: string; new: string; spelling: string; quoted: boolean }
-	| { kind: "add"; tab: string; col: string; type: SqlTypeShape; spelling: string }
+	| { kind: "add"; tab: string; col: string; type: SqlTypeShape; spelling: string; cols: unknown }
 	| { kind: "drop"; tab: string; col: string }
 	| { kind: "table"; tab: string; new: string; spelling: string }
 

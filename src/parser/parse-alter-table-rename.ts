@@ -14,12 +14,7 @@ import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
 import type { DbDialectOnlyError } from "../core/dialect.ts"
 import type { JsqlDbViewsRenameColumn, JsqlDbViewsRenameTable } from "../core/jsql-view-walk.ts"
-import type {
-	JsqlDbViewsUseColumn,
-	JsqlDbViewsUseTable,
-	JsqlViewBlockingAlter,
-	JsqlViewBlockingRename,
-} from "../core/jsql-view-breaks.ts"
+import type { JsqlViewBlocking } from "../core/jsql-view-breaks.ts"
 import type { JsqlDbRenameConstraintName } from "../core/jsql-constraints.ts"
 import type { UndeclareRenamedColumn, UndeclareRenamedTable } from "../core/json-types.ts"
 import type { SkipFailedExpression, SkipFailedStatement } from "./skip-statement.ts"
@@ -42,32 +37,8 @@ type ParseAlterRenameAfterToKw<
 					: JsqlDbGetColumnType<Db, Sch, Tab, New> extends null
 						? PartitionGuard<Db, Sch, Tab, Old, "rename"> extends infer PartErr extends DbtyperErrorShape
 							? SkipFailedStatement<R3, Db, ErrorAtName<PartErr, OldAt>>
-							: JsqlViewBlockingAlter<Db> extends [infer V extends string, infer Why extends string]
-								? SkipFailedStatement<
-										R3,
-										Db,
-										ErrorAtName<FormatError<Errors["VIEW_BLOCKS_ALTER"], [Tab, V, Why]>, OldAt>
-									>
-								: JsqlViewBlockingRename<Db, `${Sch}.${Tab}`, Old> extends [
-											infer View extends string,
-											infer How,
-									  ]
-									? SkipFailedStatement<
-											R3,
-											Db,
-											ErrorAtName<
-												How extends "using"
-													? FormatError<
-															Errors["VIEW_BLOCKS_RENAME_USING_COLUMN"],
-															[Tab, Old, View, Old, Old]
-														>
-													: FormatError<
-															Errors["VIEW_BLOCKS_RENAME_COLUMN"],
-															[Tab, Old, View, Old]
-														>,
-												OldAt
-											>
-										>
+							: JsqlViewBlocking<Db, "rename", `${Sch}.${Tab}`, Old> extends infer Block extends readonly string[]
+								? SkipFailedStatement<R3, Db, ErrorAtName<RenameBlocked<Block, Tab, Old>, OldAt>>
 									: // #150: the column keeps its place in the declaration order; JSON-10: it loses a declaration
 										UndeclareRenamedColumn<
 												JsqlDbRenameColumn<
@@ -90,15 +61,10 @@ type ParseAlterRenameAfterToKw<
 												// SCHEMA-17, #315: and so do the views that read it; SQLT-84: SQLite's views show the new name
 												// (#424: lineage and follow in one walk)
 												JsqlDbViewsRenameColumn<
-													JsqlDbViewsUseColumn<
-														JsqlDbRenameRefs<
-															RenamePartitionKeyColumn<NewDb, Sch, Tab, Old, New>,
-															`${Sch}.${Tab}.${Old}`,
-															`${Sch}.${Tab}.${New}`
-														>,
-														`${Sch}.${Tab}`,
-														Old,
-														New
+													JsqlDbRenameRefs<
+														RenamePartitionKeyColumn<NewDb, Sch, Tab, Old, New>,
+														`${Sch}.${Tab}.${Old}`,
+														`${Sch}.${Tab}.${New}`
 													>,
 													`${Sch}.${Tab}`,
 													Old,
@@ -133,6 +99,21 @@ type ParseAlterRenameAfterToKw<
 			: never
 		: SkipFailedStatement<R2, Db, FormatError<Errors["EXPECTED_TO_IN_RENAME_COLUMN"], []>>
 
+/**
+ * SQLT-86: the error of a view that blocks RENAME COLUMN `Old` of `Tab` (`Block`, `JsqlViewBlocking`): 3915 for one
+ * that cannot be read (#422), 3916 for one that joins on it with USING (#433), else 3912 (it reads it through a view,
+ * CTE or subquery).
+ */
+type RenameBlocked<Block extends readonly string[], Tab extends string, Old extends string> = Block extends readonly [
+	infer V extends string,
+	"alter",
+	infer Why extends string,
+]
+	? FormatError<Errors["VIEW_BLOCKS_ALTER"], [Tab, V, Why]>
+	: Block extends readonly [infer View extends string, "using"]
+		? FormatError<Errors["VIEW_BLOCKS_RENAME_USING_COLUMN"], [Tab, Old, View, Old, Old]>
+		: FormatError<Errors["VIEW_BLOCKS_RENAME_COLUMN"], [Tab, Old, Block[0], Old]>
+
 /** #408: the token was written quoted (its text, after the spaces before it, starts with a quote). */
 type QuotedName<T> = T extends { from: infer F extends string }
 	? SkipSpaces<F> extends `${'"' | "`" | "["}${string}`
@@ -163,7 +144,7 @@ type ParseAlterRenameTable<
 > =
 	AsIdent<PeekToken<Tokens>> extends TokenIdent<infer New extends string>
 		? JsqlDbGetData<Db, Sch, New> extends null
-			? JsqlViewBlockingAlter<Db> extends [infer V extends string, infer Why extends string]
+			? JsqlViewBlocking<Db, "table", `${Sch}.${Tab}`, ""> extends [infer V extends string, "alter", infer Why extends string]
 				? SkipFailedStatement<
 						Tokens,
 						Db,
@@ -173,15 +154,11 @@ type ParseAlterRenameTable<
 					? FinishAlterStatement<
 							SkipToken<Tokens>,
 							JsqlDbViewsRenameTable<
-								JsqlDbViewsUseTable<
-									JsqlDbRenameRefs<
-										JsqlDbReplaceData<JsqlDbReplaceData<Db, Sch, Tab, null>, Sch, New, Data>,
-										`${Sch}.${Tab}`,
-										`${Sch}.${New}`,
-										true
-									>,
+								JsqlDbRenameRefs<
+									JsqlDbReplaceData<JsqlDbReplaceData<Db, Sch, Tab, null>, Sch, New, Data>,
 									`${Sch}.${Tab}`,
-									`${Sch}.${New}`
+									`${Sch}.${New}`,
+									true
 								>,
 								`${Sch}.${Tab}`,
 								`${Sch}.${New}`,

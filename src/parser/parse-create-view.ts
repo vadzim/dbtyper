@@ -27,7 +27,7 @@ import type { JsqlViewSelectNamed, JsqlViewWithLeftOut } from "../core/jsql-view
 import type { ViewQueryDb } from "./parse-select-follow.ts"
 import type { FirstArm } from "./parse-select-set-op.ts"
 import type { ArmsHead, JsqlViewBreaksOf } from "../core/jsql-view-reads.ts"
-import type { JsqlDbViewsSourceCreated } from "../core/jsql-view-breaks.ts"
+import type { JsqlDbViewsSourceCreated } from "../core/jsql-view-walk.ts"
 
 type ViewNameRow = {
 	name: FormatError<Errors["EXPECTED_VIEW_NAME_IN_CREATE_VIEW"], []>

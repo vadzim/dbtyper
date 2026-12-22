@@ -19,7 +19,7 @@ import type { ColumnNameToken, WithColumnSpelling } from "./parse-create-table-p
 import type { ParseAlterActions, ParseAlterAfterOptionalColumnKw, ParseAlterSkipAction } from "./parse-alter-table.ts"
 import type { PartitionGuard } from "./parse-alter-table-partition.ts"
 import type { JsqlDbViewsDropColumn } from "../core/jsql-view-walk.ts"
-import type { JsqlDbViewsWidth, JsqlViewBlockingAlter, JsqlViewBlockingDrop } from "../core/jsql-view-breaks.ts"
+import type { JsqlViewBlocking } from "../core/jsql-view-breaks.ts"
 import type { ParseAlterAddConstraint } from "./parse-alter-table-add-constraint.ts"
 
 export type ParseAlterAddColumn<
@@ -184,34 +184,13 @@ type ParseAlterDropColumnNamed<
 				: [R1, Db, ErrorAt<FormatError<Errors["COLUMN_DOES_NOT_EXIST"], [Col]>, PeekToken<R1, "place">>]
 			: PartitionGuard<Db, Sch, Tab, Col, "drop"> extends infer PartErr extends DbtyperErrorShape
 				? SkipFailedStatement<R1, Db, ErrorAt<PartErr, PeekToken<R1, "place">>>
-				: JsqlViewBlockingAlter<Db> extends [infer V extends string, infer Why extends string]
-					? SkipFailedStatement<
-							R1,
-							Db,
-							ErrorAt<FormatError<Errors["VIEW_BLOCKS_ALTER"], [Tab, V, Why]>, PeekToken<R1, "place">>
-						>
-					: JsqlViewBlockingDrop<Db, `${Sch}.${Tab}`, Col> extends infer View extends string
-						? SkipFailedStatement<
-								R1,
-								Db,
-								ErrorAt<
-									FormatError<Errors["VIEW_BLOCKS_DROP_COLUMN"], [Tab, Col, View, Col]>,
-									PeekToken<R1, "place">
-								>
-							>
+				: JsqlViewBlocking<Db, "drop", `${Sch}.${Tab}`, Col> extends infer Block extends readonly string[]
+					? SkipFailedStatement<R1, Db, ErrorAt<DropBlocked<Block, Tab, Col>, PeekToken<R1, "place">>>
 						: ParseAlterDropColumnTail<
 								SkipToken<R1>,
 								// SPEC-Q SQLT-84 (A): SQLite's `*` views lose the column; SQLT-86: a column-list or set-operation
 								// view whose `*` narrows no longer reads
-								JsqlDbViewsWidth<
-									JsqlDbViewsDropColumn<
-										JsqlDbReplaceColumn<Db, Sch, Tab, Col, null>,
-										`${Sch}.${Tab}`,
-										Col
-									>,
-									`${Sch}.${Tab}`,
-									"drop"
-								>,
+								JsqlDbViewsDropColumn<JsqlDbReplaceColumn<Db, Sch, Tab, Col, null>, `${Sch}.${Tab}`, Col>,
 								Sch,
 								Tab,
 								Db,
@@ -219,6 +198,18 @@ type ParseAlterDropColumnNamed<
 								PeekToken<R1, "after">
 							>
 		: SkipFailedStatement<R1, Db, FormatError<Errors["EXPECTED_COLUMN_NAME"], ["after DROP COLUMN"]>>
+
+/**
+ * SQLT-86: the error of a view that blocks DROP COLUMN `Col` of `Tab` (`Block`, `JsqlViewBlocking`): 3915 for one
+ * that cannot be read (#422), else 3913 (it uses the column).
+ */
+type DropBlocked<Block extends readonly string[], Tab extends string, Col extends string> = Block extends readonly [
+	infer V extends string,
+	"alter",
+	infer Why extends string,
+]
+	? FormatError<Errors["VIEW_BLOCKS_ALTER"], [Tab, V, Why]>
+	: FormatError<Errors["VIEW_BLOCKS_DROP_COLUMN"], [Tab, Col, Block[0], Col]>
 
 /**
  * SCHEMA-29: `CASCADE | RESTRICT` after a dropped column (PostgreSQL). #207: a FOREIGN KEY of any table that

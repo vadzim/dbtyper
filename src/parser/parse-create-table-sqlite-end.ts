@@ -10,7 +10,7 @@ import type { DialectConstruct } from "../core/dialect-constructs.ts"
 import type { SqliteStrictTypeNames } from "../core/dialect-types.ts"
 import type { SkipFailedStatement } from "./skip-statement.ts"
 import type { JsqlCreateTable, JsqlCreateRowidTable, JsqlDbReplaceData } from "../core/jsql-utils.ts"
-import type { JsqlDbViewsSourceCreated } from "../core/jsql-view-breaks.ts"
+import type { JsqlDbViewsSourceCreated } from "../core/jsql-view-walk.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
 import type {
 	ColumnDef,
