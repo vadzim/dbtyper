@@ -12,22 +12,16 @@ import type { ReadTokenFromString } from "../lexer/sql-lexer.ts"
  * aliases and function names stay as written. The names come from the parse of the CREATE VIEW (#426: no second
  * reading of the text, which got a subquery's scope wrong in four ways), each as a {@link TextMark} at its place.
  */
-export type TextSegment = string | ColumnName | TableName
+type TextSegment = string | ColumnName | TableName
 
-/** A name that resolved to column `col` of table `tab` (`schema.table`, folded), written `w`. */
-export interface ColumnName<Tab = string, Col = string, W = string> {
-	k: "c"
-	tab: Tab
-	col: Col
-	w: W
-}
+/**
+ * A name that resolved to column `col` of table `tab` (`schema.table`, folded), written `w`. An object type, not an
+ * interface: a view's state holds it, and a declaration file must be able to write it out (#312).
+ */
+type ColumnName<Tab = string, Col = string, W = string> = { k: "c"; tab: Tab; col: Col; w: W }
 
 /** A name of table `tab` (`schema.table`, folded): a FROM item of a subquery, a qualifier that names it; written `w`. */
-export interface TableName<Tab = string, W = string> {
-	k: "t"
-	tab: Tab
-	w: W
-}
+type TableName<Tab = string, W = string> = { k: "t"; tab: Tab; w: W }
 
 /**
  * The mark of a name in the SELECT of a SQLite CREATE VIEW. It travels in the channel that visits every clause,
