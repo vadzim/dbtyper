@@ -11,7 +11,7 @@ import type {
 	JsqlDbReplaceData,
 	JsqlDbSetProp,
 } from "../core/jsql-utils.ts"
-import type { ErrorAtName, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAt, ErrorAtName, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenEot } from "../lexer/sql-lexer.ts"
 import type { TokenIdent } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
@@ -225,7 +225,7 @@ type ParseCreateViewAfterAs<
 			: PeekToken<R1> extends TokenKey<"(">
 				? // #247: `AS (SELECT …)`, PostgreSQL only (SQLite: "near "(": syntax error")
 					DbDialectOnlyError<Db, "pg-paren-view-query"> extends infer OnlyErr extends DbtyperErrorShape
-					? SkipFailedStatement<R1, Db, OnlyErr>
+					? SkipFailedStatement<R1, Db, ErrorAt<OnlyErr, PeekToken<R1, "place">>> // ERR-18 (#393)
 					: ParseCreateViewSelectAndSemi<
 							SkipToken<R1>,
 							Db,
@@ -269,7 +269,7 @@ export type ParseCreateView<
 									// PGT-38: SQLite's clause in another chain
 									DbDialectOnlyError<Db, "sqlite-view-if-not-exists"> extends infer E extends
 										DbtyperErrorShape
-										? E
+										? ErrorAt<E, PeekToken<Tokens, "place">, PeekToken<A1, "place">> // ERR-18 (#393)
 										: FormatError<Errors["EXPECTED_VIEW_NAME_IN_CREATE_VIEW"], []>
 								>
 						: SkipFailedStatement<

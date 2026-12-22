@@ -161,7 +161,7 @@ type ParseAlterRenameConstraint<
 	Tab extends string,
 > =
 	DbDialectOnlyError<Db, "pg-constraint-action"> extends infer OnlyErr extends DbtyperErrorShape
-		? SkipFailedStatement<Tokens, Db, OnlyErr>
+		? SkipFailedStatement<Tokens, Db, ErrorAt<OnlyErr, PeekToken<Tokens, "place">>> // ERR-18 (#393)
 		: SkipToken<Tokens> extends infer R1 extends ParserMonad
 			? AsIdent<PeekToken<R1>> extends TokenIdent<infer Old extends string>
 				? SkipToken<R1> extends infer R2 extends ParserMonad

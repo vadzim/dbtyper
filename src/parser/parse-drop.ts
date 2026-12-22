@@ -12,7 +12,7 @@ import type {
 	JsqlDbReplaceType,
 	UnqualifiedSchema,
 } from "../core/jsql-utils.ts"
-import type { ErrorAtName, ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAt, ErrorAtName, ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenEot, TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { LastOf } from "../core/type-utils.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
@@ -161,11 +161,11 @@ type DropAfterName<
 > =
 	PeekToken<Tokens> extends TokenKey<",">
 		? DbDialectOnlyError<Db, "pg-drop-list"> extends infer OnlyErr extends DbtyperErrorShape
-			? SkipFailedStatement<Tokens, Db, OnlyErr>
+			? SkipFailedStatement<Tokens, Db, ErrorAt<OnlyErr, PeekToken<Tokens, "place">>> // ERR-18 (#393)
 			: ParseDropName<SkipToken<Tokens>, Db, K, IfExists, Names>
 		: PeekToken<Tokens> extends TokenIdent<"cascade" | "restrict">
 			? DbDialectOnlyError<Db, "pg-drop-cascade"> extends infer OnlyErr extends DbtyperErrorShape
-				? SkipFailedStatement<Tokens, Db, OnlyErr>
+				? SkipFailedStatement<Tokens, Db, ErrorAt<OnlyErr, PeekToken<Tokens, "place">>> // ERR-18 (#393)
 				: SkipToken<Tokens> extends infer R extends ParserMonad
 					? PeekToken<R> extends TokenKey<";"> | TokenEot
 						? DropTargets<

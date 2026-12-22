@@ -1,6 +1,6 @@
 import type { DbDialectOnlyError } from "../core/dialect.ts"
 import type { JsqlDatabaseShape, JsqlDataShape, JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
-import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAt, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenEot } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
@@ -44,7 +44,7 @@ type ParseDeleteAfterFrom<
 				? Third extends ScopeMap
 					? PeekToken<R> extends TokenKey<"using">
 						? DbDialectOnlyError<Db, "pg-delete-using"> extends infer OnlyErr extends DbtyperErrorShape
-							? [R, Db, OnlyErr]
+							? [R, Db, ErrorAt<OnlyErr, PeekToken<R, "place">>] // ERR-18 (#393)
 							: ParseDeleteUsingClause<SkipToken<R>, Db, Third, Params>
 						: PeekToken<R> extends TokenKey<"where">
 							? SkipToken<R> extends infer Rw0 extends ParserMonad

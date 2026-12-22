@@ -16,7 +16,7 @@ import type { JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
 import type { Dec, MaxPositionalParams, OverParamLimit, ParseNumber } from "../core/type-utils.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { DbDialectOnlyError } from "../core/dialect.ts"
-import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAt, ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type {
 	AsIdent,
 	TokenIdent,
@@ -319,10 +319,17 @@ export type TryOperandScalarUntyped<Tokens extends ParserMonad, Env extends Expr
 																		: never
 
 /** PGT-38: `[name]` where an operand starts: SQLite's quoted name in another chain, else the unexpected `[`. */
-type BracketNameError<Tokens extends ParserMonad, Env extends ExprParseEnv> = SkipFailedExpressionWithEnv<
-	Tokens,
+type BracketNameError<Tokens extends ParserMonad, Env extends ExprParseEnv> =
 	DbDialectOnlyError<Env["db"], "sqlite-bracket-ident"> extends infer E extends DbtyperErrorShape
-		? E
-		: FormatError<Errors["UNEXPECTED_TOKEN"], ["["]>,
-	Env
->
+		? SkipToken<Tokens> extends infer R1 extends ParserMonad // ERR-18 (#393): `▶[name]◀`, else `▶[◀`
+			? SkipToken<R1> extends infer R2 extends ParserMonad
+				? PeekToken<R2> extends TokenKey<"]">
+					? SkipFailedExpressionWithEnv<
+							R2,
+							ErrorAt<E, PeekToken<Tokens, "place">, PeekToken<R2, "place">>,
+							Env
+						>
+					: SkipFailedExpressionWithEnv<R2, ErrorAt<E, PeekToken<Tokens, "place">>, Env>
+				: never
+			: never
+		: SkipFailedExpressionWithEnv<Tokens, FormatError<Errors["UNEXPECTED_TOKEN"], ["["]>, Env>

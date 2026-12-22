@@ -1,6 +1,6 @@
 import type { DbDialectOnlyError } from "../core/dialect.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
-import type { ErrorAt, ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAt, ErrorUpTo, ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { AsIdent, TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { DbtyperErrorShape, Errors, FormatError, TokenPlace } from "../dbtyper-error.ts"
 import type { ScopeMap } from "./parser-scope.ts"
@@ -25,12 +25,15 @@ export type ParseLockingClauses<
 		? LockStrength<SkipToken<Tokens>> extends [infer R1 extends ParserMonad, infer Strength]
 			? Strength extends DbtyperErrorShape
 				? DbDialectOnlyError<Db, "pg-locking-clause", "update"> extends infer OnlyErr extends DbtyperErrorShape
-					? SkipFailedExpression<R1, OnlyErr>
+					? SkipFailedExpression<R1, ErrorUpTo<OnlyErr, PeekToken<Tokens, "place">, PeekToken<R1, "place">>> // ERR-18 (#393)
 					: SkipFailedExpression<R1, Strength>
 				: Strength extends string
 					? DbDialectOnlyError<Db, "pg-locking-clause", Strength> extends infer OnlyErr extends
 							DbtyperErrorShape
-						? SkipFailedExpression<R1, OnlyErr>
+						? SkipFailedExpression<
+								R1,
+								ErrorUpTo<OnlyErr, PeekToken<Tokens, "place">, PeekToken<R1, "place">>
+							>
 						: Ban extends ""
 							? LockOf<R1, Scope> extends [infer R2 extends ParserMonad, infer OfErr]
 								? OfErr extends DbtyperErrorShape
