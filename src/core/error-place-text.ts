@@ -67,12 +67,14 @@ type Spot<E, S, Sql extends string, Syntax extends string> =
 					? Found
 					: FirstWordSpot<S, Stmt, Sql, Syntax>
 				: E extends ErrorPlace<infer At extends string, infer After>
-					? [TokenFrom<StmtFrom, At, Syntax>, SpanEnd<StmtFrom, At, After, Syntax>] extends [
-							infer From extends string,
-							infer End extends string,
-						]
-						? SpotAt<SkipSpaces<From, Nested<Syntax>>, End, Stmt, S, Sql, Syntax>
-						: FirstWordSpot<S, Stmt, Sql, Syntax>
+					? string extends At
+						? FirstWordSpot<S, Stmt, Sql, Syntax> // #393: a place widened to `string` is no place
+						: [TokenFrom<StmtFrom, At, Syntax>, SpanEnd<StmtFrom, At, After, Syntax>] extends [
+									infer From extends string,
+									infer End extends string,
+							  ]
+							? SpotAt<SkipSpaces<From, Nested<Syntax>>, End, Stmt, S, Sql, Syntax>
+							: FirstWordSpot<S, Stmt, Sql, Syntax>
 					: FirstWordSpot<S, Stmt, Sql, Syntax>
 		: null
 
