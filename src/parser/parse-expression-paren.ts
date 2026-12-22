@@ -273,7 +273,9 @@ export type TryOperandScalarUntyped<Tokens extends ParserMonad, Env extends Expr
 											: PeekToken<Tokens> extends TokenNumber<infer Raw>
 												? [SkipToken<Tokens>, AstNumber<Raw>, Env]
 												: PeekToken<Tokens> extends TokenParam<infer P>
-													? [SkipToken<Tokens>, AstParam<P>, Env]
+													? PeekToken<Tokens, "name"> extends infer At // an interface argument is resolved first (#231)
+														? [SkipToken<Tokens>, AstParam<P, At>, Env]
+														: never
 													: PeekToken<Tokens> extends TokenIndexedParam<infer Index>
 														? OverParamLimit<ParseNumber<Index>> extends true
 															? // #167, #180: `$200`, `?250` are past the most positional parameters a statement may have
@@ -285,11 +287,16 @@ export type TryOperandScalarUntyped<Tokens extends ParserMonad, Env extends Expr
 																	>,
 																	Env
 																>
-															: [
-																	SkipToken<Tokens>,
-																	AstPositionalParamAt<Dec<ParseNumber<Index>>>,
-																	Env,
-																]
+															: PeekToken<Tokens, "name"> extends infer At
+																? [
+																		SkipToken<Tokens>,
+																		AstPositionalParamAt<
+																			Dec<ParseNumber<Index>>,
+																			At
+																		>,
+																		Env,
+																	]
+																: never
 														: AsIdent<PeekToken<Tokens>> extends TokenIdent<string>
 															? TryColumnOperandScalarUntyped<Tokens, Env>
 															: PeekToken<Tokens> extends TokenKey<"row">

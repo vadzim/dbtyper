@@ -102,7 +102,9 @@ type ParseOtherOpLoop<Tokens extends ParserMonad, Acc extends ScalarExprAst, Env
 							? Rhs extends DbtyperErrorShape
 								? SkipFailedExpressionWithEnv<R2, Rhs, Env2>
 								: Rhs extends ScalarExprAst
-									? ParseOtherOpLoop<R2, AstCustomOp<Op, Acc, Rhs>, Env2>
+									? PeekToken<R1, "name"> extends infer At // an interface argument is resolved first (#231)
+										? ParseOtherOpLoop<R2, AstCustomOp<Op, Acc, Rhs, At>, Env2>
+										: never
 									: never
 							: never
 						: never

@@ -1,6 +1,6 @@
 import type { DbDialectOnlyError, DialectFact } from "../core/dialect.ts"
 import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
-import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAt, ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { AsIdent, TokenIdent, TokenKey, TokenKind, TokenType } from "../lexer/sql-lexer.ts"
 import type { ParserRefErrorThirdSentinel } from "./parser-ref-error-third-sentinel.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
@@ -67,7 +67,11 @@ type IndexHintName<
 	AsIdent<PeekToken<AfterBy>> extends TokenIdent<infer Name extends string>
 		? Name extends Hint["indexes"]
 			? AliasTailCheck<SkipToken<AfterBy>, Row, Alias>
-			: [AfterBy, FormatError<Errors["UNKNOWN_INDEX"], [Name, Hint["table"]]>, ParserRefErrorThirdSentinel]
+			: [
+					AfterBy,
+					ErrorAt<FormatError<Errors["UNKNOWN_INDEX"], [Name, Hint["table"]]>, PeekToken<AfterBy, "place">>,
+					ParserRefErrorThirdSentinel,
+				]
 		: [AfterBy, FormatError<Errors["EXPECTED_INDEX_NAME_AFTER_INDEXED_BY"], []>, ParserRefErrorThirdSentinel]
 
 /** After the alias name: an index hint where the place reads one, then the tokens that must follow. */

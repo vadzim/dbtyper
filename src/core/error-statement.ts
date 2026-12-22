@@ -101,9 +101,9 @@ type NamePlaced<
 /**
  * The codes of the errors a name node of the parsed statement places (#384): unknown column (2300, 2306, 2307), alias
  * or table of `x.*` (2308, 2200), and the errors written from them (3403, 3414). Another error (an internal probe of
- * a parameter, PARAM-14, among them) is not parsed again.
+ * a parameter, PARAM-14, among them) is not parsed again. #389: an unknown parameter (2400, 2404) and JSON key (2309), placed by their node.
  */
-type NamePlacedCodes = 2200 | 2300 | 2306 | 2307 | 2308 | 3403 | 3414
+type NamePlacedCodes = 2200 | 2300 | 2306 | 2307 | 2308 | 2309 | 2400 | 2404 | 3403 | 3414
 
 /**
  * #384: the error of the statement loop run again over `Text` with `place-names` (names keep their place), `null`

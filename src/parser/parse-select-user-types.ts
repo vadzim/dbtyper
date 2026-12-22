@@ -1,7 +1,6 @@
 import type { ScalarIdentParts } from "./parse-expression.ts"
-import type { ScopeEntry, ScopeMap } from "./parser-scope.ts"
+import type { ScopeEntry, ScopeEntryForQualifiedName, ScopeMap } from "./parser-scope.ts"
 import type { ScopeEntryOfSingle } from "./parse-select-returning.ts"
-import type { ScopeEntryForQualifiedName } from "./parse-select-resolve.ts"
 import type { EntryData, ColumnRefEntry } from "./parse-select-names.ts"
 
 /** The user types an item reads (distributes over a union of items). */

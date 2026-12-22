@@ -1,8 +1,8 @@
 import type { DbDialectOnlyError } from "../core/dialect.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
-import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAt, ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { AsIdent, TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
-import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
+import type { DbtyperErrorShape, Errors, FormatError, TokenPlace } from "../dbtyper-error.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { SkipFailedExpression } from "./skip-statement.ts"
 
@@ -91,16 +91,20 @@ type LockOfNames<Tokens extends ParserMonad, Scope extends ScopeMap> =
 	AsIdent<PeekToken<Tokens>> extends TokenIdent<infer N extends string>
 		? N extends keyof Scope
 			? Scope[N] extends { outerDepth: unknown } | { schema: "__cte__" }
-				? [Tokens, UnknownLockTable<N>]
+				? [Tokens, UnknownLockTable<N, PeekToken<Tokens, "place">>]
 				: SkipToken<Tokens> extends infer R1 extends ParserMonad
 					? PeekToken<R1> extends TokenKey<",">
 						? LockOfNames<SkipToken<R1>, Scope>
 						: [R1, null]
 					: never
-			: [Tokens, UnknownLockTable<N>]
+			: [Tokens, UnknownLockTable<N, PeekToken<Tokens, "place">>]
 		: [Tokens, FormatError<Errors["EXPECTED_LOCK_STRENGTH_AFTER_FOR"], ["a table name", "OF"]>]
 
-type UnknownLockTable<N extends string> = FormatError<Errors["UNKNOWN_TABLE"], [N, "FOR UPDATE OF"]>
+/** 2200 at the name (#389, ERR-14). */
+type UnknownLockTable<N extends string, At extends TokenPlace> = ErrorAt<
+	FormatError<Errors["UNKNOWN_TABLE"], [N, "FOR UPDATE OF"]>,
+	At
+>
 
 /** Optional `NOWAIT` or `SKIP LOCKED`. */
 type LockWait<Tokens extends ParserMonad> =

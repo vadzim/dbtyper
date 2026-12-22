@@ -1,9 +1,10 @@
 import type { JsqlDatabaseShape, JsqlDataShape, JsqlSchemaShape } from "../core/jsql-shapes.ts"
-import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorUpTo, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAtListedName } from "./error-at-listed-name.ts"
 import type { TokenIdent, AsIdent } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
-import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
+import type { DbtyperErrorShape, FormatError, Errors, TokenPlace } from "../dbtyper-error.ts"
 import type { SkipFailedExpression } from "./skip-statement.ts"
 import type { JsqlDbGetSchema, JsqlDbGetTable, UnqualifiedSchema } from "../core/jsql-utils.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
@@ -30,16 +31,17 @@ export type ParseReferences<
 			? PeekToken<R1> extends TokenKey<".">
 				? SkipToken<R1> extends infer R2 extends ParserMonad
 					? AsIdent<PeekToken<R2>> extends TokenIdent<infer B extends string>
-						? ReferencesTarget<SkipToken<R2>, Db, Schema, Table, A, B>
+						? ReferencesTarget<SkipToken<R2>, Db, Schema, Table, A, B, PeekToken<Tokens, "place">>
 						: SkipFailedExpression<
 								R2,
 								FormatError<Errors["EXPECTED_TABLE_NAME"], ["after `.` in REFERENCES"]>
 							>
 					: never
-				: ReferencesTarget<R1, Db, Schema, Table, UnqualifiedSchema<Db, A>, A>
+				: ReferencesTarget<R1, Db, Schema, Table, UnqualifiedSchema<Db, A>, A, PeekToken<Tokens, "place">>
 			: never
 		: SkipFailedExpression<Tokens, FormatError<Errors["EXPECTED_TABLE_NAME"], ["in REFERENCES"]>>
 
+/** `NameAt`: the place of the target's first token; an unknown target is marked up to `Tokens` (#389, ERR-14). */
 type ReferencesTarget<
 	Tokens extends ParserMonad,
 	Db extends JsqlDatabaseShape,
@@ -47,6 +49,7 @@ type ReferencesTarget<
 	Table extends string,
 	TSch extends string,
 	TTab extends string,
+	NameAt extends TokenPlace,
 > = [TSch, TTab] extends [Schema, Table]
 	? ReferencesColumns<Tokens, Record<string, SqlTypeShape>, true, `${TSch}.${TTab}`, never>
 	: DialectFact<Db, "checkedReferences"> extends false
@@ -60,8 +63,22 @@ type ReferencesTarget<
 						`${TSch}.${TTab}`,
 						T extends { primary_key: { columns: infer P extends string } } ? P : never
 					>
-				: SkipFailedExpression<Tokens, FormatError<Errors["UNKNOWN_TABLE"], [TTab, "REFERENCES"]>>
-			: SkipFailedExpression<Tokens, FormatError<Errors["UNKNOWN_SCHEMA"], [TSch, "REFERENCES"]>>
+				: SkipFailedExpression<
+						Tokens,
+						ErrorUpTo<
+							FormatError<Errors["UNKNOWN_TABLE"], [TTab, "REFERENCES"]>,
+							NameAt,
+							PeekToken<Tokens, "place">
+						>
+					>
+			: SkipFailedExpression<
+					Tokens,
+					ErrorUpTo<
+						FormatError<Errors["UNKNOWN_SCHEMA"], [TSch, "REFERENCES"]>,
+						NameAt,
+						PeekToken<Tokens, "place">
+					>
+				>
 
 /** Optional `(col, …)` of the target (each must exist unless the target is the table itself), then the actions. */
 type ReferencesColumns<
@@ -83,7 +100,11 @@ type ReferencesColumns<
 								? SkipReferenceActions<R, `${Target}.${Names[number]}`>
 								: SkipFailedExpression<
 										R,
-										FormatError<Errors["UNKNOWN_COLUMN"], [Missing, "REFERENCES"]>
+										ErrorAtListedName<
+											FormatError<Errors["UNKNOWN_COLUMN"], [Missing, "REFERENCES"]>,
+											PeekToken<Tokens, "after">,
+											Missing
+										>
 									>
 							: never
 					: never

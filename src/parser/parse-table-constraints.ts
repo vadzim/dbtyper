@@ -19,6 +19,7 @@ import type { JoinColumnNames, SingleName } from "../core/jsql-constraint-names.
 import type { OnConflictClause } from "./parse-column-constraint-clauses.ts"
 import type { ParenGroupNames, SkipParenGroup } from "./parse-column-constraints.ts"
 import type { ParseReferences } from "./parse-column-references.ts"
+import type { ErrorAtListedName } from "./error-at-listed-name.ts"
 import type { ParseCreateTableAfterComma, ParseCreateTableBody } from "./parse-create-table-columns.ts"
 
 /**
@@ -208,7 +209,15 @@ type TableConstraintColumns<
 									Names["length"] extends 1 ? true : false,
 									JoinColumnNames<Names>
 								>
-							: SkipFailedStatement<R, Db, FormatError<Errors["UNKNOWN_COLUMN"], [Missing, Kind]>>
+							: SkipFailedStatement<
+									R,
+									Db,
+									ErrorAtListedName<
+										FormatError<Errors["UNKNOWN_COLUMN"], [Missing, Kind]>,
+										PeekToken<Tokens, "after">,
+										Missing
+									>
+								>
 						: never
 					: never
 			: never
