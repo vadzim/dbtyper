@@ -143,7 +143,7 @@ export type SubqueryUserTypes<Res> = AllReads<Res> | (Res extends { arms: infer 
  * SQLT-86, #419: in a SQLite CREATE VIEW, the marks of what the FROM items `FromScope` read whether or not the select
  * names their columns: a view ({@link ViewReadMark}), a table ({@link TableMark}), and a CTE's or subquery's own marks
  * of views, tables and arms. SQLite fails on such a view when a view it reads fails (the views that one reads are looked up at the
- * read, jsql-view-reads.ts) or when one of them is dropped (#423); a table has its own prefix, so a read of the view
+ * read, jsql-view-reads.ts) or when one of them is dropped (#423); a table has its own mark, so a read of the view
  * looks up none of them.
  */
 export type FromItemReads<Db, FromScope extends ScopeMap> =
