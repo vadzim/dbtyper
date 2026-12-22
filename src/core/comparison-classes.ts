@@ -23,6 +23,7 @@ type ComparisonClassOfType = {
 	decimal: "numeric"
 	number: "numeric"
 	float: "numeric"
+	"integer or real": "numeric" // CORE-21: a SQLite choice of INTEGER and REAL (src/core/dialect-types.ts)
 	boolean: "boolean"
 	bool: "boolean"
 	text: "text"

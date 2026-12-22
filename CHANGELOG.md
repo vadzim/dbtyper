@@ -36,6 +36,7 @@ Source: the rc-a review reports (Updates 3 to 11) and the README and docs work a
 
 ### Fixed
 
+- SQLite big-integer mode: a choice between an integer and a real value (`coalesce(real_col, 0)`, `ifnull`, `iif`, two-argument `max`/`min`, `CASE`, `UNION`/`INTERSECT`/`EXCEPT`) is `number | bigint`, as the row holds `0n` when the integer is chosen; it was `number` (#405).
 - `declaration: true`: `export const db = ...` no longer fails with TS2883; the package exports the types an inferred db type names (#312).
 - PostgreSQL `array_length` is `number | null` (NULL for an empty array); `array_upper`, `array_lower`, `array_ndims`, `array_dims` are typed and nullable (#308).
 - SQLite upsert: `on conflict (k) do update set v = v + 1` (an unqualified column is the existing row) is no longer error 3404; PostgreSQL keeps 3404 (#309).

@@ -50,6 +50,7 @@ import type {
 	SqliteJsonValues,
 	SqliteNameKeywords,
 	SqliteNumericOrder,
+	SqliteNumericChoices,
 } from "./dialect-types.ts"
 import type { PostgresTypeMap } from "../postgres/postgres-type-map.ts"
 import type { PostgresSystemSchemas, SqliteSystemTables } from "./dialect-system-tables.ts"
@@ -134,7 +135,7 @@ export type DialectName = keyof Dialects
  * {@link OtherDialectFormError}; `hints`: the hint such an error adds, per phrase (FN-53).
  * Number and date facts (#67, #153): `numericOrder`: the numeric types, widest first: arithmetic on two different ones
  * and the common type of function arguments give the one that comes first (PostgreSQL's numeric hierarchy; SQLT-35: REAL,
- * then NUMERIC, then INTEGER); `numberLiterals`: the type of a number literal with a fraction or an exponent (`fraction`),
+ * then NUMERIC, then INTEGER); `numericChoices`: what a choice between two of them gives (CORE-21, `SqliteNumericChoices`); `numberLiterals`: the type of a number literal with a fraction or an exponent (`fraction`),
  * of an integer literal beyond the 32-bit range (`big`; SQLT-35, PGT-35); `booleanType`: the type of TRUE/FALSE, of every comparison result and of a condition (SQLT-9:
  * SQLite has no boolean type, they are integers 0/1); `datetimeArithmetic`: `timestamp ± interval`, `date - date` are typed (PGT-31).
  * `comparisonClasses`: the type names whose comparison class (src/core/comparison-classes.ts) differs in this dialect:
@@ -209,6 +210,7 @@ export type Dialects = {
 				else: "numeric"
 			}
 			numericOrder: PostgresNumericOrder
+			numericChoices: {}
 			namedParams: PostgresNamedParams
 			fromFunctions: PostgresFromFunctions
 		}
@@ -219,6 +221,7 @@ export type Dialects = {
 		jsonKeyParams: PostgresJsonKeyParams
 		globRegexp: false
 		numericOrder: PostgresNumericOrder
+		numericChoices: {}
 		numberLiterals: { fraction: "numeric"; big: "bigint" }
 		booleanType: "boolean"
 		datetimeArithmetic: true
@@ -307,8 +310,9 @@ export type Dialects = {
 			hints: SqlitePgOnlyFunctions & SqliteTextSearchHints & SqlitePgvectorHints
 			anyType: "any"
 			unlikeTypes: "any"
-			sum: { integer: "integer"; bigint: "integer"; else: "real" }
+			sum: { integer: "integer"; bigint: "integer"; "integer or real": "integer or real"; else: "real" }
 			numericOrder: SqliteNumericOrder
+			numericChoices: SqliteNumericChoices
 			namedParams: {}
 			fromFunctions: {}
 		}
@@ -319,6 +323,7 @@ export type Dialects = {
 		jsonKeyParams: SqliteJsonKeyParams
 		globRegexp: true
 		numericOrder: SqliteNumericOrder
+		numericChoices: SqliteNumericChoices
 		numberLiterals: { fraction: "real"; big: "integer" }
 		booleanType: "integer"
 		datetimeArithmetic: false
