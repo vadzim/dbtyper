@@ -4,7 +4,7 @@
  * CHECK are skipped: they do not change a type.
  */
 import type { JsqlDatabaseShape, JsqlSchemaShape } from "../core/jsql-shapes.ts"
-import type { ErrorAt, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAt, ErrorUpTo, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenEot, TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
@@ -28,7 +28,15 @@ export type ParseCreateDomain<Tokens extends ParserMonad, Db extends JsqlDatabas
 					? PeekToken<R> extends TokenKey<"as">
 						? DomainBase<SkipToken<R>, Db, Sch, Name>
 						: DomainBase<R, Db, Sch, Name>
-					: SkipFailedStatement<R, Db, FormatError<Errors["TYPE_ALREADY_EXISTS_USE_IF_NOT_EXISTS"], []>>
+					: SkipFailedStatement<
+							R,
+							Db,
+							ErrorUpTo<
+								FormatError<Errors["TYPE_ALREADY_EXISTS_USE_IF_NOT_EXISTS"], []>,
+								PeekToken<Tokens, "place">,
+								PeekToken<R, "place">
+							>
+						>
 				: SkipFailedStatement<
 						R,
 						Db,

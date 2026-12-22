@@ -13,6 +13,7 @@ import type { JsqlDatabaseShape, JsqlSelectStatementResult } from "../core/jsql-
 import type { LastOf } from "../core/type-utils.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ExpressionErrorAt } from "./expression-place.ts"
 import type { TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { ExprEnvOf, WindowSpecAst } from "./parse-expression-ast.ts"
 import type { ExpressionParamsShape, ScalarExprAst } from "./parse-expression.ts"
@@ -224,7 +225,7 @@ type UsesErrors<A, Defs extends WindowDefs, Db> = A extends { kind: "expr"; ast:
 		: A extends { kind: "window_function"; over: infer O extends WindowSpecAst }
 			? O["ref"] extends string
 				? WindowFlagsOf<O, Defs, Db> extends infer F extends DbtyperErrorShape
-					? F
+					? ExpressionErrorAt<ExpressionErrorAt<F, O>, A> // ERR-14, #391: at `w` of `OVER w`, else the call
 					: never
 				: never
 			: A extends { kind: "function_call"; args: infer X }

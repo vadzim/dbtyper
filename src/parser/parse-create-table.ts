@@ -1,11 +1,11 @@
 import type { JsqlDatabaseShape, JsqlSchemaShape, JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
-import type { ErrorAtName, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAtName, ErrorUpTo, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenEot } from "../lexer/sql-lexer.ts"
 import type { OutputRelation } from "./parser-scope.ts"
 import type { TokenIdent } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
-import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
+import type { DbtyperErrorShape, FormatError, Errors, TokenPlace } from "../dbtyper-error.ts"
 import type { ParseQualifiedTableName } from "./parse-qualified-table-name.ts"
 import type { DialectFact } from "../core/dialect.ts"
 import type { SkipFailedExpression, SkipFailedStatement } from "./skip-statement.ts"
@@ -111,6 +111,7 @@ type ParseCreateTableQualifiedWhenSchKnown<
 	Sch extends keyof Db["schemas"] & string,
 	Tab extends string,
 	Params extends ExpressionParamsShape,
+	NameAt extends string,
 > =
 	JsqlDbGetData<Db, Sch, Tab> extends infer Entry
 		? Entry extends null
@@ -124,7 +125,15 @@ type ParseCreateTableQualifiedWhenSchKnown<
 					]
 					? [R2, Db, Err]
 					: never
-				: SkipFailedStatement<R, Db, FormatError<Errors["TABLE_ALREADY_EXISTS_USE_IF_NOT_EXISTS"], []>>
+				: SkipFailedStatement<
+						R,
+						Db,
+						ErrorUpTo<
+							FormatError<Errors["TABLE_ALREADY_EXISTS_USE_IF_NOT_EXISTS"], []>,
+							TokenPlace<NameAt, "token">,
+							PeekToken<R, "place">
+						>
+					>
 		: never
 
 /** `NameAt`: the text after the name's first token, where an unknown schema points (#384). */
@@ -139,7 +148,15 @@ type ParseCreateTableQualifiedWhenNameOk<
 > =
 	JsqlDbGetSchema<Db, Sch> extends JsqlSchemaShape
 		? Sch extends keyof Db["schemas"]
-			? ParseCreateTableQualifiedWhenSchKnown<R, Db, IfNotExists, Sch & keyof Db["schemas"] & string, Tab, Params>
+			? ParseCreateTableQualifiedWhenSchKnown<
+					R,
+					Db,
+					IfNotExists,
+					Sch & keyof Db["schemas"] & string,
+					Tab,
+					Params,
+					NameAt
+				>
 			: never
 		: SkipFailedStatement<R, Db, ErrorAtName<FormatError<Errors["UNKNOWN_SCHEMA"], [Sch, "CREATE TABLE"]>, NameAt>>
 

@@ -2,7 +2,7 @@
 // its first token (`at`, the text after that token, as `AstCol` keeps it, #384) only in a text parsed again for the
 // place of an error (`place-names`, src/core/error-statement.ts); a valid query parses with `at` unset and resolves
 // without reading it (ERR-21).
-import type { DbtyperErrorShape, ErrorPlace, ErrorPlaceFrom } from "../dbtyper-error.ts"
+import type { DbtyperErrorShape, ErrorPlace, ErrorPlaceFrom, Errors, FormatError } from "../dbtyper-error.ts"
 import type { ErrorAtName } from "../lexer/parser-monad.ts"
 import type { NameTokens } from "./resolve-expression-ident.ts"
 
@@ -46,17 +46,24 @@ type FirstTokenAt<Ast> = Ast extends { at: infer At extends string }
 
 /**
  * ERR-14: error `E` about an aggregate call placed at the call's name, `At` (`AggregateCallAt`,
- * src/parser/parse-select-grouped-aggregate.ts); with several calls (a union) or none it keeps no place.
+ * src/parser/parse-select-grouped-aggregate.ts); with several calls (a union) at the first one written (#391), with
+ * none it keeps no place.
  */
 export type AggregateErrorAt<E extends DbtyperErrorShape, At> = [At] extends [never]
 	? E
-	: IsSingle<At> extends true
-		? At extends string
-			? ErrorAtName<E, At>
-			: E
+	: [FirstWritten<At & string>] extends [infer First extends string]
+		? ErrorAtName<E, First>
 		: E
 
-type IsSingle<U, All = U> = U extends unknown ? ([All] extends [U] ? true : false) : never
+/**
+ * The place of a union written first: a place is the text after its token, so the first one ends with every other
+ * one. `never` when none does.
+ */
+type FirstWritten<U extends string, All extends string = U> = U extends unknown
+	? false extends (All extends unknown ? (U extends `${string}${All}` ? true : false) : never)
+		? never
+		: U
+	: never
 
 /**
  * #385, ERR-Q10 A: `true` for the code of an error found after parsing that is about an expression (types and
@@ -66,3 +73,48 @@ type IsSingle<U, All = U> = U extends unknown ? ([All] extends [U] ? true : fals
  */
 export type ExpressionPlaced<Code extends number> =
 	`${Code}` extends `${"25" | "26" | "27" | "28" | "29" | "3" | "4" | "5"}${string}` ? true : false
+
+/**
+ * ERR-14, #391: error `E` about select item `Item` placed at its expression's first token (a parameter item at the
+ * parameter), when known; else `E`.
+ */
+type SelectItemErrorAt<E, Item> = Item extends { ast: infer Ast }
+	? ExpressionErrorAt<E, Ast>
+	: Item extends { kind: "param"; at: infer At extends string }
+		? E extends DbtyperErrorShape
+			? ErrorAtName<E, At>
+			: E
+		: E
+
+/** SEL-7: 3402 for select item `Ast` with no output name, at its first token (ERR-14, #391). */
+export type ScalarItemNeedsAliasError<Ast> = ExpressionErrorAt<
+	FormatError<Errors["SCALAR_EXPRESSION_IN_SELECT_REQUIRES_AS_ALIAS"], []>,
+	Ast
+>
+
+/**
+ * CORE-11: 3410 for output name `Dup` given twice, placed at the item that repeats it (ERR-14, #391): the second `Dup`
+ * of `Names`, by position in `Items` when every item gives one name (a `*` gives several: no place).
+ */
+export type DuplicateOutputColumnError<
+	Items extends readonly unknown[],
+	Names extends readonly string[],
+	Dup,
+> = RepeatedItemErrorAt<FormatError<Errors["DUPLICATE_OUTPUT_COLUMN"], [`\`${Dup & string}\``]>, Items, Names, Dup>
+
+type RepeatedItemErrorAt<
+	E,
+	Items extends readonly unknown[],
+	Names extends readonly string[],
+	Dup,
+	Seen extends boolean = false,
+	I extends readonly 1[] = [],
+> = Items["length"] extends Names["length"]
+	? I["length"] extends Names["length"]
+		? E
+		: Names[I["length"]] extends Dup
+			? Seen extends true
+				? SelectItemErrorAt<E, Items[I["length"]]>
+				: RepeatedItemErrorAt<E, Items, Names, Dup, true, [...I, 1]>
+			: RepeatedItemErrorAt<E, Items, Names, Dup, Seen, [...I, 1]>
+	: E

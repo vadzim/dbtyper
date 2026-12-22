@@ -10,6 +10,7 @@ import type { HasGroupingCall, ItemsWindowGroupingError, UngroupedGroupingError 
 import type { ScopeMap } from "./parser-scope.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { JsqlDbGetTable, JsqlTablePrimaryKey } from "../core/jsql-utils.ts"
+import type { ExpressionErrorAt } from "./expression-place.ts"
 
 /** The column parts of the `col` keys, as a union (built once per key list: the alias is cached by its arguments). */
 type GroupKeyColParts<Keys extends readonly ScalarExprAst[]> = Keys[number] extends infer K
@@ -100,10 +101,13 @@ type GroupedSelectItemOutcome<
 		: ExprValidInsideGroupedSelection<Db, Ast, GroupKeys, false> extends true
 			? true
 			: HasGroupingCall<Ast> extends true
-				? FormatError<Errors["GROUPING_ARGUMENT_NOT_GROUP_KEY"], []> // PGT-52
-				: FormatError<
-						Errors["GROUPED_SELECT_REQUIRES_COLUMN_TO_APPEAR_IN_GROUP_BY_OR_INSIDE_AN_AGGREGATE"],
-						[""]
+				? ExpressionErrorAt<FormatError<Errors["GROUPING_ARGUMENT_NOT_GROUP_KEY"], []>, Ast> // PGT-52
+				: ExpressionErrorAt<
+						FormatError<
+							Errors["GROUPED_SELECT_REQUIRES_COLUMN_TO_APPEAR_IN_GROUP_BY_OR_INSIDE_AN_AGGREGATE"],
+							[""]
+						>,
+						Ast
 					>
 	: Item extends { kind: "star" }
 		? StarGroupedOutcome<StarColumnParts<Scope, Item>, GroupKeys> // SEL-46, SEL-27

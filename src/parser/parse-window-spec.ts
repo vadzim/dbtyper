@@ -10,6 +10,7 @@ import type {
 } from "./parse-expression.ts"
 import type { SkipFailedExpressionWithEnv } from "./skip-statement.ts"
 import type { ParseOrderModifiers } from "./parse-order-modifiers.ts"
+import type { NodeAt } from "./expression-place.ts"
 
 /**
  * A window spec after its `(` up to and including the closing `)`: the content of an OVER clause (FN-27, FN-28) and of
@@ -21,7 +22,13 @@ export type ParseWindowSpec<Tokens extends ParserMonad, Env extends ExprParseEnv
 	PeekToken<Tokens> extends TokenIdent<infer W extends string>
 		? W extends FrameUnitWord
 			? ParseWindowSpecBody<Tokens, null, Env>
-			: ParseWindowSpecBody<SkipToken<Tokens>, W, Env>
+			: ParseWindowSpecBody<SkipToken<Tokens>, W, Env> extends [
+						infer R extends ParserMonad,
+						infer Spec,
+						infer Env2 extends ExprParseEnv,
+				  ]
+				? [R, NodeAt<Spec, PeekToken<Tokens, "name">>, Env2] // #391, ERR-14: the window name's place, for 4604
+				: never
 		: ParseWindowSpecBody<Tokens, null, Env>
 
 /** The frame units that are identifiers to the lexer (`ROWS` is a keyword). */

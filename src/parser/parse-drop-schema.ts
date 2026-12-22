@@ -1,6 +1,6 @@
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { JsqlDbGetSchema, JsqlDbReplaceSchema } from "../core/jsql-utils.ts"
-import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAtName, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenEot } from "../lexer/sql-lexer.ts"
 import type { TokenIdent } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
@@ -23,6 +23,7 @@ type ParseDropSchemaAfterIdent<
 	Db extends JsqlDatabaseShape,
 	IfExists extends boolean,
 	SchemaName extends string,
+	NameAt extends string,
 > =
 	PeekToken<AfterName> extends TokenKey<";"> | TokenEot
 		? IfExists extends true
@@ -36,7 +37,7 @@ type ParseDropSchemaAfterIdent<
 			: JsqlDbGetSchema<Db, SchemaName> extends null
 				? SkipFailedExpression<
 						SkipToken<AfterName>,
-						FormatError<Errors["SCHEMA_DOES_NOT_EXIST_USE_IF_EXISTS"], []>
+						ErrorAtName<FormatError<Errors["SCHEMA_DOES_NOT_EXIST_USE_IF_EXISTS"], []>, NameAt>
 					> extends [infer Rest extends ParserMonad, infer Err]
 					? [Rest, Db, Err]
 					: never
@@ -51,7 +52,7 @@ type ParseDropSchemaName<Tokens extends ParserMonad, Db extends JsqlDatabaseShap
 	PeekToken<Tokens> extends infer NameTok
 		? SkipToken<Tokens> extends infer AfterName extends ParserMonad
 			? NameTok extends TokenIdent<infer SchemaName extends string>
-				? ParseDropSchemaAfterBehaviour<AfterName, Db, IfExists, SchemaName>
+				? ParseDropSchemaAfterBehaviour<AfterName, Db, IfExists, SchemaName, PeekToken<Tokens, "after">>
 				: SkipFailedStatement<AfterName, Db, FormatError<Errors["EXPECTED_SCHEMA_NAME_IN_DROP_SCHEMA"], []>>
 			: never
 		: never
@@ -65,9 +66,10 @@ type ParseDropSchemaAfterBehaviour<
 	Db extends JsqlDatabaseShape,
 	IfExists extends boolean,
 	SchemaName extends string,
+	NameAt extends string,
 > =
 	SchemaName extends BuiltinSchemaName<Db>
 		? SkipFailedStatement<AfterName, Db, BuiltinSchemaReadOnly<SchemaName>>
 		: PeekToken<AfterName> extends TokenIdent<"cascade" | "restrict">
-			? ParseDropSchemaAfterIdent<SkipToken<AfterName>, Db, IfExists, SchemaName>
-			: ParseDropSchemaAfterIdent<AfterName, Db, IfExists, SchemaName>
+			? ParseDropSchemaAfterIdent<SkipToken<AfterName>, Db, IfExists, SchemaName, NameAt>
+			: ParseDropSchemaAfterIdent<AfterName, Db, IfExists, SchemaName, NameAt>

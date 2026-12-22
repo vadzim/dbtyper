@@ -11,6 +11,7 @@ import type { ItemAs, RawSelectItem } from "./parse-select.ts"
 import type { OutNameFromParts, ScopeEntryOfSingle, SingleAliasScope } from "./parse-select-returning.ts"
 import type { ItemUserTypes, AllUserTypes, AstUserTypes } from "./parse-select-user-types.ts"
 import type { SelectLineage } from "./parse-select-lineage.ts"
+import type { DuplicateOutputColumnError, ScalarItemNeedsAliasError } from "./expression-place.ts"
 import type {
 	KeyDb,
 	NamesDb,
@@ -76,7 +77,7 @@ export type ResolveSelectListFrom<
 						: FirstDuplicateName<Names> extends infer Dup
 							? [Dup] extends [never]
 								? WithViewUserTypes<Res & { order: Names }, Items, Db, FromScope, Scope>
-								: FormatError<Errors["DUPLICATE_OUTPUT_COLUMN"], [`\`${Dup & string}\``]>
+								: DuplicateOutputColumnError<Items, Names, Dup>
 							: never
 					: never
 				: never
@@ -338,7 +339,7 @@ type ResolveItem<
 									KeyDb<Db>
 								> extends infer O extends string
 								? O extends "__invalid_select_expr_alias__"
-									? FormatError<Errors["SCALAR_EXPRESSION_IN_SELECT_REQUIRES_AS_ALIAS"], []>
+									? ScalarItemNeedsAliasError<Ast>
 									: IsPositionalSelect<Db> extends true
 										? ResolveSelectListAcc<
 												Items,

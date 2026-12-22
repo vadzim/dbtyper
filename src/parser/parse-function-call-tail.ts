@@ -1,6 +1,7 @@
 import type { AstCall, AstWindowCall, WindowSpecAst } from "./parse-expression-ast.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { NodeAt } from "./expression-place.ts"
 import type { AsIdent, TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { DbDialectOnlyError } from "../core/dialect.ts"
 import type { ExprParseEnv, ParseOrScalarUntyped, ScalarExprAst } from "./parse-expression.ts"
@@ -122,13 +123,17 @@ type ParseOverAfterFilter<
 											kind: "window_function"
 											name: FnName
 											args: Args
-											over: {
-												ref: W
-												bare: true
-												partition_by: readonly []
-												order_by: readonly []
-												frame: null
-											}
+											// #391, ERR-14: the window's name keeps its place in a text parsed again for an error
+											over: NodeAt<
+												{
+													ref: W
+													bare: true
+													partition_by: readonly []
+													order_by: readonly []
+													frame: null
+												},
+												PeekToken<R1, "name">
+											>
 										},
 										Tail
 									>,
