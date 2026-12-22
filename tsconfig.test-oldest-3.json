@@ -1,0 +1,7 @@
+{
+	// Part 3 of 3 of the oldest-TypeScript check (#402): every file of tsconfig.test.json outside test/dialects
+	// (parts 1 and 2 check that folder).
+	"extends": "./tsconfig.json",
+	"include": ["test/**/*.ts"],
+	"exclude": ["test/stress/**", "test/dialects/**", "test/**/*.skip.ts"]
+}

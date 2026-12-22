@@ -1,0 +1,19 @@
+{
+	// Part 1 of 3 of the oldest-TypeScript check (#402): test/dialects files whose names start with a, c, d, e, f, i, j
+	// or n. TypeScript 6 checks in one JS heap; the whole test project in one program grew past node's default heap
+	// in CI (1566 files; every test file adds types, no single file blew up), and test/dialects alone does not fit
+	// in 3 GB. Part 2 (tsconfig.test-oldest-2.json) takes the other test/dialects files, part 3 the rest of
+	// tsconfig.test.json, so the three cover it exactly. TS include patterns have no [a-n] class, hence the list.
+	"extends": "./tsconfig.json",
+	"include": [
+		"test/dialects/a*.ts",
+		"test/dialects/c*.ts",
+		"test/dialects/d*.ts",
+		"test/dialects/e*.ts",
+		"test/dialects/f*.ts",
+		"test/dialects/i*.ts",
+		"test/dialects/j*.ts",
+		"test/dialects/n*.ts"
+	],
+	"exclude": ["test/**/*.skip.ts"]
+}

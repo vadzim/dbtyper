@@ -8,10 +8,11 @@ import postgres from "postgres"
 
 import { jsonType, sqlMigrations } from "../../src/core/sql-database.ts"
 import { postgresSqlDriver } from "../../src/postgres/index.ts"
+import { pgInferOptions } from "../test-utils/pg-client-options.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
 
 const url = process.env.DBTYPER_PG_URL
-const sql = postgres(url ?? "postgres://skipped@127.0.0.1:1/skipped", { max: 1, onnotice: () => {} })
+const sql = postgres(url ?? "postgres://skipped@127.0.0.1:1/skipped", { max: 1, onnotice: () => {}, ...pgInferOptions })
 const schemaName = "json275"
 
 type Settings = { theme: "dark" | "light"; size?: number; tags: string[] }
