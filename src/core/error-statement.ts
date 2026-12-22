@@ -9,7 +9,14 @@ import type {
 } from "../lexer/parser-monad.ts"
 import type { EffectOnlyFlag, ParserSyntax, ParserSyntaxOf, PlaceNamesFlag, SingleStatementFlag } from "./dialect.ts"
 import type { TokenEot, TokenKey } from "../lexer/sql-lexer.ts"
-import type { DbtyperErrorShape, ErrorPlace, ErrorPlaceFrom, StatementPlace, WithPlaceOf } from "../dbtyper-error.ts"
+import type {
+	DbtyperErrorShape,
+	ErrorPlace,
+	ErrorPlaceFrom,
+	StatementPlace,
+	WithPlaceOf,
+	WithSuggestion,
+} from "../dbtyper-error.ts"
 import type { JsqlDatabaseShape } from "./jsql-shapes.ts"
 import type { EmptyExpressionParams, ExpressionParamsShape } from "../parser/parse-expression.ts"
 import type { Inc } from "./type-utils.ts"
@@ -67,7 +74,7 @@ type EffectOf<Syntax extends ParserSyntax> = [Extract<Syntax, EffectOnlyFlag>] e
 /**
  * ERR-13: the text of error `E` with its place (src/core/error-place-text.ts). An error found after parsing has no
  * place of its own yet (ERR-Q10 A, #384: a name of the parsed statement keeps none, ERR-21); the text is parsed again
- * with `place-names`, and the same error found there gives its place.
+ * with `place-names`, and the same error found there gives its place, and its suggestion (ERR-24, `WithSuggestion`).
  */
 export type PlacedErrorText<
 	E extends DbtyperErrorShape,
@@ -77,7 +84,7 @@ export type PlacedErrorText<
 	Params extends ExpressionParamsShape | null,
 	AboutLast extends boolean,
 > = ErrorText<
-	E extends ErrorPlace | ErrorPlaceFrom ? E : NamePlaced<E, Db, Stmt, Params, ParserSyntaxOf<Config>>,
+	WithSuggestion<E extends ErrorPlace | ErrorPlaceFrom ? E : NamePlaced<E, Db, Stmt, Params, ParserSyntaxOf<Config>>>,
 	Stmt,
 	ParserSyntaxOf<Config>,
 	StatementOfError<Db, Stmt, Params, ParserSyntaxOf<Config>, AboutLast>

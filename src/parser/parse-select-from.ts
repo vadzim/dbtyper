@@ -24,7 +24,7 @@ import type { JsqlDbGetData, JsqlDbGetSchema, UnqualifiedSchema } from "../core/
 import type { CteAsFromEntry, ParseParenDerivedSelect } from "./parse-select-subquery.ts"
 import type { ParseItemThenJoins } from "./parse-select-join.ts"
 import type { FromFunctionName, ParseFromFunction, TableFunctionName } from "./parse-select-from-function.ts"
-import type { MissingQualifiedTableError } from "./name-suggest.ts"
+import type { MissingQualifiedTableError, MissingTableError } from "./name-suggest.ts"
 import type { BuiltinSchemaView } from "./builtin-schema.ts"
 
 /**
@@ -250,11 +250,7 @@ type ParseFromTableAfterLeadingIdent<
 				? ParseAliasAfterTable<R1, Db, UnqualifiedSchema<Db, A>, A, Tbl, Scope>
 				: SystemTableOf<Db, A> extends infer Sys extends JsqlDataShape
 					? ParseAliasAfterTable<R1, Db, UnqualifiedSchema<Db, A>, A, Sys, Scope>
-					: [
-							R1,
-							ErrorAtName<FormatError<Errors["UNKNOWN_TABLE"], [A, "FROM"]>, NameAt>,
-							ParserRefErrorThirdSentinel,
-						]
+					: [R1, ErrorAtName<MissingTableError<Db, A, "FROM">, NameAt>, ParserRefErrorThirdSentinel]
 
 /** #255: a built-in table of the dialect (`systemTables` fact) as a table shape, else `null`; matched case-insensitively. */
 type SystemTableOf<Db, Name extends string> =

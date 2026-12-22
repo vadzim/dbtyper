@@ -4,7 +4,7 @@ import type { ErrorUpTo, ParserMonad, PeekToken } from "../lexer/parser-monad.ts
 import type { FormatError, Errors, TokenPlace } from "../dbtyper-error.ts"
 import type { ParserRefErrorThirdSentinel } from "./parser-ref-error-third-sentinel.ts"
 import type { ParseNameParts } from "./parse-qualified-name.ts"
-import type { MissingQualifiedTableError } from "./name-suggest.ts"
+import type { MissingQualifiedTableError, MissingTableError } from "./name-suggest.ts"
 import type { BuiltinSchemaView } from "./builtin-schema.ts"
 
 type TableRefRow<Ctx extends string, Verb extends string | null> = {
@@ -79,16 +79,14 @@ type TableRefNotFound<
 			ParserRefErrorThirdSentinel,
 		]
 
-/** A written schema: {@link MissingQualifiedTableError} (#311); else the table. */
+/** A written schema: {@link MissingQualifiedTableError} (#311); else a table of the default schema (SEL-9). */
 type TableRefMissing<
 	Db extends JsqlDatabaseShape,
 	Written extends string | null,
 	Sch extends string,
 	Tab extends string,
 	Ctx extends string,
-> = Written extends string
-	? MissingQualifiedTableError<Db, Sch, Tab, Ctx>
-	: FormatError<Errors["UNKNOWN_TABLE"], [Tab, Ctx]>
+> = Written extends string ? MissingQualifiedTableError<Db, Sch, Tab, Ctx> : MissingTableError<Db, Tab, Ctx>
 
 /**
  * `[schema.]table` of INSERT INTO, UPDATE, DELETE FROM and DELETE USING, looked up in `Db`:

@@ -1,4 +1,6 @@
+import type { UnexpectedWordError } from "./unexpected-word.ts"
 import type { UnionToStringTuple } from "./set-operation-types.ts"
+import type { WithTableColumnSuggestion } from "./name-suggest.ts"
 import type { JsqlDatabaseShape, JsqlInsertStatementResult, JsqlDataShape } from "../core/jsql-shapes.ts"
 import type { ErrorAt, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenEot } from "../lexer/sql-lexer.ts"
@@ -40,7 +42,11 @@ type ParseInsertColumnNameList<
 						? SkipFailedExpression<
 								R1,
 								ErrorAt<
-									FormatError<Errors["UNKNOWN_COLUMN"], [Col, "INSERT column list"]>,
+									WithTableColumnSuggestion<
+										FormatError<Errors["UNKNOWN_COLUMN"], [Col, "INSERT column list"]>,
+										Tbl,
+										Col
+									>,
 									PeekToken<Tokens, "place">
 								>
 							>
@@ -316,7 +322,17 @@ export type FinishInsertSemicolon<
 		? [SkipToken<Tokens>, Db, Res]
 		: [Db, PeekToken<Tokens>] extends [{ cteDml: true }, TokenKey<")">]
 			? [Tokens, Db, Res] // PGT-26: the INSERT of a data-modifying CTE ends at `)`
-			: SkipFailedStatement<Tokens, Db, FormatError<Errors["EXPECTED_SEMICOLON"], ["INSERT"]>>
+			: SkipFailedStatement<
+					Tokens,
+					Db,
+					// ERR-23: a misspelled clause keyword at the stop
+					UnexpectedWordError<
+						null,
+						PeekToken<Tokens>,
+						PeekToken<Tokens, "place">,
+						FormatError<Errors["EXPECTED_SEMICOLON"], ["INSERT"]>
+					>
+				>
 
 /** After `INTO`; `Ctes`: the CTE definitions of a `WITH … INSERT` (DML-21), visible by name in its subqueries. */
 type ParseInsertAfterInto<
