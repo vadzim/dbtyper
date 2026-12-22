@@ -225,7 +225,9 @@ type ApplyParsedStatementsInner<
 											ErrorStatement,
 											PeekToken<Tokens, "place">,
 											PeekToken<End, "place">,
-											Seen
+											Seen,
+											Db,
+											PeekToken<Tokens>
 										>,
 										Depth
 									>
@@ -252,7 +254,9 @@ type ApplyParsedStatementsInner<
 									ErrorStatement,
 									PeekToken<Tokens, "place">,
 									PeekToken<Rest, "place">,
-									Seen
+									Seen,
+									Db,
+									PeekToken<Tokens>
 								>,
 								Depth
 							>
@@ -285,7 +289,9 @@ type ApplyParsedStatementsInner<
 										ErrorStatement,
 										PeekToken<Tokens, "place">,
 										PeekToken<Rest, "place">,
-										Seen
+										Seen,
+										Db,
+										PeekToken<Tokens>
 									>,
 									Inc<Depth>
 								>

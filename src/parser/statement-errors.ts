@@ -41,6 +41,10 @@ export type WithDoubleQuoteHint<Error, Text extends string> = Error extends {
 /**
  * ERR-16, ERR-19: the statement of the reported error: the first error wins (ConcatErrors), so the statement of the
  * first one, here the statement at `Tokens` when no error was found before. Read on the error path only.
+ * #393: it keeps the schema before the statement (`Db`) and a text that reads as the statement (`from`: its first
+ * token as the lexer gives it, `select` for `SELECT`, then the text after it as written), so that the place of an error
+ * found after parsing reads that one statement again, not the whole text (src/core/error-statement.ts). Every place is
+ * a suffix of the text (EREG-5), so the places found in that text are places of the whole text.
  */
 export type FirstErrorStatement<
 	Error extends DbtyperErrorShape | null,
@@ -48,7 +52,14 @@ export type FirstErrorStatement<
 	Start extends TokenPlace,
 	Next extends TokenPlace,
 	Index extends string,
-> = Error extends null ? StatementPlace<Start["after"], Next, Index> : ErrorStatement
+	Db,
+	First,
+> = Error extends null
+	? StatementPlace<Start["after"], Next, Index> & {
+			db: Db
+			from: First extends { value: infer V extends string } ? `${V} ${Start["after"]}` : null
+		}
+	: ErrorStatement
 
 /**
  * STMT-22, #156: with the flag `single-statement` (a driver that runs only the first statement of a text) a statement

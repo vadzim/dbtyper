@@ -120,6 +120,9 @@ type ErrorEntry = (typeof errors)[ErrorIds]
  */
 export type UnexpectedWordCodes = Extract<ErrorEntry, { didYouMean: "UNEXPECTED_TOKEN" }>["code"]
 
+/** The codes of the errors whose entry has `placedBy: "name"`. Not generic: worked out once per program. */
+export type NamePlacedCodes = Extract<ErrorEntry, { placedBy: "name" }>["code"]
+
 /** `E` as code and message only, without its place (ERR-19: an error with no place in the SQL text). */
 export type WithoutPlace<E> = E extends DbtyperError<infer Code, infer Msg> ? DbtyperError<Code, Msg> : E
 
@@ -133,6 +136,13 @@ type ErrorDescription = {
 	 * ({@link UnexpectedWordCodes}).
 	 */
 	didYouMean?: string
+	/**
+	 * ERR-13, ERR-Q10 A (#384): `"name"` on an error found after parsing that names a token of the SQL, which a node of
+	 * the parsed statement places (a name, a parameter): the statement is read again for its place
+	 * ({@link NamePlacedCodes}). Errors about an expression (25xx-5xxx) are read again by their code range instead
+	 * (`ExpressionPlaced`, src/parser/expression-place.ts).
+	 */
+	placedBy?: "name"
 }
 
 /**
@@ -1011,6 +1021,7 @@ const errors = {
 	UNKNOWN_TABLE: {
 		code: 2200,
 		msg: ["Unknown table ", " in ", ""],
+		placedBy: "name",
 	},
 	// PGT-25: `ON CONFLICT ON CONSTRAINT name` with a name the table does not have
 	UNKNOWN_CONSTRAINT: {
@@ -1096,6 +1107,7 @@ const errors = {
 		code: 2300,
 		msg: ["Unknown column ", " in ", ""],
 		didYouMean: "UNKNOWN_COLUMN_DID_YOU_MEAN",
+		placedBy: "name",
 	},
 	// ERR-24: an unknown column with a column of the tables in scope one edit away
 	UNKNOWN_COLUMN_DID_YOU_MEAN: {
@@ -1122,20 +1134,24 @@ const errors = {
 	UNKNOWN_COLUMN_SCHEMA_TABLE_COLUMN: {
 		code: 2306,
 		msg: ["Unknown column ", ".", ".", ""],
+		placedBy: "name",
 	},
 	UNKNOWN_QUALIFIED_COLUMN: {
 		code: 2307,
 		msg: ["Unknown qualified column ", ".", "", ""],
+		placedBy: "name",
 	},
 	UNKNOWN_ALIAS_IN_SELECT_STAR: {
 		code: 2308,
 		msg: ["Unknown alias in SELECT ... *"],
+		placedBy: "name",
 	},
 
 	// Other Resolution
 	UNKNOWN_QUERY_PARAMETER: {
 		code: 2400,
 		msg: ["Unknown query parameter: ", ""],
+		placedBy: "name",
 	},
 	"<deleted>2401": {
 		code: 2401,
@@ -1152,11 +1168,13 @@ const errors = {
 	POSITIONAL_PARAMETER_OUT_OF_BOUNDS: {
 		code: 2404,
 		msg: ["Positional parameter index ", " is out of bounds"],
+		placedBy: "name",
 	},
 
 	CANNOT_INFER_PARAMETER_TYPE: {
 		code: 2405,
 		msg: ["cannot infer the type of parameter ", "; use CAST(", " AS …)"],
+		placedBy: "name",
 	},
 	// Internal (PARAM-14): never shown; the probe run of src/core/param-probe.ts reads a parameter that the SQL uses
 	PARAMETER_PROBE_READ: {
@@ -1180,6 +1198,7 @@ const errors = {
 	UNKNOWN_JSON_KEY: {
 		code: 2309,
 		msg: ["Unknown JSON key ", " in ", ""],
+		placedBy: "name",
 	},
 
 	// Type System Errors

@@ -11,7 +11,7 @@
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { SyntaxDialectFact } from "../core/dialect.ts"
-import type { CreateParserMonad, ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { CreateParserMonad, ErrorAt, ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 
 type PlaceholderError = FormatError<Errors["SCHEMA_PLACEHOLDER_NAMES_ONLY_A_SCHEMA"], []>
@@ -67,7 +67,7 @@ type Walk<
 				? SkipToken<M> extends infer Next extends ParserMonad
 					? PeekToken<Next> extends TokenKey<".">
 						? Walk<Next, P, "name", [...Steps, 0]>
-						: [Next, PlaceholderError]
+						: [Next, ErrorAt<PlaceholderError, PeekToken<M, "place">>] // ERR-13: at the placeholder (#393)
 					: never
 				: Walk<
 						SkipToken<M>,
