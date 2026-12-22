@@ -55,6 +55,8 @@ export type DriverConfigDraft = Omit<DriverConfig, "dialect"> & { dialect?: Dial
 export type ParamsDriverConfig<Config extends DriverConfig, ParamsValues, ForQuery extends boolean = true> = {
 	dialect: Config["dialect"]
 	scalarTypes: Config["scalarTypes"]
+	/** `false` for a migration (`apply`), which has no parameters argument (the missing-argument hint of 1007, PARAM-Q2). */
+	forQuery: ForQuery
 	/**
 	 * Kept only for `query` / `stream` (`ForQuery`): a driver that runs only the first statement of a text
 	 * (node:sqlite) makes a second statement a compile error there (STMT-Q5, #156, via {@link ParserSyntaxOf});

@@ -19,23 +19,13 @@ const _f2 = await pg.query(filterPg, { name: null })
 expectType<typeof _f1>(toBe<Row[]>())
 expectType<typeof _f2>(toBe<Row[]>())
 expectType<GetQueryError<typeof pg, typeof filterPg, { name: 1 }>>(
-	toBe<
-		DbtyperError<
-			2509,
-			"Incompatible value type for parameter :name (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
-		>
-	>(),
+	toBe<DbtyperError<2509, "Incompatible value type for parameter :name">>(),
 )
 const filterLt = `select id, name from users where (:name is null or name = :name)` as const
 const _f3 = await lt.query(filterLt, { name: null })
 expectType<typeof _f3>(toBe<Row[]>())
 expectType<GetQueryError<typeof lt, typeof filterLt, { name: 1 }>>(
-	toBe<
-		DbtyperError<
-			2509,
-			"Incompatible value type for parameter :name (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
-		>
-	>(),
+	toBe<DbtyperError<2509, "Incompatible value type for parameter :name">>(),
 )
 
 // positional, nullable column; several optional filters in one query
@@ -48,12 +38,7 @@ const posLt = `select id from users where (?1 is null or age > ?1)` as const
 const _p3 = await lt.query(posLt, [null])
 expectType<typeof _p3>(toBe<Array<{ id: number }>>())
 expectType<GetQueryError<typeof lt, typeof posLt, ["x"]>>(
-	toBe<
-		DbtyperError<
-			2509,
-			"Incompatible value type for parameter ?1 (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
-		>
-	>(),
+	toBe<DbtyperError<2509, "Incompatible value type for parameter ?1">>(),
 )
 const manyPg = `select id from users where (:name is null or name = :name) and (:age is null or age > :age)` as const
 const _m1 = await pg.query(manyPg, { name: null, age: null })
@@ -79,20 +64,10 @@ const _a2 = await pg.query(anyPg, { ids: [] })
 expectType<typeof _a1>(toBe<Array<{ id: number }>>())
 expectType<typeof _a2>(toBe<Array<{ id: number }>>())
 expectType<GetQueryError<typeof pg, typeof anyPg, { ids: ["a"] }>>(
-	toBe<
-		DbtyperError<
-			2509,
-			"Incompatible value type for parameter :ids (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
-		>
-	>(),
+	toBe<DbtyperError<2509, "Incompatible value type for parameter :ids">>(),
 )
 expectType<GetQueryError<typeof pg, typeof anyPg, { ids: 1 }>>(
-	toBe<
-		DbtyperError<
-			2509,
-			"Incompatible value type for parameter :ids (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
-		>
-	>(),
+	toBe<DbtyperError<2509, "Incompatible value type for parameter :ids">>(),
 )
 // a NULL test makes the whole array parameter nullable (`:ids is null` = no filter)
 const anyOptPg = `select id from users where id = any(:ids) or :ids is null` as const
@@ -140,20 +115,10 @@ const sortSearched =
 const _s1 = await pg.query(sortSearched, { sort: "name" })
 expectType<typeof _s1>(toBe<Array<{ id: number }>>())
 expectType<GetQueryError<typeof pg, typeof sortSearched, { sort: "bogus" }>>(
-	toBe<
-		DbtyperError<
-			2509,
-			"Incompatible value type for parameter :sort (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
-		>
-	>(),
+	toBe<DbtyperError<2509, "Incompatible value type for parameter :sort">>(),
 )
 expectType<GetQueryError<typeof pg, typeof sortSearched, { sort: 3 }>>(
-	toBe<
-		DbtyperError<
-			2509,
-			"Incompatible value type for parameter :sort (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
-		>
-	>(),
+	toBe<DbtyperError<2509, "Incompatible value type for parameter :sort">>(),
 )
 // the cast form makes the simple CASE work, also as text only
 const sortCast =
@@ -174,12 +139,7 @@ const _l2 = await lt.query(limitPg, { limit: 5, offset: 10 })
 expectType<typeof _l1>(toBe<Array<{ id: number }>>())
 expectType<typeof _l2>(toBe<Array<{ id: number }>>())
 expectType<GetQueryError<typeof pg, typeof limitPg, { limit: "x"; offset: 0 }>>(
-	toBe<
-		DbtyperError<
-			2509,
-			"Incompatible value type for parameter :limit (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
-		>
-	>(),
+	toBe<DbtyperError<2509, "Incompatible value type for parameter :limit">>(),
 )
 // #221 (PARAM-25): `coalesce(:limit, 100)` takes null, so the default is used; also with a cast
 const _limitOpt = `select id from users limit coalesce(:limit, 100)` as const
