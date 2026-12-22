@@ -67,7 +67,12 @@ type MergeCaseThenAccum<
 				: SameComparisonClass<Acc, Tv, AccAst, TvAst, Classes> extends true
 					? CaseLiteralToEnum<
 							[AffinityCommonType<Acc, Tv, Classes>] extends [never]
-								? WiderNumeric<DialectFact<Db, "numericOrder">, Acc, Tv> // #316: docs 10.5
+								? WiderNumeric<
+										DialectFact<Db, "numericOrder">,
+										Acc,
+										Tv,
+										DialectFact<Db, "numericChoices">
+									> // #316: docs 10.5; CORE-21
 								: AffinityCommonType<Acc, Tv, Classes>,
 							AccAst,
 							Tv

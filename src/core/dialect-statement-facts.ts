@@ -9,6 +9,8 @@ export type FunctionCatalogFacts = {
 	unlikeTypes: "first" | "any"
 	sum: { else: string }
 	numericOrder: readonly string[]
+	/** CORE-21: the dialect's `numericChoices` fact (`NumericChoice` of src/parser/common-numeric-type.ts). */
+	numericChoices: object
 	/** The chain's declared functions as catalog rows, lower-case name -> one row per overload (FN-36, FunctionCatalogOf). */
 	declared?: object
 	namedParams: object
