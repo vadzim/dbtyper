@@ -8,11 +8,12 @@ import postgres from "postgres"
 
 import { sqlMigrations } from "../../src/core/sql-database.ts"
 import { postgresSqlDriver } from "../../src/postgres/index.ts"
+import { pgInferOptions } from "../test-utils/pg-client-options.ts"
 import { testEnv } from "../test-utils/test-env.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
 
 const url = testEnv.DBTYPER_PG_URL
-const sql = postgres(url ?? "postgres://skipped@127.0.0.1:1/skipped", { max: 1, onnotice: () => {} })
+const sql = postgres(url ?? "postgres://skipped@127.0.0.1:1/skipped", { max: 1, onnotice: () => {}, ...pgInferOptions })
 
 const migration1 = `create extension if not exists vector`
 const migration2 = `create table items (id int primary key, body text not null, note text, embedding vector(3) not null, half halfvec(3), sparse sparsevec(5), bits bit(3) not null, tsv tsvector generated always as (to_tsvector('english', body)) stored)`

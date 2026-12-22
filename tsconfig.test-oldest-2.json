@@ -1,0 +1,17 @@
+{
+	// Part 2 of 3 of the oldest-TypeScript check (#402): every test/dialects file that part 1
+	// (tsconfig.test-oldest-1.json) does not include; keep its exclude list equal to part 1's include list.
+	"extends": "./tsconfig.json",
+	"include": ["test/dialects/**/*.ts"],
+	"exclude": [
+		"test/dialects/a*.ts",
+		"test/dialects/c*.ts",
+		"test/dialects/d*.ts",
+		"test/dialects/e*.ts",
+		"test/dialects/f*.ts",
+		"test/dialects/i*.ts",
+		"test/dialects/j*.ts",
+		"test/dialects/n*.ts",
+		"test/**/*.skip.ts"
+	]
+}

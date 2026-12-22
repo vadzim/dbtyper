@@ -7,7 +7,7 @@ import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 import { DatabaseSync } from "node:sqlite"
 
-import { Injectable, Module } from "@nestjs/common"
+import { Module } from "@nestjs/common"
 import { NestFactory } from "@nestjs/core"
 import { sqlMigrations, type Queryable } from "../../../src/index.ts"
 import { nodeSqliteDriver } from "../../../src/sqlite/index.ts"
@@ -21,9 +21,8 @@ const database = sqlMigrations({ driver: nodeSqliteDriver(raw) })
 	.apply("create table users (id integer primary key, name text not null);")
 	.database()
 
-@Injectable()
 class UsersService {
-	constructor(@InjectDbtyper("nest-postgres") readonly db: typeof database) {}
+	constructor(readonly db: typeof database) {}
 
 	/** The handler: opens the transaction itself and passes `tx` on. */
 	async signUp(names: string[], failAfter?: Error) {
@@ -42,6 +41,10 @@ class UsersService {
 		return this.db.query("select name from users order by id;")
 	}
 }
+
+// `@InjectDbtyper("nest-postgres")` on the constructor parameter, applied by hand: the test runner (tsx, root tsconfig)
+// does not enable experimental decorators, and esbuild rejects a parameter decorator then (#402; as RUN-46's test)
+InjectDbtyper("nest-postgres")(UsersService, undefined, 0)
 
 async function boot() {
 	@Module({
