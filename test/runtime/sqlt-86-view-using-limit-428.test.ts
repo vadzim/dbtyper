@@ -9,7 +9,7 @@ const fresh = (sql: string) => {
 	db.exec(sql)
 	return db
 }
-const rejected = (sql: string, alter: string, message: string) =>
+const rejected = (sql: string, alter: string, message: string | RegExp) =>
 	assert.throws(() => fresh(sql).exec(alter), { message })
 
 test("SQLT-86: a view names its USING columns, on both sides; a NATURAL JOIN names none", () => {
@@ -23,6 +23,13 @@ test("SQLT-86: a view names its USING columns, on both sides; a NATURAL JOIN nam
 	fresh(
 		`create table u (a text, n integer); create table w (a text, m integer); create view v as select u.n from u natural join w;`,
 	).exec(`alter table u rename column a to z`)
+})
+
+test("SQLT-86: USING after a chain and over a subquery names the item SQLite binds the column to", () => {
+	const chain = `create table u (a text, n integer); create table w (a text, m integer); create table x (a text, q integer); create view v as select u.n from u join w on u.n = w.m join x using (a); create view s as select n from (select * from u) b join x using (a);`
+	rejected(chain, `alter table x drop column a`, /^error in view [vs] after drop column/)
+	fresh(chain).exec(`alter table w drop column a`)
+	rejected(chain, `alter table u rename column a to z`, /^error in view s after rename/)
 })
 
 test("SQLT-86: a view names the columns of its LIMIT and OFFSET", () => {

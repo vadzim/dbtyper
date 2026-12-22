@@ -218,7 +218,7 @@ export type UsingReads<Db, Old extends ScopeMap, Merged extends ScopeMap, Cols e
 }
 	? (
 			Cols extends string
-				? | UsingColumnUse<Db, Old[LeftKeysWithColumn<Old, Cols>], Cols>
+				? | UsingColumnUse<Db, Old[OnlyKey<LeftKeysWithColumn<Old, Cols>>], Cols>
 					| UsingColumnUse<Db, Merged[NewJoinKey<Old, Merged>], Cols>
 				: never
 		) extends infer U
@@ -227,6 +227,13 @@ export type UsingReads<Db, Old extends ScopeMap, Merged extends ScopeMap, Cols e
 			: { viewTypes: U }
 		: null
 	: null
+
+/**
+ * The key `K` when it is the only one, else `never`. SQLite binds a USING column to the leftmost FROM item that has
+ * it; the scope does not keep the order of its items, so with two such items neither is marked (a false 3913 for the
+ * one SQLite does not bind would be worse than none).
+ */
+type OnlyKey<K, All = K> = K extends unknown ? ([Exclude<All, K>] extends [never] ? K : never) : never
 
 type UsingColumnUse<Db, E, Col extends string> =
 	ColumnUse<Db, E, Col> extends infer M ? (M extends ColumnMark<infer R> ? ThroughMark<R> : M) : never
