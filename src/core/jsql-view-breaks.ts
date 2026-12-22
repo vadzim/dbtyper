@@ -1,7 +1,7 @@
 import type { JsqlDatabaseShape } from "./jsql-shapes.ts"
 import type { DialectFact } from "./dialect.ts"
-import type { Nullable, SqlTypeShape } from "./sql-type-shape.ts"
-import type { LastOf, ObjectOf, OmitProp, PropertyPair as Pair, ReplaceProp } from "./type-utils.ts"
+import type { SqlTypeShape } from "./sql-type-shape.ts"
+import type { LastOf, ObjectOf, PropertyPair as Pair, ReplaceProp } from "./type-utils.ts"
 import type {
 	JsqlSchemaRelationPairs,
 	JsqlSchemaRelations,
@@ -9,9 +9,8 @@ import type {
 	JsqlSchemaWithSets,
 } from "./jsql-sets.ts"
 import type { JsqlDbGetData } from "./jsql-utils.ts"
-import type { StarKeys } from "./jsql-view-follow.ts"
-import type { StarRef, ViewColumnOf, ViewColumns } from "./jsql-view-lineage.ts"
-import type { JsqlViewSettled } from "./jsql-view-follow-names.ts"
+import type { ViewColumns } from "./jsql-view-lineage.ts"
+import type { JsqlViewReexpanded } from "./jsql-view-reexpand.ts"
 import type { ArmEntry, ExpandedArms, JsqlArmsBreak, RenamedArmList, WidenedArms } from "./jsql-view-reads.ts"
 
 /*
@@ -25,9 +24,13 @@ import type { ArmEntry, ExpandedArms, JsqlArmsBreak, RenamedArmList, WidenedArms
  * - `arms`: when its select has a set operation (at any depth, #419) or the view a column list, a union of arm lists:
  *   per arm (the list is one) and per output column, the `schema.table` whose `*` gives the column, else `""`; the
  *   view reads only while the arms of each list are as wide;
+ * - `gone` (#427): the sources (`schema.name`, a table or a view) a DROP removed and no CREATE gave back;
+ * - `lacks` (#427): `[schema.name, column]` of each name it uses that a source created again does not have;
  * - `broken`: why it can no longer be read (3914 at a read, parse-select-from.ts; a view that reads it fails too);
  * - `blocks`: while it is broken by anything but its own column list, SQLite's reason, and every later RENAME TO,
  *   RENAME COLUMN or DROP COLUMN of any table is 3915 (#422: SQLite checks every view before it rewrites the schema).
+ * `arms`, `gone` and `lacks` are the facts; `broken` and `blocks` are derived from all three after every change that
+ * touches one ({@link Settled}), and kept so a query does not derive them again at each read of a view.
  * PostgreSQL views keep none of them.
  */
 
@@ -103,13 +106,14 @@ type FirstCreated<O extends readonly string[], H extends readonly [string, strin
 		: FirstCreated<R, H>
 	: LastOf<H>
 
-/** What happened to the table `tab` (`schema.table`). */
+/** What happened to the source `tab` (`schema.name`). */
 type Change =
 	| { kind: "column"; tab: string; old: string; new: string }
 	| { kind: "table"; tab: string; new: string }
-	| { kind: "add" | "drop"; tab: string }
+	| { kind: "add"; tab: string; db: unknown }
+	| { kind: "drop"; tab: string }
 	| { kind: "created"; tab: string; data: unknown }
-	| { kind: "dropped" | "back"; tab: string }
+	| { kind: "dropped"; tab: string }
 
 /** SQLT-86: after RENAME COLUMN `Old` of `Tab` to `New`, the views name the new column. */
 export type JsqlDbViewsUseColumn<
@@ -125,12 +129,15 @@ export type JsqlDbViewsUseTable<Db extends JsqlDatabaseShape, Tab extends string
 	{ kind: "table"; tab: Tab; new: New }
 >
 
-/** SQLT-86: after ADD or DROP COLUMN of `Tab`, the arms with a `*` over it are one column wider or narrower. */
+/**
+ * SQLT-86: after ADD or DROP COLUMN of `Tab`, the arms with a `*` over it are one column wider or narrower, and (#427)
+ * an added column is no longer one the views lack. `Db` is the state after the change.
+ */
 export type JsqlDbViewsWidth<
 	Db extends JsqlDatabaseShape,
 	Tab extends string,
 	Kind extends "add" | "drop",
-> = ViewsBroken<Db, { kind: Kind; tab: Tab }>
+> = ViewsBroken<Db, Kind extends "add" ? { kind: "add"; tab: Tab; db: Db } : { kind: "drop"; tab: Tab }>
 
 /** SQLT-86, #423: after DROP TABLE or VIEW `Sch`.`Tab`, the views that read it break until it is created again. */
 export type JsqlDbViewsSourceDropped<
@@ -139,36 +146,35 @@ export type JsqlDbViewsSourceDropped<
 	Tab extends string,
 > = ViewsBroken<Db, { kind: "dropped"; tab: `${Sch}.${Tab}` }>
 
-/** SQLT-86, #423: after CREATE VIEW `Sch`.`Tab`, the views a DROP VIEW of that name broke read again. */
-export type JsqlDbViewsViewCreated<Db extends JsqlDatabaseShape, Sch extends string, Tab extends string> = ViewsBroken<
-	Db,
-	{ kind: "back"; tab: `${Sch}.${Tab}` }
->
-
 /**
- * SQLT-86, SCHEMA-Q6: after CREATE TABLE `Sch`.`Tab` of a name views still read (the table was dropped), a `*` over
- * it gives the new table's columns, and a view that names a column the new table lacks can no longer be read.
+ * SQLT-86, SCHEMA-Q6, #427: after CREATE TABLE or CREATE VIEW `Sch`.`Tab` of a name views still read (it was dropped,
+ * as a table or a view: SQLite looks a name up whatever it names), a `*` over it gives the new source's columns, and
+ * a view that names a column the new source lacks can no longer be read.
  */
-export type JsqlDbViewsTableCreated<Db extends JsqlDatabaseShape, Sch extends string, Tab extends string> =
-	JsqlDbGetData<Db, Sch, Tab> extends infer D extends { kind: "table" }
+export type JsqlDbViewsSourceCreated<Db extends JsqlDatabaseShape, Sch extends string, Tab extends string> =
+	JsqlDbGetData<Db, Sch, Tab> extends infer D extends { kind: "table" | "view" }
 		? ViewsBroken<Db, { kind: "created"; tab: `${Sch}.${Tab}`; data: D }>
 		: Db
 
-/** The marks of a view a change can meet: its uses, and `*schema.table` of each `*` (in `follow` or `arms`). */
+/**
+ * The marks of a view a change can meet: its uses, `*schema.table` of each `*` (in `follow` or `arms`) and
+ * `!schema.table` of each source it lacks a name of.
+ */
 type Marks<V> =
 	| (V extends { uses: infer U } ? U : never)
 	| (V extends { arms: infer A } ? `*${ArmEntry<A> & string}` : never)
 	| (V extends { view_columns: infer VC extends ViewColumns } ? StarMark<VC[keyof VC]["follow"]> : never)
+	| (V extends { lacks: infer L } ? (L extends readonly [infer T extends string, unknown] ? `!${T}` : never) : never)
 
 type StarMark<R> = R extends { star: infer T extends string } ? `*${T}` : never
 
 type Match<Ch extends Change> = Ch extends { kind: "column"; old: infer O extends string }
 	? `${Ch["tab"]}.${O}`
 	: Ch extends { kind: "add" | "drop" }
-		? `*${Ch["tab"]}`
-		: Ch extends { kind: "dropped" | "back" }
+		? `*${Ch["tab"]}` | `!${Ch["tab"]}`
+		: Ch extends { kind: "dropped" }
 			? `${"@" | "%"}${Ch["tab"]}`
-			: `${Ch["tab"]}.${string}` | `>${Ch["tab"]}.${string}` | `*${Ch["tab"]}` | `%${Ch["tab"]}`
+			: `${"" | ">"}${Ch["tab"]}.${string}` | `${"*" | "%" | "@"}${Ch["tab"]}`
 
 /** The marks of every view (one walk; never in a chain whose views do not follow their tables). */
 type AnyMarks<Db extends JsqlDatabaseShape> = {
@@ -211,23 +217,24 @@ type ChangedSchema<Schema, Sets, Ch extends Change> = {
 	? JsqlSchemaWithSets<Schema, ObjectOf<E>>
 	: never
 
+/**
+ * #427: a change updates the facts a break is made of (`arms`, `gone`, `lacks`) and {@link Settled} derives `broken`
+ * and `blocks` from all of them again, so no change overwrites another one's reason.
+ */
 type ViewChanged<V, Ch extends Change> = Ch extends { kind: "column" | "table"; new: infer N extends string }
 	? WithArms<WithUses<V, RenamedUses<V, Ch, N>>, Ch extends { kind: "table" } ? RenamedArms<V, Ch["tab"], N> : never>
 	: Ch extends { kind: "add" | "drop" }
-		? V extends { arms: infer A extends readonly unknown[] }
-			? Rebroken<V, WidenedArms<A, Ch["tab"], Ch["kind"]>, KeptMissing<V>>
-			: V
+		? Settled<
+				V,
+				V extends { arms: infer A extends readonly unknown[] } ? WidenedArms<A, Ch["tab"], Ch["kind"]> : never,
+				Gone<V>,
+				Ch extends { kind: "add"; db: infer Db } ? LacksAfterAdd<Lacks<V>, Ch["tab"], Db> : Lacks<V>
+			>
 		: Ch extends { kind: "created"; data: infer D }
 			? Recreated<V, Ch["tab"], D>
 			: Ch extends { kind: "dropped" }
-				? `no such table: ${Ch["tab"]}` extends infer W
-					? WithBreak<V, [W, W]>
-					: V
-				: V extends { broken: `no such table: ${Ch["tab"]}` }
-					? V extends { arms: infer A }
-						? Rebroken<V, A, never>
-						: WithBreak<V, never>
-					: V
+				? Settled<V, ArmsOf<V>, Gone<V> | Ch["tab"], Lacks<V>>
+				: V
 
 type WithUses<V, U> = [U] extends [never] ? V : ReplaceProp<V, "uses", U>
 
@@ -249,151 +256,83 @@ type RenamedArms<V, Tab extends string, N extends string> = V extends { arms: in
 	? RenamedArmList<A, Tab, N>
 	: never
 
-/**
- * The view with its new `arms` and why it can no longer be read, again: `Missing` (a name a re-created table lacks)
- * first, else its arm lists' ({@link JsqlArmsBreak}); a view that reads again loses both.
- */
-type Rebroken<V, A, Missing> =
-	ReplaceProp<V, "arms", A> extends infer V2
-		? WithBreak<V2, [Missing] extends [never] ? JsqlArmsBreak<A> : [Missing, Missing]>
-		: V
+/** #427: the sources (`schema.name`) dropped and not created again. */
+type Gone<V> = V extends { gone: infer G } ? G : never
+
+/** #427: `[schema.name, column]` of each name the view uses that a source created again lacks. */
+type Lacks<V> = V extends { lacks: infer L } ? L : never
+
+type ArmsOf<V> = V extends { arms: infer A } ? A : never
 
 /**
- * SQLT-86, #422: the view with `broken` (3914) and `blocks` (3915, the reason SQLite gives at a later ALTER) set from
- * `B` (`[reason, reason or never]`, `never`: it reads).
+ * The names `L` still lacks after ADD COLUMN of `Tab` (the state `Db` after it). `Tab` is split at its first `.`: a
+ * schema whose name holds one keeps the view broken, which a later CREATE of the source settles.
  */
-type WithBreak<V, B> = [B] extends [never]
-	? V extends { broken: unknown }
-		? OmitProp<OmitProp<V, "broken">, "blocks">
-		: V
-	: B extends readonly [infer Why, infer Block]
-		? [Block] extends [never]
-			? OmitProp<ReplaceProp<V, "broken", Why>, "blocks">
-			: ReplaceProp<ReplaceProp<V, "broken", Why>, "blocks", Block>
-		: V
+type LacksAfterAdd<L, Tab extends string, Db> = [Extract<L, readonly [Tab, unknown]>] extends [never]
+	? L
+	: Tab extends `${infer S}.${infer T}`
+		? Db extends JsqlDatabaseShape
+			? JsqlDbGetData<Db, S, T> extends { columns: infer DC }
+				? L extends readonly [Tab, infer C]
+					? C extends keyof DC
+						? never
+						: L
+					: L
+				: L
+			: L
+		: L
 
 /**
- * The name a re-created table lacked, or the table or view dropped (#423), which an ADD or DROP COLUMN does not
- * change; with `Tab`, a re-CREATE of `Tab` keeps only another dropped one.
+ * SQLT-86, #422, #427: the view with its facts `A` (arms), `G` (gone), `L` (lacks) and the `broken` (3914) and `blocks`
+ * (3915) they give; a fact or reason that is `never` is left out. The reason is the first SQLite meets: a source that
+ * is gone (FROM is resolved first; of several, any one: the view keeps its sources as a set, not in FROM order), then
+ * a name a source lacks, then the arm lists ({@link JsqlArmsBreak}).
  */
-type KeptMissing<V, Tab extends string = never> = V extends {
-	broken: infer Why extends ([Tab] extends [never] ? `no such column: ${string}` : never) | `no such table: ${string}`
-}
-	? Why extends `no such table: ${Tab}`
-		? never
-		: Why
-	: never
+type Settled<V, A, G, L> = (
+	[G] extends [never]
+		? [L] extends [never]
+			? JsqlArmsBreak<A>
+			: OneOf<L> extends readonly [unknown, infer C extends string]
+				? [`no such column: ${C}`, `no such column: ${C}`]
+				: never
+		: `no such table: ${OneOf<G> & string}` extends infer W
+			? [W, W]
+			: never
+) extends infer B
+	? { [P in keyof V]-?: [P, V[P]] }[keyof V] extends infer E extends Pair
+		? ObjectOf<
+				| Exclude<E, readonly ["arms" | "gone" | "lacks" | "broken" | "blocks", unknown]>
+				| Field<"arms", A>
+				| Field<"gone", G>
+				| Field<"lacks", L>
+				| (B extends readonly [infer Why, infer Block] ? ["broken", Why] | Field<"blocks", Block> : never)
+			>
+		: V
+	: V
 
-/** CREATE TABLE of `Tab` again: `*` re-expands, `arms` widen, and a name the new table `D` lacks breaks the view. */
+type Field<K extends string, X> = [X] extends [never] ? never : [K, X]
+
+/**
+ * CREATE TABLE or VIEW of `Tab` again (#427: either, whichever the dropped one was): it is no longer gone, `*`
+ * re-expands, `arms` widen, and the names the new source `D` lacks replace those its earlier one lacked.
+ */
 type Recreated<V, Tab extends string, D> = D extends {
 	columns: infer DC extends Record<string, SqlTypeShape>
 	order: infer DO extends readonly string[]
 }
-	? (
-			V extends { uses: infer U }
-				? U extends `${">" | ""}${Tab}.${infer C}`
-					? C extends keyof DC
-						? never
-						: `no such column: ${C}`
-					: never
-				: never
-		) extends infer Found
-		? ([Found] extends [never] ? KeptMissing<V, Tab> : Found) extends infer Missing
-			? Reexpanded<V, Tab, D, DC, DO> extends infer V2
-				? V2 extends { arms: infer A extends readonly unknown[] }
-					? Rebroken<V2, ExpandedArms<A, Tab, DO>, OneOf<Missing>>
-					: WithBreak<V2, [Missing] extends [never] ? never : [OneOf<Missing>, OneOf<Missing>]>
-				: V
-			: V
+	? JsqlViewReexpanded<V, Tab, D, DC, DO> extends infer V2
+		? Settled<
+				V2,
+				V2 extends { arms: infer A extends readonly unknown[] } ? ExpandedArms<A, Tab, DO> : never,
+				Exclude<Gone<V>, Tab>,
+				| Exclude<Lacks<V>, readonly [Tab, unknown]>
+				| (V extends { uses: infer U }
+						? U extends `${">" | ""}${Tab}.${infer C}`
+							? C extends keyof DC
+								? never
+								: [Tab, C]
+							: never
+						: never)
+			>
 		: V
 	: V
-
-/** The key a re-expanded column has until the view is named again (no column key holds a NUL). */
-type NewKey<Col extends string> = `\u0000${Col}`
-
-/**
- * The view's `*` columns of `Tab` replaced, at the place of the first, by the new table's columns (nullable where the
- * `*` was on the optional side of an outer join), then named again as SQLite does.
- */
-type Reexpanded<
-	V,
-	Tab extends string,
-	D,
-	DC extends Record<string, SqlTypeShape>,
-	DO extends readonly string[],
-> = V extends {
-	columns: infer C
-	order: infer O extends readonly string[]
-	view_columns: infer VC extends ViewColumns
-}
-	? StarKeys<VC, Tab> extends infer Gone extends string
-		? [Gone] extends [never]
-			? V
-			: (
-						VC[Gone & keyof VC]["follow"] extends { nullable: infer N extends boolean } ? N : false
-				  ) extends infer N extends boolean
-				? {
-						[I in keyof DO]: [
-							NewKey<DO[I]>,
-							N extends true ? Nullable<DC[DO[I] & keyof DC]> : DC[DO[I] & keyof DC],
-							DO[I] extends keyof Spelled<D> ? Spelled<D>[DO[I]] : DO[I],
-						]
-					}[number] extends infer New extends readonly [string, SqlTypeShape, unknown]
-					? Spliced<O, Gone, { [I in keyof DO]: NewKey<DO[I]> }> extends infer O2 extends readonly string[]
-						? JsqlViewSettled<
-								ReplaceProp<
-									ReplaceProp<
-										ReplaceProp<
-											WithoutSpelled<V, Gone>,
-											"columns",
-											ObjectOf<Exclude<Own<C>, readonly [Gone, unknown]> | Two<New, 1>>
-										>,
-										"order",
-										O2
-									>,
-									"view_columns",
-									ObjectOf<
-										| Exclude<Own<VC>, readonly [Gone, unknown]>
-										| (New extends readonly [infer K, unknown, unknown]
-												? [
-														K,
-														ViewColumnOf<
-															`${Tab}.${K extends NewKey<infer Col> ? Col : never}`,
-															StarRef<Tab, N>
-														>,
-													]
-												: never)
-									>
-								>,
-								O2,
-								Two<New, 2>
-							>
-						: V
-					: V
-				: V
-		: V
-	: V
-
-type Spelled<D> = D extends { spelled: infer S } ? S : {}
-
-type Own<T> = { [P in keyof T]-?: [P, T[P]] }[keyof T]
-
-type Two<New, I extends 1 | 2> = New extends readonly [infer K, infer T, infer S] ? [K, I extends 1 ? T : S] : never
-
-/** The view without the `spelled` entries of the keys `K`. */
-type WithoutSpelled<V, K> = V extends { spelled: infer S }
-	? ReplaceProp<V, "spelled", ObjectOf<Exclude<Own<S>, readonly [K, unknown]>>>
-	: V
-
-/** `O` with the keys `Gone` out and `New` at the place of the first of them. Tail-recursive (#192). */
-type Spliced<
-	O extends readonly string[],
-	Gone extends string,
-	New extends readonly string[],
-	Acc extends readonly string[] = [],
-	Done extends boolean = false,
-> = O extends readonly [infer H extends string, ...infer R extends readonly string[]]
-	? H extends Gone
-		? Spliced<R, Gone, New, Done extends true ? Acc : [...Acc, ...New], true>
-		: Spliced<R, Gone, New, [...Acc, H], Done>
-	: Acc

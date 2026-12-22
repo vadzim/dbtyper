@@ -73,7 +73,8 @@ type EnumTypeName<C> = C extends { type: "enum"; arg: readonly [infer N extends 
  * types, so the channel that already visits every clause of a CREATE VIEW, its subqueries and CTEs carries them; the
  * view keeps them apart as `uses`, src/core/jsql-view-breaks.ts): `schema.table.column` of a table's column, and
  * `>schema.table.column` of a view's, CTE's or subquery's column SQLite names after that table column (a bare
- * reference or a `*` there, its `follow`), which a RENAME COLUMN renames under the view.
+ * reference or a `*` there, its `follow`), which a RENAME COLUMN renames under the view; and `schema.view.column` of
+ * a view's column (#427: a view of that name created again without it fails the view).
  */
 type ColumnUse<Db, E, Col extends string> =
 	DialectFact<Db, "viewsFollowTables"> extends true
@@ -85,7 +86,7 @@ type ColumnUse<Db, E, Col extends string> =
 						? `${ViewUse}${S}.${T}.${Col}`
 						: Data extends { kind: "view"; view_columns: infer VC extends ViewColumns }
 							? Col extends keyof VC
-								? ThroughRef<VC[Col]["follow"], Col>
+								? ThroughRef<VC[Col]["follow"], Col> | `${ViewUse}${S}.${T}.${Col}`
 								: never
 							: never
 					: never
