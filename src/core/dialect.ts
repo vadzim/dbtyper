@@ -45,12 +45,11 @@ import type {
 } from "../parser/statement-keywords.ts"
 import type {
 	PostgresJsonValues,
-	PostgresNumericOrder,
+	PostgresNumberFacts,
 	PostgresTypeNameWords,
 	SqliteJsonValues,
+	SqliteNumberFacts,
 	SqliteNameKeywords,
-	SqliteNumericOrder,
-	SqliteNumericChoices,
 } from "./dialect-types.ts"
 import type { PostgresTypeMap } from "../postgres/postgres-type-map.ts"
 import type { PostgresSystemSchemas, SqliteSystemTables } from "./dialect-system-tables.ts"
@@ -164,7 +163,7 @@ export type DialectName = keyof Dialects
  * (without a dialect flag, in low-level lexer tests, the PostgreSQL row applies).
  */
 export type Dialects = {
-	postgres: {
+	postgres: PostgresNumberFacts & {
 		title: "PostgreSQL"
 		onlyError: Errors["POSTGRES_ONLY_SYNTAX"]
 		initialSchemas: "public"
@@ -195,7 +194,7 @@ export type Dialects = {
 		textDefaultTypes: never
 		commaJoinScope: "group"
 		returningFromItems: true
-		functionCatalog: {
+		functionCatalog: PostgresNumberFacts & {
 			rows: PostgresFunctions & PostgresTextSearchFunctions & PostgresPgvectorFunctions
 			tables: PostgresTableFunctions
 			hints: PostgresSqliteOnlyFunctions
@@ -211,8 +210,6 @@ export type Dialects = {
 				sparsevec: "sparsevec"
 				else: "numeric"
 			}
-			numericOrder: PostgresNumericOrder
-			numericChoices: {}
 			namedParams: PostgresNamedParams
 			fromFunctions: PostgresFromFunctions
 		}
@@ -222,8 +219,6 @@ export type Dialects = {
 		operandRules: PostgresOperandRules
 		jsonKeyParams: PostgresJsonKeyParams
 		globRegexp: false
-		numericOrder: PostgresNumericOrder
-		numericChoices: {}
 		numberLiterals: { fraction: "numeric"; big: "bigint" }
 		booleanType: "boolean"
 		datetimeArithmetic: true
@@ -276,7 +271,7 @@ export type Dialects = {
 			reservedNames: never
 		}
 	}
-	sqlite: {
+	sqlite: SqliteNumberFacts & {
 		title: "SQLite"
 		onlyError: Errors["SQLITE_ONLY_SYNTAX"]
 		initialSchemas: "main"
@@ -307,15 +302,13 @@ export type Dialects = {
 		textDefaultTypes: "integer" | "real" | "numeric"
 		commaJoinScope: "all"
 		returningFromItems: false
-		functionCatalog: {
+		functionCatalog: SqliteNumberFacts & {
 			rows: SqliteFunctions
 			tables: SqliteTableFunctions
 			hints: SqlitePgOnlyFunctions & SqliteTextSearchHints & SqlitePgvectorHints
 			anyType: "any"
 			unlikeTypes: "any"
 			sum: { integer: "integer"; bigint: "integer"; "integer or real": "integer or real"; else: "real" }
-			numericOrder: SqliteNumericOrder
-			numericChoices: SqliteNumericChoices
 			namedParams: {}
 			fromFunctions: {}
 		}
@@ -325,8 +318,6 @@ export type Dialects = {
 		operandRules: SqliteOperandRules
 		jsonKeyParams: SqliteJsonKeyParams
 		globRegexp: true
-		numericOrder: SqliteNumericOrder
-		numericChoices: SqliteNumericChoices
 		numberLiterals: { fraction: "real"; big: "integer" }
 		booleanType: "integer"
 		datetimeArithmetic: false

@@ -222,6 +222,10 @@ export type SqliteNumericChoices = {
 	real: { integer: "integer or real"; bigint: "integer or real"; "integer or real": "integer or real" }
 }
 
+/** A dialect's number facts, in its `Dialects` row and in its `functionCatalog` (src/core/dialect.ts). */
+export type PostgresNumberFacts = { numericOrder: PostgresNumericOrder; numericChoices: {} }
+export type SqliteNumberFacts = { numericOrder: SqliteNumericOrder; numericChoices: SqliteNumericChoices }
+
 /**
  * #253: SQLite's fallback keywords (its parser takes them as names when nothing else fits) that the lexer reads as
  * keywords and PostgreSQL reserves; each checked in real SQLite as a column name in CREATE TABLE and a SELECT list.
