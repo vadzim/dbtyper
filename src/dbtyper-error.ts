@@ -126,6 +126,9 @@ export type NamePlacedCodes = Extract<ErrorEntry, { placedBy: "name" }>["code"]
 /** The codes of the errors whose entry has `placedBy: "stop"`. Not generic: worked out once per program. */
 export type StopPlacedCodes = Extract<ErrorEntry, { placedBy: "stop" }>["code"]
 
+/** ERR-20: the fragments of the message of the entry of code `Code` (the names go between them). */
+export type MessageFragments<Code> = Extract<ErrorEntry, { code: Code }>["msg"]
+
 /** `E` as code and message only, without its place (ERR-19: an error with no place in the SQL text). */
 export type WithoutPlace<E> = E extends DbtyperError<infer Code, infer Msg> ? DbtyperError<Code, Msg> : E
 
