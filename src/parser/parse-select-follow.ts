@@ -156,12 +156,16 @@ type ItemText<Marks, H, Db> = H extends { key: infer K extends string; keyAt: in
 /**
  * SQLT-84, #426: in the SELECT of a CREATE VIEW, the database the select is parsed against: `pendingView`, and where
  * views follow their tables (SQLite) `viewFrom`, the view's text from the select on (`Tok`: its first token), so
- * that the names in it keep their place (`NamePos`, {@link NameMark}).
+ * that the names in it keep their place (`NamePos`, {@link NameMark}), and `viewOwnNames` when there is no column list
+ * (`Cols`).
  */
-export type ViewQueryDb<Db extends JsqlDatabaseShape, Tok> =
+export type ViewQueryDb<Db extends JsqlDatabaseShape, Tok, Cols> =
 	DialectFact<Db, "viewsFollowTables"> extends true
 		? Tok extends { from: infer F extends string }
-			? JsqlDbSetProp<JsqlDbSetProp<Db, "pendingView", true>, "viewFrom", F>
+			? Cols extends readonly string[]
+				? JsqlDbSetProp<JsqlDbSetProp<Db, "pendingView", true>, "viewFrom", F>
+				: // SQLT-84, #437: without a column list the select list names the columns, repeats included
+					JsqlDbSetProp<JsqlDbSetProp<Db, "pendingView", true>, "viewFrom", F> & { viewOwnNames: true }
 			: JsqlDbSetProp<Db, "pendingView", true>
 		: JsqlDbSetProp<Db, "pendingView", true>
 

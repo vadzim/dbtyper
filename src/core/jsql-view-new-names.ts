@@ -53,6 +53,16 @@ type KeptField<Sel, F extends string, Kept extends readonly (readonly [string, s
 	? [F, KeptAt<Kept, L>]
 	: never
 
+/**
+ * The type of the output column at position `P` (names `O`): its own (`view_types`, #437: a name repeated as
+ * written or through `*` shares one `returning` key), else the type under its name.
+ */
+type TypeAt<Sel extends JsqlSelectStatementResult, O extends readonly string[], P extends string> = Sel extends {
+	view_types: infer VT extends readonly SqlTypeShape[]
+}
+	? VT[P & keyof VT]
+	: Sel["returning"][O[P & keyof O] & keyof Sel["returning"]]
+
 /** The positional field `F` of `Sel` at `P` when it has one per output column, else `Else`. */
 type PositionalAt<Sel, F extends string, N extends number, P extends string, Else> = Sel extends {
 	[Q in F]: infer L extends readonly unknown[]
@@ -82,17 +92,21 @@ export type JsqlViewSelectNamed<Db, Sel extends JsqlSelectStatementResult> =
 							infer Out extends Pair,
 					  ]
 					? {
-							[J in keyof Kept & `${number}`]: [
-								Kept[J][0],
-								Sel["returning"][O[Kept[J][1] & keyof O] & keyof Sel["returning"]],
-							]
+							[J in keyof Kept & `${number}`]: [Kept[J][0], TypeAt<Sel, O, Kept[J][1]>]
 						}[keyof Kept & `${number}`] extends infer Ret extends readonly [string, SqlTypeShape]
 						? { [P in keyof Sel]-?: [P, Sel[P]] }[keyof Sel] extends infer Own extends Pair
 							? ObjectOf<
 									| Exclude<
 											Own,
 											readonly [
-												"lineage" | "follow" | "returning" | "order" | "view_bases",
+												(
+													| "lineage"
+													| "follow"
+													| "returning"
+													| "order"
+													| "view_bases"
+													| "view_types"
+												),
 												unknown,
 											]
 									  >
@@ -109,7 +123,7 @@ export type JsqlViewSelectNamed<Db, Sel extends JsqlSelectStatementResult> =
 														? readonly [
 																P,
 																K,
-																Sel["returning"][K & keyof Sel["returning"]],
+																TypeAt<Sel, O, P>,
 																PositionalAt<
 																	Sel,
 																	"lineage",
