@@ -237,7 +237,7 @@ type ParseCreateViewSelectAndSemi<
 			: false
 ) extends true
 	? // #207: the select names the domain and composite types it reads (`pendingView`, see `WithViewUserTypes`)
-		ParseViewQuery<R2, ViewQueryDb<Db, R2>, Params, Paren> extends [
+		ParseViewQuery<R2, ViewQueryDb<Db, PeekToken<R2>>, Params, Paren> extends [
 			infer R3 extends ParserMonad,
 			infer _Db2,
 			infer Res,

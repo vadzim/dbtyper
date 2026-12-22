@@ -4,7 +4,6 @@ import type { JsqlDbSetProp } from "../core/jsql-utils.ts"
 import type { ExprRef, StarRef, SubRef, ViewColumns } from "../core/jsql-view-lineage.ts"
 import type { NameMark, TextMark, TextSegments } from "../core/jsql-view-text.ts"
 import type { FromEntries } from "../core/type-utils.ts"
-import type { ParserMonad, PeekToken } from "../lexer/parser-monad.ts"
 import type { ScalarIdentParts } from "./parse-expression-ast.ts"
 import type { ViewUse } from "../core/jsql-view-reads.ts"
 import type { ScopeEntry, ScopeEntryForQualifiedName, ScopeMap, VisibleColumnsOf } from "./parser-scope.ts"
@@ -157,12 +156,12 @@ type ItemText<Marks, H, Db> = H extends { key: infer K extends string; keyAt: in
 
 /**
  * SQLT-84, #426: in the SELECT of a CREATE VIEW, the database the select is parsed against: `pendingView`, and where
- * views follow their tables (SQLite) `viewFrom`, the view's text from the select on (`Tokens` at its first token),
+ * views follow their tables (SQLite) `viewFrom`, the view's text from the select on (`Tok`: its first token),
  * against which a name's {@link TextMark} says where the name is.
  */
-export type ViewQueryDb<Db extends JsqlDatabaseShape, Tokens extends ParserMonad> =
+export type ViewQueryDb<Db extends JsqlDatabaseShape, Tok> =
 	DialectFact<Db, "viewsFollowTables"> extends true
-		? PeekToken<Tokens> extends { from: infer F extends string }
+		? Tok extends { from: infer F extends string }
 			? JsqlDbSetProp<JsqlDbSetProp<Db, "pendingView", true>, "viewFrom", F>
 			: JsqlDbSetProp<Db, "pendingView", true>
 		: JsqlDbSetProp<Db, "pendingView", true>

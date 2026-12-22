@@ -227,7 +227,7 @@ type IdentChainTailToken = TokenKey<"(" | "::" | "["> | TokenString<string> | Ar
 export type ParseScalarExprUntypedFromIdent<Tokens extends ParserMonad, Env extends ExprParseEnv> = Env["db"] extends {
 	viewFrom: string
 }
-	? ExprFromIdentAt<Tokens, Env, NamePos<Env["db"], Tokens>>
+	? ExprFromIdentAt<Tokens, Env, NamePos<Env["db"], PeekToken<Tokens>>>
 	: ExprFromIdentAt<Tokens, Env, null>
 
 /** `Pos`: the name's place in a SQLite view's text (`NamePos`, #426), else `null`: the same node as before. */

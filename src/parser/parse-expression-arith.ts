@@ -56,7 +56,7 @@ export type TypedLiteralTail<
 export type TryColumnOperandScalarUntyped<Tokens extends ParserMonad, Env extends ExprParseEnv> = Env["db"] extends {
 	viewFrom: string
 }
-	? ColumnOperandAt<Tokens, Env, NamePos<Env["db"], Tokens>>
+	? ColumnOperandAt<Tokens, Env, NamePos<Env["db"], PeekToken<Tokens>>>
 	: ColumnOperandAt<Tokens, Env, null>
 
 /** `Pos`: the name's place in a SQLite view's text (`NamePos`), else `null`: the same node as before #426. */

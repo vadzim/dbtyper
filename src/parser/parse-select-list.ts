@@ -99,7 +99,7 @@ type ParseOneRawSelectExprItem<
 												| { kind: "alias_table_star" }
 										? [M2, RawExprItem<Out>]
 										: // SQLT-67: the result key is the expression text as written
-											NamePos<Db, Tokens> extends infer At extends string
+											NamePos<Db, PeekToken<Tokens>> extends infer At extends string
 											? [M2, RawExprItemKeyAt<Out, Text, At>]
 											: [M2, RawExprItemKey<Out, Text>]
 						: never
