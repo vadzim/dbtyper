@@ -1,4 +1,4 @@
-import type { JsqlDbViewsTableCreated } from "../core/jsql-view-breaks.ts"
+import type { JsqlDbViewsSourceCreated } from "../core/jsql-view-breaks.ts"
 import type { JsqlDatabaseShape, JsqlSchemaShape, JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
 import type { ErrorAtName, ErrorUpTo, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenEot } from "../lexer/sql-lexer.ts"
@@ -232,7 +232,7 @@ type ParseCreateTableAsSelectRun<
 				? JsqlDbReplaceData<Db, Schema, Table, CreateTableAsShape<Db, Res>> extends infer NewDb extends
 						JsqlDatabaseShape
 					? PeekToken<R> extends TokenKey<";"> | TokenEot
-						? [SkipToken<R>, JsqlDbViewsTableCreated<NewDb, Schema, Table>, null] // SQLT-86, SCHEMA-Q6
+						? [SkipToken<R>, JsqlDbViewsSourceCreated<NewDb, Schema, Table>, null] // SQLT-86, SCHEMA-Q6
 						: SkipFailedStatement<R, Db, FormatError<Errors["EXPECTED_SEMICOLON"], ["CREATE TABLE"]>>
 					: never
 				: never
