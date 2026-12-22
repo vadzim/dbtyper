@@ -6,7 +6,7 @@ import type { SqlMigrations } from "../../src/core/sql-migrations.ts"
 import type { CheckSqlValid } from "../../src/core/sql-query-types.ts"
 import type { ParamsDriverConfig } from "../../src/core/sql-driver.ts"
 import { mockDriver, sqliteDriver } from "../test-utils/test-databases.ts"
-import { expectType, toBe } from "../test-utils/type-test-utils.ts"
+import { expectType, toBe, type Matches } from "../test-utils/type-test-utils.ts"
 
 const schema = `create table users (id integer not null, name text);`
 export const lite = sqlMigrations({ driver: sqliteDriver }).apply(schema).database()
@@ -64,21 +64,21 @@ expectType<
 >(toBe<true>())
 
 // Check ERR-15: line and column count from the first character, a tab is one column, `\r\n` is one line end
-expectType<
-	CheckedSql<typeof lite, `\n\tselect ghost from users`> extends `${string} (line 2, col 9): ${string}` ? true : false
->(toBe<true>())
+expectType<Matches<CheckedSql<typeof lite, `\n\tselect ghost from users`>, `${string} (line 2, col 9): ${string}`>>(
+	toBe<true>(),
+)
 expectType<
 	CheckedSql<typeof lite, `\r\n\tselect ghost from users`> extends `${string} (line 2, col 9): ${string}`
 		? true
 		: false
 >(toBe<true>())
-expectType<
-	CheckedSql<typeof pg, `\r\n\tselect ghost from users`> extends `${string} (line 2, col 9): ${string}` ? true : false
->(toBe<true>())
+expectType<Matches<CheckedSql<typeof pg, `\r\n\tselect ghost from users`>, `${string} (line 2, col 9): ${string}`>>(
+	toBe<true>(),
+)
 // ERR-15 (ERR-Q9 A): single-line SQL gets `line 1` too
-expectType<
-	CheckedSql<typeof pg, `select ghost from users`> extends `${string} (line 1, col 8): ${string}` ? true : false
->(toBe<true>())
+expectType<Matches<CheckedSql<typeof pg, `select ghost from users`>, `${string} (line 1, col 8): ${string}`>>(
+	toBe<true>(),
+)
 
 // Check ERR-16: a script of several statements names the statement
 type Err16 =
@@ -94,4 +94,4 @@ type Long200 =
 type Err20 = CheckedSql<typeof lite, `select ${Long200} from users`>
 expectType<Len<Long200>>(toBe<200>())
 expectType<AtMost300<Len<Err20>>>(toBe<true>())
-expectType<Err20 extends `error [dbtyper:2300]: ${string} (line 1, col 8): ${string}` ? true : false>(toBe<true>())
+expectType<Matches<Err20, `error [dbtyper:2300]: ${string} (line 1, col 8): ${string}`>>(toBe<true>())

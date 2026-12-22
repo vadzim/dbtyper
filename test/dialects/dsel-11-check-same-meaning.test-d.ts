@@ -1,7 +1,7 @@
 // Integration Test: DSEL-11 Check: shared SQL has the same types in both dialects; create schema is 1900 on SQLite
 import { sqlMigrations, type GetApplyError } from "../../src/core/sql-database.ts"
 import { mockDriver, sqliteDriver } from "../test-utils/test-databases.ts"
-import { expectType, toBe } from "../test-utils/type-test-utils.ts"
+import { expectType, toBe, type Matches } from "../test-utils/type-test-utils.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 
 const lite = sqlMigrations({ driver: sqliteDriver })
@@ -37,4 +37,4 @@ const schema = "create schema auth" as const
 // @ts-expect-error
 liteMig.apply(schema)
 type SchemaError = GetApplyError<typeof liteMig, typeof schema>
-expectType<SchemaError extends DbtyperError<1900, string> ? true : false>(toBe<true>())
+expectType<Matches<SchemaError, DbtyperError<1900, string>>>(toBe<true>())

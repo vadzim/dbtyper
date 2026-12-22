@@ -2,7 +2,7 @@
 import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import { mockDriver, sqliteBigintDriver, sqliteDriver } from "../test-utils/test-databases.ts"
-import { expectType, toBe } from "../test-utils/type-test-utils.ts"
+import { expectType, toBe, type Matches } from "../test-utils/type-test-utils.ts"
 
 const ddl = `create table c (id integer primary key, tags text not null);`
 const db = sqlMigrations({ driver: sqliteDriver }).apply(ddl).database()
@@ -113,7 +113,7 @@ expectType<typeof _two>(toBe<{ x: number | string | null; y: number | string | n
 // @ts-expect-error
 await db.query(`select j.a from c, json_each(c.tags) j(a)`)
 type _AliasList = GetQueryError<typeof db, `select j.a from c, json_each(c.tags) j(a)`>
-expectType<_AliasList extends DbtyperError<number, string> ? true : false>(toBe<true>())
+expectType<Matches<_AliasList, DbtyperError<number, string>>>(toBe<true>())
 
 // PostgreSQL: json_tree is no FROM function (the usual FROM error); json_each is typed there by PGT-54
 const pg = sqlMigrations({ driver: mockDriver })

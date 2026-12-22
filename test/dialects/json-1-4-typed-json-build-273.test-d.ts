@@ -7,6 +7,7 @@ import type { JsonValue } from "../../src/postgres/postgres-type-map.ts"
 import { postgresSqlDriver } from "../../src/postgres/index.ts"
 import { mockDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
+import type { ErrorCode, ErrorMessage } from "../test-utils/error-test-utils.ts"
 
 const schema = `create type st as enum ('new', 'paid');
 create table users (id integer primary key, name text not null, nick text, born date, created timestamptz not null default now(), balance numeric(12,2), settings jsonb, meta json not null default '{}');
@@ -17,8 +18,8 @@ create view v as select json_build_object('n', name) as j from users;`
 
 const db = sqlMigrations({ driver: mockDriver }).apply(schema).database()
 
-type Code<S extends string> = GetQueryError<typeof db, S> extends { __sql_parser_error_code__: infer C } ? C : null
-type Message<S extends string> = GetQueryError<typeof db, S> extends { __sql_parser_error__: infer M } ? M : null
+type Code<S extends string> = ErrorCode<GetQueryError<typeof db, S>>
+type Message<S extends string> = ErrorMessage<GetQueryError<typeof db, S>>
 
 // Check JSON-1: every SQL type as PostgreSQL writes it into JSON
 const _j1 = await db.query(
