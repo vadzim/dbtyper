@@ -27,13 +27,15 @@ expectType<typeof _rollup>(toBe<{ region: string | null; city: string | null; to
 const _cube = await pg.query(
 	`select region, city, sum(amount) as total, grouping(region, city) as g from s group by region, cube (city)`,
 )
-expectType<typeof _cube>(toBe<{ region: string; city: string | null; total: string | null; g: number }[]>())
+// (plain key `region` → the GROUP BY qualifies, CORE-30: `total` is non-null)
+expectType<typeof _cube>(toBe<{ region: string; city: string | null; total: string; g: number }[]>())
 
-// Check SEL-50: `… group by grouping sets ((region), (city))` → both nullable
+// Check SEL-50: `… group by grouping sets ((region), (city))` → both nullable; no set is empty, so the GROUP BY
+// qualifies (CORE-30, a464e53) and `sum(amount)` is non-null
 const _sets = await pg.query(
 	`select region, city, sum(amount) as total, grouping(region, city) as g from s group by grouping sets ((region), (city))`,
 )
-expectType<typeof _sets>(toBe<{ region: string | null; city: string | null; total: string | null; g: number }[]>())
+expectType<typeof _sets>(toBe<{ region: string | null; city: string | null; total: string; g: number }[]>())
 
 // Check SEL-50: SQLite chain `… group by rollup (region)` → `dbtyper:1900`
 expectType<Code<GetQueryError<typeof _lite, `select region, sum(amount) as total from s group by rollup (region)`>>>(
@@ -53,8 +55,17 @@ expectType<typeof _empty>(toBe<{ region: string | null; c: string }[]>())
 const _nested = await pg.query(`select region, city from s group by grouping sets (rollup (region), cube (city))`)
 expectType<typeof _nested>(toBe<{ region: string | null; city: string | null }[]>())
 
-// SEL-50 (product text): an argument of grouping() that is not a key is 3403
-expectType<Code<GetQueryError<typeof pg, `select grouping(amount) as g from s group by rollup (region)`>>>(toBe<3403>())
+// SEL-50 (product text, a464e53): grouping() follows PGT-52: an argument that is not a key is 3419
+// Check PGT-52: `select grouping(id) from users group by name` → dbtyper:3419 (same shape on `s`)
+expectType<Code<GetQueryError<typeof pg, `select grouping(amount) as g from s group by rollup (region)`>>>(toBe<3419>())
+
+// Check CORE-30: PostgreSQL `s (region text not null, city text not null, amount integer not null)`:
+// `select region, sum(amount) as t from s group by region, cube (city)` → `t: string` (non-null);
+// `… group by rollup (region)` → `t: string | null`
+const _core30Cube = await pg.query(`select region, sum(amount) as t from s group by region, cube (city)`)
+expectType<typeof _core30Cube>(toBe<{ region: string; t: string }[]>())
+const _core30Rollup = await pg.query(`select region, sum(amount) as t from s group by rollup (region)`)
+expectType<typeof _core30Rollup>(toBe<{ region: string | null; t: string | null }[]>())
 
 // Check PGT-27: `select stddev(amount) as a, var_pop(price) as b from s` (`amount integer not null`,
 // `price double precision not null`) → `{ a: string | null; b: number | null }`
