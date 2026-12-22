@@ -46,9 +46,14 @@ export type ParseLockingClauses<
 								: never
 							: SkipFailedExpression<
 									R1,
-									FormatError<
-										Errors["LOCKING_CLAUSE_NOT_ALLOWED"],
-										[`FOR ${Uppercase<Strength>}`, Ban]
+									// ERR-14 (#393): at the clause, `▶for update◀`
+									ErrorUpTo<
+										FormatError<
+											Errors["LOCKING_CLAUSE_NOT_ALLOWED"],
+											[`FOR ${Uppercase<Strength>}`, Ban]
+										>,
+										PeekToken<Tokens, "place">,
+										PeekToken<R1, "place">
 									>
 								>
 					: never

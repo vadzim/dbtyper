@@ -11,6 +11,7 @@ import type {
 	ScalarExprAst,
 } from "./parse-expression.ts"
 import type { SkipFailedExpressionWithEnv } from "./skip-statement.ts"
+import type { ExpressionErrorAt } from "./expression-place.ts"
 import type { ParseWindowOrderByList } from "./parse-window-spec.ts"
 
 type ParseFunctionArgsAccum<
@@ -37,12 +38,12 @@ type ParseNamedArgValue<
 > =
 	E extends AstCol<readonly [infer Param extends string], unknown>
 		? PeekToken<R1> extends TokenKey<"=>">
-			? NamedArgError<Env1["db"], Name, Param> extends infer Err extends DbtyperErrorShape
+			? NamedArgError<Env1["db"], Name, Param, E> extends infer Err extends DbtyperErrorShape
 				? SkipFailedExpressionWithEnv<SkipToken<R1>, Err, Env1>
 				: ParseFunctionArgValue<SkipToken<R1>, Env1, Acc, Name>
 			: SkipToken<R1> extends infer R2 extends ParserMonad
 				? PeekToken<R2> extends TokenKey<"=">
-					? NamedArgError<Env1["db"], Name, Param> extends infer Err extends DbtyperErrorShape
+					? NamedArgError<Env1["db"], Name, Param, E> extends infer Err extends DbtyperErrorShape
 						? SkipFailedExpressionWithEnv<SkipToken<R2>, Err, Env1>
 						: ParseFunctionArgValue<SkipToken<R2>, Env1, Acc, Name>
 					: SkipFailedExpressionWithEnv<
@@ -62,16 +63,22 @@ type ParseNamedArgValue<
  * (`namedParams`) and then typed in the order written; anything else is 3640 (1900 in SQLite: in the caller,
  * {@link ParseFunctionArgValue}, where the name's place is at hand).
  */
-type NamedArgError<Db, Name extends string, Param extends string> = DialectFact<
+type NamedArgError<Db, Name extends string, Param extends string, Col> = DialectFact<
 	Db,
 	"functionCatalog"
 >["namedParams"] extends infer P
 	? Lowercase<Name> extends keyof P
 		? Param extends P[Lowercase<Name>]
 			? null
-			: FormatError<Errors["UNKNOWN_NAMED_ARGUMENT"], [Param, Name]>
-		: FormatError<Errors["UNKNOWN_NAMED_ARGUMENT"], [Param, Name]>
+			: UnknownNamedArgError<Name, Param, Col>
+		: UnknownNamedArgError<Name, Param, Col>
 	: never
+
+/** 3640 placed at the parameter name `Col` (ERR-14 (#393): its place is known when read again with `place-names`). */
+type UnknownNamedArgError<Name extends string, Param extends string, Col> = ExpressionErrorAt<
+	FormatError<Errors["UNKNOWN_NAMED_ARGUMENT"], [Param, Name]>,
+	Col
+>
 
 /** One argument and what follows it: `,` (or `FROM` / `FOR` of the SQL forms) and the next, or `)`. */
 type ParseFunctionArgValue<
