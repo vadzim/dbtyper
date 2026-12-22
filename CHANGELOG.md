@@ -4,7 +4,7 @@ All notable changes to `dbtyper`, from the last npm release (0.0.4) on. The pack
 
 ## Unreleased
 
-Source: `reports/rc-a-2026-11-19.md`, Updates 3 to 11, plus the README and docs work after it. Error codes are in [docs/ERROR_CODES.md](./docs/ERROR_CODES.md); the registry has 350+ active codes.
+Source: the rc-a review reports (Updates 3 to 11) and the README and docs work after them. Error codes are in [docs/ERROR_CODES.md](./docs/ERROR_CODES.md); the registry has 350+ active codes.
 
 ### Breaking
 
@@ -26,12 +26,12 @@ Source: `reports/rc-a-2026-11-19.md`, Updates 3 to 11, plus the README and docs 
 - Both: named windows (`WINDOW`, `OVER w`), narrowing by `IS NOT NULL` and `column = column`, `WITH` before `INSERT` / `UPDATE` / `DELETE`, `VALUES` as a CTE body, `INSERT ... SELECT` with `RETURNING` and `ON CONFLICT`, `IS :p` with a null parameter, dynamic-query idioms ([docs/DYNAMIC-QUERIES.md](./docs/DYNAMIC-QUERIES.md)), 150 parameters per statement, tables of 300+ columns, long migration chains (a real 189-migration schema type-checks as one chain).
 - **Transactions**: `db.transaction(fn)` / `db.transaction(options, fn)` commit when `fn` resolves and roll back when it throws; `tx.transaction(fn)` is a savepoint; `Transaction<typeof db>` and `Queryable<typeof db>` types; options `isolation` / `readOnly` (PostgreSQL) and `mode` (SQLite); a `createDriver` driver may give `transaction(options, fn)`.
 - 13 query fixes from 929 real queries of six public projects, and Prisma quoted enums.
-- Docs: README install section and comparison with other tools, CI recipe, [Supported SQL](./docs/SUPPORTED-SQL.md), [ARCHITECTURE.md](./ARCHITECTURE.md).
+- Docs: README install section and comparison with other tools, CI recipe, [Supported SQL](./docs/SUPPORTED-SQL.md).
 
 ### Changed
 
 - Cost per query fell from about 19.4k to about 8.7k type instantiations; completion inside a query string costs 360 instantiations (was 13M); the editor budget (hover after an edit at most 2 s on TypeScript 7, 5 s on TypeScript 6) is a CI job.
-- Toolchain: built and tested with TypeScript 7.0.2, with a CI job on 6.0.2; supported for users: TypeScript 5.4 or newer, Node 22.13 or newer.
+- Toolchain: built and tested with TypeScript 7.0.2, with a CI job on 6.0.2; supported for users: TypeScript 6.0.2 or newer, Node 22.13 or newer.
 - README: `.apply()` only types the migration, it does not run the SQL (the SQLite snippet now runs).
 
 ### Fixed
