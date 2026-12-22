@@ -24,7 +24,11 @@ type CommonType<
 		? CommonType<C, T, Acc>
 		: [Acc] extends [never]
 			? CommonType<C, T, H["type"]>
-			: CommonType<C, T, CommonTypeName<C["numericOrder"], Acc, H["type"], UnlikeTypes<C, Acc>>>
+			: CommonType<
+					C,
+					T,
+					CommonTypeName<C["numericOrder"], Acc, H["type"], UnlikeTypes<C, Acc>, C["numericChoices"]>
+				>
 	: [Acc] extends [never]
 		? "null"
 		: Acc
@@ -41,7 +45,7 @@ type FirstValue<
 > = Args extends readonly [infer H extends SqlTypeShape, ...infer T extends readonly SqlTypeShape[]]
 	? H["type"] extends "null"
 		? FirstValue<C, T, Acc>
-		: FirstValue<C, T, Acc extends SqlTypeShape ? WiderNumeric<C["numericOrder"], Acc, H> : H>
+		: FirstValue<C, T, Acc extends SqlTypeShape ? WiderNumeric<C["numericOrder"], Acc, H, C["numericChoices"]> : H>
 	: Acc extends SqlTypeShape
 		? Acc
 		: { type: "null"; arg: null; nullable: true }

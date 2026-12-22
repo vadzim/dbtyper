@@ -45,11 +45,11 @@ import type {
 } from "../parser/statement-keywords.ts"
 import type {
 	PostgresJsonValues,
-	PostgresNumericOrder,
+	PostgresNumberFacts,
 	PostgresTypeNameWords,
 	SqliteJsonValues,
+	SqliteNumberFacts,
 	SqliteNameKeywords,
-	SqliteNumericOrder,
 } from "./dialect-types.ts"
 import type { PostgresTypeMap } from "../postgres/postgres-type-map.ts"
 import type { PostgresSystemSchemas, SqliteSystemTables } from "./dialect-system-tables.ts"
@@ -135,7 +135,7 @@ export type DialectName = keyof Dialects
  * {@link OtherDialectFormError}; `hints`: the hint such an error adds, per phrase (FN-53).
  * Number and date facts (#67, #153): `numericOrder`: the numeric types, widest first: arithmetic on two different ones
  * and the common type of function arguments give the one that comes first (PostgreSQL's numeric hierarchy; SQLT-35: REAL,
- * then NUMERIC, then INTEGER); `numberLiterals`: the type of a number literal with a fraction or an exponent (`fraction`),
+ * then NUMERIC, then INTEGER); `numericChoices`: what a choice between two of them gives (CORE-21, `SqliteNumericChoices`); `numberLiterals`: the type of a number literal with a fraction or an exponent (`fraction`),
  * of an integer literal beyond the 32-bit range (`big`; SQLT-35, PGT-35); `booleanType`: the type of TRUE/FALSE, of every comparison result and of a condition (SQLT-9:
  * SQLite has no boolean type, they are integers 0/1); `datetimeArithmetic`: `timestamp ± interval`, `date - date` are typed (PGT-31).
  * `comparisonClasses`: the type names whose comparison class (src/core/comparison-classes.ts) differs in this dialect:
@@ -163,7 +163,7 @@ export type DialectName = keyof Dialects
  * (without a dialect flag, in low-level lexer tests, the PostgreSQL row applies).
  */
 export type Dialects = {
-	postgres: {
+	postgres: PostgresNumberFacts & {
 		title: "PostgreSQL"
 		onlyError: Errors["POSTGRES_ONLY_SYNTAX"]
 		initialSchemas: "public"
@@ -194,7 +194,7 @@ export type Dialects = {
 		textDefaultTypes: never
 		commaJoinScope: "group"
 		returningFromItems: true
-		functionCatalog: {
+		functionCatalog: PostgresNumberFacts & {
 			rows: PostgresFunctions & PostgresTextSearchFunctions & PostgresPgvectorFunctions
 			tables: PostgresTableFunctions
 			hints: PostgresSqliteOnlyFunctions
@@ -210,7 +210,6 @@ export type Dialects = {
 				sparsevec: "sparsevec"
 				else: "numeric"
 			}
-			numericOrder: PostgresNumericOrder
 			namedParams: PostgresNamedParams
 			fromFunctions: PostgresFromFunctions
 		}
@@ -220,7 +219,6 @@ export type Dialects = {
 		operandRules: PostgresOperandRules
 		jsonKeyParams: PostgresJsonKeyParams
 		globRegexp: false
-		numericOrder: PostgresNumericOrder
 		numberLiterals: { fraction: "numeric"; big: "bigint" }
 		booleanType: "boolean"
 		datetimeArithmetic: true
@@ -273,7 +271,7 @@ export type Dialects = {
 			reservedNames: never
 		}
 	}
-	sqlite: {
+	sqlite: SqliteNumberFacts & {
 		title: "SQLite"
 		onlyError: Errors["SQLITE_ONLY_SYNTAX"]
 		initialSchemas: "main"
@@ -304,14 +302,13 @@ export type Dialects = {
 		textDefaultTypes: "integer" | "real" | "numeric"
 		commaJoinScope: "all"
 		returningFromItems: false
-		functionCatalog: {
+		functionCatalog: SqliteNumberFacts & {
 			rows: SqliteFunctions
 			tables: SqliteTableFunctions
 			hints: SqlitePgOnlyFunctions & SqliteTextSearchHints & SqlitePgvectorHints
 			anyType: "any"
 			unlikeTypes: "any"
-			sum: { integer: "integer"; bigint: "integer"; else: "real" }
-			numericOrder: SqliteNumericOrder
+			sum: { integer: "integer"; bigint: "integer"; "integer or real": "integer or real"; else: "real" }
 			namedParams: {}
 			fromFunctions: {}
 		}
@@ -321,7 +318,6 @@ export type Dialects = {
 		operandRules: SqliteOperandRules
 		jsonKeyParams: SqliteJsonKeyParams
 		globRegexp: true
-		numericOrder: SqliteNumericOrder
 		numberLiterals: { fraction: "real"; big: "integer" }
 		booleanType: "integer"
 		datetimeArithmetic: false
