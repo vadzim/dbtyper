@@ -63,6 +63,13 @@ expectType<GetApplyError<typeof withT, typeof s17dup>>(
 )
 const _s17lite = await s17lite.apply(s17dup).database().query(`select * from v;`)
 expectType<keyof (typeof _s17lite)[number]>(toBe<"a" | "a:1">())
+// Check SCHEMA-17: PostgreSQL `create view k (title) as select id, title from t;` is 3911 "named in the column list and kept"
+const s17kept = `create view k (title) as select id, title from t;` as const
+// @ts-expect-error
+withT.apply(s17kept)
+expectType<GetApplyError<typeof withT, typeof s17kept>>(
+	toBe<DbtyperError<3911, "CREATE VIEW k: column title is named in the column list and kept from the SELECT">>(),
+)
 // ❌ ERROR: SCHEMA-17 unknown column in the view's SELECT
 const s17unk = `create view bad_v as select nope_col from t;` as const
 // @ts-expect-error

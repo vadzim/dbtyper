@@ -78,7 +78,10 @@ type ParseCreateViewAfterSelect<
 					Tokens,
 					Db,
 					ErrorAtRepeatedName<
-						FormatError<Errors["DUPLICATE_VIEW_COLUMN"], [Name, Dup & string]>,
+						FormatError<
+							Errors["DUPLICATE_VIEW_COLUMN"],
+							[Name, Dup & string, "more than once in the column list"]
+						>,
 						ListAt,
 						Dup & string
 					>
@@ -107,7 +110,10 @@ type PadColumnList<Db extends JsqlDatabaseShape, Cols, Old> = Cols extends reado
 		: Cols
 	: Cols
 
-/** A padded list can repeat a kept name (`w (a) as select b, a`): PostgreSQL's CORE-11 error, the view's name. */
+/**
+ * A padded list can repeat a kept name (`w (a) as select b, a`): SCHEMA-17's 3911 (#443; PostgreSQL 16 says
+ * `column "a" specified more than once`, 42701, checked on a PG16 docker), at the view's name.
+ */
 type ParseCreateViewPadded<
 	Tokens extends ParserMonad,
 	Db extends JsqlDatabaseShape,
@@ -122,7 +128,13 @@ type ParseCreateViewPadded<
 		: SkipFailedStatement<
 				Tokens,
 				Db,
-				ErrorAtName<FormatError<Errors["DUPLICATE_OUTPUT_COLUMN"], [`\`${Dup & string}\``]>, NameAt>
+				ErrorAtName<
+					FormatError<
+						Errors["DUPLICATE_VIEW_COLUMN"],
+						[Name, Dup & string, "in the column list and kept from the SELECT"]
+					>,
+					NameAt
+				>
 			>
 	: never
 

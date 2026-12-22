@@ -1987,7 +1987,9 @@ const errors = {
 	},
 	DUPLICATE_VIEW_COLUMN: {
 		code: 3911,
-		msg: ["CREATE VIEW ", ": column ", " is named more than once in the column list"],
+		// SCHEMA-17: the last argument is "more than once in the column list" or, #443, "in the column list and kept
+		// from the SELECT" (one code, two texts: the registry keeps a code once)
+		msg: ["CREATE VIEW ", ": column ", " is named ", ""],
 	},
 	VIEW_BLOCKS_RENAME_COLUMN: {
 		code: 3912,
