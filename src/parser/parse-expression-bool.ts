@@ -144,19 +144,21 @@ type ParseRestAfterRelOperand<Tokens extends ParserMonad, First extends ScalarEx
 	]
 		? E2 extends DbtyperErrorShape
 			? SkipFailedExpressionWithEnv<R2, E2, Env2>
-			: E2 extends ScalarExprAst
-				? ParseAndLoopScalarUntyped<R2, [E2], [], Env2> extends [
-						infer R3 extends ParserMonad,
-						infer E3,
-						infer Env3 extends ExprParseEnv,
-					]
-					? E3 extends DbtyperErrorShape
-						? SkipFailedExpressionWithEnv<R3, E3, Env3>
-						: E3 extends ScalarExprAst
-							? ParseOrLoopScalarUntyped<R3, [E3], [], Env3>
-							: never
+			: PeekToken<R2> extends TokenKey<"and" | "or">
+				? E2 extends ScalarExprAst
+					? ParseAndLoopScalarUntyped<R2, [E2], [], Env2> extends [
+							infer R3 extends ParserMonad,
+							infer E3,
+							infer Env3 extends ExprParseEnv,
+						]
+						? E3 extends DbtyperErrorShape
+							? SkipFailedExpressionWithEnv<R3, E3, Env3>
+							: E3 extends ScalarExprAst
+								? ParseOrLoopScalarUntyped<R3, [E3], [], Env3>
+								: never
+						: never
 					: never
-				: never
+				: [R2, E2, Env2] // no AND or OR: the chains would give the operand back unchanged (#371)
 		: never
 
 /**

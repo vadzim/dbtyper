@@ -92,6 +92,9 @@ type EffectOf<Syntax extends ParserSyntax> = [Extract<Syntax, EffectOnlyFlag>] e
  * place of its own yet (ERR-Q10 A, #384: a name of the parsed statement keeps none, ERR-21); the text is parsed again
  * with `place-names`, and the same error found there gives its place, and its suggestion (ERR-24, `WithSuggestion`).
  * ERR-23: an error at the token a parse stopped at is read again for the word that caused it (`UnexpectedWordError`).
+ * ERR-21 (#371): the first test is for TypeScript, which takes the constraint of the generic parameter type of
+ * `db.query(sql, params)` (src/core/sql-database.ts) by reading `CheckSqlValid` with `Stmt` = `string`: without it
+ * that read walked all of this, once per database type, about 1,600 instantiations (50 per query in `npm run bench:query`).
  */
 export type PlacedErrorText<
 	E extends DbtyperErrorShape,
@@ -100,8 +103,11 @@ export type PlacedErrorText<
 	Stmt extends string,
 	Params extends ExpressionParamsShape | null,
 	AboutLast extends boolean,
-> =
-	StatementOfError<Db, Stmt, Params, ParserSyntaxOf<Config>, AboutLast, E> extends infer S
+> = string extends Stmt // a text that is no literal has no place (and see the comment above)
+	? E extends unknown
+		? `error [dbtyper:${E["__sql_parser_error_code__"]}]: ${E["__sql_parser_error__"]}`
+		: never
+	: StatementOfError<Db, Stmt, Params, ParserSyntaxOf<Config>, AboutLast, E> extends infer S
 		? ErrorText<
 				UnexpectedWordError<
 					WithSuggestion<
