@@ -10,8 +10,9 @@ import type { FirstExprError, ResolveFunctionCall } from "./resolve-function.ts"
 import type { ConditionProbeOr, IsConditionType } from "./resolve-operators.ts"
 import type { WithErrorClause } from "./resolve-column-ref.ts"
 import type { ExpressionErrorAt } from "./expression-place.ts"
+import type { GroupedCallMark } from "./parse-select-grouped-rows.ts"
 
-/** A plain call (`function_call`) and its tail; FILTER is passed on, as a filtered aggregate stays nullable (CORE-30). */
+/** A plain call (`function_call`) and its tail; an aggregate the grouped pass marked resolves as grouped (CORE-30). */
 export type ResolveCallWithTail<
 	Ast,
 	FnName extends string,
@@ -28,7 +29,7 @@ export type ResolveCallWithTail<
 		Scope,
 		Params,
 		Ast extends { from: true } ? true : false,
-		Ast extends { filter: ScalarExprAst } ? true : false
+		Ast extends GroupedCallMark ? true : false
 	>,
 	FnName,
 	FArgs,

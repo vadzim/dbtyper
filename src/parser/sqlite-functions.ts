@@ -71,7 +71,7 @@ export type SqliteFunctions = {
 	mod: ["real", "null", "scalar", null, null]
 	pi: ["real", "args", "scalar", null, null]
 	// SQLT-81 aggregates; nullability CORE-30 (`agg-values`: NULL on no rows and on all-NULL input)
-	count: ["integer", "non-null", "aggregate", null, null]
+	count: ["integer", "non-null", "aggregate", "star", null]
 	sum: ["sum", "agg-values", "aggregate", null, null]
 	total: ["real", "non-null", "aggregate", null, null]
 	avg: ["real", "agg-values", "aggregate", null, null]

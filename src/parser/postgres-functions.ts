@@ -52,7 +52,7 @@ export type PostgresOperators = {
 
 export type PostgresFunctions = {
 	// PGT-27 aggregates; nullability CORE-30 (`agg-rows`: NULL only on no rows; `agg-values`: also on all-NULL input)
-	count: ["bigint", "non-null", "aggregate", null, null]
+	count: ["bigint", "non-null", "aggregate", "star", null]
 	sum: ["sum", "agg-values", "aggregate", "sum", null]
 	avg: ["avg", "agg-values", "aggregate", "sum", null]
 	min: ["arg", "agg-values", "aggregate", "atLeastOne", "peer"]

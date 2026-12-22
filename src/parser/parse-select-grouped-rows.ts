@@ -2,8 +2,13 @@ import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { ExpressionParamsShape, ScalarExprAst } from "./parse-expression-ast.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { RawSelectItem } from "./parse-select.ts"
-import type { ResolveSelectListFrom } from "./parse-select-resolve.ts"
-import type { RawSelectItemsHaveAggregateCall } from "./parse-select-grouped-aggregate.ts"
+import type { ResolveSelectList, ResolveSelectListFrom } from "./parse-select-resolve.ts"
+import type {
+	AstContainsAggregateCall,
+	KnownAggregateName,
+	RawSelectItemsHaveAggregateCall,
+} from "./parse-select-grouped-aggregate.ts"
+import type { AstLeafKeys } from "./ast-children.ts"
 import type { NarrowPair, NarrowScope, NarrowSelectByPairs, WithReturningOf } from "./narrow-not-null.ts"
 import type { DialectFact } from "../core/dialect.ts"
 import type { NullableScopeEntry } from "./parse-select-join-using.ts"
@@ -11,8 +16,9 @@ import type { NullableScopeEntry } from "./parse-select-join-using.ts"
 /**
  * CORE-30: the select list of a SELECT after its GROUP BY and HAVING. With a qualifying GROUP BY (at least one key;
  * GROUPING SETS, ROLLUP, CUBE and `()` are not accepted by the parser, so every accepted key list qualifies) every
- * group holds at least one input row, so a value aggregate can be non-null: the list is resolved again with
- * `groupedRows` on `Db` (read by `ResolveFunctionCall`) over the scope the HAVING narrowed (CORE-24). That second pass
+ * group holds at least one input row, so a value aggregate can be non-null: the list is resolved again with its
+ * aggregate calls marked ({@link MarkGroupedCalls}, read by `ResolveFunctionCall`) over the scope the HAVING narrowed
+ * (CORE-24). That second pass
  * runs only when it can change something: an item calls an aggregate and a column of the first pass is nullable, or a
  * column has a structural JSON type (an aggregate inside a JSON-building call, JSON-5).
  * Otherwise this is {@link NarrowSelectByPairs}.
@@ -46,17 +52,25 @@ export type GroupedSelectResult<
 						: HasJsonShapedColumn<Res>
 					: HasJsonShapedColumn<Res>
 		  ) extends true
-		? WithReturningOf<
-				Res,
-				ResolveSelectListFrom<
-					Items,
-					Db & { groupedRows: true },
-					NarrowScope<From, Pairs>,
-					NarrowScope<Scope, Pairs>,
-					Params
-				>
-			>
+		? MarkGroupedItems<Db, Items> extends infer Marked extends readonly RawSelectItem[]
+			? WithReturningOf<Res, GroupedPass<Marked, Db, NarrowScope<From, Pairs>, NarrowScope<Scope, Pairs>, Params>>
+			: never
 		: NarrowSelectByPairs<Res, Items, Db, From, Scope, Params, Pairs>
+
+/**
+ * The second pass reads only the `returning` of the list (the names, the order and the checks are the first pass's),
+ * so it resolves the items alone (#395: the whole `ResolveSelectListFrom` computed the names again for the marked
+ * items). A lone `*` (no aggregate, nothing marked) keeps the star reader.
+ */
+type GroupedPass<
+	Items extends readonly RawSelectItem[],
+	Db extends JsqlDatabaseShape,
+	From extends ScopeMap,
+	Scope extends ScopeMap,
+	Params extends ExpressionParamsShape,
+> = Items extends readonly [{ kind: "star" }]
+	? ResolveSelectListFrom<Items, Db, From, Scope, Params>
+	: ResolveSelectList<Items, Db, Scope, Params, From>
 
 /** Whether a column of the result is nullable. */
 type HasNullableColumn<Res> = Res extends { returning: infer Ret }
@@ -130,3 +144,43 @@ type ItemsWithoutAggregate<
 type NullableFrom<S extends ScopeMap, From extends ScopeMap> = {
 	[K in keyof S]: K extends keyof From ? NullableScopeEntry<S[K]> : S[K]
 }
+
+/** CORE-30: the mark of an aggregate call that the grouped pass resolves as grouped (`ResolveFunctionCall`). */
+export interface GroupedCallMark {
+	grouped: true
+}
+
+/**
+ * CORE-30 (#395): `T` (the select items, or a node in them) with every aggregate call without FILTER marked
+ * {@link GroupedCallMark}, down through the generic walk's children (`coalesce(max(a), 0)`, `sum(count(*)) over ()`);
+ * a subtree with no aggregate call is `T` itself, so the second pass resolves it from the first pass's cache. A
+ * subquery is another query level and is never entered (`AstLeafKeys`, `kind: "select"`).
+ */
+type MarkGroupedCalls<Db, T> = T extends { kind: "select" }
+	? T
+	: T extends object
+		? AstContainsAggregateCall<Db, T> extends true
+			? T extends {
+					kind: "function_call"
+					name: infer N extends string
+					args: infer A extends readonly unknown[]
+				}
+				? KnownAggregateName<Db, N, A> extends true
+					? T extends { filter: ScalarExprAst }
+						? T // a filtered aggregate stays nullable
+						: T & GroupedCallMark
+					: MarkChildren<Db, T>
+				: MarkChildren<Db, T>
+			: T
+		: T
+
+/** The items with their aggregate calls marked ({@link MarkGroupedCalls}); an item without one stays itself. */
+type MarkGroupedItems<Db, Items extends readonly RawSelectItem[]> = {
+	[I in keyof Items]: Items[I] extends { kind: "expr"; ast: infer A }
+		? AstContainsAggregateCall<Db, A> extends true
+			? { [K in keyof Items[I]]: K extends "ast" ? MarkGroupedCalls<Db, A> : Items[I][K] }
+			: Items[I]
+		: Items[I]
+}
+
+type MarkChildren<Db, T> = { [K in keyof T]: K extends AstLeafKeys ? T[K] : MarkGroupedCalls<Db, T[K]> }

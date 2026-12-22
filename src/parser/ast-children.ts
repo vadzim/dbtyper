@@ -6,7 +6,7 @@
  */
 
 /** The fields of a node that hold no sub-expression (`sel` / `sub`: a subquery is another query level). */
-type AstLeafKeys =
+export type AstLeafKeys =
 	"kind" | "parts" | "name" | "raw" | "value" | "op" | "written" | "type_parts" | "sel" | "sub" | PlaceKeys
 
 /** The fields of a name node that say where it is written (#384, `AstCol`). */

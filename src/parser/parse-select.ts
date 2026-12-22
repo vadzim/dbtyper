@@ -339,7 +339,8 @@ export type SelectListAndRest<
 							ListMentionsGrouping<PeekToken<Tokens>>
 						>
 					: PeekToken<AfterList> extends SelectListEnd
-						? MergeScope<{}, MarkOuterScope<OuterScope>> extends infer MergedScope extends ScopeMap
+						? // the FROM-less copy of SelectAfterFromItems' tail: one alias for both cost +6 to +65 per query (#372, #395)
+							MergeScope<{}, MarkOuterScope<OuterScope>> extends infer MergedScope extends ScopeMap
 							? ResolveSelectListFrom<Items, Db, {}, MergedScope, Params> extends infer Res
 								? Res extends DbtyperErrorShape
 									? [AfterList, Db, WithErrorClause<Res, "SELECT list">]

@@ -87,6 +87,9 @@ type BuiltinOutsideItsPlace<
 			: UnknownFunction<Db, C, Name, L>
 		: UnknownFunction<Db, C, Name, L>
 
+/** A row whose arity is `star`: it takes `*` as its argument (`count(*)`, function-catalog.ts). */
+type StarRow = readonly [unknown, string, string, "star", ...unknown[]]
+
 /** {@link ResolveCatalogFunctionCall} of a name that is in the catalog, in a position its kind allows. */
 type ResolveCatalogRowCall<
 	Name extends string,
@@ -99,8 +102,8 @@ type ResolveCatalogRowCall<
 	C extends FunctionCatalogFacts,
 > =
 	ArgsTupleContainsStar<Args> extends true
-		? L extends "count"
-			? CatalogRowResult<C, CatalogRow<C, "count", 0>, [], Place extends "grouped" ? true : false>
+		? CatalogRow<C, L, 0> extends infer Row extends StarRow // FCAT-8: `count(*)`, the `star` arity
+			? CatalogRowResult<C, Row, [], Place extends "grouped" ? true : false>
 			: FormatError<Errors["STAR_IS_ONLY_ALLOWED_AS_COUNT_STAR_ARGUMENT"], []>
 		: // SQLT-61: the FTS5 table argument of an auxiliary function
 			Fts5AuxArgs<CatalogRow<C, L, Args["length"]>, Args, Db, Scope, L> extends infer A
@@ -264,36 +267,40 @@ type CallRow<
 
 type PgHint<Hint extends string> = Hint extends "" ? "" : `; ${Hint}`
 
-/** FN-1; SQLT-52, PGT-34: a name of the other dialect's catalog names its replacement. */
-type UnknownFunction<Db, C extends FunctionCatalogFacts, Name extends string, L extends string> =
-	ExtensionNameError<Db, L, "function"> extends infer ExtErr extends DbtyperErrorShape
-		? ExtErr // PGT-55: a pgvector function before CREATE EXTENSION vector
-		: L extends keyof C["hints"]
-			? C["hints"][L] extends infer Hint extends string | { note: string }
-				? FormatError<
-						Errors["UNKNOWN_FUNCTION"],
-						[
-							Hint extends { note: infer Note extends string }
-								? `${Name}. ${Note}` // PGT-64: a sentence of its own
-								: Hint extends ""
-									? Name
-									: `${Name}. ${Name}() is ${OtherDialectTitle<Db>}-only${PgHint<Hint & string>}`,
-						]
-					>
-				: never
-			: FormatError<Errors["UNKNOWN_FUNCTION"], [Name]>
+/**
+ * FN-1; SQLT-52, PGT-34: a name of the other dialect's catalog names its replacement. Every caller is behind the
+ * PGT-55 extension test of {@link ResolveCatalogFunctionCall}, so a pgvector name never gets here.
+ */
+type UnknownFunction<
+	Db,
+	C extends FunctionCatalogFacts,
+	Name extends string,
+	L extends string,
+> = L extends keyof C["hints"]
+	? C["hints"][L] extends infer Hint extends string | { note: string }
+		? FormatError<
+				Errors["UNKNOWN_FUNCTION"],
+				[
+					Hint extends { note: infer Note extends string }
+						? `${Name}. ${Note}` // PGT-64: a sentence of its own
+						: Hint extends ""
+							? Name
+							: `${Name}. ${Name}() is ${OtherDialectTitle<Db>}-only${PgHint<Hint & string>}`,
+				]
+			>
+		: never
+	: FormatError<Errors["UNKNOWN_FUNCTION"], [Name]>
 
 /**
  * CORE-2, CORE-30: nullability of a function call on top of its base result type. An aggregate is resolved as grouped
- * (each group holds a row) in the select list of a SELECT with a qualifying GROUP BY (`groupedRows` on `Db`, set by
- * `GroupedSelectResult` in parse-select-grouped-rows.ts for its second pass over the list), unless the call has
- * FILTER (`Filtered`); a windowed call never is.
+ * (each group holds a row, `Grouped`) when its node carries the grouped mark: `GroupedSelectResult`
+ * (parse-select-grouped-rows.ts) marks the aggregate calls without FILTER of the select list of a SELECT with a
+ * qualifying GROUP BY for its second pass over the list; a windowed call never is.
  *
- * Why a flag on `Db` and not a parameter: the flag must reach every call of the list at any depth of the expression
- * (`coalesce(max(a), 0)`, `json_build_object('m', max(a))`), and `Db`, `Scope` and `Params` are the only things the
- * expression resolvers thread; a parameter would be one more on all of them (about 70 call sites), and their caches
- * split on the second pass either way. A subquery of the list does not inherit it: subqueries are parsed with the
- * environment of the list's parse, before this pass (test/dialects/core-30-grouped-rows-subquery-372.test-d.ts).
+ * Why a mark on the node and not a flag on `Db` (#395): a new `Db` made the second pass share no cache with the first
+ * (every name, operator and dialect fact was resolved again), while a marked tree differs from the first only on the
+ * path from the root to each aggregate call. A subquery of the list keeps no mark: the mark stops at another query
+ * level (test/dialects/core-30-grouped-rows-subquery-372.test-d.ts).
  */
 export type ResolveFunctionCall<
 	Name extends string,
@@ -302,20 +309,14 @@ export type ResolveFunctionCall<
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape = EmptyExpressionParams,
 	InFrom extends boolean = false,
-	Filtered extends boolean = false,
+	Grouped extends boolean = false,
 > = ResolveCatalogFunctionCall<
 	Name,
 	Args,
 	Db,
 	Scope,
 	Params,
-	InFrom extends true
-		? "from"
-		: Db extends { groupedRows: true }
-			? Filtered extends true
-				? "value"
-				: "grouped"
-			: "value"
+	InFrom extends true ? "from" : Grouped extends true ? "grouped" : "value"
 >
 
 export type ResolveWindowFunction<
