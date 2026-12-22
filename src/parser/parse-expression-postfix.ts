@@ -1,7 +1,7 @@
 // Postfixes of an operand: `[i]` subscripts (PGT-38), COLLATE and AT TIME ZONE (#250).
 import type { AstArrayIndex, ExprParseEnv, ScalarExprAst } from "./parse-expression-ast.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
-import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAt, ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { AsIdent, TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { BracketErrorOr, SkipFailedExpressionWithEnv } from "./skip-statement.ts"
 import type { ParseOrScalarUntyped } from "./parse-expression-bool.ts"
@@ -26,10 +26,13 @@ export type ParsePostfixArrayIndexTail<
 							? ParsePostfixArrayIndexTail<SkipToken<Rj>, AstArrayIndex<Acc, Idx>, EnvIdx>
 							: SkipFailedExpressionWithEnv<
 									Rj,
-									// ERR-17, FN-59 (#390): a `[` never closed in its statement is 1008 at it; 4700 for a `]` closed later
+									// ERR-17, FN-59 (#390): a `[` never closed in its statement is 1008 at it; else 4700 at the token met (ERR-14)
 									BracketErrorOr<
 										PeekToken<Tokens, "stream">,
-										FormatError<Errors["EXPECTED_CLOSE_BRACKET_AFTER_ARRAY_SUBSCRIPT"], []>
+										ErrorAt<
+											FormatError<Errors["EXPECTED_CLOSE_BRACKET_AFTER_ARRAY_SUBSCRIPT"], []>,
+											PeekToken<Rj, "place">
+										>
 									>,
 									EnvIdx
 								>

@@ -65,7 +65,14 @@ expectType<
 		"select tags▶[◀1 as t from items"
 	>
 >(toBe<true>())
-expectType<At<CheckedSql<typeof pg, `select tags[1 2] as t from items`>, 4700, string, string>>(toBe<true>())
+expectType<
+	At<
+		CheckedSql<typeof pg, `select tags[1 2] as t from items`>,
+		4700,
+		"line 1, col 15",
+		"select tags[1 ▶2◀] as t from items"
+	>
+>(toBe<true>())
 
 // 3217 / 3218 through ALTER COLUMN point at the column
 expectType<
