@@ -19,6 +19,7 @@ import type {
 	WithSuggestion,
 	NamePlacedCodes,
 	NoPlaceCodes,
+	OperandPlacedCodes,
 } from "../dbtyper-error.ts"
 import type { JsqlDatabaseShape } from "./jsql-shapes.ts"
 import type { EmptyExpressionParams, ExpressionParamsShape } from "../parser/parse-expression-ast.ts"
@@ -109,27 +110,29 @@ export type PlacedErrorText<
 	? E extends unknown
 		? `error [dbtyper:${E["__sql_parser_error_code__"]}]: ${E["__sql_parser_error__"]}`
 		: never
-	: E["__sql_parser_error_code__"] extends NoPlaceCodes // ERR-19, ERR-Q20: 2501 and 3506 point at no token, not at the statement
+	: E["__sql_parser_error_code__"] extends NoPlaceCodes // ERR-19, ERR-Q20: 3506 points at no token, not at the statement
 		? `error [dbtyper:${E["__sql_parser_error_code__"]}]: ${E["__sql_parser_error__"]}`
 		: StatementOfError<Db, Stmt, Params, ParserSyntaxOf<Config>, AboutLast, E> extends infer S
-			? ErrorText<
-					MissingParamsError<
-						UnexpectedWordError<
-							WithSuggestion<
-								E extends ErrorPlace | ErrorPlaceFrom
-									? E
-									: NamePlaced<E, Db, Stmt, Params, ParserSyntaxOf<Config>, S>
+			? OperandPlaceless<E, Db, Stmt, Params, ParserSyntaxOf<Config>, S> extends true
+				? `error [dbtyper:${E["__sql_parser_error_code__"]}]: ${E["__sql_parser_error__"]}`
+				: ErrorText<
+						MissingParamsError<
+							UnexpectedWordError<
+								WithSuggestion<
+									E extends ErrorPlace | ErrorPlaceFrom
+										? E
+										: NamePlaced<E, Db, Stmt, Params, ParserSyntaxOf<Config>, S>
+								>,
+								S,
+								ParserSyntaxOf<Config>
 							>,
-							S,
+							Config,
 							ParserSyntaxOf<Config>
 						>,
-						Config,
-						ParserSyntaxOf<Config>
-					>,
-					Stmt,
-					ParserSyntaxOf<Config>,
-					S
-				>
+						Stmt,
+						ParserSyntaxOf<Config>,
+						S
+					>
 			: never
 
 /**
@@ -145,6 +148,25 @@ export type ParserErrorReadAgain<
 > = E["__sql_parser_error_code__"] extends UnexpectedWordCodes // the statement is read again for these only
 	? UnexpectedWordError<E, StatementOfError<Db, Stmt, Params, ParserSyntaxOf<Config>, false>, ParserSyntaxOf<Config>>
 	: E
+
+/**
+ * ERR-19: is `E` an error placed at its operand (2501) that the type check gives no place, so that its text has none
+ * (the statement's first word is never a place for it).
+ */
+type OperandPlaceless<
+	E extends DbtyperErrorShape,
+	Db extends JsqlDatabaseShape,
+	Text extends string,
+	Params extends ExpressionParamsShape | null,
+	Syntax extends ParserSyntax,
+	S,
+> = E["__sql_parser_error_code__"] extends OperandPlacedCodes
+	? E extends ErrorPlace | ErrorPlaceFrom
+		? false
+		: NamePlaced<E, Db, Text, Params, Syntax, S> extends ErrorPlace | ErrorPlaceFrom
+			? false
+			: true
+	: false
 
 /**
  * `E` with the place of the same error (its code; a hint aside, ERR-25) found in the run with `place-names` of its
