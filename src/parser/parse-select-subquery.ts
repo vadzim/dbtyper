@@ -2,7 +2,7 @@ import type { JsqlDatabaseShape, JsqlSelectStatementResult } from "../core/jsql-
 import type { ErrorAt, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
-import type { FormatError, Errors, DbtyperError, DbtyperErrorShape, WithPlaceOf } from "../dbtyper-error.ts"
+import type { FormatError, Errors, DbtyperError, DbtyperErrorShape, TokenPlace, WithPlaceOf } from "../dbtyper-error.ts"
 import type { DbDialectOnlyError } from "../core/dialect.ts"
 import type { ExpressionParamsShape } from "./parse-expression.ts"
 import type { ParseAlias } from "./parse-alias.ts"
@@ -54,16 +54,16 @@ export type ConsumeClosingParen<Tokens extends ParserMonad, Result, Open = null>
 	PeekToken<Tokens> extends TokenKey<")">
 		? [SkipToken<Tokens>, Result]
 		: Result extends JsqlSelectStatementResult
-			? SkipFailedExpression<Tokens, BracketErrorOr<Open, CloseParenError<Tokens>>>
-			: [Tokens, BracketErrorOr<Open, CloseParenError<Tokens>>]
+			? SkipFailedExpression<Tokens, BracketErrorOr<Open, CloseParenError<PeekToken<Tokens, "place">>>>
+			: [Tokens, BracketErrorOr<Open, CloseParenError<PeekToken<Tokens, "place">>>]
 
 /**
  * 4901 at the token where the `)` was expected (ERR-13), so that ERR-23 can read the word that caused it
  * (src/parser/unexpected-word.ts: `(select id from users wher id = 1)` is 1007 at `wher`). Error path only.
  */
-type CloseParenError<Tokens extends ParserMonad> = ErrorAt<
+type CloseParenError<At extends TokenPlace> = ErrorAt<
 	FormatError<Errors["EXPECTED_CLOSE_PAREN_AFTER_SUBQUERY"], []>,
-	PeekToken<Tokens, "place">
+	At
 >
 
 /** Helper: Validate that a SELECT result has exactly one column (for scalar subqueries). */

@@ -66,21 +66,21 @@ export type UnexpectedWordError<
 				? Found extends [infer Prev, infer PrevPlace extends TokenPlace]
 					? NearClause<WordOf<Prev>> extends infer K extends string
 						? [K] extends [never]
-							? WordAtStop<Stop, E>
+							? WordAtStop<PeekToken<Stop>, PeekToken<Stop, "place">, E>
 							: ErrorAt<SuggestWord<WordOf<Prev> & string, K>, PrevPlace>
 						: E
-					: WordAtStop<Stop, E>
+					: WordAtStop<PeekToken<Stop>, PeekToken<Stop, "place">, E>
 				: E
 			: E
 		: E
 	: E
 
-/** The error for the word at stream `Stop` when a clause keyword is one edit away from it, else `E`. */
-type WordAtStop<Stop extends ParserMonad, E extends DbtyperErrorShape> =
-	NearClause<WordOf<PeekToken<Stop>>> extends infer K extends string
+/** The error for the word of token `Tok` at `Place` when a clause keyword is one edit away from it, else `E`. */
+type WordAtStop<Tok, Place extends TokenPlace, E extends DbtyperErrorShape> =
+	NearClause<WordOf<Tok>> extends infer K extends string
 		? [K] extends [never]
 			? E
-			: ErrorAt<SuggestWord<WordOf<PeekToken<Stop>> & string, K>, PeekToken<Stop, "place">>
+			: ErrorAt<SuggestWord<WordOf<Tok> & string, K>, Place>
 		: E
 
 /**
