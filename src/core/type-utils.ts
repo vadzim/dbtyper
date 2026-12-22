@@ -98,3 +98,21 @@ export type ParseNumber<S extends string> = S extends `${infer Number extends nu
 export type MergeRecords<A extends Record<string, unknown>, B extends Record<string, unknown>> = {
 	[K in keyof A | keyof B]: K extends keyof B ? B[K] : K extends keyof A ? A[K] : never
 }
+
+/** The last name of `Names` in `Hits`. Tail-recursive (#192). */
+export type LastIn<Names extends readonly string[], Hits, Last = never> = Names extends readonly [
+	infer H extends string,
+	...infer R extends readonly string[],
+]
+	? LastIn<R, Hits, H extends Hits ? H : Last>
+	: Last
+
+/** `Names` with `Name` inserted after `After`. Tail-recursive (#192). */
+export type InsertAfter<
+	Names extends readonly string[],
+	After extends string,
+	Name extends string,
+	Acc extends readonly string[] = [],
+> = Names extends readonly [infer H extends string, ...infer R extends readonly string[]]
+	? InsertAfter<R, After, Name, H extends After ? [...Acc, H, Name] : [...Acc, H]>
+	: Acc

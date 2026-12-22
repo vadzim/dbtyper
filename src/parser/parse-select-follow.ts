@@ -1,5 +1,6 @@
 import type { DialectFact } from "../core/dialect.ts"
 import type { ExprRef, StarRef } from "../core/jsql-view-follow.ts"
+import type { ViewColumns } from "../core/jsql-view-lineage.ts"
 import type { FromEntries } from "../core/type-utils.ts"
 import type { ScalarIdentParts } from "./parse-expression-ast.ts"
 import type { ScopeEntry, ScopeEntryForQualifiedName, ScopeMap, VisibleColumnsOf } from "./parser-scope.ts"
@@ -85,17 +86,22 @@ type StarColumnFollow<Db, E, C> = E extends { follow: infer F }
 		? EntryData<Db, E> extends infer Data
 			? Data extends { kind: "table" }
 				? StarRef<`${S}.${T}`, E extends { optional: object } ? true : false>
-				: Data extends { kind: "view"; follow: infer F }
-					? PassedFollow<F, C, E>
+				: Data extends { kind: "view"; view_columns: infer VC extends ViewColumns }
+					? C extends keyof VC
+						? PassedRef<VC[C]["follow"], E>
+						: never
 					: never
 			: never
 		: never
 
-type PassedFollow<F, C, E> = C extends keyof F
-	? F[C] extends { star: infer St; nullable: infer N }
-		? StarRef<St, E extends { optional: object } ? true : N>
-		: F[C]
-	: never
+type PassedFollow<F, C, E> = C extends keyof F ? PassedRef<F[C], E> : never
+
+/** A follow ref through `E` (`null`, a view column that follows nothing: `never`). */
+type PassedRef<R, E> = R extends { star: infer St; nullable: infer N }
+	? StarRef<St, E extends { optional: object } ? true : N>
+	: R extends null
+		? never
+		: R
 
 /**
  * #408: the table columns an expression names (`never`: none; the columns of a subquery in it are not followed), and
@@ -137,7 +143,7 @@ export type EntryFollow<Order, Res> = Res extends { follow: infer F extends read
 	: {}
 
 /** The `follow` keyed by the names `Order`, the columns that follow nothing left out (`{}`: none follows). */
-export type FollowByName<Order extends readonly string[], Follow extends readonly unknown[]> = {
+type FollowByName<Order extends readonly string[], Follow extends readonly unknown[]> = {
 	[I in keyof Order & `${number}`]: I extends keyof Follow
 		? [Follow[I]] extends [never]
 			? never

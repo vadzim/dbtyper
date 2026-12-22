@@ -195,10 +195,14 @@ type FlattenedJsqlDatabase<Db extends JsqlDatabaseShape> = {
 													(Table extends { partition_key: infer Pk2 }
 														? { partition_key: Pk2 }
 														: {}) &
-													// SCHEMA-17, #315: what each view column reads
-													(Table extends { lineage: infer L } ? { lineage: L } : {}) &
+													// SCHEMA-17, #315, #419: what each view column reads, follows, is named after
+													(Table extends { view_columns: infer L }
+														? { view_columns: L }
+														: {}) &
 													// SQLT-86: why a SQLite view no longer reads
 													(Table extends { broken: infer Br } ? { broken: Br } : {}) &
+													// SQLT-86, #419: and the views it reads, which fail it too
+													(Table extends { uses: infer Us } ? { uses: Us } : {}) &
 													// SQLT-58: an FTS5 table and the name of its table-name column
 													(Table extends { fts5: infer F } ? { fts5: F } : {})
 											: never

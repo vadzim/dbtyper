@@ -129,10 +129,17 @@ type SetArms<Left, Right> = Left extends { follow: unknown }
 
 /** SQLT-86: per output column of a select, the `schema.table` whose `*` gives it, else `""`. */
 export type ArmStars<Arm> = Arm extends { follow: infer F extends readonly unknown[] }
-	? { [I in keyof F]: F[I] extends { star: infer T } ? T : "" }
+	? { [I in keyof F]: ArmStar<F[I]> }
 	: Arm extends { order: infer O extends readonly string[] }
 		? { [I in keyof O]: "" }
 		: []
+
+/**
+ * #419: a column that follows nothing (`never`, a view's column read by name) is `""`; tested as written, `never`
+ * passed `extends { star }` and gave `unknown`, a `*` of every table, which stopped every later ALTER of the chain
+ * from breaking any view.
+ */
+type ArmStar<C> = [C] extends [never] ? "" : C extends { star: infer T } ? T : ""
 
 type ArmColumnFollow<L, R> = L extends { star: infer T } ? (R extends { star: T } ? L : never) : L
 

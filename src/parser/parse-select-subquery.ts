@@ -21,6 +21,7 @@ import type {
 import type { BracketErrorOr, SkipFailedExpression } from "./skip-statement.ts"
 import type { ParseSelectExpression } from "./parse-select.ts"
 import type { EntryFollow } from "./parse-select-follow.ts"
+import type { SubqueryUserTypes } from "./parse-select-user-types.ts"
 
 /** A CTE definition: visible by name in FROM, but not itself a FROM item (see `FromItemsOnly`). */
 export type SelectResultToCteScopeEntry<Db extends JsqlDatabaseShape, Res extends JsqlSelectStatementResult> = {
@@ -33,8 +34,19 @@ export type SelectResultToCteScopeEntry<Db extends JsqlDatabaseShape, Res extend
 	? E
 	: never
 
-/** #207: the user types a CTE's or subquery's select reads (in a CREATE VIEW only, see `WithViewUserTypes`). */
-type ResUserTypes<Res> = Res extends { user_types: infer U } ? { user_types: U } : {}
+/**
+ * #207: the user types a CTE's or subquery's select reads (in a CREATE VIEW only, see `WithViewUserTypes`); SQLT-86,
+ * #419: with the mark of its set operation's arms.
+ */
+type ResUserTypes<Res> = Res extends { arms: unknown }
+	? SubqueryUserTypes<Res> extends infer U extends string
+		? [U] extends [never]
+			? {}
+			: { user_types: { [K in U]: K } }
+		: {}
+	: Res extends { user_types: infer U }
+		? { user_types: U }
+		: {}
 
 /** SQLT-84, #408: what the columns of a CTE's or subquery's select follow (in a SQLite CREATE VIEW only), by name. */
 type ResFollow<Res> = Res extends { follow: unknown; order: infer O extends readonly string[] }

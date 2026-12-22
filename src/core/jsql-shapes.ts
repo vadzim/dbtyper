@@ -84,12 +84,11 @@ export type JsqlDataShape<Kind extends "table" | "view" = "table" | "view"> = {
 	partition_of?: unknown
 	/** A partitioned table: the columns its key reads, a union (PGT-49, error 3218). */
 	partition_key?: unknown
-	/** A view: what each column reads, `schema.table.column` or `?` (SCHEMA-17, #315, src/core/jsql-view-lineage.ts). */
-	lineage?: unknown
-	/** A SQLite view: what SQLite renames or re-expands in its SQL (SQLT-84, src/core/jsql-view-follow.ts). */
-	follow?: unknown
-	/** A SQLite view: the base name of each column SQLite named `name:n` (SQLT-84, #408, src/core/jsql-view-follow-names.ts). */
-	bases?: unknown
+	/**
+	 * A view: per column, a `ViewColumn` of what it reads (SCHEMA-17), what SQLite renames or re-expands for it
+	 * (SQLT-84) and the base of a `name:n` name (#408); src/core/jsql-view-lineage.ts, #419.
+	 */
+	view_columns?: unknown
 	/** A SQLite view: the table columns its SQL names, `>` when through a view, CTE or subquery (SQLT-86, src/core/jsql-view-breaks.ts). */
 	uses?: unknown
 	/** A SQLite view with a column list or a set operation: per arm, the table of each `*` column (SQLT-86). */

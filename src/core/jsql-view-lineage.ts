@@ -4,15 +4,45 @@ import type { ObjectOf, PropertyPair as Pair, ReplaceProp } from "./type-utils.t
 import type { JsqlSchemaRelations, JsqlSchemaWithSets } from "./jsql-sets.ts"
 
 /**
- * SCHEMA-17, #315: a view is evaluated against its tables as they are now. Each view keeps `lineage`: per column, the
- * base columns its expression reads (`schema.table.column`, a union; a view read gives that view's own lineage, so
- * views over views hold base columns only), or {@link UntrackedRead} where a read is not followed column by column (a
- * CTE, a subquery in FROM, a set operation, a FROM function).
+ * SCHEMA-17, #315: a view is evaluated against its tables as they are now. Each view keeps, per column, its `reads`
+ * (its lineage): the base columns its expression reads (`schema.table.column`, a union; a view read gives that view's
+ * own lineage, so views over views hold base columns only), or {@link UntrackedRead} where a read is not followed
+ * column by column (a CTE, a subquery in FROM, a set operation, a FROM function).
  */
 export type UntrackedRead = "?"
 
-/** A view's lineage; a view without one (a schema state built by hand) reads everything untracked. */
-type LineageOf<Data, C> = Data extends { lineage: infer L } ? L : { [K in keyof C]: UntrackedRead }
+/**
+ * #419: what a view keeps per column (`view_columns`, keyed like `columns`), in one record, so a change that re-keys
+ * the columns re-keys it in one place: `reads` (SCHEMA-17, above); `follow`, what SQLite renames or re-expands for it
+ * (SQLT-84, jsql-view-follow.ts; `null`: nothing, and every PostgreSQL column); `base`, the name SQLite derives its
+ * name from when that is not its name (`k` of `k:1`, SQLT-84, jsql-view-follow-names.ts; `null`: none). "None" is
+ * `null`, not `never`: `never` passes every `extends` test of the walks that read these fields. An interface, so the
+ * state holds no earlier state (TLVL-5, TLVL-9) and a declaration file can name it (TLVL-23).
+ */
+export interface ViewColumn<Reads, Follow = null, Base = null> {
+	reads: Reads
+	follow: Follow
+	base: Base
+}
+
+/**
+ * A {@link ViewColumn} built by an alias of its parts (TLVL-5): a reference written inside a conditional type is
+ * deferred with that type's whole scope, which the state then keeps, and every query over it instantiated it again
+ * (#419: a query of a SQLite chain cost twice as much).
+ */
+export type ViewColumnOf<Reads, Follow = null, Base = null> = ViewColumn<Reads, Follow, Base>
+
+/**
+ * The `view_columns` of a view. Readers infer them with this constraint and index the fields (`VC[K]["follow"]`): an
+ * indexed access over the union of a view's columns is one type, a conditional type per column is one instantiation
+ * each, on every ALTER of the chain (#419).
+ */
+export type ViewColumns = { [K: string]: ViewColumn<unknown, unknown, unknown> }
+
+/** A view's reads per column; a view without them (a schema state built by hand) reads everything untracked. */
+type LineageOf<Data, C> = Data extends { view_columns: infer VC extends ViewColumns }
+	? { [K in keyof VC]: VC[K]["reads"] }
+	: { [K in keyof C]: UntrackedRead }
 
 /** The relation `Data` with every column whose lineage meets `Match` widened (views only). */
 type ViewWidened<Data, Match extends string> = Data extends {
@@ -41,10 +71,10 @@ type DeepNullable<T> = T extends { type: infer Ty extends string; arg: infer A }
 /** The reads of the chain's views that meet `Match`. */
 type AnyViewReads<Db extends JsqlDatabaseShape, Match extends string> = {
 	[S in keyof Db["schemas"]]: JsqlSchemaRelations<Db["schemas"][S]> extends infer Data
-		? Data extends { kind: "view"; columns: infer C }
-			? LineageOf<Data, C> extends infer L
-				? Extract<L[keyof L], Match>
-				: never
+		? Data extends { kind: "view" }
+			? Data extends { view_columns: infer VC extends ViewColumns }
+				? Extract<VC[keyof VC]["reads"], Match>
+				: Extract<UntrackedRead, Match>
 			: never
 		: never
 }[keyof Db["schemas"]]
@@ -111,12 +141,15 @@ type RenamedSchemas<Schemas, From extends string, To extends string, Table exten
 
 type RenamedLineage<V, From extends string, To extends string, Table extends boolean> = V extends {
 	kind: "view"
-	lineage: infer L
+	view_columns: infer VC
 }
-	? { [K in keyof L]-?: [K, RenamedRead<L[K], From, To, Table>] }[keyof L] extends infer E extends Pair
-		? ReplaceProp<V, "lineage", ObjectOf<E>>
+	? { [K in keyof VC]-?: [K, RenamedColumn<VC[K], From, To, Table>] }[keyof VC] extends infer E extends Pair
+		? ReplaceProp<V, "view_columns", ObjectOf<E>>
 		: V
 	: V
+
+type RenamedColumn<X, From extends string, To extends string, Table extends boolean> =
+	X extends ViewColumn<infer R, infer F, infer B> ? ViewColumnOf<RenamedRead<R, From, To, Table>, F, B> : X
 
 type RenamedRead<R, From extends string, To extends string, Table extends boolean> = R extends string
 	? Table extends true

@@ -28,12 +28,11 @@ import type { ParseParenQuery } from "./parse-select-set-op.ts"
 import type { FirstDuplicateName } from "./set-operation-types.ts"
 import type { FoldedNames, OutputOrder, OutputRelation } from "./parser-scope.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
-import type { JsqlDbWidenViews, UntrackedRead } from "../core/jsql-view-lineage.ts"
+import type { JsqlDbWidenViews, UntrackedRead, ViewColumnOf } from "../core/jsql-view-lineage.ts"
 import type { FromEntries } from "../core/type-utils.ts"
 import type { JsqlViewSelectNamed } from "../core/jsql-view-follow-names.ts"
-import type { FollowByName } from "./parse-select-follow.ts"
 import type { ArmStars } from "./parse-select-set-op.ts"
-import type { JsqlViewBreaksOf, ViewUse } from "../core/jsql-view-breaks.ts"
+import type { JsqlViewBreaksOf, ViewUse } from "../core/jsql-view-reads.ts"
 
 type ViewNameRow = {
 	name: FormatError<Errors["EXPECTED_VIEW_NAME_IN_CREATE_VIEW"], []>
@@ -136,11 +135,24 @@ type ViewUserTypes<U> = { [K in keyof U as K extends `${ViewUse}${string}` ? nev
 type SelectArms<Sel> = Sel extends { arms: infer A extends readonly unknown[] } ? A : [ArmStars<Sel>]
 
 /**
- * The view's `lineage` keyed by its column names (`Order`); a column without a known read is untracked. Built with
- * `FromEntries` (exported by the package), so a declaration file can name it (#312).
+ * #419: the view's `view_columns` keyed by its column names (`Order`): per column, what it reads (a column without a
+ * known read is untracked), what it follows (`Follow`, by position; `never` there: nothing) and its base name
+ * (`Bases`, by name). Built with `FromEntries` (exported by the package), so a declaration file can name it (#312).
  */
-type ViewLineage<Order extends readonly string[], Reads extends readonly unknown[]> = {
-	[I in keyof Order & `${number}`]: [Order[I], I extends keyof Reads ? Reads[I] : UntrackedRead]
+type ViewColumns<
+	Order extends readonly string[],
+	Reads extends readonly unknown[],
+	Follow extends readonly unknown[],
+	Bases,
+> = {
+	[I in keyof Order & `${number}`]: [
+		Order[I],
+		ViewColumnOf<
+			I extends keyof Reads ? Reads[I] : UntrackedRead,
+			I extends keyof Follow ? ([Follow[I]] extends [never] ? null : Follow[I]) : null,
+			Order[I] extends keyof Bases ? Bases[Order[I]] : null
+		>,
+	]
 }[keyof Order & `${number}`] extends infer P extends readonly [PropertyKey, unknown]
 	? FromEntries<P>
 	: never
@@ -178,11 +190,9 @@ type ParseCreateViewStore<
 								Rel extends { spelled: infer Sp } ? Sp : {},
 								Sel extends { user_types: infer U } ? ViewUserTypes<U> : {},
 								Rel extends { order: infer O extends readonly string[] }
-									? ViewLineage<O, Reads>
-									: { [K in keyof Rel["columns"]]: UntrackedRead },
-								Rel extends { order: infer O extends readonly string[] } ? FollowByName<O, Follow> : {},
-								JsqlViewBreaksOf<Sel extends { user_types: infer U } ? keyof U : never, Arms> &
-									(Sel extends { view_bases: infer B } ? { bases: B } : {})
+									? ViewColumns<O, Reads, Follow, Sel extends { view_bases: infer B } ? B : {}>
+									: { [K in keyof Rel["columns"]]: ViewColumnOf<UntrackedRead> },
+								JsqlViewBreaksOf<Sel extends { user_types: infer U } ? keyof U : never, Arms>
 							>
 						: never
 				> extends infer NewDb
