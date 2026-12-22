@@ -1,6 +1,6 @@
 // Runs the tests that need a real PostgreSQL (TEST-6/7, JSON-15): test/runtime/pgt-35-checks-real-postgres.test.ts,
 // test/runtime/json-15-typed-json-real-postgres.test.ts, test/runtime/json-15-typed-json-aggregates-real-postgres.test.ts,
-// test/runtime/json-15-declared-json-types-real-postgres.test.ts, test/runtime/json-15-json-lookup-real-postgres.test.ts, test/runtime/pgt-56-pgvector-real-postgres.test.ts, test/runtime/core-30-grouped-aggregates-real-postgres.test.ts and the
+// test/runtime/json-15-declared-json-types-real-postgres.test.ts, test/runtime/json-15-json-lookup-real-postgres.test.ts, test/runtime/pgt-56-pgvector-real-postgres.test.ts, test/runtime/core-30-grouped-aggregates-real-postgres.test.ts, test/runtime/pgt-12-array-params-real-postgres.test.ts and the
 // integration tests of the two Postgres examples. Needs DBTYPER_PG_URL (a PostgreSQL server, e.g. the CI service
 // container); every suite gets a database of its own on that server so that they cannot see each other's tables.
 // Run: DBTYPER_PG_URL=postgres://postgres:postgres@127.0.0.1:5432/postgres npm run test:postgres
@@ -32,6 +32,7 @@ const suites = [
 	// PGT-56 needs the pgvector extension: CI's service image is pgvector/pgvector:pg16 (#403).
 	{ database: "dbtyper_pgt56", args: ["--test", "test/runtime/pgt-56-pgvector-real-postgres.test.ts"] },
 	{ database: "dbtyper_core30", args: ["--test", "test/runtime/core-30-grouped-aggregates-real-postgres.test.ts"] },
+	{ database: "dbtyper_pgt12", args: ["--test", "test/runtime/pgt-12-array-params-real-postgres.test.ts"] },
 	{ database: "dbtyper_fn47", args: ["--test", "test/runtime/fn-36-47-functions-real-postgres.test.ts"] },
 	{ database: "dbtyper_example_postgres", args: ["--test", "examples/typed-postgres/test/integration.test.ts"] },
 	{ database: "dbtyper_example_nest", args: ["--test", "examples/nest-postgres/test/integration.test.ts"] },
