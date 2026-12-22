@@ -106,6 +106,13 @@ type IsAggregateRow<Row> = [Row] extends [never]
 		: false
 
 /**
+ * #400: whether a call `L(...N arguments)` is an aggregate whose row says `non-null` (`count`: a result for every
+ * group and for no rows too, CORE-2), read from the catalog, not from the function's name.
+ */
+export type IsNonNullAggregateCall<D extends FunctionCatalogFacts, L extends string, N extends number> =
+	CatalogRow<D, L, N> extends readonly [unknown, "non-null", "aggregate", ...unknown[]] ? true : false
+
+/**
  * CORE-6: the SQL type a parameter gets as argument `Index` of a call; `never` when the row gives none. `"peer"`
  * rows are handled by the caller ({@link IsPeerTypedRow}).
  */

@@ -67,6 +67,57 @@ type FirstNear<Word extends string, Candidates extends readonly string[]> = Cand
 		: FirstNear<Word, Tail>
 	: never
 
+/** The characters of keyword words, in the order {@link AlphabeticallyFirst} compares them. */
+type WordChars = [
+	"_",
+	"a",
+	"b",
+	"c",
+	"d",
+	"e",
+	"f",
+	"g",
+	"h",
+	"i",
+	"j",
+	"k",
+	"l",
+	"m",
+	"n",
+	"o",
+	"p",
+	"q",
+	"r",
+	"s",
+	"t",
+	"u",
+	"v",
+	"w",
+	"x",
+	"y",
+	"z",
+]
+
+/**
+ * #400: the alphabetically first word of the union `U` (a prefix before a longer word), `never` for none. A fixed rule
+ * for a tie between words one edit away (ERR-23), so no output depends on the order TypeScript lists a union in.
+ * Lowercase words of letters and `_` only.
+ */
+export type AlphabeticallyFirst<U extends string, Prefix extends string = ""> = [U] extends [never]
+	? never
+	: Prefix extends U
+		? Prefix
+		: FirstCharOf<U, Prefix, WordChars>
+
+type FirstCharOf<U extends string, Prefix extends string, Chars extends readonly string[]> = Chars extends readonly [
+	infer C extends string,
+	...infer Rest extends readonly string[],
+]
+	? [Extract<U, `${Prefix}${C}${string}`>] extends [never]
+		? FirstCharOf<U, Prefix, Rest>
+		: AlphabeticallyFirst<U, `${Prefix}${C}`>
+	: never
+
 /** `S` has at most 20 characters (no 21st one). */
 type AtMost20<S extends string> =
 	S extends `${infer _1}${infer _2}${infer _3}${infer _4}${infer _5}${infer _6}${infer _7}${infer _8}${infer _9}${infer _10}${infer _11}${infer _12}${infer _13}${infer _14}${infer _15}${infer _16}${infer _17}${infer _18}${infer _19}${infer _20}${infer _21}${string}`
