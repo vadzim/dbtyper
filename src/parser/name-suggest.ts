@@ -1,5 +1,6 @@
 import type { JsqlDatabaseShape, JsqlDataShape, JsqlSchemaShape } from "../core/jsql-shapes.ts"
 import type { JsqlDbGetSchema } from "../core/jsql-utils.ts"
+import type { JsqlSchemaSetsOrder } from "../core/jsql-sets.ts"
 import type { LastOf } from "../core/type-utils.ts"
 import type { FormatError, Errors } from "../dbtyper-error.ts"
 import type { BuiltinSchemaName } from "./builtin-schema.ts"
@@ -84,6 +85,24 @@ type NearTableNames<
 	: never
 
 /**
+ * SEL-9: of the names `N` (several tables one edit away), the one declared first in schema `Sch` (`sets_order`,
+ * src/core/jsql-sets.ts); a schema that keeps no order (built by hand, read from a catalog) gives any one of them.
+ */
+type FirstDeclared<Db extends JsqlDatabaseShape, Sch extends string, N extends string> = FirstIn<
+	JsqlSchemaSetsOrder<JsqlDbGetSchema<Db, Sch>>,
+	N
+>
+
+type FirstIn<O extends readonly string[], N extends string> = O extends readonly [
+	infer H extends string,
+	...infer R extends readonly string[],
+]
+	? H extends N
+		? H
+		: FirstIn<R, N>
+	: LastOf<N> & string
+
+/**
  * #311: `Sch.Tab` names no relation. An unknown schema is 2207 (`Written`, the name as the message shows it); a known
  * one is an unknown table of that schema (2200), with a name one edit away suggested when there is one (2222).
  */
@@ -100,7 +119,10 @@ export type MissingQualifiedTableError<
 	: NearTableNames<Db, Sch, Tab> extends infer N extends string
 		? [N] extends [never]
 			? FormatError<Errors["UNKNOWN_TABLE"], [`${Sch}.${Tab}`, Ctx]>
-			: FormatError<Errors["UNKNOWN_TABLE_DID_YOU_MEAN"], [`${Sch}.${Tab}`, Ctx, `${Sch}.${LastOf<N> & string}`]>
+			: FormatError<
+					Errors["UNKNOWN_TABLE_DID_YOU_MEAN"],
+					[`${Sch}.${Tab}`, Ctx, `${Sch}.${FirstDeclared<Db, Sch, N>}`]
+				>
 		: never
 
 /**
@@ -111,7 +133,7 @@ export type MissingTableError<Db extends JsqlDatabaseShape, Tab extends string, 
 	NearTableNames<Db, Db["defaultSchema"], Tab> extends infer N extends string
 		? [N] extends [never]
 			? FormatError<Errors["UNKNOWN_TABLE"], [Tab, Ctx]>
-			: FormatError<Errors["UNKNOWN_TABLE_DID_YOU_MEAN"], [Tab, Ctx, LastOf<N> & string]>
+			: FormatError<Errors["UNKNOWN_TABLE_DID_YOU_MEAN"], [Tab, Ctx, FirstDeclared<Db, Db["defaultSchema"], N>]>
 		: never
 
 /**

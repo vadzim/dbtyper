@@ -25,9 +25,9 @@ expectType<Has<CheckedSql<typeof lite, `select id from users where id = 1 grup b
 )
 expectType<Has<CheckedSql<typeof pg, `select id from users u wher id = 1`>, "▶wher◀">>(toBe<true>())
 expectType<Has<CheckedSql<typeof pg, `select id from users limit 1 offst 2`>, "did you mean OFFSET?">>(toBe<true>())
-// ERR-23: a word near no keyword is named without a suggestion
+// STMT-9: a trailing word near no keyword keeps 1105, at the word (#392: as DML-6 and the Check of ERR-11 have it)
 expectType<CheckedSql<typeof pg, `select id from users u zzzz`>>(
-	toBe<"error [dbtyper:1007]: Unexpected token at: zzzz (line 1, col 24): select id from users u ▶zzzz◀">(),
+	toBe<"error [dbtyper:1105]: Expected semicolon after SELECT (line 1, col 24): select id from users u ▶zzzz◀">(),
 )
 // STMT-9: not a word, still 1105; a stray closing bracket is still 1009
 expectType<Has<CheckedSql<typeof pg, `select id from users u 2`>, "dbtyper:1105">>(toBe<true>())

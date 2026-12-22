@@ -16,7 +16,7 @@ import type {
 import type { Dialects, ParserSyntax, ParserSyntaxOf } from "./dialect.ts"
 import type { DriverConfig, ParamsDriverConfig } from "./sql-driver.ts"
 import type { SqlMigrations } from "./sql-migrations.ts"
-import type { PlacedErrorText } from "./error-statement.ts"
+import type { ParserErrorReadAgain, PlacedErrorText } from "./error-statement.ts"
 import type { DataBase } from "./sql-database.ts"
 
 export type SqlSelectRowObject<
@@ -202,7 +202,7 @@ type SqlError<
 	? WithoutPlace<Params>
 	: Params extends ExpressionParamsShape | null
 		? ApplyStatements<Db, Stmt, Params, ParserSyntaxOf<Config>>[1] extends infer E extends DbtyperErrorShape
-			? WithoutPlace<E>
+			? WithoutPlace<ParserErrorReadAgain<E, Config, Db, Stmt, Params>>
 			: // CORE-14: a result column with no TypeScript mapping is an error, never `unknown`
 				SqlSelectResultTs<Config, Db, Stmt, Params> extends infer E extends DbtyperErrorShape
 				? IsNoRowsResult<E> extends true

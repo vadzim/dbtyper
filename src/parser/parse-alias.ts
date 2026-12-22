@@ -3,6 +3,7 @@ import type { DbtyperErrorShape, FormatError, Errors, TokenPlace } from "../dbty
 import type { ErrorAt, ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { AsIdent, TokenIdent, TokenKey, TokenKind, TokenType } from "../lexer/sql-lexer.ts"
 import type { ParserRefErrorThirdSentinel } from "./parser-ref-error-third-sentinel.ts"
+import type { ClauseWordError } from "./unexpected-word.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 
 /**
@@ -126,9 +127,11 @@ type AliasBareName<
 			? AliasTail<AfterName, Db, Row, Alias, Hint>
 			: [
 					AfterName,
-					ErrorAt<
-						FormatError<Errors["BARE_DML_ALIAS_NEEDS_AS"], [Row["verb"], Alias]>,
-						TokenPlace<AtName, "token">
+					// ERR-23: a misspelled clause keyword read as the alias (`delete from users wher id = 1`)
+					ClauseWordError<
+						TokenIdent<Alias>,
+						TokenPlace<AtName, "token">,
+						FormatError<Errors["BARE_DML_ALIAS_NEEDS_AS"], [Row["verb"], Alias]>
 					>,
 					ParserRefErrorThirdSentinel,
 				]

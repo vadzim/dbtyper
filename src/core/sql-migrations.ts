@@ -207,7 +207,7 @@ type FlattenedJsqlDatabase<Db extends JsqlDatabaseShape> = {
 										[TKey in keyof Types as NonIndexKey<TKey>]: Types[TKey]
 									}
 								: {}
-						}
+						} & (Schema extends { sets_order: infer O } ? { sets_order: O } : {}) // SEL-9: declaration order
 					: never
 			}
 		: never

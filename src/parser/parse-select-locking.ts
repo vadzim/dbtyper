@@ -5,6 +5,7 @@ import type { AsIdent, TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { DbtyperErrorShape, Errors, FormatError, TokenPlace } from "../dbtyper-error.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { SkipFailedExpression } from "./skip-statement.ts"
+import type { ExpectedWordError } from "./unexpected-word.ts"
 
 /**
  * SEL-44: the locking clauses after ORDER BY and paging, `FOR {UPDATE | NO KEY UPDATE | SHARE | KEY SHARE}
@@ -75,7 +76,16 @@ type LockStrength<Tokens extends ParserMonad> =
 							? [SkipToken<R1>, "key share"]
 							: [R1, StrengthError]
 						: never
-					: [Tokens, StrengthError]
+					: [
+							Tokens,
+							// ERR-23: `for updat` names the word, with UPDATE suggested
+							ExpectedWordError<
+								PeekToken<Tokens>,
+								PeekToken<Tokens, "place">,
+								["update", "share"],
+								StrengthError
+							>,
+						]
 		: never
 
 type StrengthError = FormatError<

@@ -114,6 +114,12 @@ export type WithSuggestion<E> = E extends {
 
 type ErrorEntry = (typeof errors)[ErrorIds]
 
+/**
+ * ERR-23: the codes of the errors that may be read again for the word that caused them (src/parser/unexpected-word.ts):
+ * those whose entry names `UNEXPECTED_TOKEN` in `didYouMean`. Not generic: worked out once per program.
+ */
+export type UnexpectedWordCodes = Extract<ErrorEntry, { didYouMean: "UNEXPECTED_TOKEN" }>["code"]
+
 /** `E` as code and message only, without its place (ERR-19: an error with no place in the SQL text). */
 export type WithoutPlace<E> = E extends DbtyperError<infer Code, infer Msg> ? DbtyperError<Code, Msg> : E
 
@@ -122,7 +128,9 @@ type ErrorDescription = {
 	msg: [string, ...string[]]
 	/**
 	 * ERR-24: the entry of the same error with a suggestion ("; did you mean …?"), which an error of this code becomes
-	 * when its lookup found a name one edit away ({@link WithSuggestion}).
+	 * when its lookup found a name one edit away ({@link WithSuggestion}). ERR-23: `UNEXPECTED_TOKEN` on an error the
+	 * parser reports at the token it stopped at, which becomes 1007 naming the misspelled word before it or at it
+	 * ({@link UnexpectedWordCodes}).
 	 */
 	didYouMean?: string
 }
@@ -418,12 +426,14 @@ const errors = {
 	EXPECTED_SEMICOLON: {
 		code: 1105,
 		msg: ["Expected semicolon after ", ""],
+		didYouMean: "UNEXPECTED_TOKEN",
 	},
 	EXPECTED_FROM_AFTER_SELECT_LIST: {
 		code: 1106,
 		msg: [
 			"Expected FROM after SELECT list, or the list holds a form dbtyper does not support (for example substring(x from 'a'), an array slice a[1:2])",
 		],
+		didYouMean: "UNEXPECTED_TOKEN",
 	},
 	EXPECTED_BY_AFTER_GROUP: {
 		code: 1107,
@@ -652,6 +662,7 @@ const errors = {
 	EXPECTED_COMMA_FROM_WHERE_OR_END_AFTER_UPDATE_ASSIGNMENT: {
 		code: 1305,
 		msg: ["Expected `,`, FROM, WHERE, or end after UPDATE assignment"],
+		didYouMean: "UNEXPECTED_TOKEN",
 	},
 	OBSOLETE_1306_EXPECTED_TABLE_NAME_IN_UPDATE: {
 		code: 1306,
@@ -2170,6 +2181,7 @@ const errors = {
 	EXPECTED_CLOSE_PAREN_AFTER_SUBQUERY: {
 		code: 4901,
 		msg: ["Expected `)` after subquery"],
+		didYouMean: "UNEXPECTED_TOKEN",
 	},
 
 	// Misc Expression

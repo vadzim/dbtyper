@@ -15,6 +15,7 @@ import type {
 	ErrorPlaceFrom,
 	StatementPlace,
 	WithPlaceOf,
+	UnexpectedWordCodes,
 	WithSuggestion,
 } from "../dbtyper-error.ts"
 import type { JsqlDatabaseShape } from "./jsql-shapes.ts"
@@ -27,6 +28,7 @@ import type { ApplyParsedStatements } from "../parser/parse-sql-statement.ts"
 import type { DriverConfig } from "./sql-driver.ts"
 import type { ErrorText } from "./error-place-text.ts"
 import type { ExpressionPlaced } from "../parser/expression-place.ts"
+import type { UnexpectedWordError } from "../parser/unexpected-word.ts"
 
 /**
  * ERR-16, ERR-19: the statement an error is reported in: the one the parser found it in, else, for an error found
@@ -75,6 +77,7 @@ type EffectOf<Syntax extends ParserSyntax> = [Extract<Syntax, EffectOnlyFlag>] e
  * ERR-13: the text of error `E` with its place (src/core/error-place-text.ts). An error found after parsing has no
  * place of its own yet (ERR-Q10 A, #384: a name of the parsed statement keeps none, ERR-21); the text is parsed again
  * with `place-names`, and the same error found there gives its place, and its suggestion (ERR-24, `WithSuggestion`).
+ * ERR-23: an error at the token a parse stopped at is read again for the word that caused it (`UnexpectedWordError`).
  */
 export type PlacedErrorText<
 	E extends DbtyperErrorShape,
@@ -83,12 +86,37 @@ export type PlacedErrorText<
 	Stmt extends string,
 	Params extends ExpressionParamsShape | null,
 	AboutLast extends boolean,
-> = ErrorText<
-	WithSuggestion<E extends ErrorPlace | ErrorPlaceFrom ? E : NamePlaced<E, Db, Stmt, Params, ParserSyntaxOf<Config>>>,
-	Stmt,
-	ParserSyntaxOf<Config>,
-	StatementOfError<Db, Stmt, Params, ParserSyntaxOf<Config>, AboutLast>
->
+> =
+	StatementOfError<Db, Stmt, Params, ParserSyntaxOf<Config>, AboutLast> extends infer S
+		? ErrorText<
+				UnexpectedWordError<
+					WithSuggestion<
+						E extends ErrorPlace | ErrorPlaceFrom
+							? E
+							: NamePlaced<E, Db, Stmt, Params, ParserSyntaxOf<Config>>
+					>,
+					S,
+					ParserSyntaxOf<Config>
+				>,
+				Stmt,
+				ParserSyntaxOf<Config>,
+				S
+			>
+		: never
+
+/**
+ * ERR-23 for an error of the parser as `GetQueryError` returns it (RUN-61, no text): the same word read again as in
+ * {@link PlacedErrorText}, so the code and message are the ones the error text shows. Error path only.
+ */
+export type ParserErrorReadAgain<
+	E extends DbtyperErrorShape,
+	Config extends DriverConfig,
+	Db extends JsqlDatabaseShape,
+	Stmt extends string,
+	Params extends ExpressionParamsShape | null,
+> = E["__sql_parser_error_code__"] extends UnexpectedWordCodes // the statement is read again for these only
+	? UnexpectedWordError<E, StatementOfError<Db, Stmt, Params, ParserSyntaxOf<Config>, false>, ParserSyntaxOf<Config>>
+	: E
 
 /** `E` with the place of the same error (its code; a hint aside, ERR-25) found in the run with `place-names`. */
 type NamePlaced<
