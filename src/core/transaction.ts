@@ -5,7 +5,8 @@
  * - RUN-32: the calls of one `tx` run one after another in call order; a nested transaction holds that queue until it ends;
  * - RUN-37: a call on the database, or on an outer `tx`, from inside a transaction callback (its async context) rejects;
  * - RUN-38, RUN-39: once `fn` has settled, `tx`, its nested transactions and its streams reject, and nothing is sent.
- * Waiting for the one connection of SQLite (RUN-36) is the SQLite driver's (src/sqlite/sqlite-transaction.ts).
+ * Waiting for the one connection of SQLite (RUN-36) is the SQLite driver's (src/sqlite/sqlite-transaction.ts); the
+ * RUN-37 rule is only here, keyed by the connection a driver names (`shareConnection`), so no driver repeats it (#356).
  */
 import { AsyncLocalStorage } from "node:async_hooks"
 
@@ -20,15 +21,28 @@ const TX_UNSUPPORTED_MESSAGE = "dbtyper: this driver does not support transactio
 type Driver = SqlDriver<DriverConfig>
 type Params = Record<string, unknown> | undefined
 
-/** One open transaction or savepoint. Its owner is the outer scope, or for a top-level one the database's driver. */
+/**
+ * RUN-37, RTC-7 (#356): the connection each driver runs on, when several drivers share one (two SQLite drivers made on
+ * one handle are one session). A driver without an entry is its own connection.
+ */
+const connections = new WeakMap<object, object>()
+
+/** Marks `driver` as running on `connection`: a call through it inside a transaction on that connection rejects (RUN-37). */
+export function shareConnection(driver: Driver, connection: object): void {
+	connections.set(driver, connection)
+}
+
+const connectionOf = (on: object): object => connections.get(on) ?? on
+
+/** One open transaction or savepoint. Its owner is the outer scope, or for a top-level one the database's connection. */
 class TxScope {
-	constructor(driver: Driver, owner: TxScope | Driver) {
+	constructor(driver: Driver, owner: TxScope | object) {
 		this.driver = driver
 		this.owner = owner
 	}
 
 	readonly driver: Driver
-	readonly owner: TxScope | Driver
+	readonly owner: TxScope | object
 
 	/** `fn` has settled (RUN-38); the scope is ended when it or an outer scope has. */
 	settled = false
@@ -89,10 +103,10 @@ const currentScope = new AsyncLocalStorage<TxScope>()
 
 /**
  * RUN-37: true when the current async context is inside the callback of a transaction that `owner` (a database's
- * driver, or an outer scope) opened, and that callback or one nested in it (where the context is) has not settled.
+ * connection, or an outer scope) opened, and that callback or one nested in it (where the context is) has not settled.
  * A timer from a settled callback is outside; a nested callback still running after its outer one settled is inside.
  */
-function isUsedInside(owner: TxScope | Driver): boolean {
+function isUsedInside(owner: TxScope | object): boolean {
 	let live = false
 	for (let scope = currentScope.getStore(); scope !== undefined;) {
 		live ||= !scope.settled
@@ -102,9 +116,12 @@ function isUsedInside(owner: TxScope | Driver): boolean {
 	return false
 }
 
-/** RUN-37 for a call on a database: rejects (throws) when the call comes from inside one of its transactions. */
-export function assertNotInside(driver: Driver): void {
-	if (isUsedInside(driver)) throw new Error(TX_INSIDE_MESSAGE)
+/**
+ * RUN-37 for a call on a database (or a read of its stream): throws when it comes from inside a transaction on the same
+ * connection; `on` is the database's driver or the connection named by `shareConnection`.
+ */
+export function assertNotInside(on: object): void {
+	if (isUsedInside(connectionOf(on))) throw new Error(TX_INSIDE_MESSAGE)
 }
 
 /**
@@ -114,7 +131,7 @@ export function assertNotInside(driver: Driver): void {
  */
 async function runTransaction<R>(
 	driver: Driver,
-	owner: TxScope | Driver,
+	owner: TxScope | object,
 	options: DriverTransactionOptions,
 	fn: (tx: TransactionImpl) => R | PromiseLike<R>,
 	sent: (statement: string) => string,
@@ -156,7 +173,7 @@ export async function databaseTransaction(
 			? [undefined, optionsOrFn as (tx: TransactionImpl) => unknown]
 			: [optionsOrFn as DriverTransactionOptions, maybeFn]
 	if (fn === undefined) throw new TypeError("dbtyper: transaction needs a callback")
-	return runTransaction(driver, driver, options, fn, sent) // RUN-40: `options` exactly as given
+	return runTransaction(driver, connectionOf(driver), options, fn, sent) // RUN-40: `options` exactly as given
 }
 
 /** The `tx` of a transaction (RUN-27): the query methods of a database, on the transaction's driver. */
