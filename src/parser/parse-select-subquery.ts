@@ -5,7 +5,7 @@ import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { FormatError, Errors, DbtyperErrorShape, TokenPlace, WithPlaceOf } from "../dbtyper-error.ts"
 import type { ErrorLeadArgs } from "./error-message-args.ts"
 import type { DbDialectOnlyError } from "../core/dialect.ts"
-import type { ExpressionParamsShape } from "./parse-expression.ts"
+import type { ExpressionParamsShape } from "./parse-expression-ast.ts"
 import type { ParseAlias } from "./parse-alias.ts"
 import type { ParserRefErrorThirdSentinel } from "./parser-ref-error-third-sentinel.ts"
 import type {

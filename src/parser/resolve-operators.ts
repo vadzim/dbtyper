@@ -16,7 +16,7 @@ import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts
 import type { JsonKeyParamProbe } from "./function-catalog-operators.ts"
 import type { TypedOperator } from "./resolve-typed-operators.ts"
 import type { CatalogRowResult, FirstInOrder } from "./function-catalog-result.ts"
-import type { EmptyExpressionParams, ExpressionParamsShape, ScalarExprAst } from "./parse-expression.ts"
+import type { EmptyExpressionParams, ExpressionParamsShape, ScalarExprAst } from "./parse-expression-ast.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
 

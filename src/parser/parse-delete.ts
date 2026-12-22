@@ -12,7 +12,7 @@ import type { ParseTableRef, TableRefTarget } from "./parse-table-ref.ts"
 import type { ParserRefErrorThirdSentinel } from "./parser-ref-error-third-sentinel.ts"
 import type { CteDefsOnly, MergeFromItems, MergeScope, ScopeMap, TableScopeColumns } from "./parser-scope.ts"
 import type { ParseFromJoinScope } from "./parse-select-from.ts"
-import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expression.ts"
+import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expression-ast.ts"
 
 import type { ConditionClauses, ParseWhereExpression } from "./parse-where-expression.ts"
 import type { ParseAndResolveReturningClause } from "./parse-select-returning.ts"

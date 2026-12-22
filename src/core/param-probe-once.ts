@@ -7,7 +7,7 @@
  * query. This file holds the "named once" test and the helpers of the clauses that go on (WHERE / ON / HAVING, the
  * cells of INSERT VALUES, SET lists, LIMIT / OFFSET); DECISIONS.md, "One pass for parameters".
  */
-import type { EmptyExpressionParams } from "../parser/parse-expression.ts"
+import type { EmptyExpressionParams } from "../parser/parse-expression-ast.ts"
 import type { ParserSyntax } from "./dialect.ts"
 import type { BindProbes, ProbeBinding, ProbeBindingsOf, SqlParamProbe } from "./param-probe.ts"
 import type { Digit, NonZeroDigit, TokenChar } from "../lexer/sql-lexer-chars.ts"

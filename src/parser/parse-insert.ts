@@ -11,7 +11,7 @@ import type { ParserRefErrorThirdSentinel } from "./parser-ref-error-third-senti
 import type { MergeScope, ScopeMap } from "./parser-scope.ts"
 import type { DialectFact } from "../core/dialect.ts"
 import type { ColumnFacts, IsGeneratedColumn, IsIdentityAlwaysColumn } from "./parser-validate-mutation-value.ts"
-import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expression.ts"
+import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expression-ast.ts"
 import type { JsqlDataGetColumnType } from "../core/jsql-utils.ts"
 import type { SkipFailedExpression, SkipFailedStatement } from "./skip-statement.ts"
 import type { ParseInsertAfterValuesKeyword } from "./parse-insert-values.ts"

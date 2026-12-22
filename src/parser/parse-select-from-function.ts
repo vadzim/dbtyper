@@ -1,4 +1,3 @@
-import type { AstCall, AstFromCall, ExprEnvOf } from "./parse-expression-ast.ts"
 import type { DialectFact } from "../core/dialect.ts"
 import type { DeclaredSetofName, FunctionCatalogOf } from "./declared-functions.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
@@ -6,7 +5,7 @@ import type { PeekToken, SkipToken, ParserMonad } from "../lexer/parser-monad.ts
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParseParenNameList } from "./parse-select-cte.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
-import type { ExpressionParamsShape, ScalarExprAst } from "./parse-expression.ts"
+import type { AstCall, AstFromCall, ExprEnvOf, ExpressionParamsShape, ScalarExprAst } from "./parse-expression-ast.ts"
 import type { ParseCallArgs } from "./parse-function-call.ts"
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
 import type { ParseAlias } from "./parse-alias.ts"

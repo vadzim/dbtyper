@@ -1,4 +1,3 @@
-import type { AstBinary, AstLeaf, AstUnary } from "./parse-expression-ast.ts"
 /**
  * The dynamic-query idioms (PARAM-20 … PARAM-25, EXPR-31, #221): parameter typing beyond the plain CORE-6 positions.
  *
@@ -15,7 +14,7 @@ import type { IsTrackedProbe, ParamProbeFound, ParamUnresolved, ProbeBinding, Pr
 import type { SqlBoolean, SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { CatalogRow, IsPeerTypedRow } from "./function-catalog.ts"
-import type { ExpressionParamsShape, ScalarExprAst } from "./parse-expression.ts"
+import type { AstBinary, AstLeaf, AstUnary, ExpressionParamsShape, ScalarExprAst } from "./parse-expression-ast.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { LookupParam, LookupPositionalParam, ResolveExpressionAST } from "./resolve-expression.ts"
 

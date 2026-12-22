@@ -1,5 +1,5 @@
 import type { JsqlDatabaseShape } from "./jsql-shapes.ts"
-import type { EmptyExpressionParams } from "../parser/parse-expression.ts"
+import type { EmptyExpressionParams } from "../parser/parse-expression-ast.ts"
 import type { DriverConfig, ParamsDriverConfig, SqlDriver } from "./sql-driver.ts"
 import { isStatementWithoutRows, STREAM_REQUIRES_ROWS_MESSAGE } from "./stream-requires-rows.ts"
 import type { ParamPrimitive } from "./sql-database.ts"

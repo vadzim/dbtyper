@@ -1,7 +1,7 @@
 import type { ParamItemNames } from "./parse-select-names.ts"
 import type { JsqlDatabaseShape, JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
-import type { ExpressionParamsShape, ScalarExprAst, ScalarIdentParts } from "./parse-expression.ts"
+import type { ExpressionParamsShape, ScalarExprAst, ScalarIdentParts } from "./parse-expression-ast.ts"
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
 import type { NameErrorAt, ReadParam, UnknownQualifiedStar } from "./resolve-expression-ident.ts"
 import type { ScopeEntry, ScopeEntryForQualifiedName, ScopeMap, RowidResultKey } from "./parser-scope.ts"

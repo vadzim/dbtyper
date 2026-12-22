@@ -1,5 +1,5 @@
 import type { JsqlDatabaseShape } from "./jsql-shapes.ts"
-import type { EmptyExpressionParams } from "../parser/parse-expression.ts"
+import type { EmptyExpressionParams } from "../parser/parse-expression-ast.ts"
 import type { Dialects } from "./dialect.ts"
 import type { JsqlCreateSchema } from "./jsql-utils.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"

@@ -1,7 +1,7 @@
 import type { JsqlDatabaseShape, JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { DbtyperErrorShape } from "../dbtyper-error.ts"
-import type { ExpressionParamsShape } from "./parse-expression.ts"
+import type { ExpressionParamsShape } from "./parse-expression-ast.ts"
 import type { CteDefsOnly, FromItemsOnly, ScopeMap } from "./parser-scope.ts"
 import type { WithErrorClause } from "./resolve-column-ref.ts"
 import type { ParseRawSelectList } from "./parse-select-list.ts"

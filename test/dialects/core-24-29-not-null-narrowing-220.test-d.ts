@@ -3,7 +3,7 @@ import { sqlMigrations } from "../../src/core/sql-database.ts"
 import type { JsqlDatabaseShape } from "../../src/core/jsql-shapes.ts"
 import type { DriverConfig, ParamsDriverConfig } from "../../src/core/sql-driver.ts"
 import type { QueryReturnType } from "../../src/core/sql-query-types.ts"
-import type { EmptyExpressionParams } from "../../src/parser/parse-expression.ts"
+import type { EmptyExpressionParams } from "../../src/parser/parse-expression-ast.ts"
 import { mockDriver, sqliteMockDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
 

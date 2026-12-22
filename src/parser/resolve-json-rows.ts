@@ -1,7 +1,7 @@
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { SqlJson, SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { DbtyperErrorShape } from "../dbtyper-error.ts"
-import type { ExpressionParamsShape, ScalarExprAst } from "./parse-expression.ts"
+import type { ExpressionParamsShape, ScalarExprAst } from "./parse-expression-ast.ts"
 import type { ScopeEntry, ScopeMap, VisibleColumnsOf } from "./parser-scope.ts"
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
 import type { SqlJsonType } from "./resolve-json.ts"

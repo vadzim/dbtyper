@@ -1,4 +1,4 @@
-import type { ScalarIdentParts } from "./parse-expression.ts"
+import type { ScalarIdentParts } from "./parse-expression-ast.ts"
 import type { ScopeEntry, ScopeEntryForQualifiedName, ScopeMap } from "./parser-scope.ts"
 import type { ScopeEntryOfSingle } from "./parse-select-returning.ts"
 import type { EntryData, ColumnRefEntry, LastPart } from "./parse-select-names.ts"

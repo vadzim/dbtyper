@@ -20,7 +20,7 @@ import type {
 	NamePlacedCodes,
 } from "../dbtyper-error.ts"
 import type { JsqlDatabaseShape } from "./jsql-shapes.ts"
-import type { EmptyExpressionParams, ExpressionParamsShape } from "../parser/parse-expression.ts"
+import type { EmptyExpressionParams, ExpressionParamsShape } from "../parser/parse-expression-ast.ts"
 import type { Inc } from "./type-utils.ts"
 import type { NumberCount } from "./text-measure.ts"
 import type { StatementEnd } from "../parser/skip-statement.ts"

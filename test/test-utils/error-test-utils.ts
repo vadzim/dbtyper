@@ -3,7 +3,7 @@ import type { ParseSqlStatement } from "../../src/parser/parse-sql-statement-dis
 import type { DbtyperError, DbtyperErrorShape, ErrorCodes, WithoutPlace } from "../../src/dbtyper-error.ts"
 import type { DbPublicUsers } from "./test-databases.ts"
 import type { JsqlDatabaseShape } from "../../src/core/jsql-shapes.ts"
-import type { EmptyExpressionParams, ExpressionParamsShape } from "../../src/parser/parse-expression.ts"
+import type { EmptyExpressionParams, ExpressionParamsShape } from "../../src/parser/parse-expression-ast.ts"
 import type { DriverConfig } from "../../src/core/sql-database.ts"
 import type { SqlSelectResultTs } from "../../src/core/sql-select-result-helper.ts"
 import type { PostgresDriverConfig } from "../../src/postgres/postgres-sql-driver.ts"
