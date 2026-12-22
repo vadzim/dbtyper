@@ -60,10 +60,10 @@ expectType<typeof _nested>(toBe<{ region: string | null; city: string | null }[]
 expectType<Code<GetQueryError<typeof pg, `select grouping(amount) as g from s group by rollup (region)`>>>(toBe<3419>())
 
 // Check SEL-50: with `users` (primary key `id`), `select u.name from users u group by rollup (u.id)` → dbtyper:3403 (PGT-44)
-const pgUsers = sqlMigrations({ driver: mockDriver })
+const _pgUsers = sqlMigrations({ driver: mockDriver })
 	.apply(`create table users (id integer primary key, name text not null);`)
 	.database()
-expectType<Code<GetQueryError<typeof pgUsers, `select u.name from users u group by rollup (u.id)`>>>(toBe<3403>())
+expectType<Code<GetQueryError<typeof _pgUsers, `select u.name from users u group by rollup (u.id)`>>>(toBe<3403>())
 
 // Check CORE-30: PostgreSQL `s (region text not null, city text not null, amount integer not null)`:
 // `select region, sum(amount) as t from s group by region, cube (city)` → `t: string` (non-null);
