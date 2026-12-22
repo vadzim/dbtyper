@@ -1,4 +1,4 @@
-import type { AsciiChar, Digit, FoldAsciiCase, IdentChar, Whitespace } from "../lexer/sql-lexer-chars.ts"
+import type { Digit, FoldAsciiCase } from "../lexer/sql-lexer-chars.ts"
 import type { ObjectOf, PropertyPair as Pair, ReplaceProp } from "./type-utils.ts"
 import type { JsqlSelectStatementResult } from "./jsql-shapes.ts"
 import type { DialectFact } from "./dialect.ts"
@@ -138,8 +138,9 @@ type Rebased<Names extends Pair, VC, B> = Names extends readonly [infer K, infer
 
 /**
  * The names of the keys `O` in order (`[key, name]` pairs) and the new order (folded names). SQLite (`sqlite3ColumnsFromExprList`)
- * strips a `:digits` suffix from a taken name and tries `:1`, `:2`, …; after the fourth try it takes a random number,
- * which no type can say, so the count goes on here. Tail-recursive (#192).
+ * strips a `:digits` suffix from a taken name and tries `:1` to `:4`; then it takes a random number, which no type
+ * can say, so that column is left out (SQLT-84, #423; a later change that frees a name does not bring it back).
+ * Tail-recursive (#192).
  */
 type Deduped<
 	O extends readonly string[],
@@ -149,30 +150,49 @@ type Deduped<
 	Order extends readonly string[] = [],
 > = O extends readonly [infer K extends string, ...infer R extends readonly string[]]
 	? Unique<(K extends keyof B ? B[K] : K) & string, Taken> extends infer N extends string
-		? Deduped<R, B, Taken | FoldAsciiCase<N>, Names | [K, N], [...Order, FoldAsciiCase<N>]>
+		? [N] extends [never]
+			? Deduped<R, B, Taken, Names, Order>
+			: Deduped<R, B, Taken | FoldAsciiCase<N>, Names | [K, N], [...Order, FoldAsciiCase<N>]>
 		: never
 	: [Names, Order]
 
 /**
  * #415: the names SQLite gives a new view's output names `O` (as written): one already taken, case-insensitively, gets
- * `:n` (`select a, c as A` is `a, A:1`), as after an ALTER. `[names, bases]`: the names in order, and `[folded name,
- * base]` of each that is not its base. Tail-recursive (#192).
+ * `:n` (`select a, c as A` is `a, A:1`), as after an ALTER, and one SQLite numbers at random is left out (#423).
+ * `[kept, bases]`: `[name, position]` of each kept column in order, and `[folded name, base]` of each that is not its
+ * base. Tail-recursive (#192).
  */
 type JsqlViewNewNames<
 	O extends readonly string[],
 	Taken extends string = never,
-	Acc extends readonly string[] = [],
+	Acc extends readonly (readonly [string, string])[] = [],
 	Bases extends Pair = never,
+	I extends readonly 1[] = [],
 > = O extends readonly [infer K extends string, ...infer R extends readonly string[]]
 	? Unique<K, Taken> extends infer N extends string
-		? JsqlViewNewNames<
-				R,
-				Taken | FoldAsciiCase<N>,
-				[...Acc, N],
-				N extends K ? Bases : Bases | [FoldAsciiCase<N>, K]
-			>
+		? [N] extends [never]
+			? JsqlViewNewNames<R, Taken, Acc, Bases, [...I, 1]>
+			: JsqlViewNewNames<
+					R,
+					Taken | FoldAsciiCase<N>,
+					[...Acc, [N, `${I["length"]}`]],
+					N extends K ? Bases : Bases | [FoldAsciiCase<N>, K],
+					[...I, 1]
+				>
 		: never
 	: [Acc, Bases]
+
+/** The entries `[name, position]` of `Kept` (a type parameter, so the mapped type keeps the tuple): `L` at each place. */
+type KeptAt<Kept extends readonly (readonly [string, string])[], L> = { [J in keyof Kept]: L[Kept[J][1] & keyof L] }
+
+type KeptNames<Kept extends readonly (readonly [string, string])[]> = { [J in keyof Kept]: Kept[J][0] }
+
+/** `Sel` with its positional `F` (`lineage`, `follow`) at the kept places only. */
+type KeptProp<Sel, F extends string, Kept extends readonly (readonly [string, string])[]> = Sel extends {
+	[P in F]: infer L
+}
+	? ReplaceProp<Sel, F, KeptAt<Kept, L>>
+	: Sel
 
 /**
  * #415: SQLite names a view's columns as it names them after an ALTER: an output name that
@@ -184,12 +204,23 @@ export type JsqlViewSelectNamed<Db, Sel extends JsqlSelectStatementResult> =
 		? Sel extends { order: infer O extends readonly string[] }
 			? [FirstDuplicateName<FoldedNames<O>>] extends [never]
 				? Sel
-				: JsqlViewNewNames<O> extends [infer N extends readonly string[], infer B extends Pair]
+				: JsqlViewNewNames<O> extends [
+							infer Kept extends readonly (readonly [string, string])[],
+							infer B extends Pair,
+					  ]
 					? {
-							[I in keyof O & `${number}`]: [N[I & keyof N], Sel["returning"][O[I]]]
-						}[keyof O & `${number}`] extends infer Ret extends readonly [string, SqlTypeShape]
+							[J in keyof Kept & `${number}`]: [Kept[J][0], Sel["returning"][O[Kept[J][1] & keyof O] & keyof Sel["returning"]]]
+						}[keyof Kept & `${number}`] extends infer Ret extends readonly [string, SqlTypeShape]
 						? ReplaceProp<
-								ReplaceProp<ReplaceProp<Sel, "returning", ObjectOf<Ret>>, "order", N>,
+								ReplaceProp<
+									ReplaceProp<
+										KeptProp<KeptProp<Sel, "lineage", Kept>, "follow", Kept>,
+										"returning",
+										ObjectOf<Ret>
+									>,
+									"order",
+									KeptNames<Kept>
+								>,
 								"view_bases",
 								ObjectOf<B>
 							> extends infer S2 extends JsqlSelectStatementResult
@@ -202,8 +233,12 @@ export type JsqlViewSelectNamed<Db, Sel extends JsqlSelectStatementResult> =
 
 type Unique<N extends string, Taken extends string> = FoldAsciiCase<N> extends Taken ? Numbered<Stem<N>, Taken> : N
 
-type Numbered<S extends string, Taken extends string, I extends readonly 1[] = [1]> =
-	FoldAsciiCase<`${S}:${I["length"]}`> extends Taken ? Numbered<S, Taken, [...I, 1]> : `${S}:${I["length"]}`
+/** `never` after `:4`: SQLite's random number. */
+type Numbered<S extends string, Taken extends string, I extends readonly 1[] = [1]> = I["length"] extends 5
+	? never
+	: FoldAsciiCase<`${S}:${I["length"]}`> extends Taken
+		? Numbered<S, Taken, [...I, 1]>
+		: `${S}:${I["length"]}`
 
 /** `N` without a final `:digits`. */
 type Stem<N extends string, Head extends string = ""> = N extends `${infer A}:${infer R}`
@@ -215,128 +250,6 @@ type Stem<N extends string, Head extends string = ""> = N extends `${infer A}:${
 	: `${Head}${N}`
 
 type AllDigits<S extends string> = S extends `${Digit}${infer R}` ? (R extends "" ? true : AllDigits<R>) : false
-
-/**
- * SQLT-84, #408: an expression's text (its name, SQLT-67) as SQLite rewrites it. `column`: RENAME COLUMN of `old`
- * (folded) to `out`: each reference to it, unqualified or qualified (by `qual` only, when another table the expression
- * reads has a column of that name too); a quoted reference, or a quoted new name, is written `"new"`. `table`: RENAME
- * TO of the table `old` to `out`: each qualifier `old.` is written `"out".`. Words before `(` (functions), string
- * literals and other names stay. Runs only when the folded text holds `old` (one test otherwise).
- */
-type TextRule =
-	| { kind: "column"; old: string; out: string; quoted: boolean; qual: string }
-	| { kind: "table"; old: string; out: string }
-
-export type RewrittenText<Text extends string, R extends TextRule> =
-	FoldAsciiCase<Text> extends `${string}${R["old"]}${string}` ? Scan<Text, R> : Text
-
-/** `Last`: the folded word just read (a qualifier when `.` follows); `Q`: the qualifier of the next word. */
-type Scan<
-	S extends string,
-	R extends TextRule,
-	Acc extends string = "",
-	Last = false,
-	Q = false,
-> = S extends `${infer C}${infer Rest}`
-	? C extends "'"
-		? Rest extends `${infer Body}'${infer After}`
-			? Scan<After, R, `${Acc}'${Body}'`>
-			: `${Acc}${S}`
-		: C extends '"' | "`"
-			? Rest extends `${infer Body}${C}${infer After}`
-				? Name<Body, `${C}${Body}${C}`, true, After, R, Acc, Q, Last>
-				: `${Acc}${S}`
-			: C extends "["
-				? Rest extends `${infer Body}]${infer After}`
-					? Name<Body, `[${Body}]`, true, After, R, Acc, Q, Last>
-					: `${Acc}${S}`
-				: C extends Digit
-					? Word<Rest, C, R, Acc, Q, true, Last>
-					: C extends IdentChar
-						? Word<Rest, C, R, Acc, Q, false, Last>
-						: C extends AsciiChar
-							? C extends "/" | "-"
-								? Rest extends `${C extends "/" ? "*" : "-"}${string}`
-									? Comment<S, R, Acc, Last, Q>
-									: Scan<Rest, R, `${Acc}${C}`>
-								: C extends "."
-									? Scan<Rest, R, `${Acc}.`, false, Last>
-									: C extends Whitespace
-										? Scan<Rest, R, `${Acc}${C}`, Last, Q>
-										: Scan<Rest, R, `${Acc}${C}`>
-							: Word<Rest, C, R, Acc, Q, false, Last>
-	: Acc
-
-type Word<
-	S extends string,
-	W extends string,
-	R extends TextRule,
-	Acc extends string,
-	Q,
-	Num extends boolean,
-	Last,
-> = S extends `${infer C}${infer Rest}`
-	? C extends IdentChar
-		? Word<Rest, `${W}${C}`, R, Acc, Q, Num, Last>
-		: C extends AsciiChar
-			? Num extends true
-				? Scan<S, R, `${Acc}${W}`>
-				: Name<W, W, false, S, R, Acc, Q, Last>
-			: Word<Rest, `${W}${C}`, R, Acc, Q, Num, Last>
-	: Num extends true
-		? `${Acc}${W}`
-		: Name<W, W, false, "", R, Acc, Q, Last>
-
-/** A comment, copied as it is (SQLite does not rewrite names in it). */
-type Comment<
-	S extends string,
-	R extends TextRule,
-	Acc extends string,
-	Last,
-	Q,
-> = S extends `/*${infer Body}*/${infer After}`
-	? Scan<After, R, `${Acc}/*${Body}*/`, Last, Q>
-	: S extends `--${infer Body}\n${infer After}`
-		? Scan<After, R, `${Acc}--${Body}\n`, Last, Q>
-		: `${Acc}${S}`
-
-/** A name `N` (written `Orig`) followed by `After`; `Last`: the folded word before it. */
-type Name<
-	N extends string,
-	Orig extends string,
-	Quoted extends boolean,
-	After extends string,
-	R extends TextRule,
-	Acc extends string,
-	Q,
-	Last,
-> = Scan<
-	After,
-	R,
-	`${Acc}${FoldAsciiCase<N> extends R["old"] ? NewName<Orig, Quoted, Next<After>, R, Q, Last> : Orig}`,
-	FoldAsciiCase<N>
->
-
-/** #421: RENAME TO rewrites the table of a subquery's FROM or JOIN too (`(select a from t)` → `(select a from "t2")`). */
-type NewName<Orig extends string, Quoted extends boolean, Next, R extends TextRule, Q, Last> = R extends {
-	kind: "column"
-	out: infer Out extends string
-}
-	? Next extends "(" | "."
-		? Orig
-		: [Q] extends [false] | [R["qual"]]
-			? [Quoted, R["quoted"]] extends [false, false]
-				? Out
-				: `"${Out}"`
-			: Orig
-	: Next extends "."
-		? `"${R["out"]}"`
-		: Last extends "from" | "join"
-			? `"${R["out"]}"`
-			: Orig
-
-/** The first character after the spaces. */
-type Next<S extends string> = S extends `${infer C}${infer Rest}` ? (C extends Whitespace ? Next<Rest> : C) : ""
 
 /** Whether a column of the view columns `VC` has a base name other than its name (the view has a `:n` name). */
 export type HasBases<VC extends ViewColumns> = [Extract<VC[keyof VC]["base"], string>] extends [never] ? false : true

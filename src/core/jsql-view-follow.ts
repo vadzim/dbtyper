@@ -6,7 +6,8 @@ import type { JsqlSchemaRelations, JsqlSchemaWithSets } from "./jsql-sets.ts"
 import type { JsqlDbGetData } from "./jsql-utils.ts"
 import type { WithoutName } from "./jsql-columns.ts"
 import type { FoldAsciiCase } from "../lexer/sql-lexer-chars.ts"
-import type { HasBases, JsqlViewSettled, RewrittenText, ViewBase } from "./jsql-view-follow-names.ts"
+import type { HasBases, JsqlViewSettled, ViewBase } from "./jsql-view-follow-names.ts"
+import type { RewrittenText } from "./jsql-view-text.ts"
 import type { ViewColumn, ViewColumnOf, ViewColumns } from "./jsql-view-lineage.ts"
 
 /**
@@ -30,10 +31,17 @@ type Change =
 export type StarRef<Tab, N> = { star: Tab; nullable: N }
 
 /**
- * #408: a column named by its expression's text; `Refs`: the table columns (`schema.table.column`) it names; `Quals`:
- * `[qualifier, schema.table]` of the qualified ones.
+ * #408: a column named by its expression's text; `Refs`: the table columns (`schema.table.column`) it names, those
+ * it names inside a subquery marked {@link SubRef} (#423), with `~schema.table.` for each table a subquery reads;
+ * `Quals`: `[qualifier, schema.table]` of the qualified ones outside the subqueries.
  */
 export type ExprRef<Refs, Quals> = { expr: Refs; quals: Quals }
+
+/** #423: the mark of a ref an expression's subquery names (`~schema.table.column`). */
+export type SubRef = "~"
+
+/** A ref of the table column (or with `C` `""`, of the table) either outside or inside a subquery. */
+type AnyRef<Tab extends string, C extends string> = `${"" | SubRef}${Tab}.${C}`
 
 /**
  * SQLT-84: views show `Old` of `schema.table` `Tab` as `New` (`Spelling`: as written, SQLite; `Quoted`: the new name
@@ -103,15 +111,15 @@ type Touches<R, Ch extends Change> = R extends { star: Ch["tab"] }
 		? R extends `${Ch["tab"]}.${O}`
 			? true
 			: R extends { expr: infer E }
-				? `${Ch["tab"]}.${O}` extends E
-					? true
-					: never
+				? [Extract<E, AnyRef<Ch["tab"], O>>] extends [never]
+					? never
+					: true
 				: never
 		: Ch extends { kind: "table" }
 			? R extends `${Ch["tab"]}.${string}`
 				? true
 				: R extends { expr: infer E }
-					? [Extract<E, `${Ch["tab"]}.${string}`>] extends [never]
+					? [Extract<E, AnyRef<Ch["tab"], string>>] extends [never]
 						? never
 						: true
 					: never
@@ -203,8 +211,9 @@ type RenamedView<
 				? Written<Ch>
 				: never
 			: VC[K]["follow"] extends { expr: infer E }
-				? `${Ch["tab"]}.${Ch["old"]}` extends E
-					? RewrittenText<
+				? [Extract<E, AnyRef<Ch["tab"], Ch["old"]>>] extends [never]
+					? never
+					: RewrittenText<
 							ViewBase<V, K> & string,
 							{
 								kind: "column"
@@ -212,13 +221,15 @@ type RenamedView<
 								out: Written<Ch>
 								quoted: Ch["quoted"]
 								qual: [
-									Exclude<Extract<E, `${string}.${Ch["old"]}`>, `${Ch["tab"]}.${Ch["old"]}`>,
+									Exclude<Extract<E, `${string}.${Ch["old"]}`>, AnyRef<Ch["tab"], Ch["old"]>>,
 								] extends [never]
 									? string
 									: QualifiersOf<VC[K]["follow"], Ch["tab"]>
+								tn: TableName<Ch["tab"]>
+								has: TablesWith<E, Ch["old"]>
+								top: `${Ch["tab"]}.${Ch["old"]}` extends E ? true : false
 							}
 						>
-					: never
 				: never,
 	]
 }[keyof VC] extends infer E extends Pair
@@ -239,13 +250,19 @@ type RenamedView<
 		: V
 	: V
 
+/** The tables (their names) whose column `C` the refs `E` name. */
+type TablesWith<E, C extends string> = E extends `${string}.${infer T}.${C}` ? T : never
+
 /** The view column `X` with the follow ref `F`. */
 type WithFollow<X, F> = X extends ViewColumn<infer R, unknown, infer B> ? ViewColumnOf<R, F, B> : X
 
 type RenamedRef<R, Ch extends Extract<Change, { kind: "rename" }>> = R extends `${Ch["tab"]}.${Ch["old"]}`
 	? `${Ch["tab"]}.${Ch["new"]}`
 	: R extends { expr: infer E; quals: infer Q }
-		? ExprRef<E extends `${Ch["tab"]}.${Ch["old"]}` ? `${Ch["tab"]}.${Ch["new"]}` : E, Q>
+		? ExprRef<
+				E extends `${infer P extends "" | SubRef}${Ch["tab"]}.${Ch["old"]}` ? `${P}${Ch["tab"]}.${Ch["new"]}` : E,
+				Q
+			>
 		: R
 
 /** The names that qualify the table `Tab` in an expression. */
@@ -366,7 +383,7 @@ type RetabledView<
 	> extends infer V2
 		? {
 				[K in keyof VC]-?: VC[K]["follow"] extends { expr: infer E }
-					? [Extract<E, `${Tab}.${string}`>] extends [never]
+					? [Extract<E, AnyRef<Tab, string>>] extends [never]
 						? never
 						: [
 								K,
@@ -389,7 +406,7 @@ type RetabledRef<R, Tab extends string, New extends string> = R extends `${Tab}.
 		? StarRef<New, N>
 		: R extends { expr: infer E; quals: infer Q }
 			? ExprRef<
-					E extends `${Tab}.${infer C}` ? `${New}.${C}` : E,
+					E extends `${infer P extends "" | SubRef}${Tab}.${infer C}` ? `${P}${New}.${C}` : E,
 					Q extends readonly [infer N, Tab] ? readonly [N, New] : Q
 				>
 			: R

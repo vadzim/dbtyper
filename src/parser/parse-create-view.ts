@@ -33,6 +33,7 @@ import type { FromEntries } from "../core/type-utils.ts"
 import type { JsqlViewSelectNamed } from "../core/jsql-view-follow-names.ts"
 import type { FirstArm } from "./parse-select-set-op.ts"
 import type { ArmsHead, JsqlViewBreaksOf, ViewUse } from "../core/jsql-view-reads.ts"
+import type { JsqlDbViewsViewCreated } from "../core/jsql-view-breaks.ts"
 
 type ViewNameRow = {
 	name: FormatError<Errors["EXPECTED_VIEW_NAME_IN_CREATE_VIEW"], []>
@@ -81,9 +82,10 @@ type ParseCreateViewAfterSelect<
 					Schema,
 					Name,
 					JsqlViewSelectNamed<Db, Listed>,
-					PositionalReads<Sel>,
+					// #423: without a column list, the select as named (a column SQLite numbers at random is left out)
+					PositionalReads<Cols extends readonly string[] ? Sel : JsqlViewSelectNamed<Db, Listed>>,
 					// SQLT-84: a column-list name is the view's own: SQLite neither renames it nor re-expands under it
-					Cols extends readonly string[] ? [] : PositionalFollow<Sel>,
+					Cols extends readonly string[] ? [] : PositionalFollow<JsqlViewSelectNamed<Db, Listed>>,
 					// SQLT-86: but a `*` under it still widens the select, and the list no longer matches
 					| SetOpArms<Sel>
 					| (Cols extends readonly string[]
@@ -201,7 +203,16 @@ type ParseCreateViewStore<
 				> extends infer NewDb
 				? NewDb extends JsqlDatabaseShape
 					? // SCHEMA-17, #315: views that read an earlier view of this name now read this one
-						[SkipToken<Tokens>, JsqlDbWidenViews<NewDb, `${Schema}.${Name}.${string}`, false>, null]
+						// SQLT-86 (#423): and those a DROP VIEW of the name broke read again
+						[
+							SkipToken<Tokens>,
+							JsqlDbViewsViewCreated<
+								JsqlDbWidenViews<NewDb, `${Schema}.${Name}.${string}`, false>,
+								Schema,
+								Name
+							>,
+							null,
+						]
 					: never
 				: never
 			: SkipFailedStatement<Tokens, Db, FormatError<Errors["EXPECTED_SEMICOLON"], ["CREATE VIEW"]>>

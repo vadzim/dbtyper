@@ -9,7 +9,8 @@ import type { JsqlDbGetData } from "./jsql-utils.ts"
  * carries them), each starting with {@link ViewUse}:
  * - `schema.table.column` / `>schema.table.column`: a table column the view names, directly or through a view's,
  *   CTE's or subquery's column (the view's `uses`, jsql-view-breaks.ts);
- * - `@schema.view`: a view the select reads in FROM, at any depth (in `uses` too);
+ * - `@schema.view`: a view the select reads in FROM, at any depth (in `uses` too); `%schema.table`: a table
+ *   (#423: a DROP of either breaks the view);
  * - `#arms`: the arms of a set operation inside a CTE or subquery ({@link ArmsMark}), which join the view's `arms`.
  */
 export type ViewUse = "\u0001"
@@ -111,18 +112,15 @@ type ListBreak<A> = A extends readonly [
 	: never
 
 /**
- * A set operation whose arms differ: 3914 names the first arm whose width differs from the first one's (dbtyper's
- * text); 3915 gives SQLite's, which names the operator of the last pair of adjacent arms that differ.
+ * A set operation whose arms differ: 3914 and 3915 give SQLite's text (#423, SQLT-86), which names the operator of the
+ * last pair of adjacent arms that differ.
  */
-type SetOpBreak<F extends readonly unknown[], R extends readonly (readonly unknown[])[], Ops> =
-	Exclude<R[number], { length: F["length"] }> extends infer Odd
-		? [Odd] extends [never]
-			? never
-			: [
-					2,
-					`expected ${F["length"]} columns but got ${LastOf<Odd> extends { length: infer L extends number } ? L : 0}`,
-					`SELECTs to the left and right of ${LastOp<[F, ...R], Ops>} do not have the same number of result columns`,
-				]
+type SetOpBreak<F extends readonly unknown[], R extends readonly (readonly unknown[])[], Ops> = [
+	Exclude<R[number], { length: F["length"] }>,
+] extends [never]
+	? never
+	: `SELECTs to the left and right of ${LastOp<[F, ...R], Ops>} do not have the same number of result columns` extends infer W
+		? [2, W, W]
 		: never
 
 /** The operator between the last two adjacent arms of `Arms` that differ in width. Tail-recursive (#192). */

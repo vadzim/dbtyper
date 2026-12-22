@@ -109,6 +109,7 @@ type Change =
 	| { kind: "table"; tab: string; new: string }
 	| { kind: "add" | "drop"; tab: string }
 	| { kind: "created"; tab: string; data: unknown }
+	| { kind: "dropped" | "back"; tab: string }
 
 /** SQLT-86: after RENAME COLUMN `Old` of `Tab` to `New`, the views name the new column. */
 export type JsqlDbViewsUseColumn<
@@ -132,6 +133,21 @@ export type JsqlDbViewsWidth<
 > = ViewsBroken<Db, { kind: Kind; tab: Tab }>
 
 /**
+ * SQLT-86, #423: after DROP TABLE or DROP VIEW `Sch`.`Tab`, the views that read it can no longer be read, and block
+ * later ALTERs, until it is created again ({@link JsqlDbViewsTableCreated}, {@link JsqlDbViewsViewCreated}).
+ */
+export type JsqlDbViewsSourceDropped<Db extends JsqlDatabaseShape, Sch extends string, Tab extends string> = ViewsBroken<
+	Db,
+	{ kind: "dropped"; tab: `${Sch}.${Tab}` }
+>
+
+/** SQLT-86, #423: after CREATE VIEW `Sch`.`Tab`, the views a DROP VIEW of that name broke read again. */
+export type JsqlDbViewsViewCreated<Db extends JsqlDatabaseShape, Sch extends string, Tab extends string> = ViewsBroken<
+	Db,
+	{ kind: "back"; tab: `${Sch}.${Tab}` }
+>
+
+/**
  * SQLT-86, SCHEMA-Q6: after CREATE TABLE `Sch`.`Tab` of a name views still read (the table was dropped), a `*` over
  * it gives the new table's columns, and a view that names a column the new table lacks can no longer be read.
  */
@@ -152,7 +168,9 @@ type Match<Ch extends Change> = Ch extends { kind: "column"; old: infer O extend
 	? `${Ch["tab"]}.${O}`
 	: Ch extends { kind: "add" | "drop" }
 		? `*${Ch["tab"]}`
-		: `${Ch["tab"]}.${string}` | `>${Ch["tab"]}.${string}` | `*${Ch["tab"]}`
+		: Ch extends { kind: "dropped" | "back" }
+			? `${"@" | "%"}${Ch["tab"]}`
+			: `${Ch["tab"]}.${string}` | `>${Ch["tab"]}.${string}` | `*${Ch["tab"]}` | `%${Ch["tab"]}`
 
 /** The marks of every view (one walk; never in a chain whose views do not follow their tables). */
 type AnyMarks<Db extends JsqlDatabaseShape> = {
@@ -203,7 +221,13 @@ type ViewChanged<V, Ch extends Change> = Ch extends { kind: "column" | "table"; 
 			: V
 		: Ch extends { kind: "created"; data: infer D }
 			? Recreated<V, Ch["tab"], D>
-			: V
+			: Ch extends { kind: "dropped" }
+				? `no such table: ${Ch["tab"]}` extends infer W
+					? WithBreak<V, [W, W]>
+					: V
+				: V extends { broken: `no such table: ${Ch["tab"]}` }
+					? V extends { arms: infer A } ? Rebroken<V, A, never> : WithBreak<V, never>
+					: V
 
 type WithUses<V, U> = [U] extends [never] ? V : ReplaceProp<V, "uses", U>
 
@@ -216,7 +240,9 @@ type RenamedUses<V, Ch extends Change, N extends string> = V extends { uses: inf
 			: U
 		: U extends `${infer Gt extends ">" | ""}${Ch["tab"]}.${infer C}`
 			? `${Gt}${N}.${C}`
-			: U
+			: U extends `%${Ch["tab"]}`
+				? `%${N}`
+				: U
 	: never
 
 type RenamedArms<V, Tab extends string, N extends string> = V extends { arms: infer A extends readonly unknown[] }
@@ -246,8 +272,17 @@ type WithBreak<V, B> = [B] extends [never]
 			: ReplaceProp<ReplaceProp<V, "broken", Why>, "blocks", Block>
 		: V
 
-/** The name a re-created table lacked, which an ADD or DROP COLUMN of another table does not change. */
-type KeptMissing<V> = V extends { broken: infer Why extends `no such column: ${string}` } ? Why : never
+/**
+ * The name a re-created table lacked, or the table or view dropped (#423), which an ADD or DROP COLUMN does not
+ * change; with `Tab`, a re-CREATE of `Tab` keeps only another dropped one.
+ */
+type KeptMissing<V, Tab extends string = never> = V extends {
+	broken: infer Why extends ([Tab] extends [never] ? `no such column: ${string}` : never) | `no such table: ${string}`
+}
+	? Why extends `no such table: ${Tab}`
+		? never
+		: Why
+	: never
 
 /** CREATE TABLE of `Tab` again: `*` re-expands, `arms` widen, and a name the new table `D` lacks breaks the view. */
 type Recreated<V, Tab extends string, D> = D extends {
@@ -262,12 +297,14 @@ type Recreated<V, Tab extends string, D> = D extends {
 						: `no such column: ${C}`
 					: never
 				: never
-		) extends infer Missing
+		) extends infer Found
+		? ([Found] extends [never] ? KeptMissing<V, Tab> : Found) extends infer Missing
 		? Reexpanded<V, Tab, D, DC, DO> extends infer V2
 			? V2 extends { arms: infer A extends readonly unknown[] }
 				? Rebroken<V2, ExpandedArms<A, Tab, DO>, OneOf<Missing>>
 				: WithBreak<V2, [Missing] extends [never] ? never : [OneOf<Missing>, OneOf<Missing>]>
 			: V
+		: V
 		: V
 	: V
 
