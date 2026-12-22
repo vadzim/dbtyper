@@ -7,10 +7,10 @@ import { sqliteMockDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
 
 // SQLT-86: a set-operation arm of a view that no longer fits: 3914 takes SQLite's text, as 3915 does
-const u = sqlMigrations({ driver: sqliteMockDriver }).apply(
+const _u = sqlMigrations({ driver: sqliteMockDriver }).apply(
 	`create table t (a text); create table u (a text); create view v as select * from t union all select * from u; alter table t add column b text;`,
 )
-expectType<GetQueryError<ReturnType<typeof u.database>, `select * from v`>>(
+expectType<GetQueryError<ReturnType<typeof _u.database>, `select * from v`>>(
 	toBe<
 		DbtyperError<
 			3914,
@@ -21,13 +21,13 @@ expectType<GetQueryError<ReturnType<typeof u.database>, `select * from v`>>(
 
 // SQLT-86: a view whose table was dropped and not re-created: 3914 "no such table: main.t"; later RENAME COLUMN
 // (and RENAME TO / DROP COLUMN) of another table: 3915; ADD COLUMN: applied
-const d = sqlMigrations({ driver: sqliteMockDriver }).apply(
+const _d = sqlMigrations({ driver: sqliteMockDriver }).apply(
 	`create table o (p text); create table t (a text); create view v as select a from t; drop table t;`,
 )
-expectType<GetQueryError<ReturnType<typeof d.database>, `select * from v`>>(
+expectType<GetQueryError<ReturnType<typeof _d.database>, `select * from v`>>(
 	toBe<DbtyperError<3914, "View v can no longer be read: no such table: main.t">>(),
 )
-expectType<GetApplyError<typeof d, `alter table o rename column p to q`>>(
+expectType<GetApplyError<typeof _d, `alter table o rename column p to q`>>(
 	toBe<DbtyperError<3915, "ALTER TABLE o: view v can no longer be read: no such table: main.t">>(),
 )
-expectType<GetApplyError<typeof d, `alter table o add column z text`>>(toBe<null>())
+expectType<GetApplyError<typeof _d, `alter table o add column z text`>>(toBe<null>())
