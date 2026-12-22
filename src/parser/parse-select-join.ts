@@ -9,6 +9,7 @@ import type { ScopeMap } from "./parser-scope.ts"
 import type { DialectFact } from "../core/dialect.ts"
 import type { SkipFailedExpression } from "./skip-statement.ts"
 import type { WithJoinReads } from "./parse-select-user-types.ts"
+import type { SourceRank } from "../core/jsql-view-reads.ts"
 import type { ConditionClauses, ParseWhereExpression } from "./parse-where-expression.ts"
 import type { ParseFromTableRef, ParseRightJoinedItem } from "./parse-select-from.ts"
 import type { JoinScopeOnly, TokenKeyOn } from "./parse-select.ts"
@@ -369,7 +370,7 @@ type AfterJoinOn<
 	: ParseJoinChain<
 			Tokens,
 			Db,
-			WithJoinReads<Scope, ReadsOf<Err>>, // #210: a view's types the ON reads
+			WithJoinReads<Scope, ReadsOf<Err>, [SourceRank["on"], ""]>, // #210: a view's types the ON reads
 			Params,
 			Narrowed | NarrowPairs<Scope, TargetsOf<Err>>,
 			Enclosing

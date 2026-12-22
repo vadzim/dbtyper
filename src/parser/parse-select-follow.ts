@@ -5,11 +5,18 @@ import type { ExprRef, StarRef, SubRef, ViewColumns } from "../core/jsql-view-li
 import type { AnyNameMark, NameMark, TextSegments } from "../core/jsql-view-text.ts"
 import type { FromEntries } from "../core/type-utils.ts"
 import type { ScalarIdentParts } from "./parse-expression-ast.ts"
-import type { ColumnMark, TableMark } from "../core/jsql-view-reads.ts"
-import type { ScopeEntry, ScopeEntryForQualifiedName, ScopeMap, VisibleColumnsOf } from "./parser-scope.ts"
+import type { ColumnMark, SourceMark, SourceRank, TableMark } from "../core/jsql-view-reads.ts"
+import type {
+	ScopeEntry,
+	ScopeEntryForQualifiedName,
+	ScopeMap,
+	VisibleColumnsOf,
+	WithScopeEntry,
+} from "./parser-scope.ts"
 import type { RawSelectItem } from "./parse-select.ts"
 import type { ScopeEntryOfSingle } from "./parse-select-returning.ts"
 import type { ColumnRefEntry, EntryData, LastPart, NamesIn } from "./parse-select-names.ts"
+import type { WithJoinReads } from "./parse-select-user-types.ts"
 
 /**
  * SQLT-84: in the SELECT of a CREATE VIEW of a dialect whose views follow their tables (`viewsFollowTables`, SQLite),
@@ -166,12 +173,15 @@ export type ViewQueryDb<Db extends JsqlDatabaseShape, Tok> =
 export type ColumnTextMark<Db, E, P extends ScalarIdentParts, A> = A extends { pos: infer F extends string }
 	? E extends { schema: infer S extends string; table: infer T extends string }
 		? EntryData<Db, E> extends { kind: "table" }
-			? NameMark<ColumnKind<P, T>, `${S}.${T}`, LastPart<P> & string, F>
+			? NameMark<ColumnKind<P, E extends { aliased: true } ? never : T>, `${S}.${T}`, LastPart<P> & string, F>
 			: never
 		: never
 	: never
 
-/** A qualifier that is the table's own name is rewritten by RENAME TO; an alias is not. */
+/**
+ * A qualifier that is the table's own name is rewritten by RENAME TO; an alias is not, also one spelled like the table
+ * (#430: `T` is `never` for an aliased FROM item).
+ */
 type ColumnKind<P, T> = P extends readonly [string]
 	? "1"
 	: P extends readonly [infer Q, string]
@@ -180,12 +190,33 @@ type ColumnKind<P, T> = P extends readonly [string]
 			: "2"
 		: "3"
 
-/** #426: the {@link NameMark} of a FROM item's table `Sch.Tab` in a SQLite view, its name token read from `From`. */
-export type TableTextMark<Db, Sch extends string, Tab extends string, From> = Db extends { viewFrom: string }
-	? From extends string
-		? NameMark<"T", `${Sch}.${Tab}`, "", From>
+/**
+ * The scope with the FROM table entry `E` under `Key`. In a SQLite view (SQLT-84, #426) also the table's name as a
+ * {@link NameMark} (its name token `Tok`, its `from`) kept with the JOIN conditions' reads, and (SQLT-86, #431) as a
+ * {@link SourceMark} at that place; and (#430) an entry with an alias (`Alias`) says so (`aliased`), so that a
+ * qualifier spelled like the table (`from t as t`) is read as the alias SQLite leaves alone at RENAME TO.
+ */
+export type WithTableText<
+	Scope extends ScopeMap,
+	Key extends string,
+	E extends ScopeEntry & { schema: string; table: string },
+	Db,
+	Alias,
+	Tok,
+> = Db extends { viewFrom: string }
+	? WithScopeEntry<Key, Alias extends string ? E & { aliased: true } : E, Scope> extends infer S extends ScopeMap
+		? Tok extends { from: infer F extends string }
+			? WithJoinReads<
+					S,
+					{
+						viewTypes:
+							| NameMark<"T", `${E["schema"]}.${E["table"]}`, "", F>
+							| SourceMark<`${E["schema"]}.${E["table"]}`, [[SourceRank["from"], F]]>
+					}
+				>
+			: S
 		: never
-	: never
+	: WithScopeEntry<Key, E, Scope>
 
 /**
  * SQLT-84: a CTE's or a subquery's `follow` (#408), keyed by its output names (`Order`, folded), from its select's

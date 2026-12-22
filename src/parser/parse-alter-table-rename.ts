@@ -48,12 +48,23 @@ type ParseAlterRenameAfterToKw<
 										Db,
 										ErrorAtName<FormatError<Errors["VIEW_BLOCKS_ALTER"], [Tab, V, Why]>, OldAt>
 									>
-								: JsqlViewBlockingRename<Db, `${Sch}.${Tab}`, Old> extends infer View extends string
+								: JsqlViewBlockingRename<Db, `${Sch}.${Tab}`, Old> extends [
+											infer View extends string,
+											infer How,
+									  ]
 									? SkipFailedStatement<
 											R3,
 											Db,
 											ErrorAtName<
-												FormatError<Errors["VIEW_BLOCKS_RENAME_COLUMN"], [Tab, Old, View, Old]>,
+												How extends "using"
+													? FormatError<
+															Errors["VIEW_BLOCKS_RENAME_USING_COLUMN"],
+															[Tab, Old, View, Old, Old]
+														>
+													: FormatError<
+															Errors["VIEW_BLOCKS_RENAME_COLUMN"],
+															[Tab, Old, View, Old]
+														>,
 												OldAt
 											>
 										>

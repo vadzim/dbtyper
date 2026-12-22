@@ -10,7 +10,7 @@ import type { ScopeMap } from "./parser-scope.ts"
 import type { SkipFailedExpression } from "./skip-statement.ts"
 import type { ExpectedWordError } from "./unexpected-word.ts"
 import type { MergeSetOperation } from "./set-operation-types.ts"
-import type { ArmsHead } from "../core/jsql-view-reads.ts"
+import type { ArmsHead, SourceRank, SourceStepped } from "../core/jsql-view-reads.ts"
 import type { AddViewReads, MarksOf } from "./parse-select-user-types.ts"
 import type { ParseParenEnclosedSelect } from "./parse-select-subquery.ts"
 import type { ParseSelectArm } from "./parse-select.ts"
@@ -118,7 +118,13 @@ export type SetOperationViewParts<Left, Right, Op extends string> = ArmReads<Lef
  */
 type ArmReads<Left, Right> = ArmUserTypes<Left> &
 	ArmUserTypes<Right> &
-	(MarksOf<Left> | MarksOf<Right> extends infer M ? ([M] extends [never] ? {} : { view_marks: M }) : {})
+	(
+		| SourceStepped<MarksOf<Left>, [SourceRank["arms"], ""]>
+		| SourceStepped<MarksOf<Right>, [SourceRank["lastArm"], ""]> extends infer M // #431: SQLite reads the last arm first
+		? [M] extends [never]
+			? {}
+			: { view_marks: M }
+		: {})
 
 type ArmUserTypes<Arm> = Arm extends { user_types: infer U } ? { user_types: U } : {}
 

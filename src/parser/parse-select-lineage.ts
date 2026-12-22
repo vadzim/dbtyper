@@ -1,4 +1,5 @@
-import type { UntrackedRead } from "../core/jsql-view-lineage.ts"
+import type { OptionalRead, StarViewRead, UntrackedRead } from "../core/jsql-view-lineage.ts"
+import type { DialectFact } from "../core/dialect.ts"
 import type { FunctionCatalogOf } from "./declared-functions.ts"
 import type { IsNonNullAggregateCall } from "./function-catalog.ts"
 import type { ScalarIdentParts } from "./parse-expression-ast.ts"
@@ -67,12 +68,22 @@ type StarReads<Db, E, Scope extends ScopeMap> = E extends ScopeEntry
 	? EntryData<Db, E> extends { order: infer O extends readonly string[] }
 		? string[] extends O
 			? null
-			: ColumnsReads<Db, E, NamesIn<O, keyof VisibleColumnsOf<E>>, Scope>
+			: ColumnsReads<Db, E, NamesIn<O, keyof VisibleColumnsOf<E>>, Scope, StarOverView<Db, E>>
 		: null
 	: null
 
-type ColumnsReads<Db, E, Cols extends readonly string[], Scope extends ScopeMap> = {
-	[I in keyof Cols]: ColumnReads<Db, E, Cols[I], Scope>
+/** #431: a SQLite `*` over a view gives {@link StarViewRead}, so the view's columns come again when it is created again. */
+type StarOverView<Db, E> =
+	DialectFact<Db, "viewsFollowTables"> extends true
+		? E extends { schema: infer S extends string; table: infer T extends string }
+			? EntryData<Db, E> extends { kind: "view" }
+				? StarViewRead<`${S}.${T}`>
+				: never
+			: never
+		: never
+
+type ColumnsReads<Db, E, Cols extends readonly string[], Scope extends ScopeMap, Star> = {
+	[I in keyof Cols]: ColumnReads<Db, E, Cols[I], Scope> | Star
 }
 
 /**
@@ -90,10 +101,11 @@ type EntryColumnReads<Db, E, C extends string> = [E] extends [never]
 	: E extends { schema: infer S extends string; table: infer T extends string }
 		? EntryData<Db, E> extends infer Data
 			? Data extends { kind: "table" }
-				? `${S}.${T}.${C}`
+				? `${S}.${T}.${C}` | OptionalSide<Db, E, `${S}.${T}`>
 				: Data extends { kind: "view" }
 					? // the view's own column too: replacing the view widens the readers (JsqlDbWidenViews)
 						| `${S}.${T}.${C}`
+						| OptionalSide<Db, E, `${S}.${T}`>
 						| (Data extends { view_columns: infer VC }
 								? C extends keyof VC
 									? VC[C] extends { reads: infer R }
@@ -104,6 +116,13 @@ type EntryColumnReads<Db, E, C extends string> = [E] extends [never]
 					: UntrackedRead
 			: UntrackedRead
 		: UntrackedRead
+
+/** #431: {@link OptionalRead} of a SQLite source `Tab` on the optional side of an outer join (`E`). */
+type OptionalSide<Db, E, Tab extends string> = E extends { optional: object }
+	? DialectFact<Db, "viewsFollowTables"> extends true
+		? OptionalRead<Tab>
+		: never
+	: never
 
 /** What an expression reads: its column references, and the select lists of the subqueries in it. */
 type AstReads<A, Db, Scope extends ScopeMap> = A extends { kind: "col"; parts: infer P extends ScalarIdentParts }

@@ -9,7 +9,7 @@ import type {
 	JsqlSchemaWithSets,
 } from "./jsql-sets.ts"
 import type { JsqlDbGetData } from "./jsql-utils.ts"
-import type { ViewColumns } from "./jsql-view-lineage.ts"
+import type { StarViewRead, ViewColumns } from "./jsql-view-lineage.ts"
 import type { JsqlViewReexpanded } from "./jsql-view-reexpand.ts"
 import type { ArmEntry, ExpandedArms, JsqlArmsBreak, RenamedArmList, WidenedArms } from "./jsql-view-reads.ts"
 
@@ -19,12 +19,15 @@ import type { ArmEntry, ExpandedArms, JsqlArmsBreak, RenamedArmList, WidenedArms
  * longer matches fails when read. A SQLite view keeps, besides its columns' `follow` (SQLT-84, jsql-view-follow.ts):
  * - `uses`: the table columns its SQL names anywhere (select list, WHERE, JOIN ON, any expression, its subqueries and
  *   CTEs): `schema.table.column` named directly, `>schema.table.column` named through a view's, CTE's or subquery's
- *   column that SQLite names after that table column, and `@schema.view` of each view it reads (#419;
+ *   column that SQLite names after that table column, `=schema.table.column` named by a `JOIN … USING` (#433), and
+ *   `@schema.view` of each view it reads (#419;
  *   jsql-view-reads.ts, parse-select-user-types.ts collect them);
  * - `arms`: when its select has a set operation (at any depth, #419) or the view a column list, a union of arm lists:
  *   per arm (the list is one) and per output column, the `schema.table` whose `*` gives the column, else `""`; the
  *   view reads only while the arms of each list are as wide;
  * - `gone` (#427): the sources (`schema.name`, a table or a view) a DROP removed and no CREATE gave back;
+ * - `sources` (#431): when it reads more than one source, all of them in the order SQLite resolves them, so that 3914
+ *   names the first one that is gone (jsql-view-reads.ts `SourceMark`);
  * - `lacks` (#427): `[schema.name, column]` of each name it uses that a source created again does not have;
  * - `broken`: why it can no longer be read (3914 at a read, parse-select-from.ts; a view that reads it fails too);
  * - `blocks`: while it is broken by anything but its own column list, SQLite's reason, and every later RENAME TO,
@@ -75,16 +78,21 @@ type FirstNamed<O extends readonly string[], Names extends string> = O extends r
 /** One member of the union `U` (`never` for none: `LastOf<never>` is not `never`). */
 type OneOf<U> = [U] extends [never] ? never : LastOf<U>
 
-/** SQLT-86: a view that reads column `Old` of `Tab` (`schema.table`) through a view, CTE or subquery (3912). */
-export type JsqlViewBlockingRename<Db extends JsqlDatabaseShape, Tab extends string, Old extends string> = ViewUsing<
-	Db,
-	`>${Tab}.${Old}`
->
+/**
+ * SQLT-86: `[view, how]` of the first view, in creation order, that reads column `Old` of `Tab` (`schema.table`)
+ * through a view, CTE or subquery (`how` "through", 3912) or joins on it with USING ("using", #433: 3916; SQLite
+ * checks the join first, so a view that does both gives 3916), else `null`.
+ */
+export type JsqlViewBlockingRename<Db extends JsqlDatabaseShape, Tab extends string, Old extends string> =
+	ViewUsing<Db, `${">" | "="}${Tab}.${Old}`> extends infer V extends string
+		? // the first view with a USING mark is that view only when it has one itself
+			[V, ViewUsing<Db, `=${Tab}.${Old}`> extends V ? "using" : "through"]
+		: null
 
 /** SQLT-86: a view that names column `Col` of `Tab` (`schema.table`) anywhere (3913). */
 export type JsqlViewBlockingDrop<Db extends JsqlDatabaseShape, Tab extends string, Col extends string> = ViewUsing<
 	Db,
-	`${Tab}.${Col}` | `>${Tab}.${Col}`
+	`${"" | ">" | "="}${Tab}.${Col}`
 >
 
 /**
@@ -172,13 +180,15 @@ export type JsqlDbViewsSourceCreated<Db extends JsqlDatabaseShape, Sch extends s
 		: Db
 
 /**
- * The marks of a view a change can meet: its uses, `*schema.table` of each `*` (in `follow` or `arms`) and
- * `!schema.table` of each source it lacks a name of.
+ * The marks of a view a change can meet: its uses, `*schema.table` of each `*` (in `follow` or `arms`, and #431 of a
+ * `*` over a view, in `reads`) and `!schema.table` of each source it lacks a name of.
  */
 type Marks<V> =
 	| (V extends { uses: infer U } ? U : never)
 	| (V extends { arms: infer A } ? `*${ArmEntry<A> & string}` : never)
-	| (V extends { view_columns: infer VC extends ViewColumns } ? StarMark<VC[keyof VC]["follow"]> : never)
+	| (V extends { view_columns: infer VC extends ViewColumns }
+			? StarMark<VC[keyof VC]["follow"]> | Extract<VC[keyof VC]["reads"], StarViewRead> // #431: `*` over a view
+			: never)
 	| (V extends { lacks: infer L } ? (L extends readonly [infer T extends string, unknown] ? `!${T}` : never) : never)
 
 type StarMark<R> = R extends { star: infer T extends string } ? `*${T}` : never
@@ -189,7 +199,7 @@ type Match<Ch extends Change> = Ch extends { kind: "column"; old: infer O extend
 		? `*${Ch["tab"]}` | `!${Ch["tab"]}`
 		: Ch extends { kind: "dropped" }
 			? `${"@" | "%"}${Ch["tab"]}`
-			: `${"" | ">"}${Ch["tab"]}.${string}` | `${"*" | "%" | "@"}${Ch["tab"]}`
+			: `${"" | ">" | "="}${Ch["tab"]}.${string}` | `${"*" | "%" | "@"}${Ch["tab"]}`
 
 /** The marks of every view (one walk; never in a chain whose views do not follow their tables). */
 type AnyMarks<Db extends JsqlDatabaseShape> = {
@@ -237,7 +247,9 @@ type ChangedSchema<Schema, Sets, Ch extends Change> = {
  * and `blocks` from all of them again, so no change overwrites another one's reason.
  */
 type ViewChanged<V, Ch extends Change> = Ch extends { kind: "column" | "table"; new: infer N extends string }
-	? WithArms<WithUses<V, RenamedUses<V, Ch, N>>, Ch extends { kind: "table" } ? RenamedArms<V, Ch["tab"], N> : never>
+	? Ch extends { kind: "table" }
+		? WithSources<WithArms<WithUses<V, RenamedUses<V, Ch, N>>, RenamedArms<V, Ch["tab"], N>>, Ch["tab"], N>
+		: WithUses<V, RenamedUses<V, Ch, N>>
 	: Ch extends { kind: "add" | "drop" }
 		? Settled<
 				V,
@@ -251,6 +263,13 @@ type ViewChanged<V, Ch extends Change> = Ch extends { kind: "column" | "table"; 
 				? Settled<V, ArmsOf<V>, Gone<V> | Ch["tab"], Lacks<V>>
 				: V
 
+/** #431: the view's `sources` with `Tab` renamed to `N`. */
+type WithSources<V, Tab extends string, N extends string> = V extends { sources: infer O extends readonly string[] }
+	? Tab extends O[number]
+		? ReplaceProp<V, "sources", { [I in keyof O]: O[I] extends Tab ? N : O[I] }>
+		: V
+	: V
+
 type WithUses<V, U> = [U] extends [never] ? V : ReplaceProp<V, "uses", U>
 
 type WithArms<V, A> = [A] extends [never] ? V : ReplaceProp<V, "arms", A>
@@ -260,7 +279,7 @@ type RenamedUses<V, Ch extends Change, N extends string> = V extends { uses: inf
 		? U extends `${Ch["tab"]}.${O}`
 			? `${Ch["tab"]}.${N}`
 			: U
-		: U extends `${infer Gt extends ">" | ""}${Ch["tab"]}.${infer C}`
+		: U extends `${infer Gt extends ">" | "=" | ""}${Ch["tab"]}.${infer C}`
 			? `${Gt}${N}.${C}`
 			: U extends `%${Ch["tab"]}`
 				? `%${N}`
@@ -300,8 +319,8 @@ type LacksAfterAdd<L, Tab extends string, Db> = [Extract<L, readonly [Tab, unkno
 /**
  * SQLT-86, #422, #427: the view with its facts `A` (arms), `G` (gone), `L` (lacks) and the `broken` (3914) and `blocks`
  * (3915) they give; a fact or reason that is `never` is left out. The reason is the first SQLite meets: a source that
- * is gone (FROM is resolved first; of several, any one: the view keeps its sources as a set, not in FROM order), then
- * a name a source lacks, then the arm lists ({@link JsqlArmsBreak}).
+ * is gone (FROM is resolved first; of several, #431: the first in SQLite's order, the view's `sources`), then a name a
+ * source lacks, then the arm lists ({@link JsqlArmsBreak}).
  */
 type Settled<V, A, G, L> = (
 	[G] extends [never]
@@ -310,7 +329,7 @@ type Settled<V, A, G, L> = (
 			: OneOf<L> extends readonly [unknown, infer C extends string]
 				? [`no such column: ${C}`, `no such column: ${C}`]
 				: never
-		: `no such table: ${OneOf<G> & string}` extends infer W
+		: `no such table: ${FirstGone<V, G & string> & string}` extends infer W
 			? [W, W]
 			: never
 ) extends infer B
@@ -324,6 +343,11 @@ type Settled<V, A, G, L> = (
 			>
 		: V
 	: V
+
+/** #431: the gone source `G` that comes first in the view's `sources` (a view that reads one source has none). */
+type FirstGone<V, G extends string> = V extends { sources: infer O extends readonly string[] }
+	? FirstNamed<O, G>
+	: OneOf<G>
 
 type Field<K extends string, X> = [X] extends [never] ? never : [K, X]
 
@@ -342,7 +366,7 @@ type Recreated<V, Tab extends string, D> = D extends {
 				Exclude<Gone<V>, Tab>,
 				| Exclude<Lacks<V>, readonly [Tab, unknown]>
 				| (V extends { uses: infer U }
-						? U extends `${">" | ""}${Tab}.${infer C}`
+						? U extends `${">" | "=" | ""}${Tab}.${infer C}`
 							? C extends keyof DC
 								? never
 								: [Tab, C]

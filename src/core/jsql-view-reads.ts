@@ -18,11 +18,110 @@ export type ColumnMark<R extends string> = { column: R }
  */
 export type ThroughMark<R extends string> = { through: R }
 
+/**
+ * SQLT-86, #433: a table column a `JOIN … USING` names, `schema.table.column` (in `uses` as `=schema.table.column`):
+ * SQLite rejects a RENAME COLUMN of it with its own text (3916) and a DROP COLUMN of it as a use (3913).
+ */
+export type UsingMark<R extends string> = { using: R }
+
 /** A view the select reads in FROM, at any depth, `schema.view` (in `uses` as `@schema.view`; #423: a DROP breaks it). */
 export type ViewReadMark<R extends string> = { view: R }
 
 /** A table the select reads in FROM, at any depth, `schema.table` (in `uses` as `%schema.table`, #423). */
 export type TableMark<R extends string> = { table: R }
+
+/**
+ * SQLT-86, #431: a source (a table or a view, `schema.name`) a FROM item names, at any depth, with its place in the
+ * order SQLite resolves the sources (it names the first missing one, 3914): `key`, one {@link SourceStep} per level,
+ * outermost first. SQLite walks a select's FROM items left to right (a derived table, a view and a CTE read there
+ * in place), then the subqueries of its expressions (select list, WHERE, GROUP BY, HAVING, ORDER BY, LIMIT, in that
+ * order), then those of the JOIN … ON conditions; a set operation from its last arm to its first (an ORDER BY of the
+ * set operation with its last arm); checked on 3.54.
+ */
+export type SourceMark<R extends string = string, K extends readonly SourceStep[] = readonly SourceStep[]> = {
+	source: R
+	key: K
+}
+
+/**
+ * One level of a {@link SourceMark}'s key: the rank of the part it is in ({@link SourceRank}) and its place (the view's
+ * text from it on, as the lexer's tokens keep it; `""` where the rank alone orders it). At one level, a smaller rank
+ * comes first, and of one rank the earlier place (the longer text).
+ */
+export type SourceStep = readonly [string, string]
+
+/**
+ * The ranks, in order. Within a select: `from` (a FROM item), `expr` (a subquery of an expression), `on` (of a JOIN
+ * condition), `cte` (a CTE's own select, read where it is named, else last: SQLite reads no CTE that is not named).
+ * Within a set operation: `lastArm`, `expr` (its ORDER BY, LIMIT), `arms` (the arms before it).
+ */
+export type SourceRank = { from: "1"; lastArm: "2"; expr: "3"; arms: "4"; on: "5"; cte: "6" }
+
+/** The marks `M` with the step `S` in front of each source mark's key. */
+export type SourceStepped<M, S extends SourceStep> =
+	M extends SourceMark<infer R, infer K> ? SourceMark<R, [S, ...K]> : M
+
+/** The select result `Res` with the step `S` in front of each of its source marks' keys. */
+export type SourcesStepped<Res, S extends SourceStep> = Res extends { view_marks: infer M }
+	? { [K in keyof Res]: K extends "view_marks" ? SourceStepped<M, S> : Res[K] }
+	: Res
+
+/** Whether rank `A` comes before rank `B` (both one digit). */
+type RankBefore<A extends string, B extends string> = "123456" extends `${string}${A}${string}${B}${string}`
+	? true
+	: false
+
+/** Whether the key `A` comes before the key `B`; a key that is the start of the other comes first. Tail-recursive. */
+type KeyBefore<A extends readonly SourceStep[], B extends readonly SourceStep[]> = A extends readonly [
+	infer SA extends SourceStep,
+	...infer RA extends readonly SourceStep[],
+]
+	? B extends readonly [infer SB extends SourceStep, ...infer RB extends readonly SourceStep[]]
+		? SA[0] extends SB[0]
+			? SA[1] extends SB[1]
+				? KeyBefore<RA, RB>
+				: SA[1] extends `${string}${SB[1]}`
+					? true
+					: false
+			: RankBefore<SA[0], SB[0]>
+		: false
+	: B extends readonly [unknown, ...unknown[]]
+		? true
+		: false
+
+/**
+ * SQLT-86, #431: the view's `sources`, the source names of its marks `Marks` in SQLite's order ({@link SourceMark}),
+ * when it reads more than one (else `{}`): which one 3914 names when several are missing (jsql-view-breaks.ts).
+ */
+type JsqlViewSourcesOf<Marks> =
+	Extract<Marks, SourceMark> extends infer S extends SourceMark ? { sources: SourcesInOrder<S> } : {}
+
+/** Whether the union `N` has at most one member (`All`: all of it). */
+type OneOrNone<N, All = N> = [N] extends [never]
+	? true
+	: N extends unknown
+		? [Exclude<All, N>] extends [never]
+			? true
+			: false
+		: never
+
+/** The sources of `S` in order: the first, then those of the rest. At most 16 (`Acc`). Tail-recursive (#192). */
+type SourcesInOrder<S extends SourceMark, Acc extends readonly string[] = []> = [S] extends [never]
+	? Acc
+	: Acc["length"] extends 16
+		? Acc
+		: Earliest<S, S> extends infer F extends string
+			? [F] extends [never]
+				? Acc
+				: SourcesInOrder<Exclude<S, { source: LastOf<F> }>, [...Acc, LastOf<F> & string]>
+			: Acc
+
+/** The sources of the marks of `S` that no mark of `All` comes before. */
+type Earliest<S extends SourceMark, All extends SourceMark> = S extends unknown
+	? true extends (All extends unknown ? KeyBefore<All["key"], S["key"]> : never)
+		? never
+		: S["source"]
+	: never
 
 /** The arms of a set operation or of a column list inside a CTE or subquery, which join the view's `arms`. */
 type ArmsMark<A extends ArmList> = { arms: A }
@@ -54,21 +153,24 @@ type StoredUse<M> =
 		? R
 		: M extends ThroughMark<infer R>
 			? `>${R}`
-			: M extends ViewReadMark<infer R>
-				? `@${R}`
-				: M extends TableMark<infer R>
-					? `%${R}`
-					: never
+			: M extends UsingMark<infer R>
+				? `=${R}`
+				: M extends ViewReadMark<infer R>
+					? `@${R}`
+					: M extends TableMark<infer R>
+						? `%${R}`
+						: never
 
 /**
- * The `uses` and `arms` of a new view from its select's marks `Marks` and its top-level arm lists `Arms` (its column
- * list's, its set operation's; a union): `arms` is a union of arm lists, those and each nested one's (a set operation,
- * a CTE's column list), each kept only when it has a `*`.
+ * The `uses`, `arms` and (#431) `sources` of a new view from its select's marks `Marks` and its top-level arm lists
+ * `Arms` (its column list's, its set operation's; a union): `arms` is a union of arm lists, those and each nested
+ * one's (a set operation, a CTE's column list), each kept only when it has a `*`.
  */
 export type JsqlViewBreaksOf<Marks, Arms> =
 	StoredUse<Marks> extends infer U
 		? ([U] extends [never] ? {} : { uses: U }) &
-				ViewArms<StarLists<Arms> | (Marks extends ArmsMark<infer A> ? A : never)>
+				ViewArms<StarLists<Arms> | (Marks extends ArmsMark<infer A> ? A : never)> &
+				(OneOrNone<Extract<U, `${"%" | "@"}${string}`>> extends true ? {} : JsqlViewSourcesOf<Marks>)
 		: never
 
 /** `S` split at `D` (the operators of a set operation's head). Tail-recursive (#192). */

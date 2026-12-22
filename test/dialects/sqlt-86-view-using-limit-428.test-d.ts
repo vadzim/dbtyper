@@ -7,7 +7,7 @@ import { sqliteMockDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
 
 // SQLT-86: DROP COLUMN of a column a view names in USING (on either side) is 3913; RENAME COLUMN of one is rejected
-// too (SQLite: "cannot join using column a - column not present in both tables")
+// too (SQLite: "cannot join using column a - column not present in both tables"), 3916 since spec 7494ba1 (#433)
 const _using = sqlMigrations({ driver: sqliteMockDriver }).apply(
 	`create table u (a text, n integer); create table w (a text, m integer); create view v as select u.n from u join w using (a);`,
 )
@@ -18,10 +18,10 @@ expectType<GetApplyError<typeof _using, `alter table w drop column a`>>(
 	toBe<DbtyperError<3913, "ALTER TABLE w DROP COLUMN a: view v uses a">>(),
 )
 expectType<GetApplyError<typeof _using, `alter table u rename column a to z`>>(
-	toBe<DbtyperError<3912, "ALTER TABLE u RENAME COLUMN a: view v reads a through a view, CTE or subquery">>(),
+	toBe<DbtyperError<3916, "ALTER TABLE u RENAME COLUMN a: view v joins USING (a), which needs a in both tables">>(),
 )
 expectType<GetApplyError<typeof _using, `alter table w rename column a to z`>>(
-	toBe<DbtyperError<3912, "ALTER TABLE w RENAME COLUMN a: view v reads a through a view, CTE or subquery">>(),
+	toBe<DbtyperError<3916, "ALTER TABLE w RENAME COLUMN a: view v joins USING (a), which needs a in both tables">>(),
 )
 // SQLT-86: the other columns stay free, and a NATURAL JOIN names none (SQLite joins on what the sides share then)
 expectType<GetApplyError<typeof _using, `alter table w drop column m`>>(toBe<null>())
@@ -69,10 +69,10 @@ const _sub = sqlMigrations({ driver: sqliteMockDriver }).apply(
 	`create table u (a text, n integer); create table x (a text, q integer); create view s as select n from (select * from u) b join x using (a);`,
 )
 expectType<GetApplyError<typeof _sub, `alter table u rename column a to z`>>(
-	toBe<DbtyperError<3912, "ALTER TABLE u RENAME COLUMN a: view s reads a through a view, CTE or subquery">>(),
+	toBe<DbtyperError<3916, "ALTER TABLE u RENAME COLUMN a: view s joins USING (a), which needs a in both tables">>(),
 )
 
-// SQLT-86: with two views that use the column, 3912 and 3913 name the first in creation order, as SQLite does (and
+// SQLT-86: with two views that use the column, 3913 and 3916 name the first in creation order, as SQLite does (and
 // whatever the TypeScript version)
 const _vFirst = sqlMigrations({ driver: sqliteMockDriver }).apply(
 	`create table u (a text, n integer); create table x (a text, q integer); create view v as select u.n from u join x using (a); create view s as select n from u where a is null;`,
@@ -81,7 +81,7 @@ expectType<GetApplyError<typeof _vFirst, `alter table u drop column a`>>(
 	toBe<DbtyperError<3913, "ALTER TABLE u DROP COLUMN a: view v uses a">>(),
 )
 expectType<GetApplyError<typeof _vFirst, `alter table u rename column a to z`>>(
-	toBe<DbtyperError<3912, "ALTER TABLE u RENAME COLUMN a: view v reads a through a view, CTE or subquery">>(),
+	toBe<DbtyperError<3916, "ALTER TABLE u RENAME COLUMN a: view v joins USING (a), which needs a in both tables">>(),
 )
 const _sFirst = sqlMigrations({ driver: sqliteMockDriver }).apply(
 	`create table u (a text, n integer); create table x (a text, q integer); create view s as select u.n from u join x using (a); create view v as select n from u where a is null;`,
@@ -90,5 +90,5 @@ expectType<GetApplyError<typeof _sFirst, `alter table u drop column a`>>(
 	toBe<DbtyperError<3913, "ALTER TABLE u DROP COLUMN a: view s uses a">>(),
 )
 expectType<GetApplyError<typeof _sFirst, `alter table u rename column a to z`>>(
-	toBe<DbtyperError<3912, "ALTER TABLE u RENAME COLUMN a: view s reads a through a view, CTE or subquery">>(),
+	toBe<DbtyperError<3916, "ALTER TABLE u RENAME COLUMN a: view s joins USING (a), which needs a in both tables">>(),
 )

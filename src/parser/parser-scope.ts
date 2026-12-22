@@ -17,6 +17,8 @@ export type ScopeEntry = {
 	spelled?: unknown
 	/** A CTE or subquery: its output order (DML-20), which `*` follows. */
 	order?: unknown
+	/** SQLT-84, #430: a FROM table of a SQLite view that has an alias (parse-select-from.ts `ViewAliased`). */
+	aliased?: true
 	/** PGT-26: a data-modifying CTE without RETURNING: it has no columns and cannot be read (2200). */
 	noReturning?: true
 	/**
