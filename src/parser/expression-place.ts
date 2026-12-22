@@ -6,6 +6,9 @@ import type { DbtyperErrorShape, ErrorPlace, ErrorPlaceFrom, Errors, FormatError
 import type { ErrorAtName } from "../lexer/parser-monad.ts"
 import type { NameTokens } from "./resolve-expression-ident.ts"
 
+/** The mark of a parameter probe's finding (`ParamProbeFound`, src/core/param-probe.ts). */
+type ParamProbeShape = { __param_probe__: unknown }
+
 /**
  * `Node` with `At` as its place, when `At` is known (`PeekToken<M, "name">` at the node's first token) and the node
  * keeps no place of its own (a name, `AstCol`, keeps its whole span). An intersection, not an interface: it is built
@@ -22,8 +25,8 @@ export type NodeAt<Node, At> = At extends string
  * `E` has no place yet (an error of an operand, or about a name, is placed where it was found) and that token's place
  * is known. Read on the error path only.
  */
-export type ExpressionErrorAt<E, Ast> = E extends ErrorPlace | ErrorPlaceFrom
-	? E
+export type ExpressionErrorAt<E, Ast> = E extends ErrorPlace | ErrorPlaceFrom | ParamProbeShape
+	? E // ERR-21 (#393): a parameter probe's finding (CORE-6) is no error to place: a valid query reads it
 	: E extends DbtyperErrorShape
 		? FirstTokenAt<Ast> extends [infer At extends string, infer Tokens extends number]
 			? ErrorAtName<E, At, Tokens>
