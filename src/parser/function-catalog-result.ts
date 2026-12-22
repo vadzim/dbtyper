@@ -11,8 +11,16 @@ import type { CommonTypeName, WiderNumeric } from "./common-numeric-type.ts"
  * dialect; the dialect only picks the widening and `sum` rules.
  */
 
-/** What two unlike, non-numeric argument types give: the first one, or the dialect's "any type" (`unlikeTypes`). */
-type UnlikeTypes<C extends FunctionCatalogFacts, A extends string> = C["unlikeTypes"] extends "any" ? C["anyType"] : A
+/**
+ * What two unlike, non-numeric argument types give: the first one, or both (`unlikeTypes: "union"`, CORE-21: SQLite's
+ * `coalesce`, `ifnull`, `iif` and two-argument `max`/`min` hand back whichever argument was chosen, #414).
+ */
+type UnlikeTypes<C extends FunctionCatalogFacts, A extends string, B extends string> = C["unlikeTypes"] extends "union"
+	? A | B
+	: A
+
+/** The type names an argument stands for: the names of a choice ({@link ChoiceShape}), else its type. */
+type ChoiceNames<S extends SqlTypeShape> = S["arg"] extends { choice: infer U extends string } ? U : S["type"]
 
 /** Common type of argument types (EXPR-20, {@link CommonTypeName}): null literals are ignored. */
 type CommonType<
@@ -23,15 +31,31 @@ type CommonType<
 	? H["type"] extends "null"
 		? CommonType<C, T, Acc>
 		: [Acc] extends [never]
-			? CommonType<C, T, H["type"]>
+			? CommonType<C, T, ChoiceNames<H>>
 			: CommonType<
 					C,
 					T,
-					CommonTypeName<C["numericOrder"], Acc, H["type"], UnlikeTypes<C, Acc>, C["numericChoices"]>
+					CommonTypeName<
+						C["numericOrder"],
+						Acc,
+						ChoiceNames<H>,
+						UnlikeTypes<C, Acc, ChoiceNames<H>>,
+						C["numericChoices"]
+					>
 				>
 	: [Acc] extends [never]
 		? "null"
 		: Acc
+
+/**
+ * CORE-21 (#414): the shape of a common type `T`: one type name, or for a union of names (`unlikeTypes: "union"`) the
+ * dialect's any-type, which every comparison class takes, carrying the names as `arg: { choice: T }`; the row is typed
+ * by the union of their TS types (src/core/sql-to-ts-conversion.ts).
+ */
+type ChoiceShape<C extends FunctionCatalogFacts, T extends string> =
+	true extends IsUnionMember<T> ? { type: C["anyType"]; arg: { choice: T }; nullable: false } : Shape<T>
+
+type IsUnionMember<T, U = T> = T extends unknown ? ([U] extends [T] ? false : true) : never
 
 /**
  * FN-8, #330: COALESCE's value shape. PostgreSQL resolves it like CASE (docs 10.5, `pg_typeof(coalesce(qty, big))` is
@@ -79,8 +103,8 @@ interface ResultCodes<C extends FunctionCatalogFacts, Args extends readonly SqlT
 	extends ArrayResultCodes<Args>, OperatorResultCodes<Args> {
 	arg: NonNull<FirstArg<C, Args>>
 	arg2: Args extends readonly [unknown, infer A extends SqlTypeShape, ...unknown[]] ? NonNull<A> : Shape<C["anyType"]>
-	common: Shape<CommonType<C, Args>>
-	"common-tail": Shape<CommonType<C, Tail<Args>>>
+	common: ChoiceShape<C, CommonType<C, Args>>
+	"common-tail": ChoiceShape<C, CommonType<C, Tail<Args>>>
 	"first-value": FirstValue<C, Args> extends infer F extends SqlTypeShape ? CoalesceJsonArgs<NonNull<F>, Args> : never // JSON-8
 	"numeric-or-double": Shape<"numeric" extends Args[number]["type"] ? "numeric" : "double precision">
 	sum: Shape<SumType<C, FirstArg<C, Args>["type"]> & string>

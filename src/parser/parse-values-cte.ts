@@ -6,7 +6,7 @@
  * the other cells (CORE-6); a column of parameters and NULL only is CORE-7.
  */
 import type { ComparisonClassesOf } from "../core/dialect.ts"
-import type { NumericChoicesOf } from "../core/dialect-lookup.ts"
+import type { NumberFacts, NumberFactsOf } from "../core/dialect-lookup.ts"
 import type { JsqlDatabaseShape, JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
 import type { CollectParamProbes, ParamProbeFound, ParamUnresolved, ProbeKeyOf } from "../core/param-probe.ts"
 import type { NonNull, SqlTypeShape } from "../core/sql-type-shape.ts"
@@ -128,7 +128,7 @@ type ValuesResult<First extends Row, Rest extends readonly Row[], Db extends Jsq
 		? ValuesProbes<[First, ...Rest], 0, First["length"], null> extends infer Found
 			? Found extends DbtyperErrorShape
 				? Found
-				: MergeRows<RowResult<First, Names>, Rest, Names, ComparisonClassesOf<Db>, NumericChoicesOf<Db>>
+				: MergeRows<RowResult<First, Names>, Rest, Names, ComparisonClassesOf<Db>, NumberFactsOf<Db>>
 			: never
 		: never
 
@@ -137,11 +137,11 @@ type MergeRows<
 	Rest extends readonly Row[],
 	Names extends readonly string[],
 	Classes,
-	Choices,
+	Numbers extends NumberFacts,
 > = Rest extends readonly [infer H extends Row, ...infer T extends readonly Row[]]
-	? MergeSetOperation<Acc, RowResult<H, Names>, "VALUES", Classes, true, Choices> extends infer M
+	? MergeSetOperation<Acc, RowResult<H, Names>, "VALUES", Classes, true, Numbers> extends infer M
 		? M extends JsqlSelectStatementResult
-			? MergeRows<M, T, Names, Classes, Choices>
+			? MergeRows<M, T, Names, Classes, Numbers>
 			: M
 		: never
 	: Acc

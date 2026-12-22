@@ -35,7 +35,7 @@ expectType<typeof _nulls>(
 	toBe<
 		Array<{
 			a: string
-			b: string | number | Uint8Array | null
+			b: string | number | null
 			c: number
 			d: string | null
 			e: string
