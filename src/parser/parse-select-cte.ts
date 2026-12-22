@@ -1,5 +1,5 @@
 import type { JsqlDatabaseShape, JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
-import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAt, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { AsIdent, TokenEot, TokenIdent } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
@@ -246,7 +246,11 @@ export type ParseSelectWithCtes<
 		? SkipToken<Tokens> extends infer R1 extends ParserMonad
 			? AsIdent<TokCteName> extends TokenIdent<infer CteName extends string>
 				? CteName extends keyof Acc
-					? [R1, Db, FormatError<Errors["DUPLICATE_WITH_CLAUSE_NAME"], []>]
+					? [
+							R1,
+							Db,
+							ErrorAt<FormatError<Errors["DUPLICATE_WITH_CLAUSE_NAME"], []>, PeekToken<Tokens, "place">>,
+						]
 					: ParseCteAfterName<R1, Db, Params, Acc, OuterScope, CteBase, Recursive, Top, CteName>
 				: SkipFailedStatement<R1, Db, FormatError<Errors["EXPECTED_CTE_NAME_IN_WITH"], []>>
 			: never

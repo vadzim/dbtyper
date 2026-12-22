@@ -9,7 +9,7 @@ import type {
 } from "../core/jsql-utils.ts"
 import type { JsqlDbWidenViews } from "../core/jsql-view-lineage.ts"
 import type { ParseDefaultValue } from "./parse-column-default.ts"
-import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAt, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenIdent, AsIdent } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
@@ -278,7 +278,10 @@ export type ParseAlterColumnAfterAlterKw<
 											SkipFailedStatement<
 												R2,
 												Db,
-												FormatError<Errors["COLUMN_DOES_NOT_EXIST"], [Col]>
+												ErrorAt<
+													FormatError<Errors["COLUMN_DOES_NOT_EXIST"], [Col]>,
+													PeekToken<R1, "place">
+												>
 											>
 										: ParseAlterColumnAfterIdent<R2, Db, Sch, Tab, Col>
 								: SkipFailedExpression<

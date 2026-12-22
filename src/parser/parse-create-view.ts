@@ -16,6 +16,7 @@ import type { TokenEot } from "../lexer/sql-lexer.ts"
 import type { TokenIdent } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
+import type { ErrorAtRepeatedName } from "./error-at-listed-name.ts"
 import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
 import type { ParseNameParts } from "./parse-qualified-name.ts"
 import type { SkipBracketedUntil, SkipFailedStatement } from "./skip-statement.ts"
@@ -51,6 +52,10 @@ type ParseQualifiedViewName<Tokens extends ParserMonad, Db extends JsqlDatabaseS
 	ViewNameRow
 >
 
+/**
+ * `NameAt`: the text after the view name's first token, where 3910 points; `ListAt`: the text after the `(` of the
+ * column list, where 3911 finds the repeated name (ERR-14, #391; both read on the error path only).
+ */
 type ParseCreateViewAfterSelect<
 	Tokens extends ParserMonad,
 	Db extends JsqlDatabaseShape,
@@ -58,6 +63,8 @@ type ParseCreateViewAfterSelect<
 	Name extends string,
 	Sel extends JsqlSelectStatementResult,
 	Cols,
+	NameAt extends string,
+	ListAt extends string,
 > = (
 	Cols extends readonly string[]
 		? FirstDuplicateName<DialectFact<Db, "lexer">["foldQuoted"] extends true ? FoldedNames<Cols> : Cols>
@@ -66,9 +73,21 @@ type ParseCreateViewAfterSelect<
 	? [Dup] extends [never]
 		? ApplyCteColumnList<Sel, Cols> extends infer Named extends JsqlSelectStatementResult
 			? ParseCreateViewStore<Tokens, Db, Schema, Name, Named, PositionalReads<Sel>>
-			: SkipFailedStatement<Tokens, Db, FormatError<Errors["VIEW_COLUMN_LIST_MISMATCH"], [Name]>>
+			: SkipFailedStatement<
+					Tokens,
+					Db,
+					ErrorAtName<FormatError<Errors["VIEW_COLUMN_LIST_MISMATCH"], [Name]>, NameAt>
+				>
 		: // PostgreSQL and SQLite both reject a name given twice in the view's column list
-			SkipFailedStatement<Tokens, Db, FormatError<Errors["DUPLICATE_VIEW_COLUMN"], [Name, Dup & string]>>
+			SkipFailedStatement<
+				Tokens,
+				Db,
+				ErrorAtRepeatedName<
+					FormatError<Errors["DUPLICATE_VIEW_COLUMN"], [Name, Dup & string]>,
+					ListAt,
+					Dup & string
+				>
+			>
 	: never
 
 /**
@@ -154,6 +173,8 @@ type ParseCreateViewSelectAndSemi<
 	Params extends ExpressionParamsShape,
 	Cols,
 	IfNotExists extends boolean | "replace",
+	NameAt extends string,
+	ListAt extends string,
 	Paren extends boolean = false,
 > = (
 	JsqlDbGetData<Db, Sch, Vname> extends null
@@ -173,14 +194,18 @@ type ParseCreateViewSelectAndSemi<
 		? Res extends DbtyperErrorShape
 			? [R3, Db, Res]
 			: Res extends JsqlSelectStatementResult
-				? ParseCreateViewAfterSelect<R3, Db, Sch, Vname, Res, Cols>
+				? ParseCreateViewAfterSelect<R3, Db, Sch, Vname, Res, Cols, NameAt, ListAt>
 				: never
 		: never
 	: IfNotExists extends true
 		? SkipBracketedUntil<R2> extends [infer Rest extends ParserMonad, unknown]
 			? [SkipToken<Rest>, Db, null]
 			: never
-		: SkipFailedStatement<R2, Db, FormatError<Errors["VIEW_OR_TABLE_ALREADY_EXISTS_IN_SCHEMA"], []>>
+		: SkipFailedStatement<
+				R2,
+				Db,
+				ErrorAtName<FormatError<Errors["VIEW_OR_TABLE_ALREADY_EXISTS_IN_SCHEMA"], []>, NameAt>
+			>
 
 type ParseCreateViewAfterAs<
 	R1 extends ParserMonad,
@@ -190,16 +215,29 @@ type ParseCreateViewAfterAs<
 	Params extends ExpressionParamsShape,
 	Cols,
 	IfNotExists extends boolean | "replace",
+	NameAt extends string,
+	ListAt extends string,
 > =
 	PeekToken<R1> extends TokenIdent<"with">
-		? ParseCreateViewSelectAndSemi<R1, Db, Sch, Vname, Params, Cols, IfNotExists>
+		? ParseCreateViewSelectAndSemi<R1, Db, Sch, Vname, Params, Cols, IfNotExists, NameAt, ListAt>
 		: PeekToken<R1> extends TokenKey<"select">
-			? ParseCreateViewSelectAndSemi<SkipToken<R1>, Db, Sch, Vname, Params, Cols, IfNotExists>
+			? ParseCreateViewSelectAndSemi<SkipToken<R1>, Db, Sch, Vname, Params, Cols, IfNotExists, NameAt, ListAt>
 			: PeekToken<R1> extends TokenKey<"(">
 				? // #247: `AS (SELECT …)`, PostgreSQL only (SQLite: "near "(": syntax error")
 					DbDialectOnlyError<Db, "pg-paren-view-query"> extends infer OnlyErr extends DbtyperErrorShape
 					? SkipFailedStatement<R1, Db, OnlyErr>
-					: ParseCreateViewSelectAndSemi<SkipToken<R1>, Db, Sch, Vname, Params, Cols, IfNotExists, true>
+					: ParseCreateViewSelectAndSemi<
+							SkipToken<R1>,
+							Db,
+							Sch,
+							Vname,
+							Params,
+							Cols,
+							IfNotExists,
+							NameAt,
+							ListAt,
+							true
+						>
 				: SkipFailedStatement<
 						R1,
 						Db,
@@ -293,7 +331,9 @@ type ParseCreateViewColumns<
 									Vname,
 									Params,
 									Cols,
-									IfNotExists
+									IfNotExists,
+									NameAt,
+									PeekToken<R0, "after">
 								>
 							: never
 						: never

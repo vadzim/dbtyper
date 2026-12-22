@@ -1,6 +1,6 @@
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { JsqlDbReplaceSchema, JsqlCreateSchema } from "../core/jsql-utils.ts"
-import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAtName, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenEot } from "../lexer/sql-lexer.ts"
 import type { TokenIdent } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
@@ -33,6 +33,7 @@ type ParseCreateSchemaAfterSchemaName<
 	Db extends JsqlDatabaseShape,
 	SchemaName extends string,
 	IfNotExists extends boolean,
+	NameAt extends string,
 > =
 	PeekToken<AfterName> extends TokenKey<";"> | TokenEot
 		? IfNotExists extends true
@@ -40,7 +41,11 @@ type ParseCreateSchemaAfterSchemaName<
 				? [SkipToken<AfterName>, Db, null]
 				: [SkipToken<AfterName>, JsqlDbReplaceSchema<Db, SchemaName, JsqlCreateSchema>, null]
 			: [SchemaName] extends [keyof Db["schemas"] | BuiltinSchemaName<Db>] // PGT-68: a built-in one exists too
-				? [AfterName, Db, FormatError<Errors["SCHEMA_ALREADY_EXISTS_USE_IF_NOT_EXISTS"], []>]
+				? [
+						AfterName,
+						Db,
+						ErrorAtName<FormatError<Errors["SCHEMA_ALREADY_EXISTS_USE_IF_NOT_EXISTS"], []>, NameAt>,
+					]
 				: [SkipToken<AfterName>, JsqlDbReplaceSchema<Db, SchemaName, JsqlCreateSchema>, null]
 		: SkipFailedStatement<
 				AfterName,
@@ -50,5 +55,5 @@ type ParseCreateSchemaAfterSchemaName<
 
 type ParseCreateSchemaName<Tokens extends ParserMonad, Db extends JsqlDatabaseShape, IfNotExists extends boolean> =
 	PeekToken<Tokens> extends TokenIdent<infer SchemaName extends string>
-		? ParseCreateSchemaAfterSchemaName<SkipToken<Tokens>, Db, SchemaName, IfNotExists>
+		? ParseCreateSchemaAfterSchemaName<SkipToken<Tokens>, Db, SchemaName, IfNotExists, PeekToken<Tokens, "after">>
 		: SkipFailedStatement<Tokens, Db, FormatError<Errors["EXPECTED_SCHEMA_NAME_IN_CREATE_SCHEMA"], []>>
