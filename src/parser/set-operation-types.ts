@@ -1,5 +1,5 @@
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
-import type { LastOf } from "../core/type-utils.ts"
+import type { LastOf, ObjectOf } from "../core/type-utils.ts"
 import type { Nullable, SqlTypeOf, SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { CommonTypeName } from "./common-numeric-type.ts"
 import type { NoNumberFacts, NumberFacts } from "../core/dialect-lookup.ts"
@@ -176,9 +176,19 @@ export type RenameOutputColumns<
 > =
 	OutputOrder<Res> extends infer Old extends readonly string[]
 		? Old["length"] extends Names["length"]
-			? { kind: "select"; returning: RenameByPosition<Old, Names, Res["returning"]>; order: Names }
+			? Res extends { view_types: infer VT extends readonly SqlTypeShape[] }
+				? // #441: a view's select list repeated a name, so each column takes its own type, by position
+					{ kind: "select"; returning: TypesByPosition<Names, VT>; order: Names; view_types: VT }
+				: { kind: "select"; returning: RenameByPosition<Old, Names, Res["returning"]>; order: Names }
 			: FormatError<Errors["CTE_COLUMN_LIST_MISMATCH"], [CteName]>
 		: never
+
+/** #441: the column list's names `Names` with the types `VT` at their places (a name repeated on SQLite: their union, until JsqlViewSelectNamed names the repeats). */
+type TypesByPosition<Names extends readonly string[], VT extends readonly SqlTypeShape[]> = {
+	[I in keyof Names & `${number}`]: readonly [Names[I], VT[I & keyof VT]]
+}[keyof Names & `${number}`] extends infer P extends readonly [string, SqlTypeShape]
+	? ObjectOf<P>
+	: never
 
 type RenameByPosition<
 	Old extends readonly string[],

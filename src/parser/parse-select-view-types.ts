@@ -1,10 +1,11 @@
-import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
+import type { JsqlDatabaseShape, JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { ExpressionParamsShape } from "./parse-expression-ast.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { RawSelectItem } from "./parse-select.ts"
 import type { ResolveSelectList } from "./parse-select-resolve.ts"
 import type { NamesDb, SelectItemNames } from "./parse-select-names.ts"
+import type { OutputOrder } from "./parser-scope.ts"
 
 /*
  * SQLT-84, #437: the select list of a SQLite CREATE VIEW without a column list may repeat an output name (written,
@@ -55,3 +56,34 @@ type ItemTypes<
 				: { [J in keyof N]: R[N[J] & keyof R] & SqlTypeShape }
 			: []
 		: []
+
+/** #441: each output column's own type, by position (`view_types`), when the select does not keep them already. */
+export type PositionalTypes<Sel extends JsqlSelectStatementResult> = Sel extends { view_types: readonly SqlTypeShape[] }
+	? {}
+	: OutputOrder<Sel> extends infer O extends readonly string[]
+		? { view_types: { [I in keyof O]: Sel["returning"][O[I] & keyof Sel["returning"]] } }
+		: {}
+
+/**
+ * SCHEMA-17, #315: what each output column of the view's select reads, by position (the column list and SQLite's
+ * folding rename the columns, not their places); a select without `lineage` (a set operation) or with a `lineage`
+ * of another length has none.
+ */
+export type PositionalReads<Sel> = Sel extends {
+	order: infer O extends readonly string[]
+	lineage: infer L extends readonly unknown[]
+}
+	? L["length"] extends O["length"]
+		? L
+		: []
+	: []
+
+/** SQLT-84: what each output column follows (`never`: nothing), by position, like {@link PositionalReads}. */
+export type PositionalFollow<Sel> = Sel extends {
+	order: infer O extends readonly string[]
+	follow: infer F extends readonly unknown[]
+}
+	? F["length"] extends O["length"]
+		? F
+		: []
+	: []
