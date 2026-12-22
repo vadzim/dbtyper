@@ -53,6 +53,11 @@ expectType<typeof _caseBigint>(toBe<{ x: string }[]>())
 const _caseChoice = await lite.query(`select case when i > 0 then i else r end as x from s`)
 expectType<typeof _caseChoice>(toBe<{ x: number | bigint }[]>())
 
-// Check CORE-21 SQLite NUMERIC with REAL is `number | string` (#411, skipped until fixed): enable
-// const _numReal = await liteN.query(`select n as x from s union select r from s`)
-// expectType<typeof _numReal>(toBe<{ x: number | string }[]>())
+// Check CORE-21 / SQLT-7 SQLite, `{ bigint: true }`: NUMERIC is `number | bigint | string`, alone and with REAL
+const liteN = sqlMigrations({ driver: sqliteBigintDriver })
+	.apply(`create table m (n numeric not null, r real not null);`)
+	.database()
+const _numAlone = await liteN.query(`select n from m`)
+expectType<typeof _numAlone>(toBe<{ n: number | bigint | string }[]>())
+const _numReal = await liteN.query(`select n as x from m union select r from m`)
+expectType<typeof _numReal>(toBe<{ x: number | bigint | string }[]>())
