@@ -83,6 +83,11 @@ type CheckParamValues<
  */
 type ParamKeys<Params> = Params extends readonly unknown[] ? keyof Params & `${number}` : keyof Params & string
 
+/** 2509: the hint for a `null` that was passed (the other wrong values need none). */
+type NullHint<Values, K extends string> = null extends (K extends keyof Values ? Values[K] : never)
+	? " (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
+	: ""
+
 /**
  * The error for a value of another type than its parameter's: PARAM-23 (2512) when an array is passed for one value,
  * with the dialect's list idiom over the column the parameter was compared with ({@link DeriveParamColumn}, run only
@@ -100,7 +105,7 @@ type ValueTypeError<
 		? [K extends keyof Values ? Values[K] : never] extends [readonly unknown[]]
 			? S["type"] extends
 					"array" | ExtensionTypeName // PGT-58: `number[]` for a pgvector parameter is 2509
-				? FormatError<Errors["INCOMPATIBLE_PARAMETER_VALUE_TYPE"], [P]>
+				? FormatError<Errors["INCOMPATIBLE_PARAMETER_VALUE_TYPE"], [P, NullHint<Values, K>]>
 				: Dialects[Config["dialect"]]["listParamHint"] extends readonly [
 							infer B extends string,
 							infer M extends string,
@@ -114,7 +119,7 @@ type ValueTypeError<
 							]
 						>
 					: never
-			: FormatError<Errors["INCOMPATIBLE_PARAMETER_VALUE_TYPE"], [P]>
+			: FormatError<Errors["INCOMPATIBLE_PARAMETER_VALUE_TYPE"], [P, NullHint<Values, K>]>
 		: never
 
 /**

@@ -250,5 +250,5 @@ expectType<CheckedSql<typeof pg, "select distinct on id name from users">>(
 
 // ERR-14: 1007 names the token it marks
 expectType<CheckedSql<typeof pg, "select $1 from users">>(
-	toBe<"error [dbtyper:1007]: Unexpected token at: $1 (line 1, col 8): select ▶$1◀ from users">(),
+	toBe<"error [dbtyper:1007]: Unexpected token at: $1; the parameters argument is missing (line 1, col 8): select ▶$1◀ from users">(),
 )
