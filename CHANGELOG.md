@@ -8,6 +8,8 @@ Source: the rc-a review reports (Updates 3 to 11) and the README and docs work a
 
 ### Breaking
 
+- `GetQueryError` and `GetStreamError` accept only a database type as `D`, and `GetApplyError` only a `sqlMigrations(...)` type (RUN-61): a wrong `D` is a compile error where written, not a `never` result. `GetStreamError` and `GetApplyError` are exported from `dbtyper`.
+
 - PostgreSQL: the `public` schema exists from the start; `create schema public;` is error 3200 (`if not exists` is a no-op).
 - An unknown leading word of a statement (`selec`, `udpate`) is error 1930, or 1931 with a "did you mean" hint, instead of being skipped. Use `queryUntyped` / `streamUntyped` for SQL the parser does not know.
 - DDL and `truncate` passed to `query` have type `unknown`.

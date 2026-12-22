@@ -302,7 +302,15 @@ export type QueryReturnType<
 type LiteralSqlError<Stmt extends string> =
 	true extends HasSqlHole<Stmt> ? FormatError<Errors["SQL_NOT_STRING_LITERAL"], []> : null
 
-export type GetApplyError<D, Stmt extends string> =
+/** RUN-61: `D` must be a `sqlMigrations(…)` value; anything else is a compile error here, not a `never` result. */
+/**
+ * RUN-61: the bounds of the `Get*Error` types, by members only a database / a migrations value has. A bound of
+ * `DataBaseAsync<any, any>` does not work: `Db` is invariant there, and `any` is banned by lint.
+ */
+export type DatabaseBound = { __db: unknown; __config: unknown }
+export type MigrationsBound = { database: unknown; applyUntyped: unknown }
+
+export type GetApplyError<D extends MigrationsBound, Stmt extends string> =
 	D extends SqlMigrations<infer Db, infer Config>
 		? Stmt extends unknown
 			? true extends HasSqlHole<Stmt>
@@ -312,7 +320,7 @@ export type GetApplyError<D, Stmt extends string> =
 		: never
 
 export type GetQueryError<
-	D,
+	D extends DatabaseBound,
 	Stmt extends string,
 	ParamsValues extends Record<string, unknown> | readonly unknown[] | null = null,
 > =
@@ -330,7 +338,7 @@ export type GetQueryError<
 		: never
 
 export type GetStreamError<
-	D,
+	D extends DatabaseBound,
 	Stmt extends string,
 	ParamsValues extends Record<string, unknown> | readonly unknown[] | null = null,
 > =
