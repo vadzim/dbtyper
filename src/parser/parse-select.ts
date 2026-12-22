@@ -11,6 +11,7 @@ import type { CteDefsOnly, FromItemsOnly, MarkOuterScope, MergeScope, ScopeMap }
 import type { WithErrorClause } from "./resolve-column-ref.ts"
 import type { DbDialectOnlyError } from "../core/dialect.ts"
 import type { SkipFailedStatement } from "./skip-statement.ts"
+import type { UnexpectedWordError } from "./unexpected-word.ts"
 import type { ParseSelectWithCtes } from "./parse-select-cte.ts"
 import type { ParseRawSelectList } from "./parse-select-list.ts"
 import type { ParseFromJoinScope } from "./parse-select-from.ts"
@@ -155,7 +156,16 @@ export type ParseSelectStatement<
 			? [R1, Db2, Res]
 			: PeekToken<R1> extends TokenKey<";"> | TokenEot
 				? [SkipToken<R1>, Db2, Res]
-				: SkipFailedStatement<R1, Db2, FormatError<Errors["EXPECTED_SEMICOLON"], ["SELECT"]>>
+				: SkipFailedStatement<
+						R1,
+						Db2,
+						UnexpectedWordError<
+							PeekToken<Tokens, "stream">,
+							PeekToken<R1>,
+							PeekToken<R1, "place">,
+							FormatError<Errors["EXPECTED_SEMICOLON"], ["SELECT"]>
+						>
+					>
 		: never
 
 /** `SELECT <Items> FROM`, at the first FROM item (#235: split out of {@link ParseSelectAfterDistinct}, nesting depth). */

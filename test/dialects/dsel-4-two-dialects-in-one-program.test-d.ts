@@ -56,4 +56,5 @@ expectType<LiteDollar>(
 )
 const _typoQuery = `select name from users wher id = 1` as const
 type LiteTypo = GetQueryError<typeof lite, typeof _typoQuery>
-expectType<LiteTypo>(toBe<DbtyperError<1105, "Expected semicolon after SELECT">>())
+// ERR-23: the typo is named as the unexpected word (no longer STMT-9's 1105)
+expectType<LiteTypo>(toBe<DbtyperError<1007, "Unexpected token at: wher; did you mean WHERE?">>())

@@ -84,9 +84,35 @@ export type StatementPlace<
  * #384: error `New`, written again from error `E` (a clause named, a message reworded), with the place `E` carries.
  * Built on the error path only.
  */
-export type WithPlaceOf<E, New> = E extends { __sql_error_place__: infer Place }
-	? New & { __sql_error_place__: Place }
-	: New
+export type WithPlaceOf<E, New> = E extends { __sql_error_suggestion__: string }
+	? PlaceOf<E, New> & Pick<E, "__sql_error_suggestion__">
+	: PlaceOf<E, New>
+
+/** {@link WithPlaceOf} without the suggestion. */
+type PlaceOf<E, New> = E extends { __sql_error_place__: infer Place } ? New & { __sql_error_place__: Place } : New
+
+/**
+ * ERR-24: an error that carries a suggestion (`__sql_error_suggestion__`, set where the name is looked up on the error
+ * path: src/parser/name-suggest.ts) as the did-you-mean error of its code: the registry entry the entry of its code
+ * names in `didYouMean`, whose message is this one's two arguments and then the suggestion. Any other error is
+ * unchanged. Error path only (src/core/error-statement.ts).
+ */
+export type WithSuggestion<E> = E extends {
+	__sql_error_suggestion__: infer S extends string
+	__sql_parser_error_code__: infer C
+	__sql_parser_error__: infer M extends string
+}
+	? Extract<ErrorEntry, { code: C; didYouMean: string }> extends {
+			msg: readonly [infer M0 extends string, infer M1 extends string, ...string[]]
+			didYouMean: infer K extends ErrorIds
+		}
+		? M extends `${M0}${infer A}${M1}${infer B}`
+			? PlaceOf<E, FormatErrorOf<Errors[K], [A, B, S]>>
+			: E
+		: E
+	: E
+
+type ErrorEntry = (typeof errors)[ErrorIds]
 
 /** `E` as code and message only, without its place (ERR-19: an error with no place in the SQL text). */
 export type WithoutPlace<E> = E extends DbtyperError<infer Code, infer Msg> ? DbtyperError<Code, Msg> : E
@@ -94,6 +120,11 @@ export type WithoutPlace<E> = E extends DbtyperError<infer Code, infer Msg> ? Db
 type ErrorDescription = {
 	code: number
 	msg: [string, ...string[]]
+	/**
+	 * ERR-24: the entry of the same error with a suggestion ("; did you mean …?"), which an error of this code becomes
+	 * when its lookup found a name one edit away ({@link WithSuggestion}).
+	 */
+	didYouMean?: string
 }
 
 /**
@@ -980,8 +1011,8 @@ const errors = {
 		code: 2221,
 		msg: ["Unknown index ", " on table ", ""],
 	},
-	// #311: `schema.table` of a known schema, with a table name one edit away
-	UNKNOWN_TABLE_IN_SCHEMA_DID_YOU_MEAN: {
+	// #311, SEL-9: an unknown table (`schema.table` of a known schema, or a table of the default schema) with a table name one edit away
+	UNKNOWN_TABLE_DID_YOU_MEAN: {
 		code: 2222,
 		msg: ["Unknown table ", " in ", "; did you mean ", "?"],
 	},
@@ -1053,6 +1084,12 @@ const errors = {
 	UNKNOWN_COLUMN: {
 		code: 2300,
 		msg: ["Unknown column ", " in ", ""],
+		didYouMean: "UNKNOWN_COLUMN_DID_YOU_MEAN",
+	},
+	// ERR-24: an unknown column with a column of the tables in scope one edit away
+	UNKNOWN_COLUMN_DID_YOU_MEAN: {
+		code: 2302,
+		msg: ["Unknown column ", " in ", "; did you mean ", "?"],
 	},
 	OBSOLETE_2301_UNKNOWN_COLUMN_UPDATE_SET: {
 		code: 2301,

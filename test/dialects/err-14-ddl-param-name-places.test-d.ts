@@ -220,9 +220,9 @@ expectType<
 expectType<
 	At<
 		CheckedSql<typeof pg, `select id from users wher id = :id`, { id: 1 }>,
-		1105,
-		"line 1, col 27",
-		"…id from users wher ▶id◀ = :id"
+		1007, // ERR-23: the misspelled `wher` is the error, not STMT-9's 1105
+		"line 1, col 22",
+		"select id from users ▶wher◀ id = :id"
 	>
 >(toBe<true>())
 // ERR-19: a value of the wrong type still has no place

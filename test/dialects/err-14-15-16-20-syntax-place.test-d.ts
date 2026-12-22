@@ -34,7 +34,8 @@ expectType<CheckedSql<typeof lite, `SELECT id FRM Users`>>(toBe<`${NoFrom} (line
 expectType<CheckedSql<typeof pg, `SELECT id FRM Users`>>(toBe<`${NoFrom} (line 1, col 15): SELECT id FRM ▶Users◀`>())
 // ERR-14: 24 characters each side, cut between words, `…` where text of the statement is left out
 expectType<CheckedSql<typeof pg, `select id, name, id as alpha, name as beta from users wher x`>>(
-	toBe<"error [dbtyper:1105]: Expected semicolon after SELECT (line 1, col 60): …as beta from users wher ▶x◀">(),
+	// ERR-23: the misspelled `wher` is the marked word
+	toBe<"error [dbtyper:1007]: Unexpected token at: wher; did you mean WHERE? (line 1, col 55): …name as beta from users ▶wher◀ x">(),
 )
 expectType<CheckedSql<typeof lite, `select id frm users where id = 1 and name = 'abc' and id = 2`>>(
 	toBe<`${NoFrom} (line 1, col 15): select id frm ▶users◀ where id = 1 and name =…`>(),

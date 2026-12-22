@@ -9,6 +9,7 @@ import type { ErrorAtName } from "../lexer/parser-monad.ts"
 import type { CatalogRow } from "./function-catalog.ts"
 import type { AstCall } from "./parse-expression-ast.ts"
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
+import type { NearColumnName } from "./name-suggest.ts"
 
 /**
  * PARAM-14: reading a parameter the usage probe (src/core/param-probe.ts) has marked is an error that says "used";
@@ -60,7 +61,7 @@ export type ResolveIdentChainValue<
 > =
 	ResolveColumnRefValue<Db, Scope, Parts> extends infer V
 		? V extends DbtyperErrorShape
-			? NameErrorAt<BareCallOr<V, Db, Scope, Parts>, At, NameTokens<Parts>>
+			? NameErrorAt<Suggested<BareCallOr<V, Db, Scope, Parts>, At, Db, Scope, Parts>, At, NameTokens<Parts>>
 			: V extends { sql: infer Sql extends SqlTypeShape }
 				? Sql extends { pseudo: true }
 					? PseudoColumnValue<Sql>
@@ -75,6 +76,24 @@ export type ResolveIdentChainValue<
 export type NameErrorAt<V, At, Tokens extends number> = V extends DbtyperErrorShape
 	? At extends string
 		? ErrorAtName<V, At, Tokens>
+		: V
+	: V
+
+/**
+ * ERR-24: an unknown bare column (2300) with the column of the scope one edit away ({@link NearColumnName}) as its
+ * suggestion, which its error text turns into 2302 (`WithSuggestion`, src/dbtyper-error.ts). Only in the text parsed
+ * again for the place of the error (`At` known, `place-names`), so a valid query and the first run of an invalid one
+ * pay nothing for it (P-12).
+ */
+type Suggested<V, At, Db, Scope extends ScopeMap, Parts> = At extends string
+	? Parts extends readonly [infer Col extends string]
+		? V extends { __sql_parser_error_code__: Errors["UNKNOWN_COLUMN"]["code"] }
+			? NearColumnName<Db, Scope, Col> extends infer N extends string
+				? [N] extends [never]
+					? V
+					: V & { __sql_error_suggestion__: N }
+				: V
+			: V
 		: V
 	: V
 

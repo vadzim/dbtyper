@@ -1,16 +1,19 @@
-import type { JsqlDatabaseShape, JsqlSchemaShape } from "../core/jsql-shapes.ts"
+import type { JsqlDatabaseShape, JsqlDataShape, JsqlSchemaShape } from "../core/jsql-shapes.ts"
 import type { JsqlDbGetSchema } from "../core/jsql-utils.ts"
 import type { LastOf } from "../core/type-utils.ts"
 import type { FormatError, Errors } from "../dbtyper-error.ts"
 import type { BuiltinSchemaName } from "./builtin-schema.ts"
+import type { ScopeMap } from "./parser-scope.ts"
+import type { EntryData } from "./parse-select-names.ts"
+import type { UnionToStringTuple } from "./set-operation-types.ts"
 
 /**
  * Name hints of the error messages: a word one edit away from a known name (STMT-19's statement keywords, #311's
- * table names).
+ * and SEL-9's table names, ERR-23's clause keywords, ERR-24's column names). Built on the error path only (P-12).
  */
 
 /** One substitution, insertion, deletion or swap of two neighbours turns `A` into `B` (`A` itself does not count). */
-export type IsOneEdit<A extends string, B extends string> = A extends `${infer a}${infer ar}`
+type IsOneEdit<A extends string, B extends string> = A extends `${infer a}${infer ar}`
 	? B extends `${infer b}${infer br}`
 		? a extends b
 			? IsOneEdit<ar, br>
@@ -37,6 +40,37 @@ export type IsOneEdit<A extends string, B extends string> = A extends `${infer a
 			? true
 			: false
 		: false
+
+/**
+ * STMT-19, ERR-24: the first of `Candidates` one edit away from `Word`, case ignored ({@link IsOneEdit}), `never` when
+ * none is. Words of 4+ letters only, so `go` does not become `do`; a word or candidate longer than 20 characters is
+ * not compared (ERR-24: the search stays bounded on the error path, P-12).
+ */
+export type ClosestName<
+	Word extends string,
+	Candidates extends readonly string[],
+> = Word extends `${infer _1}${infer _2}${infer _3}${infer _4}${string}`
+	? AtMost20<Word> extends true
+		? FirstNear<Lowercase<Word>, Candidates>
+		: never
+	: never
+
+type FirstNear<Word extends string, Candidates extends readonly string[]> = Candidates extends readonly [
+	infer Head extends string,
+	...infer Tail extends readonly string[],
+]
+	? AtMost20<Head> extends true
+		? IsOneEdit<Word, Lowercase<Head>> extends true
+			? Head
+			: FirstNear<Word, Tail>
+		: FirstNear<Word, Tail>
+	: never
+
+/** `S` has at most 20 characters (no 21st one). */
+type AtMost20<S extends string> =
+	S extends `${infer _1}${infer _2}${infer _3}${infer _4}${infer _5}${infer _6}${infer _7}${infer _8}${infer _9}${infer _10}${infer _11}${infer _12}${infer _13}${infer _14}${infer _15}${infer _16}${infer _17}${infer _18}${infer _19}${infer _20}${infer _21}${string}`
+		? false
+		: true
 
 /** #311: the table and view names of schema `Sch` one edit away from `Tab` (words of 4+ letters, as STMT-19). */
 type NearTableNames<
@@ -66,8 +100,72 @@ export type MissingQualifiedTableError<
 	: NearTableNames<Db, Sch, Tab> extends infer N extends string
 		? [N] extends [never]
 			? FormatError<Errors["UNKNOWN_TABLE"], [`${Sch}.${Tab}`, Ctx]>
-			: FormatError<
-					Errors["UNKNOWN_TABLE_IN_SCHEMA_DID_YOU_MEAN"],
-					[`${Sch}.${Tab}`, Ctx, `${Sch}.${LastOf<N> & string}`]
-				>
+			: FormatError<Errors["UNKNOWN_TABLE_DID_YOU_MEAN"], [`${Sch}.${Tab}`, Ctx, `${Sch}.${LastOf<N> & string}`]>
 		: never
+
+/**
+ * SEL-9: `Tab`, written without a schema, names no relation: 2200, or 2222 when a table or view of the default schema
+ * is one edit away (the message suggests it as written in the catalog).
+ */
+export type MissingTableError<Db extends JsqlDatabaseShape, Tab extends string, Ctx extends string> =
+	NearTableNames<Db, Db["defaultSchema"], Tab> extends infer N extends string
+		? [N] extends [never]
+			? FormatError<Errors["UNKNOWN_TABLE"], [Tab, Ctx]>
+			: FormatError<Errors["UNKNOWN_TABLE_DID_YOU_MEAN"], [Tab, Ctx, LastOf<N> & string]>
+		: never
+
+/**
+ * ERR-24: the column of the tables in scope one edit away from the unknown column `Col` (the first in declaration order;
+ * {@link ClosestName}), `never` when none is. It looks at the first 50 names only. Read on the error path only: in
+ * the text parsed again for the place of the error (`place-names`, src/core/error-statement.ts).
+ */
+export type NearColumnName<Db, Scope extends ScopeMap, Col extends string> = ClosestName<
+	Col,
+	ScopeColumnNames<Db, Scope, UnionToStringTuple<keyof Scope & string>>
+>
+
+/**
+ * The first 50 column names of the FROM items of `Scope` (a CTE definition is no FROM item, DML-21), each item's in its
+ * declared or output order.
+ */
+type ScopeColumnNames<
+	Db,
+	Scope extends ScopeMap,
+	Keys extends readonly string[],
+	Acc extends readonly string[] = [],
+> = Keys extends readonly [infer K extends string, ...infer Rest extends readonly string[]]
+	? Scope[K] extends { schema: "__cte__" }
+		? ScopeColumnNames<Db, Scope, Rest, Acc>
+		: AppendUpTo50<Acc, OrderedNames<EntryData<Db, Scope[K]>, Scope[K]["columns"]>> extends infer A extends
+					readonly string[]
+			? A["length"] extends 50
+				? A
+				: ScopeColumnNames<Db, Scope, Rest, A>
+			: Acc
+	: Acc
+
+/** The names of `Columns` in the order `Data` keeps (SCHEMA-10, DML-20), else in the order TypeScript lists them. */
+type OrderedNames<Data, Columns> = Data extends { order: infer O extends readonly string[] }
+	? string[] extends O
+		? UnionToStringTuple<keyof Columns & string>
+		: O
+	: UnionToStringTuple<keyof Columns & string>
+
+/** `Acc` and then `Names`, up to 50 names in all. */
+type AppendUpTo50<Acc extends readonly string[], Names extends readonly string[]> = Acc["length"] extends 50
+	? Acc
+	: Names extends readonly [infer H extends string, ...infer R extends readonly string[]]
+		? AppendUpTo50<[...Acc, H], R>
+		: Acc
+
+/**
+ * ERR-24: error `E` about the unknown column `Col` of the one table `Tbl` (an INSERT column list, UPDATE SET) with
+ * that table's column one edit away as its suggestion (`WithSuggestion`, src/dbtyper-error.ts). Built on the error
+ * branch only.
+ */
+export type WithTableColumnSuggestion<E, Tbl extends JsqlDataShape, Col extends string> =
+	ClosestName<Col, AppendUpTo50<[], OrderedNames<Tbl, Tbl["columns"]>>> extends infer N extends string
+		? [N] extends [never]
+			? E
+			: E & { __sql_error_suggestion__: N }
+		: E

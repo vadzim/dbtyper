@@ -1,4 +1,5 @@
 import type { UnionToStringTuple } from "./set-operation-types.ts"
+import type { WithTableColumnSuggestion } from "./name-suggest.ts"
 import type { JsqlDatabaseShape, JsqlInsertStatementResult, JsqlDataShape } from "../core/jsql-shapes.ts"
 import type { ErrorAt, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenEot } from "../lexer/sql-lexer.ts"
@@ -40,7 +41,11 @@ type ParseInsertColumnNameList<
 						? SkipFailedExpression<
 								R1,
 								ErrorAt<
-									FormatError<Errors["UNKNOWN_COLUMN"], [Col, "INSERT column list"]>,
+									WithTableColumnSuggestion<
+										FormatError<Errors["UNKNOWN_COLUMN"], [Col, "INSERT column list"]>,
+										Tbl,
+										Col
+									>,
 									PeekToken<Tokens, "place">
 								>
 							>
