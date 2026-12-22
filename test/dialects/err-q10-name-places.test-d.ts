@@ -6,8 +6,8 @@ import { mockDriver, sqliteDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
 
 const schema = `create table users (id integer not null, name text);`
-const lite = sqlMigrations({ driver: sqliteDriver }).apply(schema).database()
-const pg = sqlMigrations({ driver: mockDriver }).apply(schema).database()
+export const lite = sqlMigrations({ driver: sqliteDriver }).apply(schema).database()
+export const pg = sqlMigrations({ driver: mockDriver }).apply(schema).database()
 
 /** `true` when error text `T` has the place `P` and the excerpt `X`. */
 type At<T, P extends string, X extends string> = T extends `error [dbtyper:${number}]: ${string} (${P}): ${X}`
