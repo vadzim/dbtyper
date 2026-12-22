@@ -11,9 +11,9 @@ const _v = await lite.apply(`create view v as select a || 1, a || 1 from t;`).da
 expectType<typeof _v>(toBe<{ "a || 1": string | null; "a || 1:1": string | null }[]>())
 
 // Check SQLT-84: a plain SELECT stays CORE-11's error
-const liteDb = sqlMigrations({ driver: sqliteDriver }).apply(`create table t (a text);`).database()
+const _liteDb = sqlMigrations({ driver: sqliteDriver }).apply(`create table t (a text);`).database()
 expectType<
-	CheckedSql<typeof liteDb, `select a || 1, a || 1 from t`> extends `error [dbtyper:3410]: ${string}` ? true : false
+	CheckedSql<typeof _liteDb, `select a || 1, a || 1 from t`> extends `error [dbtyper:3410]: ${string}` ? true : false
 >(toBe<true>())
 
 // Check SQLT-84: so does a PostgreSQL view
