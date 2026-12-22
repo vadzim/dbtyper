@@ -30,7 +30,10 @@ export type Inc<N extends number> = IncData[N]
 export type Dec<N extends number> = DecData[N]
 
 /** The object of a union of `[key, value]` pairs: it holds its pairs only, no object it was made from (#192). */
-export type FromEntries<E extends readonly [PropertyKey, unknown]> = { [X in E as X[0]]: X[1] }
+/** A key and its value: one entry of {@link FromEntries}. */
+export type PropertyPair = readonly [PropertyKey, unknown]
+
+export type FromEntries<E extends PropertyPair> = { [X in E as X[0]]: X[1] }
 
 /**
  * {@link FromEntries} for the schema state (#339): the same object, with the keys taken from the pairs (`E[0]`) and

@@ -1,4 +1,4 @@
-import type { JsqlDatabaseShape } from "./jsql-shapes.ts"
+import type { AsDb, JsqlDatabaseShape } from "./jsql-shapes.ts"
 import type { SqlTypeOf, SqlTypeShape } from "./sql-type-shape.ts"
 import type { FromEntries, ReplaceProp } from "./type-utils.ts"
 import type { JsqlSchemaRelations, JsqlSchemaWithSets } from "./jsql-sets.ts"
@@ -72,8 +72,6 @@ export type JsqlDbWidenViews<Db extends JsqlDatabaseShape, Refs extends string, 
 				Db
 			>
 	: never
-
-type AsDb<T, Db extends JsqlDatabaseShape> = T extends JsqlDatabaseShape ? T : Db
 
 /**
  * SCHEMA-17, #315: the lineage of the views after a rename: of the column `From` (`schema.table.column`) to `To`, or

@@ -14,7 +14,7 @@ import type { TokenIdent, TokenKey, TokenString } from "../lexer/sql-lexer.ts"
 import type { CallTail, ParseCallArgs } from "./parse-function-call.ts"
 import type { ParseOptionalOverClause } from "./parse-function-call-tail.ts"
 import type { CastGivesText, SqlCastTypeNorm } from "./resolve-cast.ts"
-import type { MaximalIdentChain } from "./resolve-expression.ts"
+import type { MaximalIdentChain } from "./parse-ident-chain.ts"
 import type { NodeAt } from "./expression-place.ts"
 import type {
 	SkipBracketedUntil,

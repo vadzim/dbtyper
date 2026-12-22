@@ -127,3 +127,6 @@ export type JsqlUpdateStatementResult = {
 	/** Column names that appeared in `SET` (each assignment is type-checked). */
 	set_columns: readonly string[]
 }
+
+/** `T` when it is a database state, else `Db` (the state an operation that gave no database leaves). */
+export type AsDb<T, Db extends JsqlDatabaseShape> = T extends JsqlDatabaseShape ? T : Db
