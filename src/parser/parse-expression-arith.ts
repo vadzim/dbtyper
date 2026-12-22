@@ -53,7 +53,14 @@ export type TypedLiteralTail<
 			: [Tokens, TypedLiteralCast<TypeName, Lit>, Env]
 
 /** EXPR-2, EXPR-5, EXPR-6: a column reference or a function call as a right operand or unary-minus operand. */
-export type TryColumnOperandScalarUntyped<Tokens extends ParserMonad, Env extends ExprParseEnv> =
+export type TryColumnOperandScalarUntyped<Tokens extends ParserMonad, Env extends ExprParseEnv> = Env["db"] extends {
+	viewFrom: string
+}
+	? ColumnOperandAt<Tokens, Env, NamePos<Env["db"], Tokens>>
+	: ColumnOperandAt<Tokens, Env, null>
+
+/** `Pos`: the name's place in a SQLite view's text (`NamePos`), else `null`: the same node as before #426. */
+type ColumnOperandAt<Tokens extends ParserMonad, Env extends ExprParseEnv, Pos> =
 	MaximalIdentChain<Tokens> extends [infer Rm extends ParserMonad, infer Parts, infer W extends string, infer NameAt]
 		? Parts extends ScalarIdentParts
 			? PeekToken<Rm> extends TokenKey<"(">
@@ -61,8 +68,8 @@ export type TryColumnOperandScalarUntyped<Tokens extends ParserMonad, Env extend
 				: PeekToken<Rm> extends TokenString<infer Lit extends string>
 					? Parts extends readonly [infer TypeName extends TypedLiteralName]
 						? [SkipToken<Rm>, TypedLiteralCast<TypeName, Lit>, Env]
-						: [Rm, AstCol<Parts, W, NameAt, NamePos<Env["db"], Tokens>>, Env]
-					: [Rm, AstCol<Parts, W, NameAt, NamePos<Env["db"], Tokens>>, Env]
+						: [Rm, AstCol<Parts, W, NameAt, Pos>, Env]
+					: [Rm, AstCol<Parts, W, NameAt, Pos>, Env]
 			: SkipFailedExpressionWithEnv<Rm, FormatError<Errors["UNEXPECTED_TOKEN"], ["*"]>, Env>
 		: never
 

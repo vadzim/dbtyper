@@ -82,6 +82,16 @@ const _r2 = await m
 	.query(`select * from v`)
 expectType<typeof _r2>(toBe<{ '(select count(*) from "u2" x where x.a = a)': number }[]>())
 
+// SQLT-84: the names keep their tables over several renames in a row
+const _n1 = await m
+	.apply(
+		`create view v as select a || (select a from u) from t;
+		 alter table t rename column a to z; alter table u rename column a to y; alter table u rename to u2;`,
+	)
+	.database()
+	.query(`select * from v`)
+expectType<typeof _n1>(toBe<{ 'z || (select y from "u2")': T }[]>())
+
 type S10 = "          "
 type S100 = `${S10}${S10}${S10}${S10}${S10}${S10}${S10}${S10}${S10}${S10}`
 type Spaces1100 = `${S100}${S100}${S100}${S100}${S100}${S100}${S100}${S100}${S100}${S100}${S100}`

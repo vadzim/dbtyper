@@ -386,10 +386,12 @@ type ParseAliasAfterTable<
 		: never
 
 /** SQLT-84, #426: a SQLite view's FROM table name as a `TextMark`, kept with the JOIN conditions' reads. */
-type WithTableText<Scope extends ScopeMap, Db, Sch extends string, Tab extends string, Tok> = Tok extends {
-	from: infer F extends string
+type WithTableText<Scope extends ScopeMap, Db, Sch extends string, Tab extends string, Tok> = Db extends {
+	viewFrom: string
 }
-	? [TableTextMark<Db, Sch, Tab, F>] extends [never]
-		? Scope
-		: WithJoinReads<Scope, { viewTypes: TableTextMark<Db, Sch, Tab, F> }>
+	? Tok extends { from: infer F extends string }
+		? [TableTextMark<Db, Sch, Tab, F>] extends [never]
+			? Scope
+			: WithJoinReads<Scope, { viewTypes: TableTextMark<Db, Sch, Tab, F> }>
+		: Scope
 	: Scope

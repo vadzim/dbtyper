@@ -70,3 +70,13 @@ test("SQLT-84: RENAME TO of a correlated qualifier and of an aliased subquery ta
 		['(select count(*) from "u2" x where x.a = a)'],
 	)
 })
+
+test("SQLT-84: the names keep their tables over several renames in a row", () => {
+	assert.deepEqual(
+		names(
+			`create view v as select a || (select a from u) from t;
+			 alter table t rename column a to z; alter table u rename column a to y; alter table u rename to u2;`,
+		),
+		['z || (select y from "u2")'],
+	)
+})

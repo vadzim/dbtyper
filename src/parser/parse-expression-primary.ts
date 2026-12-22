@@ -224,14 +224,21 @@ type IdentChainTailToken = TokenKey<"(" | "::" | "["> | TokenString<string> | Ar
  * An expression that starts with an identifier chain. The common case, a plain name followed by none of
  * {@link IdentChainTailToken}, is answered first (#231: the long chain of tests cost every column reference).
  */
-export type ParseScalarExprUntypedFromIdent<Tokens extends ParserMonad, Env extends ExprParseEnv> =
+export type ParseScalarExprUntypedFromIdent<Tokens extends ParserMonad, Env extends ExprParseEnv> = Env["db"] extends {
+	viewFrom: string
+}
+	? ExprFromIdentAt<Tokens, Env, NamePos<Env["db"], Tokens>>
+	: ExprFromIdentAt<Tokens, Env, null>
+
+/** `Pos`: the name's place in a SQLite view's text (`NamePos`, #426), else `null`: the same node as before. */
+type ExprFromIdentAt<Tokens extends ParserMonad, Env extends ExprParseEnv, Pos> =
 	MaximalIdentChain<Tokens> extends [infer Rm extends ParserMonad, infer Parts, infer W extends string, infer NameAt]
 		? PeekToken<Rm> extends IdentChainTailToken
-			? ParseIdentChainTail<Rm, Parts, W, NameAt, Env, NamePos<Env["db"], Tokens>>
+			? ParseIdentChainTail<Rm, Parts, W, NameAt, Env, Pos>
 			: Parts extends readonly ["__ats__" | "__qts__", ...unknown[]]
 				? ParseIdentChainTail<Rm, Parts, W, NameAt, Env>
 				: Parts extends ScalarIdentParts
-					? [Rm, AstCol<Parts, W, NameAt, NamePos<Env["db"], Tokens>>, Env]
+					? [Rm, AstCol<Parts, W, NameAt, Pos>, Env]
 					: never
 		: never
 
