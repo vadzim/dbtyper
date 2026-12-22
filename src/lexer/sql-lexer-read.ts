@@ -107,7 +107,21 @@ export type Tagged<R, Construct extends DialectConstruct, End extends string = n
  * `/*`, else its first character (a malformed tag: its `$`). Built on the error path only.
  */
 export type LexerErrorAt<E extends DbtyperErrorShape, S extends string, Nested extends boolean> =
-	SkipSpaces<S, Nested> extends infer From extends string ? E & ErrorPlaceFrom<From, AfterOpening<From>> : never
+	SkipSpaces<S, Nested> extends infer From extends string
+		? E & ErrorPlaceFrom<From, AfterNamed<E, From> extends infer R extends string ? R : AfterOpening<From>>
+		: never
+
+/** #393, ERR-14: an unexpected token (1007) is marked as the text its message names (`▶$1◀`), else `null`. */
+type AfterNamed<E, From extends string> = E extends {
+	__sql_parser_error_code__: Errors["UNEXPECTED_TOKEN"]["code"]
+	__sql_parser_error__: `${string}: ${infer Named}`
+}
+	? Named extends ""
+		? null
+		: From extends `${Named}${infer R}`
+			? R
+			: null
+	: null
 
 type AfterOpening<S extends string> = S extends `${"e" | "E"}'${infer R}`
 	? R

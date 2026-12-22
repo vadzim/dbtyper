@@ -1,3 +1,4 @@
+import type { TokenText } from "./error-message-args.ts"
 import type { AstCol, AstLeaf, AstString } from "./parse-expression-ast.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
@@ -167,12 +168,20 @@ export type ParseCallArgs<Tokens extends ParserMonad, Parts, Env extends ExprPar
 	"extract",
 ]
 	? [ExtractField<PeekToken<Tokens>>] extends [never]
-		? SkipFailedExpressionWithEnv<Tokens, FormatError<Errors["UNEXPECTED_TOKEN"], ["EXTRACT"]>, Env>
+		? SkipFailedExpressionWithEnv<
+				Tokens,
+				FormatError<Errors["UNEXPECTED_TOKEN"], [TokenText<PeekToken<Tokens>>]>,
+				Env
+			>
 		: ExtractField<PeekToken<Tokens>> extends infer Field extends string
 			? SkipToken<Tokens> extends infer R1 extends ParserMonad
 				? PeekToken<R1> extends TokenKey<"from">
 					? ParseCallArgsTail<SkipToken<R1>, Env, readonly [AstString<Field>], "from">
-					: SkipFailedExpressionWithEnv<R1, FormatError<Errors["UNEXPECTED_TOKEN"], ["EXTRACT"]>, Env>
+					: SkipFailedExpressionWithEnv<
+							R1,
+							FormatError<Errors["UNEXPECTED_TOKEN"], [TokenText<PeekToken<R1>>]>,
+							Env
+						> // ERR-14 (#393)
 				: never
 			: never
 	: Parts extends readonly ["position"]

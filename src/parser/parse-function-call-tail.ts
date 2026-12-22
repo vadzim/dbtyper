@@ -1,3 +1,4 @@
+import type { TokenText } from "./error-message-args.ts"
 import type { AstCall, AstWindowCall, WindowSpecAst } from "./parse-expression-ast.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
@@ -166,7 +167,7 @@ type ParseFilterClause<Tokens extends ParserMonad, Env extends ExprParseEnv> =
 								? [SkipToken<R3>, Cond, Env3]
 								: [R3, FormatError<Errors["EXPECTED_CLOSE_PAREN"], []>, Env3]
 						: never
-					: [R2, FormatError<Errors["UNEXPECTED_TOKEN"], ["FILTER"]>, Env]
+					: [R2, FormatError<Errors["UNEXPECTED_TOKEN"], [TokenText<PeekToken<R2>>]>, Env] // ERR-14: the token marked (#393)
 				: never
 			: [R1, FormatError<Errors["EXPECTED_OPEN_PAREN_AFTER_OVER"], []>, Env]
 		: never

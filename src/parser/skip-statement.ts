@@ -247,11 +247,23 @@ export type UnbalancedParenAt<At extends TokenPlace> = ErrorAt<FormatError<Error
  * bracket, 1009 at the mismatched one), else `E`. On the error path only.
  */
 export type BracketErrorOr<Open, E extends DbtyperErrorShape> = Open extends [infer O extends ParserMonad]
-	? SkipBracketedUntil<O> extends [infer _Rest extends ParserMonad, infer B]
-		? B extends DbtyperErrorShape
-			? B
+	? PeekToken<O> extends TokenKey<infer B extends "(" | "[">
+		? // #394: only the text inside the bracket: a closing bracket after it is not this bracket's error
+			SkipBracketedUntil<SkipToken<O>, TokenKey<B extends "(" ? ")" : "]">> extends [unknown, infer R]
+			? R extends { __sql_parser_error_code__: Errors["TOKEN_NOT_FOUND"]["code"] }
+				? ErrorAt<
+						FormatError<Errors["CLOSING_BRACKET_NOT_FOUND"], [B extends "(" ? ")" : "]"]>,
+						PeekToken<O, "place">
+					>
+				: R extends DbtyperErrorShape
+					? R
+					: E
 			: E
-		: E
+		: SkipBracketedUntil<O> extends [infer _Rest extends ParserMonad, infer Found]
+			? Found extends DbtyperErrorShape
+				? Found
+				: E
+			: E
 	: E
 
 /**

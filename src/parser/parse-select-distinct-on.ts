@@ -1,3 +1,4 @@
+import type { TokenText } from "./error-message-args.ts"
 import type { ExprEnvOf } from "./parse-expression-ast.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
@@ -30,7 +31,7 @@ export type ParseDistinctOnList<
 				? [R, UnclosedOr<PeekToken<Tokens, "stream">, Items>] // ERR-17: a `(` never closed is 1008 at it
 				: [R, Items]
 			: never
-		: SkipFailedExpression<Tokens, FormatError<Errors["UNEXPECTED_TOKEN"], ["ON"]>>
+		: SkipFailedExpression<Tokens, FormatError<Errors["UNEXPECTED_TOKEN"], [TokenText<PeekToken<Tokens>>]>> // ERR-14 (#393)
 
 type ParseDistinctOnItems<
 	Tokens extends ParserMonad,

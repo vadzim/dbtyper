@@ -174,7 +174,7 @@ type ParseOrderByAfterOrderKw<
 		? SkipToken<R1> extends infer R2 extends ParserMonad
 			? TBy extends TokenKey<"by">
 				? ParseOrderByTerms<R2, Db, Scope, Params, OutNames, Wins, Grp>
-				: SkipFailedExpression<R2, FormatError<Errors["EXPECTED_BY_AFTER_ORDER"], []>>
+				: SkipFailedExpression<R1, FormatError<Errors["EXPECTED_BY_AFTER_ORDER"], []>> // ERR-14: at the word read for BY (#393)
 			: never
 		: never
 
