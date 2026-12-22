@@ -31,7 +31,7 @@ export type JoinScopeOnly<T> = Exclude<T, ParserRefErrorThirdSentinel | DbtyperE
 
 export type RawSelectItem =
 	| { kind: "star" }
-	| { kind: "param"; param: string; as?: string }
+	| { kind: "param"; param: string; as?: string; at: string | null }
 	| { kind: "expr"; ast: ScalarExprAst; as?: string; key?: string }
 
 /** SQLT-67: an item's output name before the AST rules: the alias, else the source text kept for dialects with `exprKeys: "text"`. */
@@ -42,9 +42,11 @@ export type ItemAs<H> = H extends { as: infer A extends string }
 		: undefined
 
 /** With `exactOptionalPropertyTypes`, do not set `as: undefined` — omit the key instead. */
-export type RawSelectParamItem<P extends string, As extends string | undefined> = [As] extends [undefined]
-	? { kind: "param"; param: P }
-	: { kind: "param"; param: P; as: As }
+export type RawSelectParamItem<P extends string, As extends string | undefined, At extends string | null> = [
+	As,
+] extends [undefined]
+	? { kind: "param"; param: P; at: At }
+	: { kind: "param"; param: P; as: As; at: At }
 
 /**
  * Parse SELECT expression (does NOT consume terminator `;`).

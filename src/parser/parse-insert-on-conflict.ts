@@ -1,5 +1,5 @@
 import type { JsqlDatabaseShape, JsqlSelectStatementResult, JsqlDataShape } from "../core/jsql-shapes.ts"
-import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAt, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenIdent, AsIdent } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
@@ -87,7 +87,11 @@ type ParseInsertOnConstraint<
 									FormatError<Errors["EXPECTED_DO_AFTER_ON_CONFLICT_COLUMNS_IN_INSERT"], []>
 								>
 						: never
-					: SkipFailedStatement<R1, Db, FormatError<Errors["UNKNOWN_CONSTRAINT"], [CName, Tab]>>
+					: SkipFailedStatement<
+							R1,
+							Db,
+							ErrorAt<FormatError<Errors["UNKNOWN_CONSTRAINT"], [CName, Tab]>, PeekToken<R1, "place">>
+						>
 				: SkipFailedStatement<R1, Db, FormatError<Errors["EXPECTED_CONSTRAINT_NAME_IN_CREATE_TABLE"], []>>
 			: never
 		: SkipFailedStatement<R0, Db, FormatError<Errors["EXPECTED_OPEN_PAREN_AFTER_ON_CONFLICT_IN_INSERT"], []>>
@@ -261,7 +265,13 @@ type ParseInsertConflictColList<Tokens extends ParserMonad, Tbl extends JsqlData
 			? SkipToken<Tokens> extends infer R1 extends ParserMonad
 				? AsIdent<Tok> extends TokenIdent<infer C extends string>
 					? JsqlDataGetColumnType<Tbl, C> extends null
-						? SkipFailedExpression<R1, FormatError<Errors["UNKNOWN_COLUMN"], [C, "ON CONFLICT"]>>
+						? SkipFailedExpression<
+								R1,
+								ErrorAt<
+									FormatError<Errors["UNKNOWN_COLUMN"], [C, "ON CONFLICT"]>,
+									PeekToken<Tokens, "place">
+								>
+							>
 						: PeekToken<R1> extends TokenKey<")">
 							? SkipToken<R1> extends infer R2 extends ParserMonad
 								? [R2, readonly [...Acc, C]]

@@ -6,7 +6,13 @@ import type { SqlTypeShapeToTs } from "./sql-to-ts-conversion.ts"
 import type { ExpressionParamsShape } from "../parser/parse-expression.ts"
 import type { ApplyStatements } from "../parser/parse-sql-statement.ts"
 import type { SqlSelectResultTs, IsNoRowsResult } from "./sql-select-result-helper.ts"
-import type { DerivedInOnePass, DeriveParamColumn, DeriveQueryParams, ParamDisplay } from "./param-probe.ts"
+import type {
+	DerivedInOnePass,
+	DeriveParamColumn,
+	DeriveQueryParams,
+	ErrorParams,
+	ParamDisplay,
+} from "./param-probe.ts"
 import type { Dialects, ParserSyntax, ParserSyntaxOf } from "./dialect.ts"
 import type { DriverConfig, ParamsDriverConfig } from "./sql-driver.ts"
 import type { SqlMigrations } from "./sql-migrations.ts"
@@ -219,12 +225,28 @@ export type CheckSqlValidForStream<
 	string extends Stmt
 		? Stmt
 		: Params extends DbtyperError<infer PCode, infer PMsg>
-			? FormatErrorText<PCode, PMsg> // ERR-19: a parameter value has no place in the SQL text
+			? ParamsErrorText<Params, Config, Db, Stmt, PCode, PMsg>
 			: Params extends ExpressionParamsShape | null
 				? SqlSelectResultTs<Config, Db, Stmt, Params> extends infer E extends DbtyperErrorShape
 					? PlacedErrorText<E, Config, Db, Stmt, Params, true>
 					: Stmt
 				: never
+
+/**
+ * The text of an error found while the parameters were typed: an error of the parser run with them (#389,
+ * `ErrorParams`) has its place in the SQL like any other; a parameter value of the wrong type has none (ERR-19).
+ */
+type ParamsErrorText<
+	E extends DbtyperErrorShape,
+	Config extends DriverConfig,
+	Db extends JsqlDatabaseShape,
+	Stmt extends string,
+	Code extends number,
+	Msg extends string,
+> =
+	E extends ErrorParams<infer P extends ExpressionParamsShape>
+		? PlacedErrorText<E, Config, Db, Stmt, P, false>
+		: FormatErrorText<Code, Msg>
 
 /** The check of a query or a migration: written out, not built on {@link SqlError}, as {@link CheckSqlValidForStream}. */
 export type CheckSqlValid<
@@ -234,7 +256,7 @@ export type CheckSqlValid<
 	Params extends ExpressionParamsShape | DbtyperErrorShape | null,
 > =
 	Params extends DbtyperError<infer PCode, infer PMsg>
-		? FormatErrorText<PCode, PMsg> // ERR-19: a parameter value has no place in the SQL text
+		? ParamsErrorText<Params, Config, Db, Stmt, PCode, PMsg>
 		: Params extends ExpressionParamsShape | null
 			? ApplyStatements<Db, Stmt, Params, ParserSyntaxOf<Config>>[1] extends infer E extends DbtyperErrorShape
 				? PlacedErrorText<E, Config, Db, Stmt, Params, false>

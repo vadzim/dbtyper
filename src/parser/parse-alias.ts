@@ -67,7 +67,11 @@ type IndexHintName<
 	AsIdent<PeekToken<AfterBy>> extends TokenIdent<infer Name extends string>
 		? Name extends Hint["indexes"]
 			? AliasTailCheck<SkipToken<AfterBy>, Row, Alias>
-			: [AfterBy, FormatError<Errors["UNKNOWN_INDEX"], [Name, Hint["table"]]>, ParserRefErrorThirdSentinel]
+			: [
+					AfterBy,
+					ErrorAt<FormatError<Errors["UNKNOWN_INDEX"], [Name, Hint["table"]]>, PeekToken<AfterBy, "place">>,
+					ParserRefErrorThirdSentinel,
+				]
 		: [AfterBy, FormatError<Errors["EXPECTED_INDEX_NAME_AFTER_INDEXED_BY"], []>, ParserRefErrorThirdSentinel]
 
 /** After the alias name: an index hint where the place reads one, then the tokens that must follow. */

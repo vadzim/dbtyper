@@ -1,13 +1,13 @@
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { ScalarExprAst, ScalarIdentParts } from "./parse-expression.ts"
-import type { ScopeEntry, ScopeMap, VisibleColumnsOf } from "./parser-scope.ts"
+import type { ScopeEntry, ScopeEntryForQualifiedName, ScopeMap, VisibleColumnsOf } from "./parser-scope.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { UnionToStringTuple } from "./set-operation-types.ts"
 import type { JsqlColumnResultKey, JsqlDbGetData } from "../core/jsql-utils.ts"
 import type { DialectFact } from "../core/dialect.ts"
 import type { ItemAs, RawSelectItem } from "./parse-select.ts"
 import type { ScopeEntryOfSingle } from "./parse-select-returning.ts"
-import type { OutNameFromExprAst, ScopeEntryForQualifiedName } from "./parse-select-resolve.ts"
+import type { OutNameFromExprAst } from "./parse-select-resolve.ts"
 
 /**
  * The database the result keys are looked up in: only where names match case-insensitively (SQLite, fact `foldQuoted`)

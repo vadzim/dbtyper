@@ -3,7 +3,7 @@ import type { JsqlDatabaseShape, JsqlDataShape } from "../core/jsql-shapes.ts"
 import type { JsqlDbGetData, JsqlDbReplaceData, UnqualifiedSchema } from "../core/jsql-utils.ts"
 import type { Errors, FormatError } from "../dbtyper-error.ts"
 import type { ReplaceProp } from "../core/type-utils.ts"
-import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAt, ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { AsIdent, TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParseSkipStatement, SkipFailedStatement } from "./skip-statement.ts"
 
@@ -90,7 +90,10 @@ type IndexAfterName<
 								: SkipFailedStatement<
 										R2,
 										Db,
-										FormatError<Errors["UNKNOWN_TABLE"], [Tab, "CREATE INDEX"]>
+										ErrorAt<
+											FormatError<Errors["UNKNOWN_TABLE"], [Tab, "CREATE INDEX"]>,
+											PeekToken<R1, "place">
+										>
 									>
 						: never
 					: never

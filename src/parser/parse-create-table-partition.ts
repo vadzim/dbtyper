@@ -2,7 +2,7 @@ import type { TokenText } from "./error-message-args.ts"
 import type { JsqlDatabaseShape, JsqlDataShape } from "../core/jsql-shapes.ts"
 import type { JsqlDbGetData, JsqlDbReplaceData } from "../core/jsql-utils.ts"
 import type { OmitProp, ReplaceProp } from "../core/type-utils.ts"
-import type { ErrorAt, PeekToken, SkipToken, ParserMonad } from "../lexer/parser-monad.ts"
+import type { ErrorAt, ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { AsIdent, TokenEot, TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
 import type { SkipBracketedUntil, SkipFailedStatement } from "./skip-statement.ts"
@@ -133,7 +133,14 @@ type PartitionKeyItems<
 					? SkipBracketedUntil<R1, TokenKey<"," | ")">> extends [infer R2 extends ParserMonad, infer E]
 						? AfterKeyItem<R2, E extends DbtyperErrorShape ? E : null, Db, Sch, Tab, Data, Cols | C>
 						: never
-					: SkipFailedStatement<R1, Db, FormatError<Errors["UNKNOWN_COLUMN"], [C, "PARTITION BY"]>>
+					: SkipFailedStatement<
+							R1,
+							Db,
+							ErrorAt<
+								FormatError<Errors["UNKNOWN_COLUMN"], [C, "PARTITION BY"]>,
+								PeekToken<Tokens, "place">
+							>
+						>
 			: never
 		: PartitionKeyExpression<Tokens, Db, Sch, Tab, Data, Cols>
 
