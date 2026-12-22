@@ -27,13 +27,13 @@ import type {
 	TokenType,
 } from "../lexer/sql-lexer.ts"
 import type { ParseParenScalarSelect } from "./parse-select-subquery.ts"
-import type { BracketErrorOr, SkipFailedExpressionWithEnv } from "./skip-statement.ts"
+import type { BracketErrorOr, SkipFailedExpressionWithEnv, UnclosedOr } from "./skip-statement.ts"
 import type { ParseCastKeywordOperand, ParsePgCastSuffixTail } from "./parse-expression-cast.ts"
 import type { ParseCaseAfterCaseKw } from "./parse-expression-predicates.ts"
 import type { ParseOrAfterOperand, ParseOrScalarUntyped } from "./parse-expression-bool.ts"
 import type { TryColumnOperandScalarUntyped } from "./parse-expression-arith.ts"
 import type { ParseArrayCtorAfterArrayKw, ParsePostfixArrayIndexTail } from "./parse-expression-primary.ts"
-import type { ParseRowCtor, ParseRowItems } from "./parse-expression-row.ts"
+import type { ParseRowCtor, ParseRowItemsFrom } from "./parse-expression-row.ts"
 
 /**
  * How many parentheses, function calls and CASE expressions may nest in each other before the parser gives up with
@@ -84,7 +84,7 @@ type ParseParenExprPlain<Ri extends ParserMonad, Env extends ExprParseEnv, Open>
 							? [Rk2, Ej, Env]
 							: TokCl extends TokenKey<",">
 								? Ej extends ScalarExprAst
-									? ParseRowItems<Rk2, readonly [Ej], Env>
+									? ParseRowItemsFrom<Rk2, readonly [Ej], Env, Open>
 									: never
 								: SkipFailedExpressionWithEnv<Rk2, BracketErrorOr<Open, ExpectedCloseParen>, Env>
 						: never
@@ -160,7 +160,7 @@ type ParseParenCollapsed<
 					infer Sub,
 				]
 				? Sub extends DbtyperErrorShape
-					? SkipFailedExpressionWithEnv<Rk, Sub, Env>
+					? SkipFailedExpressionWithEnv<Rk, UnclosedOr<Open, Sub>, Env> // ERR-17
 					: Sub extends JsqlSelectStatementResult
 						? Opened extends readonly [unknown, ...infer Rest]
 							? ContinueAfterGroup<Rk, AstScalarSubquery<Sub>, Env> extends [
@@ -198,7 +198,7 @@ type TryParenOperandScalarUntyped<Tokens extends ParserMonad, Env extends ExprPa
 						infer Sub,
 					]
 					? Sub extends DbtyperErrorShape
-						? SkipFailedExpressionWithEnv<Rk, Sub, Env>
+						? SkipFailedExpressionWithEnv<Rk, UnclosedOr<PeekToken<Tokens, "stream">, Sub>, Env> // ERR-17
 						: Sub extends JsqlSelectStatementResult
 							? [Rk, AstScalarSubquery<Sub>, Env]
 							: never
@@ -209,7 +209,7 @@ type TryParenOperandScalarUntyped<Tokens extends ParserMonad, Env extends ExprPa
 							infer Subw,
 						]
 						? Subw extends DbtyperErrorShape
-							? SkipFailedExpressionWithEnv<Rw, Subw, Env>
+							? SkipFailedExpressionWithEnv<Rw, UnclosedOr<PeekToken<Tokens, "stream">, Subw>, Env>
 							: Subw extends JsqlSelectStatementResult
 								? [Rw, AstScalarSubquery<Subw>, Env]
 								: never

@@ -16,7 +16,12 @@ import type { CallTail, ParseCallArgs } from "./parse-function-call.ts"
 import type { ParseOptionalOverClause } from "./parse-function-call-tail.ts"
 import type { CastGivesText, SqlCastTypeNorm } from "./resolve-cast.ts"
 import type { MaximalIdentChain } from "./resolve-expression.ts"
-import type { SkipBracketedUntil, SkipFailedExpressionWithEnv, UnbalancedParenAt } from "./skip-statement.ts"
+import type {
+	SkipBracketedUntil,
+	SkipFailedExpressionWithEnv,
+	UnbalancedParenAt,
+	UnclosedOr,
+} from "./skip-statement.ts"
 import type { ParsePgCastSuffixTail } from "./parse-expression-cast.ts"
 import type { ParseOrScalarUntyped } from "./parse-expression-bool.ts"
 import type {
@@ -153,6 +158,7 @@ export type ParsePostfixArrayIndexTail<
 							? ParsePostfixArrayIndexTail<SkipToken<Rj>, AstArrayIndex<Acc, Idx>, EnvIdx>
 							: SkipFailedExpressionWithEnv<
 									Rj,
+									// FN-59's Check line keeps 4700 for a `[` never closed (not ERR-17's 1008, #388 SPEC-Q)
 									FormatError<Errors["EXPECTED_CLOSE_BRACKET_AFTER_ARRAY_SUBSCRIPT"], []>,
 									EnvIdx
 								>
@@ -239,7 +245,7 @@ export type ParseCallAfterName<
 					...infer ArgTail,
 			  ]
 			? Args extends DbtyperErrorShape
-				? SkipFailedExpressionWithEnv<After, Args, Env>
+				? SkipFailedExpressionWithEnv<After, UnclosedOr<PeekToken<Rm, "stream">, Args>, Env> // ERR-17
 				: Args extends readonly (ScalarExprAst | { kind: "star" })[]
 					? Parts extends readonly [infer FnName extends string]
 						? ParseOptionalOverClause<

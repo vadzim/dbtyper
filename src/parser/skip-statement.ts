@@ -84,8 +84,29 @@ export type SkipFailedStatement<
 	EndToken extends TokenType<TokenKind, string> = TokenEot | TokenKey<";">,
 > =
 	SkipBracketedUntil<Tokens, EndToken> extends [infer Rest extends ParserMonad, unknown]
-		? [SkipToken<Rest>, Db, SyntaxErrorAt<PeekToken<Tokens, "place">, Error>]
+		? [
+				SkipToken<Rest>,
+				Db,
+				SyntaxErrorAt<
+					PeekToken<Tokens, "place">,
+					StrayBracketOr<PeekToken<Tokens>, PeekToken<Tokens, "place">, Error>
+				>,
+			]
 		: never
+
+/**
+ * ERR-17 (#388): a statement that is complete but followed by a closing bracket instead of its `;`
+ * (`select 1 + 2) from users`, 1105) has a bracket that was never opened: 1009 at it.
+ */
+type StrayBracketOr<
+	Tok,
+	At extends TokenPlace,
+	Error extends DbtyperErrorShape,
+> = Error["__sql_parser_error_code__"] extends Errors["EXPECTED_SEMICOLON"]["code"]
+	? Tok extends TokenKey<ClosingBrackets>
+		? UnmatchedClosingBracket<At, Tok["value"]>
+		: Error
+	: Error
 
 export type SkipFailedQualifiedName<
 	Tokens extends ParserMonad,
@@ -165,6 +186,32 @@ export type SkipBracketedUntil<
 									>
 					: never
 
+/**
+ * ERR-16 (#388): `[stream, null]`, the stream where the statement that starts at `Start` (`PeekToken<M, "stream">` at it) and whose parse
+ * stopped at `Stopped` ends: at
+ * its top-level `;` or the end of the text (ERR-11). A parse may stop inside its statement (a name error found after
+ * FROM, a closing bracket never opened: `select 1 + 2) from users`); that is not where the statement ends. When the
+ * parse went past that `;` (a trigger body), `Stopped`. On the error path only.
+ */
+export type StatementEnd<Stopped extends ParserMonad, Start> =
+	PeekToken<Stopped> extends TokenEot | TokenKey<";">
+		? [Stopped, null]
+		: Start extends [infer S extends ParserMonad]
+			? SkipToStatementEnd<S> extends [infer End extends ParserMonad, null]
+				? PeekToken<Stopped, "place">["after"] extends `${string}${PeekToken<End, "place">["after"]}`
+					? [End, null]
+					: [Stopped, null]
+				: never
+			: [Stopped, null]
+
+/** `[stream, null]`: the stream at the next top-level `;` or the end of the text, past closing brackets that were never opened. */
+type SkipToStatementEnd<Tokens extends ParserMonad> =
+	SkipBracketedUntil<Tokens> extends [infer R extends ParserMonad, unknown]
+		? PeekToken<R> extends TokenKey<ClosingBrackets>
+			? SkipToStatementEnd<SkipToken<R>>
+			: [R, null]
+		: never
+
 /** ERR-17: UNBALANCED_PARENTHESES (1005) at the `(` at `At`, which is not closed. */
 export type UnbalancedParenAt<At extends TokenPlace> = ErrorAt<FormatError<Errors["UNBALANCED_PARENTHESES"], []>, At>
 
@@ -181,6 +228,18 @@ export type BracketErrorOr<Open, E extends DbtyperErrorShape> = Open extends [in
 			: E
 		: E
 	: E
+
+/**
+ * ERR-17 (#388): {@link BracketErrorOr} for an error `E` of a bracketed part (call arguments, IN list, row, DISTINCT
+ * ON) that is an "expected `)`/`]`" error (an error named `…CLOSE_PAREN…` or `…CLOSE_BRACKET…`); any other error of the
+ * part (a nested bracket's 1008, a name, a dialect error) is kept. On the error path only.
+ */
+export type UnclosedOr<Open, E extends DbtyperErrorShape> = E["__sql_parser_error_code__"] extends ExpectedCloseCode
+	? BracketErrorOr<Open, E>
+	: E
+
+/** The codes of the "expected `)`/`]`" errors, read from the registry by name. */
+type ExpectedCloseCode = Errors[Extract<keyof Errors, `${string}CLOSE_${"PAREN" | "BRACKET"}${string}`>]["code"]
 
 /** An open bracket: its closing bracket and the place of the opening one. */
 type OpenBracket = [ClosingBrackets, TokenPlace]

@@ -9,7 +9,7 @@ import type { ResolveExpressionAST } from "./resolve-expression.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { WithErrorClause } from "./resolve-column-ref.ts"
 import type { ViewReads, MergeViewReads } from "./parse-select-resolve.ts"
-import type { SkipFailedExpression } from "./skip-statement.ts"
+import type { SkipFailedExpression, UnclosedOr } from "./skip-statement.ts"
 
 /**
  * PGT-23: `DISTINCT ON (expr, …)` after the keyword `ON`. The expressions are parsed here and resolved against the
@@ -22,7 +22,14 @@ export type ParseDistinctOnList<
 	OuterScope extends ScopeMap,
 > =
 	PeekToken<Tokens> extends TokenKey<"(">
-		? ParseDistinctOnItems<SkipToken<Tokens>, Db, Params, OuterScope, readonly []>
+		? ParseDistinctOnItems<SkipToken<Tokens>, Db, Params, OuterScope, readonly []> extends [
+				infer R extends ParserMonad,
+				infer Items,
+			]
+			? Items extends DbtyperErrorShape
+				? [R, UnclosedOr<PeekToken<Tokens, "stream">, Items>] // ERR-17: a `(` never closed is 1008 at it
+				: [R, Items]
+			: never
 		: SkipFailedExpression<Tokens, FormatError<Errors["UNEXPECTED_TOKEN"], ["ON"]>>
 
 type ParseDistinctOnItems<

@@ -10,14 +10,7 @@ import type { TokenEot } from "../lexer/sql-lexer.ts"
 import type { TokenIdent } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
-import type {
-	DbtyperError,
-	DbtyperErrorShape,
-	FormatError,
-	Errors,
-	StatementPlace,
-	TokenPlace,
-} from "../dbtyper-error.ts"
+import type { DbtyperError, DbtyperErrorShape, FormatError, Errors, StatementPlace } from "../dbtyper-error.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { ParseDelete } from "./parse-delete.ts"
 import type { ParseInsert } from "./parse-insert.ts"
@@ -25,7 +18,7 @@ import type { ParseSelectStatement } from "./parse-select.ts"
 import type { ParseParenQuery } from "./parse-select-set-op.ts"
 import type { ParseUpdate } from "./parse-update.ts"
 import type { ParseWithStatement } from "./parse-select-cte.ts"
-import type { SkipFailedStatement } from "./skip-statement.ts"
+import type { SkipFailedStatement, StatementEnd } from "./skip-statement.ts"
 import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expression.ts"
 import type { Inc } from "../core/type-utils.ts"
 import type { ParseStatementOrEffect } from "./effect-statement.ts"
@@ -239,8 +232,8 @@ type ApplyParsedStatementsInner<
 							FirstErrorStatement<
 								Error,
 								ErrorStatement,
-								PeekToken<Tokens, "place">,
-								PeekToken<Rest, "place">,
+								PeekToken<Tokens, "stream">,
+								PeekToken<Rest, "stream">,
 								[Batch, Depth]
 							>,
 							Inc<Depth>
@@ -272,8 +265,8 @@ type ApplyParsedStatementsInner<
 									FirstErrorStatement<
 										Error,
 										ErrorStatement,
-										PeekToken<Tokens, "place">,
-										PeekToken<Rest, "place">,
+										PeekToken<Tokens, "stream">,
+										PeekToken<Rest, "stream">,
 										[Batch, Depth]
 									>,
 									Inc<Depth>
@@ -294,15 +287,24 @@ type ApplyParsedStatementsInner<
 
 /**
  * ERR-16, ERR-19: the statement of the reported error: the first error wins (ConcatErrors), so the statement of the
- * first one, here the statement at `Tokens` when no error was found before. Read on the error path only.
+ * first one, here the statement at `Start` when no error was found before, up to its `;` (`Stopped`: where its
+ * parse stopped; both `PeekToken<M, "stream">`). Read on the error path only.
  */
 type FirstErrorStatement<
 	Error extends DbtyperErrorShape | null,
 	ErrorStatement extends StatementPlace | null,
-	Start extends TokenPlace,
-	Next extends TokenPlace,
+	Start,
+	Stopped,
 	Index extends readonly [number, number],
-> = Error extends null ? StatementPlace<Start["after"], Next, Index> : ErrorStatement
+> = Error extends null
+	? Start extends [infer S extends ParserMonad]
+		? Stopped extends [infer R extends ParserMonad]
+			? StatementEnd<R, Start> extends [infer End extends ParserMonad, null]
+				? StatementPlace<PeekToken<S, "place">["after"], PeekToken<End, "place">, Index>
+				: never
+			: never
+		: never
+	: ErrorStatement
 
 /**
  * STMT-22, #156: with the flag `single-statement` (a driver that runs only the first statement of a text) a statement
