@@ -9,7 +9,7 @@ import type {
 } from "./parser-scope.ts"
 import type { RawSelectItem } from "./parse-select.ts"
 import type { ScopeEntryOfSingle } from "./parse-select-returning.ts"
-import type { ColumnRefEntry, EntryData, NamesIn } from "./parse-select-names.ts"
+import type { ColumnRefEntry, EntryData, LastPart, NamesIn } from "./parse-select-names.ts"
 
 /**
  * SCHEMA-17, #315: in the SELECT of a CREATE VIEW (`pendingView`), what each output column reads, in output order
@@ -122,5 +122,3 @@ type AstChildReads<A, Db, Scope extends ScopeMap> = A extends readonly (infer E)
 	: A extends object
 		? { [K in keyof A]: K extends "kind" ? never : AstReads<A[K], Db, Scope> }[keyof A]
 		: never
-
-type LastPart<P extends ScalarIdentParts> = P extends readonly [...unknown[], infer L extends string] ? L : never

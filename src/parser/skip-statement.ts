@@ -4,6 +4,7 @@ import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { TokenType } from "../lexer/sql-lexer.ts"
 import type { TokenKind } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
+import type { Digit } from "../lexer/sql-lexer-chars.ts"
 import type {
 	DbtyperErrorShape,
 	ErrorPlace,
@@ -66,8 +67,6 @@ export type SyntaxErrorAt<
 	: `${Error["__sql_parser_error_code__"]}` extends `1${Exclude<Digit, "9">}${Digit}${Digit}`
 		? ErrorAt<Error, At>
 		: Error
-
-type Digit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"
 
 /**
  * #384, ERR-14, ERR-16: did a statement whose first token has the text `At` after it stop inside itself, at a stream

@@ -12,7 +12,7 @@ import type {
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenKey, TokenString } from "../lexer/sql-lexer.ts"
-import type { MaximalIdentChain } from "./resolve-expression.ts"
+import type { MaximalIdentChain } from "./parse-ident-chain.ts"
 import type { SkipFailedExpressionWithEnv } from "./skip-statement.ts"
 import type { ParsePgCastSuffixTail } from "./parse-expression-cast.ts"
 import type { FinishChain, PushChainOperand } from "./parse-expression-chain.ts"

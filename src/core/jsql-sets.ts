@@ -1,6 +1,4 @@
-import type { FromEntries, ObjectOf } from "./type-utils.ts"
-
-type Pair = readonly [PropertyKey, unknown]
+import type { FromEntries, ObjectOf, PropertyPair as Pair } from "./type-utils.ts"
 
 /**
  * #227: the relations of a schema, `sets`, are an object built from `[name, relation]` pairs (`ObjectOf`, #192).

@@ -277,3 +277,6 @@ export type ParamItemNames<Items extends readonly RawSelectItem[], Names extends
 		? {}
 		: { param_items: M }
 	: never
+
+/** The column name of a reference `c`, `t.c` or `s.t.c`. */
+export type LastPart<P extends ScalarIdentParts> = P extends readonly [...unknown[], infer L extends string] ? L : never

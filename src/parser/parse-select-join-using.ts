@@ -8,38 +8,43 @@ import type {
 	HiddenColumnsOf,
 	UnqualifiedColumn,
 	UsingColumnsOf,
+	EntryWith,
 } from "./parser-scope.ts"
 
 /** The scope rules of a join's kind and of `JOIN … USING` / `NATURAL JOIN` (CORE-9, SEL-18, CORE-25). */
 
 export type JoinKind = "inner" | "left" | "right" | "full"
 
-type NullableShape<T> = T extends { type: infer Ty extends string; arg: infer A }
-	? { type: Ty; arg: A; nullable: true }
-	: never
-
 type AsShape<T> = T extends SqlTypeShape ? T : never
 
-type NullableColumns<Cols> = { [C in keyof Cols]: NullableShape<Cols[C]> }
+/**
+ * A column with nullability `N`. A column with marks keeps them: a rowid or FTS5 hidden column (`pseudo`, not in `*`,
+ * SQLT-15, SQLT-58) and an FTS5 column (`fts5`, MATCH, SQLT-59), on the optional side of an outer join and as a merged
+ * USING column (#398); a plain column is rebuilt from its three parts (the cheap path).
+ */
+type WithNullable<Col, N extends boolean> = Col extends { pseudo: true } | { fts5: true }
+	? { [K in keyof Col]: K extends "nullable" ? N : Col[K] }
+	: Col extends { type: infer Ty extends string; arg: infer A }
+		? { type: Ty; arg: A; nullable: N }
+		: never
+
+type NullableColumns<Cols> = { [C in keyof Cols]: WithNullable<Cols[C], true> }
 
 /**
- * A column with marks, nullable: a rowid or FTS5 hidden column (`pseudo`, not in `*`, SQLT-15, SQLT-58) and an FTS5
- * column (`fts5`, MATCH, SQLT-59) keep them on the optional side of an outer join.
+ * SEL-18, JSON-6: the optional side of an outer join: its columns nullable, the item before the first outer join that
+ * made it optional kept as `optional` (a whole row of it is `| null` with the columns as declared); every other mark
+ * of the entry is kept ({@link EntryWith}).
  */
-type MarkedNullable<Col> = { [K in keyof Col]: K extends "nullable" ? true : Col[K] }
-
-export type NullableScopeEntry<E extends ScopeEntry> = {
-	schema: E["schema"]
-	table: E["table"]
-	columns: {
-		[C in keyof E["columns"]]: E["columns"][C] extends { pseudo: true } | { fts5: true }
-			? MarkedNullable<E["columns"][C]>
-			: { type: E["columns"][C]["type"]; arg: E["columns"][C]["arg"]; nullable: true }
-	}
-	hidden: HiddenColumnsOf<E>
-	using: NullableColumns<UsingColumnsOf<E>>
-	optional: E
-}
+export type NullableScopeEntry<E extends ScopeEntry> = E extends ScopeEntry // a deferred entry checks as a ScopeEntry
+	? EntryWith<
+			E,
+			{
+				columns: NullableColumns<E["columns"]>
+				using: NullableColumns<UsingColumnsOf<E>>
+				optional: E extends { optional: infer O } ? O : E
+			}
+		>
+	: never
 
 /**
  * SEL-18: columns of the optional side of an outer join are nullable (right of LEFT, left of RIGHT, both of FULL).
@@ -64,9 +69,18 @@ type LeftKeysWithColumn<Old extends ScopeMap, Col extends string> = {
 	[K in keyof FromItemsOnly<Old>]: Col extends keyof Old[K]["columns"]
 		? Col extends HiddenColumnsOf<Old[K]>
 			? never
-			: K
+			: IsPseudo<Old[K]["columns"][Col]> extends true
+				? never
+				: K
 		: never
 }[keyof FromItemsOnly<Old>]
+
+/**
+ * SQLT-15, SQLT-58 (#398): a pseudo-column (a rowid, an FTS5 table's `rank` or table-name column) is no column of the
+ * table to USING or NATURAL JOIN: SQLite rejects `USING (rowid)` ("column not present in both tables") and a NATURAL
+ * JOIN does not merge `rowid`.
+ */
+type IsPseudo<Col> = Col extends { pseudo: true } ? true : false
 
 /** CORE-9: the columns the new join table shares by name with the visible columns of the left side. */
 export type NaturalJoinColumns<Old extends ScopeMap, Merged extends ScopeMap> =
@@ -77,7 +91,9 @@ export type NaturalJoinColumns<Old extends ScopeMap, Merged extends ScopeMap> =
 				? C extends string
 					? [LeftKeysWithColumn<Old, C>] extends [never]
 						? never
-						: C
+						: IsPseudo<Merged[NK]["columns"][C]> extends true
+							? never
+							: C
 					: never
 				: never
 		: never
@@ -105,7 +121,9 @@ type FirstUsingColumnError<
 	? [LeftKeysWithColumn<Old, Cols>] extends [never]
 		? Cols
 		: Cols extends keyof Merged[NK]["columns"]
-			? never
+			? IsPseudo<Merged[NK]["columns"][Cols]> extends true
+				? Cols
+				: never
 			: Cols
 	: never
 
@@ -115,6 +133,17 @@ type LeftColumnsIn<Old extends ScopeMap, Cols extends string, K> = Cols extends 
 		? Cols
 		: never
 	: never
+
+/**
+ * A merged USING column: the left copy with nullability `N`. Of an inner or left join it is the left copy and keeps
+ * its marks (#398: `d1 join d2 using (body) where body match 'a'`, SQLT-59); of a right or full join it is a coalesce
+ * of both copies, an expression, so it has none (SQLite rejects MATCH on it).
+ */
+type MergedUsingColumn<Kind extends JoinKind, Col, N extends boolean> = Kind extends "inner" | "left"
+	? WithNullable<Col, N>
+	: Col extends { type: infer Ty extends string; arg: infer A }
+		? { type: Ty; arg: A; nullable: N }
+		: never
 
 /**
  * The scope after `JOIN … USING (Cols)` (CORE-9, SEL-18): the left FROM item keeps its own column, which an outer join
@@ -129,47 +158,48 @@ export type ApplyJoinUsing<Kind extends JoinKind, Old extends ScopeMap, Merged e
 				? MarkJoinNullable<Kind, Old, Merged> extends infer Marked extends ScopeMap
 					? {
 							[K in keyof Marked]: K extends NK
-								? {
-										schema: Marked[K]["schema"]
-										table: Marked[K]["table"]
-										columns: Kind extends "inner"
-											? NarrowColumns<Marked[K]["columns"], Cols>
-											: Marked[K]["columns"]
-										hidden: Cols | HiddenColumnsOf<Marked[K]>
-									}
-								: {
-										schema: Marked[K]["schema"]
-										table: Marked[K]["table"]
-										columns: Kind extends "inner"
-											? // CORE-25: the item's own copy only where it is the merged column (not after an earlier USING of it)
-												NarrowColumns<
-													Marked[K]["columns"],
-													Exclude<
-														LeftColumnsIn<Old, Cols, K>,
-														keyof UsingColumnsOf<Old[K & keyof Old]>
-													>
-												>
-											: Marked[K]["columns"]
-										hidden: HiddenColumnsOf<Marked[K]>
-										using: {
-											[
-												C in keyof UsingColumnsOf<Marked[K]> | LeftColumnsIn<Old, Cols, K>
-											]: C extends LeftColumnsIn<Old, Cols, K>
-												? {
-														type: Marked[K]["columns"][C &
-															keyof Marked[K]["columns"]]["type"]
-														arg: Marked[K]["columns"][C & keyof Marked[K]["columns"]]["arg"]
-														nullable: UsingColumnNullable<
-															Kind,
-															UnqualifiedColumn<Old[K & keyof Old], C> & SqlTypeShape,
-															Merged[NK]["columns"][C & keyof Merged[NK]["columns"]]
-														>
-													}
-												: AsShape<
-														UsingColumnsOf<Marked[K]>[C & keyof UsingColumnsOf<Marked[K]>]
-													>
+								? EntryWith<
+										Marked[K],
+										{
+											columns: Kind extends "inner"
+												? NarrowColumns<Marked[K]["columns"], Cols>
+												: Marked[K]["columns"]
+											hidden: Cols | HiddenColumnsOf<Marked[K]>
 										}
-									}
+									>
+								: EntryWith<
+										Marked[K],
+										{
+											columns: Kind extends "inner"
+												? // CORE-25: the item's own copy only where it is the merged column (not after an earlier USING of it)
+													NarrowColumns<
+														Marked[K]["columns"],
+														Exclude<
+															LeftColumnsIn<Old, Cols, K>,
+															keyof UsingColumnsOf<Old[K & keyof Old]>
+														>
+													>
+												: Marked[K]["columns"]
+											using: {
+												[
+													C in keyof UsingColumnsOf<Marked[K]> | LeftColumnsIn<Old, Cols, K>
+												]: C extends LeftColumnsIn<Old, Cols, K>
+													? MergedUsingColumn<
+															Kind,
+															Marked[K]["columns"][C & keyof Marked[K]["columns"]],
+															UsingColumnNullable<
+																Kind,
+																UnqualifiedColumn<Old[K & keyof Old], C> & SqlTypeShape,
+																Merged[NK]["columns"][C & keyof Merged[NK]["columns"]]
+															>
+														>
+													: AsShape<
+															UsingColumnsOf<Marked[K]>[C &
+																keyof UsingColumnsOf<Marked[K]>]
+														>
+											}
+										}
+									>
 						}
 					: never
 				: FormatError<Errors["JOIN_USING_COLUMN_NOT_FOUND"], [FirstUsingColumnError<Old, NK, Merged, Cols>]>

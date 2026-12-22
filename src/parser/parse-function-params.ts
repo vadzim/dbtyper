@@ -11,7 +11,7 @@ import type { NonNull, SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
-import type { ParseSqlTypeAfterFirstWord } from "./parse-sql-type-words.ts"
+import type { ContinuationOf, ParseSqlTypeAfterFirstWord } from "./parse-sql-type-words.ts"
 import type { SkipBracketedUntil } from "./skip-statement.ts"
 
 /** The lower-case word of a keyword or identifier token (punctuation keys too: `(`, `,`), else `""`. */
@@ -142,8 +142,6 @@ type ParseParamAfterMode<
 				: ParamAfterType<R1, Db, Fn, M, null, W1>
 			: never
 		: [Tokens, FormatError<Errors["EXPECTED_TYPE_NAME"], [""]>]
-
-type ContinuationOf<Words, Prefix extends string> = Prefix extends keyof Words ? Words[Prefix] : never
 
 /**
  * A signature type after its first word `W1` (`Tokens` is after it): `[rest, shape | { untyped } | error]`. A

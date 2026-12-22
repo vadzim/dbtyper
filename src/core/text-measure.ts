@@ -6,6 +6,7 @@
  * of a character outside the BMP on TypeScript 7, ERR-15).
  */
 import type { AstralTable } from "./astral-table.ts"
+import type { Digit } from "../lexer/sql-lexer-chars.ts"
 
 /** `S` without its first 16 characters, `never` when shorter. */
 type D16<S extends string> =
@@ -107,8 +108,6 @@ export type CountLength<S extends string, C extends Count = ""> = [D16<S>] exten
 		? CountLength<R, CountAdd<C, 1>>
 		: C
 	: CountLength<D16<S>, CountAdd<C, 16>>
-
-type Digit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"
 
 type DigitOf = { "0": []; "1": [0]; "2": [0, 0]; "3": [0, 0, 0]; "4": [0, 0, 0, 0]; "5": [0, 0, 0, 0, 0] } & {
 	"6": [0, 0, 0, 0, 0, 0]
