@@ -34,3 +34,11 @@ expectType<typeof _u>(toBe<{ p: string | null; q: number }[]>())
 // a repeat that differs in case only (SQLite 3.54.1: `p`, `P:1`)
 const _w = await lite.apply(`create view w (p, P) as select a, a from t;`).database().query(`select * from w`)
 expectType<typeof _w>(toBe<{ p: string | null; "P:1": string | null }[]>())
+// review #441: a later arm's nullability reaches the column, and a count mismatch stays 3910
+const _un = await pg
+	.apply(`create view un (p, q) as select a, 1 as a from t union all select a, null from t;`)
+	.database()
+	.query(`select * from un`)
+expectType<typeof _un>(toBe<{ p: string | null; q: number | null }[]>())
+expectType<ErrorCode<GetApplyError<typeof pg, `create view m (p) as select a, a from t;`>>>(toBe<3910>())
+expectType<ErrorCode<GetApplyError<typeof lite, `create view m (p) as select a, a from t;`>>>(toBe<3910>())
