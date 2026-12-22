@@ -10,6 +10,7 @@ import { STREAM_REQUIRES_ROWS_MESSAGE } from "../core/stream-requires-rows.ts"
 import { POSTGRES_SCAN_RULES, skipNonCode } from "../core/sql-text-scanner.ts"
 import { bindColonNamedParamsForPg } from "./bind-colon-named-params-for-pg.ts"
 import { hasSeveralStatements } from "./has-several-statements.ts"
+import { transactionStream } from "./transaction-cursor.ts"
 import type { PostgresParamTypeMap, PostgresTypeMap } from "./postgres-type-map.ts"
 
 export type PostgresDriverConfig<Bigint extends boolean = false> = {
@@ -119,6 +120,8 @@ type PostgresClient = Pick<ReturnType<typeof postgres>, "unsafe">
 function createConnectedPostgresDriver(
 	sql: PostgresClient,
 	pageSize: number,
+	/** True for a transaction or savepoint: its stream is an SQL cursor (transaction-cursor.ts, #356). */
+	inOpenTransaction: boolean,
 	/** RUN-40: `sql.begin` on the client; `savepoint` in a transaction. */
 	transaction: (
 		options: DriverTransactionOptions,
@@ -126,7 +129,7 @@ function createConnectedPostgresDriver(
 	) => Promise<unknown>,
 ): SqlDriver<PostgresDriverConfig> {
 	const inTransaction = (tx: postgres.TransactionSql) =>
-		createConnectedPostgresDriver(tx, pageSize, (_options, fn) => tx.savepoint(fn))
+		createConnectedPostgresDriver(tx, pageSize, true, (_options, fn) => tx.savepoint(fn))
 	return createDriver<PostgresDriverConfig>({
 		// RUN-40: postgres.js reserves one connection for the transaction (RUN-36) and settles as `fn` does; the
 		// result goes back through dbtyper (src/core/transaction.ts), so postgres.js never unwraps an array of it.
@@ -160,7 +163,9 @@ function createConnectedPostgresDriver(
 			if ((await pending().describe()).columns.length === 0) {
 				throw new Error(STREAM_REQUIRES_ROWS_MESSAGE)
 			}
+			if (inOpenTransaction) return transactionStream(sql, sqlText, values, pageSize)
 
+			// outside a transaction the cursor holds one connection of the pool; other calls take other connections (RUN-36)
 			return (async function* () {
 				// Use postgres.js cursor for true streaming with server-side cursor
 				const cursor = pending().cursor(pageSize)
@@ -193,5 +198,5 @@ export function postgresSqlDriver(
 	rejectPostgres4WithoutInfer(config.sql)
 	const pageSize = config.pageSize ?? 50
 	const sql = config.sql
-	return createConnectedPostgresDriver(sql, pageSize, (options, fn) => sql.begin(beginOptions(options), fn))
+	return createConnectedPostgresDriver(sql, pageSize, false, (options, fn) => sql.begin(beginOptions(options), fn))
 }
