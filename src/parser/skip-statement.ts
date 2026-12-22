@@ -58,6 +58,23 @@ type SyntaxErrorAt<
 
 type Digit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"
 
+/**
+ * #384, ERR-14, ERR-16: did a statement whose first token has the text `At` after it stop inside itself, at a stream
+ * with token `RestToken` and the text `RestAfter` after it (an error about a name returns at the name), not at its
+ * `;` or past it, nor at the end of the text. Then the statement loop goes on at the statement's end, skipped to from
+ * its start (an inner bracket the parse stopped in is no end), so that the rest of it is not read as
+ * statements of its own (a wrong `statement <n>`) and the excerpt goes on to the statement's end. A `;` in a string
+ * of the statement reads as one past it: the rest is then read as before. Error path only.
+ */
+export type StoppedInsideStatement<At extends string, RestToken, RestAfter extends string> = RestToken extends
+	TokenEot | TokenKey<";">
+	? false
+	: At extends `${infer Read}${RestAfter}`
+		? Read extends `${string};${string}`
+			? false
+			: true
+		: false
+
 export type SkipFailedExpression<
 	Tokens extends ParserMonad,
 	Error extends DbtyperErrorShape,
@@ -187,25 +204,22 @@ export type SkipBracketedUntil<
 					: never
 
 /**
- * ERR-16 (#388): `[stream, null]`, the stream where the statement that starts at `Start` (`PeekToken<M, "stream">` at it) and whose parse
- * stopped at `Stopped` ends: at
- * its top-level `;` or the end of the text (ERR-11). A parse may stop inside its statement (a name error found after
- * FROM, a closing bracket never opened: `select 1 + 2) from users`); that is not where the statement ends. When the
- * parse went past that `;` (a trigger body), `Stopped`. On the error path only.
+ * ERR-16 (#388): `[stream, null]`, the stream where the statement that starts at `Start` (`PeekToken<M, "stream">` at
+ * it) and whose parse stopped at `Stopped` ends: {@link SkipToStatementEnd} from its start when the parse stopped
+ * inside it ({@link StoppedInsideStatement}), else `Stopped`. The statement walk of src/core/error-statement.ts, as
+ * the statement loop does it. On the error path only.
  */
-export type StatementEnd<Stopped extends ParserMonad, Start> =
-	PeekToken<Stopped> extends TokenEot | TokenKey<";">
-		? [Stopped, null]
-		: Start extends [infer S extends ParserMonad]
-			? SkipToStatementEnd<S> extends [infer End extends ParserMonad, null]
-				? PeekToken<Stopped, "place">["after"] extends `${string}${PeekToken<End, "place">["after"]}`
-					? [End, null]
-					: [Stopped, null]
-				: never
-			: [Stopped, null]
+export type StatementEnd<Stopped extends ParserMonad, Start> = Start extends [infer S extends ParserMonad]
+	? StoppedInsideStatement<PeekToken<S, "after">, PeekToken<Stopped>, PeekToken<Stopped, "after">> extends true
+		? SkipToStatementEnd<S>
+		: [Stopped, null]
+	: [Stopped, null]
 
-/** `[stream, null]`: the stream at the next top-level `;` or the end of the text, past closing brackets that were never opened. */
-type SkipToStatementEnd<Tokens extends ParserMonad> =
+/**
+ * `[stream, null]`: the stream at the next top-level `;` or the end of the text, past closing brackets that were never
+ * opened (#388: `select 1 + 2) from users` is one statement; only a `;` ends one, ERR-11).
+ */
+export type SkipToStatementEnd<Tokens extends ParserMonad> =
 	SkipBracketedUntil<Tokens> extends [infer R extends ParserMonad, unknown]
 		? PeekToken<R> extends TokenKey<ClosingBrackets>
 			? SkipToStatementEnd<SkipToken<R>>

@@ -2,7 +2,7 @@ import type { JsqlDatabaseShape, JsqlSelectStatementResult } from "../core/jsql-
 import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
-import type { FormatError, Errors, DbtyperError, DbtyperErrorShape } from "../dbtyper-error.ts"
+import type { FormatError, Errors, DbtyperError, DbtyperErrorShape, WithPlaceOf } from "../dbtyper-error.ts"
 import type { DbDialectOnlyError } from "../core/dialect.ts"
 import type { ExpressionParamsShape } from "./parse-expression.ts"
 import type { ParseAlias } from "./parse-alias.ts"
@@ -171,15 +171,18 @@ type DerivedOuterColumnHint<
 > =
 	E extends DbtyperError<Errors["UNKNOWN_QUALIFIED_COLUMN"]["code"], `Unknown qualified column ${infer Q}.${infer C}`>
 		? Q extends keyof FromItemsOnly<OuterScope> | keyof FromItemsOnly<Enclosing>
-			? FormatError<
-					Errors["UNKNOWN_QUALIFIED_COLUMN"],
-					[
-						Q,
-						C,
-						DbDialectOnlyError<Db, "pg-lateral"> extends null
-							? ". A derived table cannot see outer columns; use JOIN LATERAL or a JOIN"
-							: ". A derived table cannot see outer columns; use a JOIN or a subquery in the select list",
-					]
+			? WithPlaceOf<
+					E,
+					FormatError<
+						Errors["UNKNOWN_QUALIFIED_COLUMN"],
+						[
+							Q,
+							C,
+							DbDialectOnlyError<Db, "pg-lateral"> extends null
+								? ". A derived table cannot see outer columns; use JOIN LATERAL or a JOIN"
+								: ". A derived table cannot see outer columns; use a JOIN or a subquery in the select list",
+						]
+					>
 				>
 			: E
 		: E

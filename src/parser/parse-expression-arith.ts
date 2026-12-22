@@ -57,15 +57,15 @@ export type TypedLiteralTail<
 
 /** EXPR-2, EXPR-5, EXPR-6: a column reference or a function call as a right operand or unary-minus operand. */
 export type TryColumnOperandScalarUntyped<Tokens extends ParserMonad, Env extends ExprParseEnv> =
-	MaximalIdentChain<Tokens> extends [infer Rm extends ParserMonad, infer Parts, infer W extends string]
+	MaximalIdentChain<Tokens> extends [infer Rm extends ParserMonad, infer Parts, infer W extends string, infer NameAt]
 		? Parts extends ScalarIdentParts
 			? PeekToken<Rm> extends TokenKey<"(">
 				? ParseCallAfterName<Rm, Parts, Env, false>
 				: PeekToken<Rm> extends TokenString<infer Lit extends string>
 					? Parts extends readonly [infer TypeName extends TypedLiteralName]
 						? [SkipToken<Rm>, TypedLiteralCast<TypeName, Lit>, Env]
-						: [Rm, AstCol<Parts, W>, Env]
-					: [Rm, AstCol<Parts, W>, Env]
+						: [Rm, AstCol<Parts, W, NameAt>, Env]
+					: [Rm, AstCol<Parts, W, NameAt>, Env]
 			: SkipFailedExpressionWithEnv<Rm, FormatError<Errors["UNEXPECTED_TOKEN"], ["*"]>, Env>
 		: never
 

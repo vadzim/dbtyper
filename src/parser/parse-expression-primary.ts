@@ -273,13 +273,13 @@ type IdentChainTailToken = TokenKey<"(" | "::" | "["> | TokenString<string> | Ar
  * {@link IdentChainTailToken}, is answered first (#231: the long chain of tests cost every column reference).
  */
 export type ParseScalarExprUntypedFromIdent<Tokens extends ParserMonad, Env extends ExprParseEnv> =
-	MaximalIdentChain<Tokens> extends [infer Rm extends ParserMonad, infer Parts, infer W extends string]
+	MaximalIdentChain<Tokens> extends [infer Rm extends ParserMonad, infer Parts, infer W extends string, infer NameAt]
 		? PeekToken<Rm> extends IdentChainTailToken
-			? ParseIdentChainTail<Rm, Parts, W, Env>
+			? ParseIdentChainTail<Rm, Parts, W, NameAt, Env>
 			: Parts extends readonly ["__ats__" | "__qts__", ...unknown[]]
-				? ParseIdentChainTail<Rm, Parts, W, Env>
+				? ParseIdentChainTail<Rm, Parts, W, NameAt, Env>
 				: Parts extends ScalarIdentParts
-					? [Rm, AstCol<Parts, W>, Env]
+					? [Rm, AstCol<Parts, W, NameAt>, Env]
 					: never
 		: never
 
@@ -287,6 +287,7 @@ type ParseIdentChainTail<
 	Rm extends ParserMonad,
 	Parts,
 	W extends string,
+	NameAt,
 	Env extends ExprParseEnv,
 > = Parts extends readonly ["__ats__", infer Al extends string]
 	? PeekToken<Rm> extends TokenKey<"(">
@@ -299,7 +300,7 @@ type ParseIdentChainTail<
 						Env
 					>
 			: never
-		: [Rm, AstAliasStar<Al>, Env]
+		: [Rm, AstAliasStar<Al, NameAt>, Env]
 	: Parts extends readonly ["__qts__", infer Sch extends string, infer Tab extends string]
 		? PeekToken<Rm> extends TokenKey<"(">
 			? SkipBracketedUntil<SkipToken<Rm>, TokenKey<")">> extends [infer After extends ParserMonad, infer Rs]
@@ -311,7 +312,7 @@ type ParseIdentChainTail<
 							Env
 						>
 				: never
-			: [Rm, AstQualifiedStar<Sch, Tab>, Env]
+			: [Rm, AstQualifiedStar<Sch, Tab, NameAt>, Env]
 		: Parts extends ScalarIdentParts
 			? PeekToken<Rm> extends TokenKey<"(">
 				? ParseCallAfterName<Rm, Parts, Env, true>
@@ -319,9 +320,9 @@ type ParseIdentChainTail<
 					? Pa extends TokenString<infer Lit extends string>
 						? Parts extends readonly [infer TypeName extends TypedLiteralName]
 							? TypedLiteralTail<SkipToken<Rm>, TypeName, Lit, Env>
-							: [Rm, AstCol<Parts, W>, Env]
+							: [Rm, AstCol<Parts, W, NameAt>, Env]
 						: Pa extends TokenKey<"::">
-							? ParsePgCastSuffixTail<Rm, AstCol<Parts, W>, Env["db"]> extends [
+							? ParsePgCastSuffixTail<Rm, AstCol<Parts, W, NameAt>, Env["db"]> extends [
 									infer Rcast extends ParserMonad,
 									infer Casted extends ScalarExprAst,
 								]
@@ -342,11 +343,11 @@ type ParseIdentChainTail<
 										: [Rcast, Casted, Env]
 								: never
 							: Pa extends ArithOpToken
-								? ParseArithTailAfterFirstScalarUntyped<Rm, AstCol<Parts, W>, Env>
+								? ParseArithTailAfterFirstScalarUntyped<Rm, AstCol<Parts, W, NameAt>, Env>
 								: Pa extends TokenKey<"[">
-									? ColumnSubscriptTail<Rm, AstCol<Parts, W>, Env> // PGT-38: `tags[1]` is a subscript
+									? ColumnSubscriptTail<Rm, AstCol<Parts, W, NameAt>, Env> // PGT-38: `tags[1]` is a subscript
 									: Pa extends PostfixWordToken
-										? ParsePostfixWordTail<Rm, AstCol<Parts, W>, Env> extends [
+										? ParsePostfixWordTail<Rm, AstCol<Parts, W, NameAt>, Env> extends [
 												infer Rcl extends ParserMonad,
 												infer Col,
 												infer EnvCl extends ExprParseEnv,
@@ -357,7 +358,7 @@ type ParseIdentChainTail<
 													: [Rcl, Col, EnvCl]
 												: [Rcl, Col, EnvCl]
 											: never
-										: [Rm, AstCol<Parts, W>, Env]
+										: [Rm, AstCol<Parts, W, NameAt>, Env]
 					: never
 			: never
 

@@ -1,7 +1,7 @@
 import type { JsqlDatabaseShape, JsqlDataShape } from "../core/jsql-shapes.ts"
 import type { JsqlDbGetData, UnqualifiedSchema } from "../core/jsql-utils.ts"
-import type { ParserMonad } from "../lexer/parser-monad.ts"
-import type { FormatError, Errors } from "../dbtyper-error.ts"
+import type { ErrorUpTo, ParserMonad, PeekToken } from "../lexer/parser-monad.ts"
+import type { FormatError, Errors, TokenPlace } from "../dbtyper-error.ts"
 import type { ParserRefErrorThirdSentinel } from "./parser-ref-error-third-sentinel.ts"
 import type { ParseNameParts } from "./parse-qualified-name.ts"
 import type { MissingQualifiedTableError } from "./name-suggest.ts"
@@ -25,7 +25,10 @@ export type TableRefTarget<Sch extends string, Tab extends string, Tbl extends J
 	tbl: Tbl
 }
 
-/** The lookup after the name: not there, a view where `Verb` writes (`null`: views are fine), or the table. */
+/**
+ * The lookup after the name: not there, a view where `Verb` writes (`null`: views are fine), or the table. `NameAt`:
+ * the text after the name's first token; an error points at the name, up to `Rest` (#384, ERR-Q10 A).
+ */
 type LookUpTableRef<
 	Rest extends ParserMonad,
 	Db extends JsqlDatabaseShape,
@@ -34,20 +37,25 @@ type LookUpTableRef<
 	Tab extends string,
 	Ctx extends string,
 	Verb extends string | null,
+	NameAt extends string,
 > =
 	JsqlDbGetData<Db, Sch, Tab> extends infer Tbl
 		? [Tbl] extends [never]
-			? TableRefNotFound<Rest, Db, Written, Sch, Tab, Ctx>
+			? TableRefNotFound<Rest, Db, Written, Sch, Tab, Ctx, NameAt>
 			: Tbl extends JsqlDataShape
 				? // #370: a view and a table resolve alike (a view read by DELETE USING keeps its columns); only a write differs
 					[Tbl, Verb] extends [JsqlDataShape<"view">, string]
 					? [
 							Rest,
-							FormatError<Errors["CANNOT_WRITE_VIEW"], [Tab, Verb & string]>,
+							ErrorUpTo<
+								FormatError<Errors["CANNOT_WRITE_VIEW"], [Tab, Verb & string]>,
+								TokenPlace<NameAt, "token">,
+								PeekToken<Rest, "place">
+							>,
 							ParserRefErrorThirdSentinel,
 						]
 					: [Rest, null, TableRefTarget<Sch, Tab, Tbl>]
-				: TableRefNotFound<Rest, Db, Written, Sch, Tab, Ctx>
+				: TableRefNotFound<Rest, Db, Written, Sch, Tab, Ctx, NameAt>
 		: never
 
 /** No such relation in `Db`: a typed view of a built-in schema read by DELETE USING (PGT-65; a write was 3649), else the error. */
@@ -58,9 +66,18 @@ type TableRefNotFound<
 	Sch extends string,
 	Tab extends string,
 	Ctx extends string,
+	NameAt extends string,
 > = [Written, BuiltinSchemaView<Db, Sch, Tab>] extends [string, infer View extends JsqlDataShape]
 	? [Rest, null, TableRefTarget<Sch, Tab, View>]
-	: [Rest, TableRefMissing<Db, Written, Sch, Tab, Ctx>, ParserRefErrorThirdSentinel]
+	: [
+			Rest,
+			ErrorUpTo<
+				TableRefMissing<Db, Written, Sch, Tab, Ctx>,
+				TokenPlace<NameAt, "token">,
+				PeekToken<Rest, "place">
+			>,
+			ParserRefErrorThirdSentinel,
+		]
 
 /** A written schema: {@link MissingQualifiedTableError} (#311); else the table. */
 type TableRefMissing<
@@ -93,8 +110,17 @@ export type ParseTableRef<
 		? E extends null
 			? Tab extends string
 				? Sch extends string
-					? LookUpTableRef<R, Db, Sch, Sch, Tab, Ctx, Verb>
-					: LookUpTableRef<R, Db, null, UnqualifiedSchema<Db, Tab>, Tab, Ctx, Verb>
+					? LookUpTableRef<R, Db, Sch, Sch, Tab, Ctx, Verb, PeekToken<Tokens, "after">>
+					: LookUpTableRef<
+							R,
+							Db,
+							null,
+							UnqualifiedSchema<Db, Tab>,
+							Tab,
+							Ctx,
+							Verb,
+							PeekToken<Tokens, "after">
+						>
 				: never
 			: [R, E, ParserRefErrorThirdSentinel]
 		: never

@@ -10,7 +10,7 @@ import type { TokenEot } from "../lexer/sql-lexer.ts"
 import type { TokenIdent } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
-import type { DbtyperError, DbtyperErrorShape, FormatError, Errors, StatementPlace } from "../dbtyper-error.ts"
+import type { DbtyperErrorShape, FormatError, Errors, StatementPlace } from "../dbtyper-error.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { ParseDelete } from "./parse-delete.ts"
 import type { ParseInsert } from "./parse-insert.ts"
@@ -18,12 +18,12 @@ import type { ParseSelectStatement } from "./parse-select.ts"
 import type { ParseParenQuery } from "./parse-select-set-op.ts"
 import type { ParseUpdate } from "./parse-update.ts"
 import type { ParseWithStatement } from "./parse-select-cte.ts"
-import type { SkipFailedStatement, StatementEnd } from "./skip-statement.ts"
+import type { SkipFailedStatement, SkipToStatementEnd, StoppedInsideStatement } from "./skip-statement.ts"
 import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expression.ts"
 import type { Inc } from "../core/type-utils.ts"
 import type { ParseStatementOrEffect } from "./effect-statement.ts"
 import type { SchemaPlaceholderError } from "./schema-placeholder.ts"
-import type { ErrorLeadArgs } from "./error-message-args.ts"
+import type { ErrorWithSecondStatement, FirstErrorStatement, WithDoubleQuoteHint } from "./statement-errors.ts"
 import type {
 	DdlMarker,
 	AsDdlResult,
@@ -79,25 +79,6 @@ export type ApplyStatements<
 				PeekToken<SkipToken<Rest, "probes">> extends TokenWithRecordedProbes<infer Probes> ? Probes : [],
 			]
 		: never
-
-/**
- * ERR-25: an unknown column (UNKNOWN_COLUMN) the text wrote in double quotes gets the hint that double quotes are
- * identifiers (`values ("internal")` meant a string). Read on the error path only, and past the code test only for
- * that error; SQLite folds quoted names, so case is ignored.
- */
-type WithDoubleQuoteHint<Error, Text extends string> = Error extends {
-	__sql_parser_error_code__: Errors["UNKNOWN_COLUMN"]["code"]
-	__sql_parser_error__: infer M extends string
-}
-	? ErrorLeadArgs<Error, Errors["UNKNOWN_COLUMN"]> extends [infer Name extends string, string]
-		? Lowercase<Text> extends `${string}"${Lowercase<Name>}"${string}`
-			? DbtyperError<
-					Errors["UNKNOWN_COLUMN"]["code"],
-					`${M}; double quotes are identifiers; use single quotes for strings`
-				>
-			: Error
-		: Error
-	: Error
 
 /** PGT-42: the statements of a DO body (a stream of its own), applied as at the top level: `[rest, db, error, result]`. */
 export type ApplyDoBodyStatements<Tokens extends ParserMonad, Db extends JsqlDatabaseShape> = ApplyParsedStatements<
@@ -220,24 +201,50 @@ type ApplyParsedStatementsInner<
 						infer NewResult,
 				  ]
 				? NewResult extends DbtyperErrorShape
-					? ApplyParsedStatementsInner<
-							Rest,
-							NewDB,
-							Params,
-							ConcatErrors<ErrorWithSecondStatement<Single, Error, Result>, NewResult>,
-							null,
-							Single,
-							Effect,
-							Batch,
-							FirstErrorStatement<
-								Error,
-								ErrorStatement,
-								PeekToken<Tokens, "stream">,
-								PeekToken<Rest, "stream">,
-								[Batch, Depth]
-							>,
-							Inc<Depth>
-						>
+					? StoppedInsideStatement<
+							PeekToken<Tokens, "after">,
+							PeekToken<Rest>,
+							PeekToken<Rest, "after">
+						> extends true
+						? // to the statement's end, past a closing bracket never opened (#388)
+							PeekToken<Tokens, "stream"> extends [infer Kept extends ParserMonad]
+							? SkipToStatementEnd<Kept> extends [infer End extends ParserMonad, null]
+								? ApplyAfterFailedStatement<
+										End,
+										NewDB,
+										Params,
+										ConcatErrors<ErrorWithSecondStatement<Single, Error, Result>, NewResult>,
+										Single,
+										Effect,
+										Batch,
+										FirstErrorStatement<
+											Error,
+											ErrorStatement,
+											PeekToken<Tokens, "place">,
+											PeekToken<End, "place">,
+											[Batch, Depth]
+										>,
+										Depth
+									>
+								: never
+							: never
+						: ApplyAfterFailedStatement<
+								Rest,
+								NewDB,
+								Params,
+								ConcatErrors<ErrorWithSecondStatement<Single, Error, Result>, NewResult>,
+								Single,
+								Effect,
+								Batch,
+								FirstErrorStatement<
+									Error,
+									ErrorStatement,
+									PeekToken<Tokens, "place">,
+									PeekToken<Rest, "place">,
+									[Batch, Depth]
+								>,
+								Depth
+							>
 					: // STMT-22, #156: with the flag `single-statement` a statement that follows another one is an error
 						Single extends true
 						? [Error, Result] extends [null, null]
@@ -265,8 +272,8 @@ type ApplyParsedStatementsInner<
 									FirstErrorStatement<
 										Error,
 										ErrorStatement,
-										PeekToken<Tokens, "stream">,
-										PeekToken<Rest, "stream">,
+										PeekToken<Tokens, "place">,
+										PeekToken<Rest, "place">,
 										[Batch, Depth]
 									>,
 									Inc<Depth>
@@ -285,41 +292,18 @@ type ApplyParsedStatementsInner<
 							>
 				: never
 
-/**
- * ERR-16, ERR-19: the statement of the reported error: the first error wins (ConcatErrors), so the statement of the
- * first one, here the statement at `Start` when no error was found before, up to its `;` (`Stopped`: where its
- * parse stopped; both `PeekToken<M, "stream">`). Read on the error path only.
- */
-type FirstErrorStatement<
+/** The statement loop after a failed statement, at `Next` (#384: its end when it stopped inside it). */
+type ApplyAfterFailedStatement<
+	Next extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Params extends ExpressionParamsShape,
 	Error extends DbtyperErrorShape | null,
-	ErrorStatement extends StatementPlace | null,
-	Start,
-	Stopped,
-	Index extends readonly [number, number],
-> = Error extends null
-	? Start extends [infer S extends ParserMonad]
-		? Stopped extends [infer R extends ParserMonad]
-			? StatementEnd<R, Start> extends [infer End extends ParserMonad, null]
-				? StatementPlace<PeekToken<S, "place">["after"], PeekToken<End, "place">, Index>
-				: never
-			: never
-		: never
-	: ErrorStatement
-
-/**
- * STMT-22, #156: with the flag `single-statement` (a driver that runs only the first statement of a text) a statement
- * that follows another one is an error; the first error stays the reported one. A statement was parsed before when the
- * error or the result is set.
- */
-type ErrorWithSecondStatement<
 	Single extends boolean,
-	Error extends DbtyperErrorShape | null,
-	Result,
-> = Single extends true
-	? [Error, Result] extends [null, null]
-		? Error
-		: ConcatErrors<Error, FormatError<Errors["MULTIPLE_STATEMENTS_IN_QUERY"], []>>
-	: Error
+	Effect extends boolean,
+	Batch extends number,
+	ErrorStatement extends StatementPlace | null,
+	Depth extends number,
+> = ApplyParsedStatementsInner<Next, Db, Params, Error, null, Single, Effect, Batch, ErrorStatement, Inc<Depth>>
 
 export type ParseSqlStatement<
 	Tokens extends ParserMonad,

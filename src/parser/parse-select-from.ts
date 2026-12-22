@@ -1,6 +1,6 @@
 import type { DialectFact } from "../core/dialect.ts"
 import type { JsqlDatabaseShape, JsqlDataShape } from "../core/jsql-shapes.ts"
-import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAtName, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenEot } from "../lexer/sql-lexer.ts"
 import type { AsIdent, TokenIdent } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
@@ -51,8 +51,8 @@ export type ParseFromTableRef<
 						? IsFromFunctionWord<Db, A> extends true
 							? PeekToken<R1> extends TokenKey<"(">
 								? ParseFromFunction<R1, A, Db, Scope, Params>
-								: ParseFromTableAfterLeadingIdent<R1, Db, A, Scope>
-							: ParseFromTableAfterLeadingIdent<R1, Db, A, Scope>
+								: ParseFromTableAfterLeadingIdent<R1, Db, A, Scope, PeekToken<Tokens, "after">>
+							: ParseFromTableAfterLeadingIdent<R1, Db, A, Scope, PeekToken<Tokens, "after">>
 						: [
 								R1,
 								FormatError<Errors["EXPECTED_TABLE_NAME_OR_OPEN_PAREN_IN_FROM"], []>,
@@ -191,11 +191,13 @@ export type ParseFromJoinScope<
 	Enclosing extends ScopeMap = {},
 > = ParseItemThenJoins<Tokens, Db, Scope, Params, never, Enclosing>
 
+/** `NameAt`: the text after the leading name, where a lookup error points (#384, ERR-Q10 A). */
 type ParseFromTableAfterLeadingIdent<
 	R1 extends ParserMonad,
 	Db extends JsqlDatabaseShape,
 	A extends string,
 	Scope extends ScopeMap,
+	NameAt extends string,
 > =
 	PeekToken<R1> extends TokenKey<".">
 		? SkipToken<R1> extends infer R2 extends ParserMonad
@@ -210,11 +212,15 @@ type ParseFromTableAfterLeadingIdent<
 									? [JsqlDbGetSchema<Db, A>] extends [null]
 										? [
 												R3,
-												MissingQualifiedTableError<Db, A, B, "FROM">,
+												ErrorAtName<MissingQualifiedTableError<Db, A, B, "FROM">, NameAt, 3>,
 												ParserRefErrorThirdSentinel,
 											]
 										: ParseAliasAfterTable<R3, Db, A, B, Sys, Scope>
-									: [R3, MissingQualifiedTableError<Db, A, B, "FROM">, ParserRefErrorThirdSentinel]
+									: [
+											R3,
+											ErrorAtName<MissingQualifiedTableError<Db, A, B, "FROM">, NameAt, 3>,
+											ParserRefErrorThirdSentinel,
+										]
 						: [
 								R3,
 								FormatError<Errors["EXPECTED_TABLE_NAME"], ["after `.` in FROM"]>,
@@ -227,7 +233,13 @@ type ParseFromTableAfterLeadingIdent<
 			? Scope[A] extends { noReturning: true }
 				? [
 						R1,
-						FormatError<Errors["UNKNOWN_TABLE"], [A, "FROM (WITH query does not have a RETURNING clause)"]>,
+						ErrorAtName<
+							FormatError<
+								Errors["UNKNOWN_TABLE"],
+								[A, "FROM (WITH query does not have a RETURNING clause)"]
+							>,
+							NameAt
+						>,
 						ParserRefErrorThirdSentinel,
 					]
 				: ParseAliasAfterCTE<R1, Db, A, CteAsFromEntry<Scope[A]>, Scope>
@@ -235,7 +247,11 @@ type ParseFromTableAfterLeadingIdent<
 				? ParseAliasAfterTable<R1, Db, UnqualifiedSchema<Db, A>, A, Tbl, Scope>
 				: SystemTableOf<Db, A> extends infer Sys extends JsqlDataShape
 					? ParseAliasAfterTable<R1, Db, UnqualifiedSchema<Db, A>, A, Sys, Scope>
-					: [R1, FormatError<Errors["UNKNOWN_TABLE"], [A, "FROM"]>, ParserRefErrorThirdSentinel]
+					: [
+							R1,
+							ErrorAtName<FormatError<Errors["UNKNOWN_TABLE"], [A, "FROM"]>, NameAt>,
+							ParserRefErrorThirdSentinel,
+						]
 
 /** #255: a built-in table of the dialect (`systemTables` fact) as a table shape, else `null`; matched case-insensitively. */
 type SystemTableOf<Db, Name extends string> =

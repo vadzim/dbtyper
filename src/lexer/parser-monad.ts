@@ -76,26 +76,36 @@ export type EmptyTokenList = Buffer<TokenEot, "", AnyParserContext>
  * tokens already read. It is the one way to keep a position; check-monad counts a stream read by this reader as
  * not consumed, so the parser that keeps it must skip past it as it would past any other text.
  * `PeekToken<M, "place">` is where the current token is (EREG-5, {@link TokenPlace}), for an error: read on the error
- * path only. `PeekToken<M, "recorded">` is the first other-dialect or lexer error read so far, or `null` (ERR-16: the
- * statement of such an error, src/core/error-statement.ts; error path only).
+ * path only. `PeekToken<M, "after">` is the text after the current token, the part of a place an error keeps (#384).
+ * `PeekToken<M, "name">` is the same in a text parsed again for the place of an error (`place-names`,
+ * `PlaceNamesFlag` in src/core/dialect-lookup.ts), else `null`: what a name node of the parsed statement keeps (a
+ * string, so that a walk over the AST does not walk into a stream). `PeekToken<M, "recorded">` is the first
+ * other-dialect or lexer error read so far, or `null` (ERR-16: the statement of such an error,
+ * src/core/error-statement.ts; error path only).
  */
 export type PeekToken<
 	M extends ParserMonad,
-	Mode extends "token" | "stream" | "place" | "recorded" = "token",
+	Mode extends "token" | "stream" | "place" | "after" | "name" | "recorded" = "token",
 > = Mode extends "token"
 	? M[typeof tokenKey]
-	: Mode extends "stream"
-		? [M]
-		: Mode extends "place"
-			? TokenPlace<
-					M[typeof restKey],
-					M[typeof tokenKey] extends TokenEot
-						? "end"
-						: M[typeof tokenKey] extends TokenKey<";">
-							? ";"
-							: "token"
-				>
-			: M[typeof contextKey]["recorded"]
+	: Mode extends "name" // second: read at every name of an expression
+		? "place-names" extends M[typeof contextKey]["syntax"]
+			? M[typeof restKey]
+			: null
+		: Mode extends "stream"
+			? [M]
+			: Mode extends "place"
+				? TokenPlace<
+						M[typeof restKey],
+						M[typeof tokenKey] extends TokenEot
+							? "end"
+							: M[typeof tokenKey] extends TokenKey<";">
+								? ";"
+								: "token"
+					>
+				: Mode extends "after"
+					? M[typeof restKey]
+					: M[typeof contextKey]["recorded"]
 
 /**
  * EREG-5: error `E` placed at the token of place `At`, the marker spanning to the end of the token of `End` (a phrase
@@ -106,6 +116,26 @@ export type ErrorAt<E extends DbtyperErrorShape, At extends TokenPlace, End exte
 	ErrorPlace | ErrorPlaceFrom
 	? E
 	: E & ErrorPlace<At["kind"] extends "end" ? null : At["after"], End["after"]>
+
+/**
+ * #384, ERR-Q10 A: error `E` placed at a name from the token of place `At` up to the token before the one of place
+ * `Next` (the stream after the name: `▶public.ghost◀`). Places are read with `PeekToken<M, "place">`; built on the
+ * error path only.
+ */
+export type ErrorUpTo<E extends DbtyperErrorShape, At extends TokenPlace, Next extends TokenPlace> = E extends
+	ErrorPlace | ErrorPlaceFrom
+	? E
+	: E & ErrorPlace<At["after"], Next["kind"] extends "end" ? "" : { next: Next["after"] }>
+
+/**
+ * #384, ERR-Q10 A: error `E` placed at a name of `Tokens` tokens (`a.b` three) whose first token has the text `At`
+ * after it: read with `PeekToken<M, "name">` by a node of the parsed statement, or `PeekToken<M, "after">`. Built on
+ * the error path only.
+ */
+export type ErrorAtName<E extends DbtyperErrorShape, At extends string, Tokens extends number = 1> = E extends
+	ErrorPlace | ErrorPlaceFrom
+	? E
+	: E & ErrorPlace<At, Tokens extends 1 ? At : { tokens: Tokens }>
 
 /**
  * Source spans (SQLT-67: a result key is the expression text as written). In a SQLite chain every token read carries

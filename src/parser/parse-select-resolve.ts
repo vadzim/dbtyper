@@ -3,7 +3,7 @@ import type { JsqlDatabaseShape, JsqlSelectStatementResult } from "../core/jsql-
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
 import type { ExpressionParamsShape, ScalarExprAst, ScalarIdentParts } from "./parse-expression.ts"
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
-import type { ReadParam } from "./resolve-expression-ident.ts"
+import type { NameErrorAt, ReadParam } from "./resolve-expression-ident.ts"
 import type { ScopeEntry, ScopeMap, RowidResultKey } from "./parser-scope.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { FirstDuplicateName } from "./set-operation-types.ts"
@@ -299,6 +299,7 @@ type ResolveItem<
 				kind: "qualified_table_star"
 				schema: infer Sch extends string
 				table: infer Tab extends string
+				at: infer At
 			}
 			? ScopeEntryForQualifiedName<Scope, Sch, Tab> extends infer E
 				? E extends ScopeEntry
@@ -311,9 +312,9 @@ type ResolveItem<
 							[...Before, 1],
 							FromScope
 						>
-					: FormatError<Errors["UNKNOWN_TABLE"], [Sch, "SELECT ... *"]>
-				: FormatError<Errors["UNKNOWN_TABLE"], [Tab, "SELECT ... *"]>
-			: Ast extends { kind: "alias_table_star"; alias: infer Al extends string }
+					: NameErrorAt<FormatError<Errors["UNKNOWN_TABLE"], [Sch, "SELECT ... *"]>, At, 5>
+				: never
+			: Ast extends { kind: "alias_table_star"; alias: infer Al extends string; at: infer At }
 				? Al extends keyof Scope
 					? Scope[Al] extends infer E extends ScopeEntry
 						? ResolveSelectListAcc<
@@ -325,8 +326,8 @@ type ResolveItem<
 								[...Before, 1],
 								FromScope
 							>
-						: FormatError<Errors["UNKNOWN_ALIAS_IN_SELECT_STAR"], []>
-					: FormatError<Errors["UNKNOWN_ALIAS_IN_SELECT_STAR"], []>
+						: NameErrorAt<FormatError<Errors["UNKNOWN_ALIAS_IN_SELECT_STAR"], []>, At, 3>
+					: NameErrorAt<FormatError<Errors["UNKNOWN_ALIAS_IN_SELECT_STAR"], []>, At, 3>
 				: ResolveExpressionAST<Ast, Db, Scope, Params> extends infer Ev
 					? Ev extends DbtyperErrorShape
 						? Ev

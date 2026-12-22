@@ -1,5 +1,5 @@
 import type { JsqlDatabaseShape, JsqlDataShape } from "../core/jsql-shapes.ts"
-import type { DbtyperError, FormatError, Errors } from "../dbtyper-error.ts"
+import type { DbtyperError, FormatError, Errors, WithPlaceOf } from "../dbtyper-error.ts"
 import type { ScopeMap, UnqualifiedColumn } from "./parser-scope.ts"
 import type { JsqlDbGetData, JsqlDbGetColumnType } from "../core/jsql-utils.ts"
 import type { HasAmbiguousUnqualifiedColumn, NearestScopeKeysWithColumn } from "./scope-unqualified-helpers.ts"
@@ -91,6 +91,6 @@ export type WithErrorClause<E, Clause extends string> =
 		? M extends `Unknown column ${infer C}`
 			? C extends `${string} in ${string}`
 				? E
-				: FormatError<Errors["UNKNOWN_COLUMN"], [C, Clause]>
+				: WithPlaceOf<E, FormatError<Errors["UNKNOWN_COLUMN"], [C, Clause]>>
 			: E
 		: E
