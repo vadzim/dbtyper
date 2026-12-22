@@ -56,7 +56,7 @@ type JsqlTableReplaceColumnData<
 			>
 
 /** `Names` without `Name`. Tail-recursive (#192): the depth must not grow with the width of the table. */
-type WithoutName<
+export type WithoutName<
 	Names extends readonly string[],
 	Name extends string,
 	Acc extends readonly string[] = [],
@@ -65,7 +65,7 @@ type WithoutName<
 	: Acc
 
 /** `Names` with `Old` replaced by `New` in place. */
-type RenameName<
+export type RenameName<
 	Names extends readonly string[],
 	Old extends string,
 	New extends string,

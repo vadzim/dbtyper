@@ -25,6 +25,12 @@ import type {
 	SelectItemNames,
 } from "./parse-select-names.ts"
 
+/** SEL-6: 3401, with the hint to name each item's columns when the FROM has more than one item (not for `select *` with no FROM). */
+type StarNeedsSingleFrom<FromScope extends ScopeMap> = FormatError<
+	Errors["SELECT_STAR_REQUIRES_A_SINGLE_FROM_TABLE"],
+	[[keyof FromScope] extends [never] ? "" : "; name the columns of each FROM item instead, e.g. `u.*, o.col`"]
+>
+
 /**
  * SEL-6: a bare `*` is resolved against the FROM items of this query level only (never the outer
  * scope of a subquery) and must see exactly one of them.
@@ -49,8 +55,8 @@ export type ResolveSelectListFrom<
 					FromScope,
 					FromScope
 				>
-			: FormatError<Errors["SELECT_STAR_REQUIRES_A_SINGLE_FROM_TABLE"], []>
-		: FormatError<Errors["SELECT_STAR_REQUIRES_A_SINGLE_FROM_TABLE"], []>
+			: StarNeedsSingleFrom<FromScope>
+		: StarNeedsSingleFrom<FromScope>
 	: ResolveSelectList<Items, Db, Scope, Params, FromScope> extends infer Res
 		? Res extends DbtyperErrorShape
 			? Res
@@ -288,8 +294,8 @@ type ResolveItem<
 					[...Before, 1],
 					FromScope
 				>
-			: FormatError<Errors["SELECT_STAR_REQUIRES_A_SINGLE_FROM_TABLE"], []>
-		: FormatError<Errors["SELECT_STAR_REQUIRES_A_SINGLE_FROM_TABLE"], []>
+			: StarNeedsSingleFrom<FromScope>
+		: StarNeedsSingleFrom<FromScope>
 	: H extends { kind: "expr"; ast: infer Ast extends ScalarExprAst }
 		? Ast extends {
 				kind: "qualified_table_star"

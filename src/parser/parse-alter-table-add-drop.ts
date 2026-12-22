@@ -18,6 +18,7 @@ import type { ParseOneColumnAfterColName } from "./parse-create-table-columns.ts
 import type { ColumnNameToken, WithColumnSpelling } from "./parse-create-table-pending.ts"
 import type { ParseAlterActions, ParseAlterAfterOptionalColumnKw, ParseAlterSkipAction } from "./parse-alter-table.ts"
 import type { PartitionGuard } from "./parse-alter-table-partition.ts"
+import type { JsqlDbViewsDropColumn } from "../core/jsql-view-follow.ts"
 import type { ParseAlterAddConstraint } from "./parse-alter-table-add-constraint.ts"
 
 export type ParseAlterAddColumn<
@@ -184,7 +185,8 @@ type ParseAlterDropColumnNamed<
 				? SkipFailedStatement<R1, Db, ErrorAt<PartErr, PeekToken<R1, "place">>>
 				: ParseAlterDropColumnTail<
 						SkipToken<R1>,
-						JsqlDbReplaceColumn<Db, Sch, Tab, Col, null>,
+						// SPEC-Q SQLT-84 (A): SQLite's `*` views lose the column
+						JsqlDbViewsDropColumn<JsqlDbReplaceColumn<Db, Sch, Tab, Col, null>, `${Sch}.${Tab}`, Col>,
 						Sch,
 						Tab,
 						Db,
