@@ -33,7 +33,7 @@ expectType<
 	CheckedSql<
 		typeof pg,
 		`insert or replace into users (id) values (1)`
-	> extends `error [dbtyper:1901]: ${string} (line 1, col 1): ▶insert or replace◀ into users (id)${string}`
+	> extends `error [dbtyper:1901]: ${string} (line 1, col 1): ▶insert or replace◀ into users (id) values${string}`
 		? true
 		: false
 >(toBe<true>())
