@@ -19,7 +19,7 @@ import type { FinishChain, PushChainOperand } from "./parse-expression-chain.ts"
 import type { ScalarAstNonNumericForMulHead, ParseCallAfterName } from "./parse-expression-primary.ts"
 import type { ParsePostfixArrayIndexTail, PostfixWordToken } from "./parse-expression-postfix.ts"
 import type { TryOperandScalarUntyped } from "./parse-expression-paren.ts"
-import type { WithNodeAt } from "./expression-place.ts"
+import type { NodeAt } from "./expression-place.ts"
 import type { DivisionNode, IsZeroNullDivisor, ZeroNullBinary } from "./zero-divisor.ts"
 
 /** PGT-30: type names that start a typed literal (`interval '1 day'`, `date '2020-01-01'`). */
@@ -69,7 +69,13 @@ export type TryColumnOperandScalarUntyped<Tokens extends ParserMonad, Env extend
 /** #385, ERR-14: a unary operand keeps the place of its first token in a text parsed again for an error (expression-place.ts). */
 type ParseUnaryScalarUntyped<Tokens extends ParserMonad, Env extends ExprParseEnv> =
 	PeekToken<Tokens, "name"> extends infer At extends string
-		? WithNodeAt<ParseUnaryOperand<Tokens, Env>, At>
+		? ParseUnaryOperand<Tokens, Env> extends [
+				infer Ru extends ParserMonad,
+				infer U,
+				infer EnvU extends ExprParseEnv,
+			]
+			? [Ru, NodeAt<U, At>, EnvU]
+			: never
 		: ParseUnaryOperand<Tokens, Env>
 
 type ParseUnaryOperand<Tokens extends ParserMonad, Env extends ExprParseEnv> =

@@ -7,20 +7,10 @@ import type { ErrorAtName } from "../lexer/parser-monad.ts"
 import type { NameTokens } from "./resolve-expression-ident.ts"
 
 /**
- * The parse result `[rest, node, env]` with `At` as the place of its node, when `At` is known (`PeekToken<M, "name">`
- * at the node's first token) and the node keeps no place of its own (a name, `AstCol`, keeps its whole span). An
- * intersection, not an interface: it is built in a text parsed again for an error only (TLVL-9 is about the valid
- * parse).
+ * `Node` with `At` as its place, when `At` is known (`PeekToken<M, "name">` at the node's first token) and the node
+ * keeps no place of its own (a name, `AstCol`, keeps its whole span). An intersection, not an interface: it is built
+ * in a text parsed again for an error only (TLVL-9 is about the valid parse).
  */
-export type WithNodeAt<R, At> = At extends string
-	? R extends [infer Rest, infer Node, infer Env]
-		? Node extends DbtyperErrorShape
-			? R
-			: [Rest, NodeAt<Node, At>, Env]
-		: R
-	: R
-
-/** `Node` with `At` as its place, unless it keeps one (see {@link WithNodeAt}). */
 export type NodeAt<Node, At> = At extends string
 	? Node extends { at: string } | DbtyperErrorShape
 		? Node
