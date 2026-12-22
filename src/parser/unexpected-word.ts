@@ -13,18 +13,24 @@ import type {
 import type { CreateParserMonad, ErrorAt, ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenEot } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
-import type { ClosestName } from "./name-suggest.ts"
+import type { AlphabeticallyFirst, ClosestName } from "./name-suggest.ts"
 import type { SelectListEnd } from "./parse-select-correlated.ts"
 import type { FromItemEndToken } from "./parse-select-from.ts"
-import type { UnionToStringTuple } from "./set-operation-types.ts"
 
 /**
  * The keywords that can follow a SELECT's list or FROM items (a clause, a join, a set operation): the words the clause
  * parsers themselves stop at (`SelectListEnd`, `FromItemEndToken`) and `from`, so a new clause keyword there is
- * suggested without a list kept here. Words under 4 letters (`on`) never match ({@link ClosestName}). When two words
- * are one edit from the misspelling, the suggestion is the first in the order TypeScript lists the union.
+ * suggested without a list kept here. Words under 4 letters (`on`) never match ({@link ClosestName}). #400: a union
+ * has no order a type may rely on (TypeScript 6 and 7 may list it differently), so when two words are one edit from the
+ * misspelling the suggestion is the alphabetically first ({@link ClosestClause}), as SEL-9 and ERR-24 take the first
+ * declared.
  */
-type SelectClauseKeywords = UnionToStringTuple<KeyWord<SelectListEnd | FromItemEndToken | TokenKey<"from">>>
+type SelectClauseKeywords = KeyWord<SelectListEnd | FromItemEndToken | TokenKey<"from">>
+
+/** The clause keyword one edit from word `W` (the alphabetically first of several), else `never`. */
+type ClosestClause<W extends string> = AlphabeticallyFirst<NearEach<W, SelectClauseKeywords>>
+
+type NearEach<W extends string, Keywords extends string> = Keywords extends string ? ClosestName<W, [Keywords]> : never
 
 /** The text of the keyword tokens in `T` (punctuation and the end of the text give `never`). */
 type KeyWord<T> = T extends TokenKey<infer W extends string> ? (W extends `${Letter}${string}` ? W : never) : never
@@ -84,26 +90,31 @@ export type ExpectedWordError<
 	WordOf<Tok> extends infer W extends string
 		? [W] extends [never]
 			? ErrorAt<E, Place>
-			: ClosestName<W, Candidates> extends infer K extends string
-				? [K] extends [never]
-					? ErrorAt<E, Place>
-					: ErrorAt<SuggestWord<W, K>, Place>
-				: ErrorAt<E, Place>
+			: SuggestedWordError<W, ClosestName<W, Candidates>, Place, E>
+		: ErrorAt<E, Place>
+
+/** Word `W` at `Place` as 1007 suggesting `K`; `E` there when `K` is `never`. */
+type SuggestedWordError<W extends string, K, Place extends TokenPlace, E extends DbtyperErrorShape> = [K] extends [
+	never,
+]
+	? ErrorAt<E, Place>
+	: K extends string
+		? ErrorAt<SuggestWord<W, K>, Place>
 		: ErrorAt<E, Place>
 
 /** {@link ExpectedWordError} where a clause may start (`delete from users wher id = 1`, SQLite's 1309 at `wher`). */
-export type ClauseWordError<Tok, Place extends TokenPlace, E extends DbtyperErrorShape> = ExpectedWordError<
-	Tok,
-	Place,
-	SelectClauseKeywords,
-	E
->
+export type ClauseWordError<Tok, Place extends TokenPlace, E extends DbtyperErrorShape> =
+	WordOf<Tok> extends infer W extends string
+		? [W] extends [never]
+			? ErrorAt<E, Place>
+			: SuggestedWordError<W, ClosestClause<W>, Place, E>
+		: ErrorAt<E, Place>
 
 type SuggestWord<W extends string, K extends string> = [K] extends [never]
 	? FormatError<Errors["UNEXPECTED_TOKEN"], [W]>
 	: FormatError<Errors["UNEXPECTED_TOKEN"], [`${W}; did you mean ${Uppercase<K>}?`]>
 
-type NearClause<W> = W extends string ? ClosestName<W, SelectClauseKeywords> : never
+type NearClause<W> = W extends string ? ClosestClause<W> : never
 
 /** The text of a word token (an identifier or a keyword starting with a letter), else `never`. */
 type WordOf<Tok> = Tok extends { kind: "ident" | "key"; value: infer V extends string }

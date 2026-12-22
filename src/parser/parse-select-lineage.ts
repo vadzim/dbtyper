@@ -1,4 +1,6 @@
 import type { UntrackedRead } from "../core/jsql-view-lineage.ts"
+import type { FunctionCatalogOf } from "./declared-functions.ts"
+import type { IsNonNullAggregateCall } from "./function-catalog.ts"
 import type { ScalarIdentParts } from "./parse-expression-ast.ts"
 import type {
 	HiddenColumnsOf,
@@ -107,8 +109,8 @@ type AstReads<A, Db, Scope extends ScopeMap> = A extends { kind: "col"; parts: i
 		: never
 	: A extends { kind: "exists_subquery" }
 		? never
-		: A extends { kind: "function_call"; name: infer N extends string }
-			? Lowercase<N> extends "count"
+		: A extends { kind: "function_call"; name: infer N extends string; args: infer Args extends readonly unknown[] }
+			? IsNonNullAggregateCall<FunctionCatalogOf<Db>, Lowercase<N>, Args["length"]> extends true // #400: not the name `count`
 				? never
 				: AstChildReads<A, Db, Scope>
 			: A extends { kind: "select" }
