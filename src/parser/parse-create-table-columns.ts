@@ -1,5 +1,5 @@
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
-import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAt, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenIdent } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
@@ -98,7 +98,11 @@ type ParseOneColumn<
 	ColumnNameToken<PeekToken<Tokens>, Db> extends infer NameTok
 		? NameTok extends TokenIdent<infer ColName extends string>
 			? ColName extends Stack[number][0]
-				? SkipFailedStatement<Tokens, Db, FormatError<Errors["COLUMN_ALREADY_EXISTS"], [ColName]>>
+				? SkipFailedStatement<
+						Tokens,
+						Db,
+						ErrorAt<FormatError<Errors["COLUMN_ALREADY_EXISTS"], [ColName]>, PeekToken<Tokens, "place">>
+					>
 				: Stack["length"] extends ColumnChunkEnd
 					? ParseOneColumnAfterColName<
 							SkipToken<Tokens>,

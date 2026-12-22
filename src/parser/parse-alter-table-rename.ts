@@ -6,7 +6,7 @@ import type {
 	JsqlDbRenameRefs,
 	JsqlDbReplaceData,
 } from "../core/jsql-utils.ts"
-import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAt, ErrorAtName, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenIdent, AsIdent } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
@@ -25,15 +25,16 @@ type ParseAlterRenameAfterToKw<
 	Sch extends string,
 	Tab extends string,
 	Old extends string,
+	OldAt extends string,
 > =
 	PeekToken<R2> extends TokenKey<"to">
 		? SkipToken<R2> extends infer R3 extends ParserMonad
 			? AsIdent<PeekToken<R3>> extends TokenIdent<infer New extends string>
 				? JsqlDbGetColumnType<Db, Sch, Tab, Old> extends null
-					? [R3, Db, FormatError<Errors["COLUMN_DOES_NOT_EXIST"], [Old]>]
+					? [R3, Db, ErrorAtName<FormatError<Errors["COLUMN_DOES_NOT_EXIST"], [Old]>, OldAt>]
 					: JsqlDbGetColumnType<Db, Sch, Tab, New> extends null
 						? PartitionGuard<Db, Sch, Tab, Old, "rename"> extends infer PartErr extends DbtyperErrorShape
-							? SkipFailedStatement<R3, Db, PartErr>
+							? SkipFailedStatement<R3, Db, ErrorAtName<PartErr, OldAt>>
 							: // #150: the column keeps its place in the declaration order; JSON-10: it loses a declaration
 								UndeclareRenamedColumn<
 										JsqlDbRenameColumn<
@@ -64,8 +65,16 @@ type ParseAlterRenameAfterToKw<
 										Sch,
 										Tab
 									>
-								: SkipFailedStatement<R3, Db, FormatError<Errors["COLUMN_RENAME_FAILED"], []>>
-						: SkipFailedStatement<R3, Db, FormatError<Errors["COLUMN_ALREADY_EXISTS"], [New]>>
+								: SkipFailedStatement<
+										R3,
+										Db,
+										ErrorAt<FormatError<Errors["COLUMN_RENAME_FAILED"], []>, PeekToken<R3, "place">>
+									>
+						: SkipFailedStatement<
+								R3,
+								Db,
+								ErrorAt<FormatError<Errors["COLUMN_ALREADY_EXISTS"], [New]>, PeekToken<R3, "place">>
+							>
 				: SkipFailedExpression<
 							R3,
 							FormatError<Errors["EXPECTED_NEW_COLUMN_NAME_AFTER_TO_IN_RENAME_COLUMN"], []>
@@ -81,10 +90,11 @@ type ParseAlterRenameAfterOldName<
 	Db extends JsqlDatabaseShape,
 	Sch extends string,
 	Tab extends string,
+	OldAt extends string,
 > =
 	AsIdent<Told> extends TokenIdent<infer Old extends string>
 		? PeekToken<R2> extends TokenKey<"to">
-			? ParseAlterRenameAfterToKw<R2, Db, Sch, Tab, Old>
+			? ParseAlterRenameAfterToKw<R2, Db, Sch, Tab, Old, OldAt>
 			: SkipFailedStatement<R2, Db, FormatError<Errors["EXPECTED_TO_IN_RENAME_COLUMN"], []>>
 		: SkipFailedStatement<R2, Db, FormatError<Errors["EXPECTED_OLD_COLUMN_NAME_IN_RENAME_COLUMN"], []>>
 
@@ -113,7 +123,14 @@ type ParseAlterRenameTable<
 						>
 					>
 				: never
-			: SkipFailedStatement<Tokens, Db, FormatError<Errors["VIEW_OR_TABLE_ALREADY_EXISTS_IN_SCHEMA"], []>>
+			: SkipFailedStatement<
+					Tokens,
+					Db,
+					ErrorAt<
+						FormatError<Errors["VIEW_OR_TABLE_ALREADY_EXISTS_IN_SCHEMA"], []>,
+						PeekToken<Tokens, "place">
+					>
+				>
 		: SkipFailedStatement<Tokens, Db, FormatError<Errors["EXPECTED_TABLE_NAME"], ["after RENAME TO"]>>
 
 export type ParseAlterRenameColumn<
@@ -130,7 +147,7 @@ export type ParseAlterRenameColumn<
 					? ParseAlterRenameConstraint<R0, Db, Sch, Tab>
 					: ParseAlterAfterOptionalColumnKw<R0> extends [infer R1 extends ParserMonad, null]
 						? PeekToken<R1> extends infer Told
-							? ParseAlterRenameAfterOldName<SkipToken<R1>, Told, Db, Sch, Tab>
+							? ParseAlterRenameAfterOldName<SkipToken<R1>, Told, Db, Sch, Tab, PeekToken<R1, "after">>
 							: never
 						: never
 			: never

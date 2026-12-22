@@ -16,6 +16,8 @@ import type { ParseParenNameList } from "./parse-select-cte.ts"
 import type { NarrowPair, NarrowPairs, NarrowScope, ReadsOf, TargetsOf } from "./narrow-not-null.ts"
 import type { ParseCommaGroup } from "./parse-select-join-comma.ts"
 import type { ApplyJoinUsing, JoinKind, MarkJoinNullable, NaturalJoinColumns } from "./parse-select-join-using.ts"
+import type { ErrorLeadArgs } from "./error-message-args.ts"
+import type { ErrorAtListedName } from "./error-at-listed-name.ts"
 
 export type ParseJoinChain<
 	Tokens extends ParserMonad,
@@ -194,7 +196,8 @@ type ParseJoinAfterJoinKw<
 											NaturalJoinColumns<Scope, JoinScopeOnly<Third>>,
 											Params,
 											KeptNarrowed<Kind, Narrowed>,
-											Enclosing
+											Enclosing,
+											""
 										>
 									: PeekToken<R0> extends TokenKey<"using">
 										? ParseUsingColumnList<SkipToken<R0>> extends [
@@ -213,7 +216,8 @@ type ParseJoinAfterJoinKw<
 															Cols[number],
 															Params,
 															KeptNarrowed<Kind, Narrowed>,
-															Enclosing
+															Enclosing,
+															PeekToken<R0, "after">
 														>
 													: never
 											: never
@@ -279,10 +283,18 @@ type ParseJoinUsingChain<
 	Params extends ExpressionParamsShape,
 	Narrowed extends NarrowPair,
 	Enclosing extends ScopeMap,
+	ListAt extends string,
 > =
 	ApplyJoinUsing<Kind, Old, Merged, Cols> extends infer Next
 		? Next extends DbtyperErrorShape
-			? [Tokens, Next, ParserRefErrorThirdSentinel]
+			? [
+					Tokens,
+					// ERR-14, #391: at the column of the USING list (`ListAt`: the text after `USING`)
+					ErrorLeadArgs<Next, Errors["JOIN_USING_COLUMN_NOT_FOUND"]> extends [infer C extends string, string]
+						? ErrorAtListedName<Next, ListAt, C>
+						: Next,
+					ParserRefErrorThirdSentinel,
+				]
 			: Next extends ScopeMap
 				? ParseJoinChain<Tokens, Db, Next, Params, Narrowed, Enclosing>
 				: never

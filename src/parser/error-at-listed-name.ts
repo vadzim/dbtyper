@@ -13,6 +13,12 @@ import type { DbtyperErrorShape, TokenPlace } from "../dbtyper-error.ts"
 export type ErrorAtListedName<E extends DbtyperErrorShape, Text extends string, Name extends string> =
 	WordEnd<Text, Name> extends infer After extends string ? ErrorAt<E, TokenPlace<After, "token">> : E
 
+/**
+ * Error `E` placed at the second whole word `Name` of `Text` (a name given twice in a list, #391), else unplaced.
+ */
+export type ErrorAtRepeatedName<E extends DbtyperErrorShape, Text extends string, Name extends string> =
+	WordEnd<Text, Name> extends infer After extends string ? ErrorAtListedName<E, After, Name> : E
+
 /** The text after the first whole word `Name` of `Text` (up to the list's end), `null` when there is none. */
 type WordEnd<
 	Text extends string,

@@ -9,6 +9,7 @@ import type { RawSelectItem } from "./parse-select.ts"
 import type { ResolveSelectList } from "./parse-select-resolve.ts"
 import type { SelectItemNames } from "./parse-select-names.ts"
 import type { FirstDuplicateName } from "./set-operation-types.ts"
+import type { DuplicateOutputColumnError } from "./expression-place.ts"
 
 export type SingleAliasScope<Scope extends ScopeMap> = [keyof Scope] extends [never]
 	? false
@@ -58,11 +59,7 @@ export type ParseAndResolveReturningClause<
 								? FirstDuplicateName<Names> extends infer Dup
 									? [Dup] extends [never]
 										? [After, Db, Res]
-										: [
-												After,
-												Db,
-												FormatError<Errors["DUPLICATE_OUTPUT_COLUMN"], [`\`${Dup & string}\``]>,
-											]
+										: [After, Db, DuplicateOutputColumnError<Items, Names, Dup>]
 									: never
 								: never
 							: never

@@ -1,6 +1,6 @@
 import type { ComparisonClassesOf } from "../core/dialect.ts"
 import type { JsqlDatabaseShape, JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
-import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAt, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { FormatError, Errors, DbtyperError, DbtyperErrorShape, WithPlaceOf } from "../dbtyper-error.ts"
@@ -34,34 +34,61 @@ export type ParseSetOperationTail<
 		? ParseCompoundTrailing<Tokens, Db, Left, Params>
 		: [Tokens, Db, Left]
 	: SkipToken<Tokens> extends infer R0 extends ParserMonad
-		? ParseSetOperationRightArm<R0, Db, Params, CteBase, OuterScope> extends [
-				infer R extends ParserMonad,
-				infer Right,
-			]
-			? Right extends DbtyperErrorShape
-				? [R, Db, Right]
-				: Right extends JsqlSelectStatementResult
-					? MergeSetOperation<
-							Left,
-							Right,
-							SetOperationKeyword<PeekToken<Tokens>>,
-							ComparisonClassesOf<Db>,
-							PeekToken<R0> extends TokenKey<"all"> ? true : false
-						> extends infer Merged
-						? Merged extends JsqlSelectStatementResult
-							? ParseSetOperationTail<
-									R,
-									Db,
-									Merged & ArmUserTypes<Left> & ArmUserTypes<Right>, // #210: a view reads the types of both arms
-									Params,
-									CteBase,
-									OuterScope,
-									true
-								>
-							: [R, Db, Merged]
-						: never
+		? PeekToken<R0> extends TokenKey<"all"> | TokenKey<"distinct">
+			? SkipToken<R0> extends infer R1 extends ParserMonad
+				? SetOperationArm<
+						R1,
+						Db,
+						Left,
+						Params,
+						CteBase,
+						OuterScope,
+						SetOperationKeyword<PeekToken<Tokens>>,
+						PeekToken<R0> extends TokenKey<"all"> ? true : false
+					>
+				: never
+			: SetOperationArm<R0, Db, Left, Params, CteBase, OuterScope, SetOperationKeyword<PeekToken<Tokens>>, false>
+		: never
+
+/**
+ * The right arm of a set operation (`Tokens` at its first word, after `ALL` / `DISTINCT`) merged with `Left`. A
+ * column count or type mismatch points at that first word (ERR-14, #391: the second query; read on the error path only).
+ */
+type SetOperationArm<
+	Tokens extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Left extends JsqlSelectStatementResult,
+	Params extends ExpressionParamsShape,
+	CteBase extends ScopeMap,
+	OuterScope extends ScopeMap,
+	Op extends string,
+	All extends boolean,
+> =
+	ParseSetOperationSelect<Tokens, Db & { positionalSelect: true }, Params, CteBase, OuterScope> extends [
+		infer R extends ParserMonad,
+		infer Right,
+	]
+		? Right extends DbtyperErrorShape
+			? [R, Db, Right]
+			: Right extends JsqlSelectStatementResult
+				? MergeSetOperation<Left, Right, Op, ComparisonClassesOf<Db>, All> extends infer Merged
+					? Merged extends JsqlSelectStatementResult
+						? ParseSetOperationTail<
+								R,
+								Db,
+								Merged & ArmUserTypes<Left> & ArmUserTypes<Right>, // #210: a view reads the types of both arms
+								Params,
+								CteBase,
+								OuterScope,
+								true
+							>
+						: [
+								R,
+								Db,
+								Merged extends DbtyperErrorShape ? ErrorAt<Merged, PeekToken<Tokens, "place">> : Merged,
+							]
 					: never
-			: never
+				: never
 		: never
 
 /** The `user_types` of a CREATE VIEW's select arms (#207), which a set operation's merged result keeps. */

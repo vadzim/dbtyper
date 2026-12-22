@@ -2,7 +2,7 @@ import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { JsqlDbGetData, JsqlDbReplaceData } from "../core/jsql-utils.ts"
 import type { DialectFact } from "../core/dialect.ts"
 import type { ObjectOf } from "../core/type-utils.ts"
-import type { ErrorAt, PeekToken, SkipToken, ParserMonad } from "../lexer/parser-monad.ts"
+import type { ErrorAt, ErrorUpTo, PeekToken, SkipToken, ParserMonad } from "../lexer/parser-monad.ts"
 import type { TokenEot, TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
 import type { ParseNameParts } from "./parse-qualified-name.ts"
@@ -63,7 +63,15 @@ type VirtualTableName<Tokens extends ParserMonad, Db extends JsqlDatabaseShape, 
 			? [R, Db, E]
 			: Sch extends keyof Db["schemas"]
 				? [IfNotExists, JsqlDbGetData<Db, Sch, Tab>] extends [false, {}]
-					? SkipFailedStatement<R, Db, FormatError<Errors["TABLE_ALREADY_EXISTS_USE_IF_NOT_EXISTS"], []>>
+					? SkipFailedStatement<
+							R,
+							Db,
+							ErrorUpTo<
+								FormatError<Errors["TABLE_ALREADY_EXISTS_USE_IF_NOT_EXISTS"], []>,
+								PeekToken<Tokens, "place">,
+								PeekToken<R, "place">
+							>
+						>
 					: VirtualTableModule<R, Db, Sch, Tab>
 				: SkipFailedStatement<
 						R,
@@ -132,7 +140,14 @@ type Fts5Arg<
 					: Name extends "rank" | "rowid"
 						? SkipFailedStatement<R1, Db, FormatError<Errors["FTS5_BAD_COLUMN"], [Name]>>
 						: Name extends Order[number]
-							? SkipFailedStatement<R1, Db, FormatError<Errors["COLUMN_ALREADY_EXISTS"], [Name]>>
+							? SkipFailedStatement<
+									R1,
+									Db,
+									ErrorAt<
+										FormatError<Errors["COLUMN_ALREADY_EXISTS"], [Name]>,
+										PeekToken<Tokens, "place">
+									>
+								>
 							: Fts5ColumnEnd<
 									R1,
 									Db,

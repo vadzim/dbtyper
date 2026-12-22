@@ -9,7 +9,7 @@ import type {
 	JsqlTableConstraintsOn,
 } from "../core/jsql-utils.ts"
 import type { LastOf } from "../core/type-utils.ts"
-import type { PeekToken, SkipToken, ParserMonad } from "../lexer/parser-monad.ts"
+import type { ErrorAt, ErrorAtName, PeekToken, SkipToken, ParserMonad } from "../lexer/parser-monad.ts"
 import type { TokenEot, TokenIdent, AsIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
 import type { DbDialectOnlyError, DialectFact } from "../core/dialect.ts"
@@ -62,7 +62,7 @@ type ParseAlterAddColumnNamed<
 	ColumnNameToken<PeekToken<R1>, Db> extends TokenIdent<infer Col extends string>
 		? JsqlDbGetColumnType<Db, Sch, Tab, Col> extends null
 			? PartitionGuard<Db, Sch, Tab, Col, "add"> extends infer PartErr extends DbtyperErrorShape
-				? SkipFailedStatement<R1, Db, PartErr>
+				? SkipFailedStatement<R1, Db, ErrorAt<PartErr, PeekToken<R1, "place">>>
 				: ParseAlterAddColumnDefinition<
 						SkipToken<R1>,
 						WithColumnSpelling<Db, Col, ColumnNameToken<PeekToken<R1>, Db>>,
@@ -73,7 +73,11 @@ type ParseAlterAddColumnNamed<
 					>
 			: IfNotExists extends true
 				? ParseAlterSkipAction<R1, Db, Sch, Tab>
-				: SkipFailedStatement<R1, Db, FormatError<Errors["COLUMN_ALREADY_EXISTS"], [Col]>>
+				: SkipFailedStatement<
+						R1,
+						Db,
+						ErrorAt<FormatError<Errors["COLUMN_ALREADY_EXISTS"], [Col]>, PeekToken<R1, "place">>
+					>
 		: SkipFailedExpression<R1, FormatError<Errors["EXPECTED_COLUMN_NAME"], ["after ADD in ALTER TABLE"]>> extends [
 					infer Rest extends ParserMonad,
 					infer Err,
@@ -169,16 +173,17 @@ type ParseAlterDropColumnNamed<
 		? JsqlDbGetColumnType<Db, Sch, Tab, Col> extends null
 			? IfExists extends true
 				? ParseAlterDropColumnTail<SkipToken<R1>, Db, Sch, Tab>
-				: [R1, Db, FormatError<Errors["COLUMN_DOES_NOT_EXIST"], [Col]>]
+				: [R1, Db, ErrorAt<FormatError<Errors["COLUMN_DOES_NOT_EXIST"], [Col]>, PeekToken<R1, "place">>]
 			: PartitionGuard<Db, Sch, Tab, Col, "drop"> extends infer PartErr extends DbtyperErrorShape
-				? SkipFailedStatement<R1, Db, PartErr>
+				? SkipFailedStatement<R1, Db, ErrorAt<PartErr, PeekToken<R1, "place">>>
 				: ParseAlterDropColumnTail<
 						SkipToken<R1>,
 						JsqlDbReplaceColumn<Db, Sch, Tab, Col, null>,
 						Sch,
 						Tab,
 						Db,
-						Col
+						Col,
+						PeekToken<R1, "after">
 					>
 		: SkipFailedStatement<R1, Db, FormatError<Errors["EXPECTED_COLUMN_NAME"], ["after DROP COLUMN"]>>
 
@@ -186,7 +191,8 @@ type ParseAlterDropColumnNamed<
  * SCHEMA-29: `CASCADE | RESTRICT` after a dropped column (PostgreSQL). #207: a FOREIGN KEY of any table that
  * references the column (`constraints.refs`) makes the drop an error without CASCADE (3213); CASCADE drops those
  * constraints (the dialect fact `dropReferencedColumn`). `Dropped` is the state with the column gone, `Before` the one
- * before; `Col` is never when nothing was dropped (IF EXISTS).
+ * before; `Col` is never when nothing was dropped (IF EXISTS). `ColAt`: the text after the column's name, where 3213
+ * points (ERR-14, #391).
  */
 type ParseAlterDropColumnTail<
 	Tokens extends ParserMonad,
@@ -195,6 +201,7 @@ type ParseAlterDropColumnTail<
 	Tab extends string,
 	Before extends JsqlDatabaseShape = Dropped,
 	Col extends string = never,
+	ColAt extends string = "",
 > =
 	PeekToken<Tokens> extends TokenIdent<"cascade" | "restrict">
 		? DbDialectOnlyError<Dropped, "pg-drop-cascade"> extends infer OnlyErr extends DbtyperErrorShape
@@ -209,12 +216,12 @@ type ParseAlterDropColumnTail<
 								Sch,
 								Tab
 							>
-						: ReferencedColumnError<Tokens, Before, Col, Deps>
+						: ReferencedColumnError<Tokens, Before, Col, Deps, ColAt>
 				: never
 		: DropColumnDependents<Before, Sch, Tab, Col> extends infer Deps extends string
 			? [Deps] extends [never]
 				? ParseAlterActions<Tokens, Dropped, Sch, Tab>
-				: ReferencedColumnError<Tokens, Before, Col, Deps>
+				: ReferencedColumnError<Tokens, Before, Col, Deps, ColAt>
 			: never
 
 /** #207: the FOREIGN KEYs (`table.constraint`) that keep column `Col` from being dropped without CASCADE. */
@@ -236,11 +243,15 @@ type ReferencedColumnError<
 	Db extends JsqlDatabaseShape,
 	Col extends string,
 	Deps extends string,
+	ColAt extends string,
 > = SkipFailedStatement<
 	Tokens,
 	Db,
-	FormatError<
-		Errors["COLUMN_IS_REFERENCED_BY_A_FOREIGN_KEY"],
-		[Col, LastOf<Deps> extends `${infer T}.${infer N}` ? `${N} of table ${T}` : never]
+	ErrorAtName<
+		FormatError<
+			Errors["COLUMN_IS_REFERENCED_BY_A_FOREIGN_KEY"],
+			[Col, LastOf<Deps> extends `${infer T}.${infer N}` ? `${N} of table ${T}` : never]
+		>,
+		ColAt
 	>
 >
