@@ -34,7 +34,9 @@ const _s17b = await s17b.query(`select * from v;`)
 expectType<typeof _s17b>(toBe<{ id: number; title: string }[]>())
 
 // SCHEMA-17 (#442): a shorter column list is 3910 on SQLite; on PostgreSQL it renames the first columns, the rest keep their names
-const s17lite = sqlMigrations({ driver: sqliteMockDriver }).apply(`create table t (id int not null, title text not null);`)
+const s17lite = sqlMigrations({ driver: sqliteMockDriver }).apply(
+	`create table t (id int not null, title text not null);`,
+)
 const s17bad = `create view v (a) as select id, title from t;` as const
 // @ts-expect-error
 s17lite.apply(s17bad)
