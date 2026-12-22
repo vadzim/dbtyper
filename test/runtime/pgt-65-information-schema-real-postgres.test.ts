@@ -1,6 +1,7 @@
-// PGT-65 (last Check): against a real PostgreSQL 14 and `postgres` 3.4.x, after `create table v (n int not null)`
-// the row of `select table_name, ordinal_position from information_schema.columns where table_name = 'v'` is
-// `{ table_name: "v", ordinal_position: 1 }` (a JS string and a JS number).
+// PGT-65 (last Check): against a real PostgreSQL 14 and `postgres` 3.4.x, after `create table v (n int not null)` in
+// the test's own schema `s`, the row of `select table_name, ordinal_position from information_schema.columns where
+// table_schema = 's' and table_name = 'v'` is `{ table_name: "v", ordinal_position: 1 }` at runtime (a JS string and
+// a JS number). The schema scope keeps it apart from the other real-server suites' `v` (pgt-35's `public.v`, #402).
 // Opt-in: skipped unless DBTYPER_PG_URL is set, e.g. DBTYPER_PG_URL=postgres://postgres:pg@127.0.0.1:55432/postgres
 import assert from "node:assert/strict"
 import { after, before, describe, it } from "node:test"
@@ -16,12 +17,12 @@ const sql = postgres(url ?? "postgres://skipped@127.0.0.1:1/skipped", { max: 1, 
 
 describe("PGT-65 information_schema.columns against a real PostgreSQL", { skip: url === undefined }, () => {
 	before(async () => {
-		await sql.unsafe(`drop schema if exists pgt65 cascade`)
-		await sql.unsafe(`create schema pgt65`)
-		await sql.unsafe(`set search_path to pgt65, public`)
+		await sql.unsafe(`drop schema if exists s cascade`)
+		await sql.unsafe(`create schema s`)
+		await sql.unsafe(`set search_path to s, public`)
 	})
 	after(async () => {
-		await sql.unsafe(`drop schema if exists pgt65 cascade`)
+		await sql.unsafe(`drop schema if exists s cascade`)
 		await sql.end({ timeout: 5 })
 	})
 
@@ -31,7 +32,7 @@ describe("PGT-65 information_schema.columns against a real PostgreSQL", { skip: 
 			.apply(`create table v (n int not null)`)
 			.database()
 		const rows = await db.query(
-			`select table_name, ordinal_position from information_schema.columns where table_name = 'v'`,
+			`select table_name, ordinal_position from information_schema.columns where table_schema = 's' and table_name = 'v'`,
 		)
 		expectType<typeof rows>(toBe<{ table_name: string; ordinal_position: number }[]>())
 		assert.deepEqual(
