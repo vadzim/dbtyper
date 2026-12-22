@@ -162,7 +162,7 @@ export type ArmEntry<Arms> = Arms extends readonly (infer A)[] ? (A extends read
  * view, CTE and subquery columns and USING columns it names, and the views and tables it reads. #432: kept as the
  * typed marks of its select, not as prefixed strings.
  */
-export type UseMark =
+type UseMark =
 	| ColumnMark<string>
 	| ThroughMark<string>
 	| UsingMark<string>
