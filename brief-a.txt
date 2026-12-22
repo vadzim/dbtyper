@@ -8,7 +8,7 @@ Setup
 - Code clone ~/work/dbtyper/code: never git checkout there, never git stash (shared across worktrees and sessions).
 - ALWAYS fetch first and start from the REMOTE branch, never a local one:
   `git -C ~/work/dbtyper/code fetch -q && git -C ~/work/dbtyper/code worktree add -b feat/<topic> ~/work/dbtyper/wt/<topic> origin/sqlite-pg/main-track`
-- If node_modules is missing in the worktree, run `~/work/dbtyper/heavy npm ci > .logs/ci-install.log 2>&1; echo exit $?`.
+- In every fresh worktree run `~/work/dbtyper/heavy npm ci > .logs/ci-install.log 2>&1; echo exit $?` first, and again after a merge that changes package-lock.json. Otherwise Node resolves packages from a stale node_modules further up, and the gate fails, for example on a missing zod.
 - Use your own scratch subdirectory: ~/work/dbtyper/wt/<topic>/.logs (gitignored) for logs.
 - Read the spec codebase part (`git -C ~/work/dbtyper-spec show origin/main:codebase/<file>`) first. Do not add entries to DECISIONS.md (it is being removed; the local arch/cleanup branch deletes it): a design decision goes to the lead as a SPEC-Q for the spec; a technical reason goes in a code comment at the place it governs and in the commit message.
 
