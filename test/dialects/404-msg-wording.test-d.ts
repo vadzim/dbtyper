@@ -1,4 +1,4 @@
-// #404 error wording: PARAM-Q2 (1007 says the parameters argument is missing), SEL-6 (3401 hint), ERR-19 / ERR-Q20 (2501 and 3506 have no place), CORE-6 (2509 null hint only for null)
+// #404 error wording: PARAM-Q2 (1007 says the parameters argument is missing), SEL-6 (3401 hint), ERR-19 / ERR-Q20 (3506 has no place; 2501 only where its operand is unknown), CORE-6 (2509 null hint only for null)
 import { sqlMigrations, type CheckedSql, type GetQueryError } from "../../src/core/sql-database.ts"
 import { postgresSqlDriver } from "../../src/postgres/index.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
@@ -37,8 +37,8 @@ expectType<GetQueryError<typeof pg, "select * from users join orders on users.id
 )
 expectType<GetQueryError<typeof pg, "select *">>(toBe<DbtyperError<3401, "SELECT * requires a single FROM table">>())
 
-// ERR-19, ERR-Q20: no place for 2501 (not the statement's first word)
-expectType<CheckedSql<typeof pg, "select name + 1 from users">>(
+// ERR-19: 2501 is placed at its operand where the type check knows it (test/dialects/err-q10-expression-places.test-d.ts), and has no place where it does not (a literal operand), never the statement's first word
+expectType<CheckedSql<typeof pg, "select 'a' + 1 as x">>(
 	toBe<"error [dbtyper:2501]: Incompatible types in arithmetic">(),
 )
 
