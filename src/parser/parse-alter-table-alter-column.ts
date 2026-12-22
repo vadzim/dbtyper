@@ -7,7 +7,7 @@ import type {
 	JsqlDbReplaceColumnDefault,
 	JsqlDbGetColumnType,
 } from "../core/jsql-utils.ts"
-import type { JsqlDbWidenViews } from "../core/jsql-view-lineage.ts"
+import type { JsqlDbWidenViews } from "../core/jsql-view-walk.ts"
 import type { ParseDefaultValue } from "./parse-column-default.ts"
 import type { ErrorAt, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenIdent, AsIdent } from "../lexer/sql-lexer.ts"

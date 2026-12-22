@@ -13,8 +13,7 @@ import type { SkipSpaces } from "../lexer/sql-lexer-chars.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
 import type { DbDialectOnlyError } from "../core/dialect.ts"
-import type { JsqlDbRenameViewLineage } from "../core/jsql-view-lineage.ts"
-import type { JsqlDbViewsRenameColumn, JsqlDbViewsRenameTable } from "../core/jsql-view-follow.ts"
+import type { JsqlDbViewsRenameColumn, JsqlDbViewsRenameTable } from "../core/jsql-view-walk.ts"
 import type {
 	JsqlDbViewsUseColumn,
 	JsqlDbViewsUseTable,
@@ -78,14 +77,11 @@ type ParseAlterRenameAfterToKw<
 												SkipToken<R3>,
 												// #207: the FOREIGN KEYs that reference the column follow it
 												// SCHEMA-17, #315: and so do the views that read it; SQLT-84: SQLite's views show the new name
+												// (#424: lineage and follow in one walk)
 												JsqlDbViewsRenameColumn<
 													JsqlDbViewsUseColumn<
-														JsqlDbRenameViewLineage<
-															JsqlDbRenameRefs<
-																RenamePartitionKeyColumn<NewDb, Sch, Tab, Old, New>,
-																`${Sch}.${Tab}.${Old}`,
-																`${Sch}.${Tab}.${New}`
-															>,
+														JsqlDbRenameRefs<
+															RenamePartitionKeyColumn<NewDb, Sch, Tab, Old, New>,
 															`${Sch}.${Tab}.${Old}`,
 															`${Sch}.${Tab}.${New}`
 														>,
@@ -167,13 +163,8 @@ type ParseAlterRenameTable<
 							SkipToken<Tokens>,
 							JsqlDbViewsRenameTable<
 								JsqlDbViewsUseTable<
-									JsqlDbRenameViewLineage<
-										JsqlDbRenameRefs<
-											JsqlDbReplaceData<JsqlDbReplaceData<Db, Sch, Tab, null>, Sch, New, Data>,
-											`${Sch}.${Tab}`,
-											`${Sch}.${New}`,
-											true
-										>,
+									JsqlDbRenameRefs<
+										JsqlDbReplaceData<JsqlDbReplaceData<Db, Sch, Tab, null>, Sch, New, Data>,
 										`${Sch}.${Tab}`,
 										`${Sch}.${New}`,
 										true
