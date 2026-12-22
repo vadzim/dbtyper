@@ -42,20 +42,23 @@ export interface AstNumber<Raw> {
 	kind: "number"
 	raw: Raw
 }
-export interface AstParam<N> {
+/** `at`: where the parameter is written, as in {@link AstCol} (#389: 2400, 2404 point at it). */
+export interface AstParam<N, At = string | null> {
 	kind: "param"
 	name: N
+	at: At
 }
-interface AstPositionalParam<I> {
+interface AstPositionalParam<I, At> {
 	kind: "positional-param"
 	index: I
+	at: At
 }
 /**
  * The same node for an index that is computed at the place of use. An interface reference whose argument is an alias
  * call (`AstPositionalParam<Dec<…>>`) is a deferred reference to TypeScript and is instantiated again on every use;
  * through this alias the argument is resolved first.
  */
-export type AstPositionalParamAt<I> = AstPositionalParam<I>
+export type AstPositionalParamAt<I, At = string | null> = AstPositionalParam<I, At>
 export interface AstCmp<Op, L, R> {
 	kind: "cmp"
 	op: Op
@@ -67,11 +70,13 @@ export interface AstBinary<K, L, R> {
 	left: L
 	right: R
 }
-export interface AstCustomOp<Op, L, R> {
+/** `at`: where the right operand is written, as in {@link AstCol} (#389: an unknown JSON key, 2309, points at it). */
+export interface AstCustomOp<Op, L, R, At = null> {
 	kind: "custom_op"
 	op: Op
 	left: L
 	right: R
+	at: At
 }
 /** `true`, `false`, `sql_null`, and the `star` of `count(*)` and of a select list. */
 export interface AstLeaf<K> {

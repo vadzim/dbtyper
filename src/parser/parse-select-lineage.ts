@@ -1,9 +1,14 @@
 import type { UntrackedRead } from "../core/jsql-view-lineage.ts"
 import type { ScalarIdentParts } from "./parse-expression.ts"
-import type { HiddenColumnsOf, ScopeEntry, ScopeMap, VisibleColumnsOf } from "./parser-scope.ts"
+import type {
+	HiddenColumnsOf,
+	ScopeEntry,
+	ScopeEntryForQualifiedName,
+	ScopeMap,
+	VisibleColumnsOf,
+} from "./parser-scope.ts"
 import type { RawSelectItem } from "./parse-select.ts"
 import type { ScopeEntryOfSingle } from "./parse-select-returning.ts"
-import type { ScopeEntryForQualifiedName } from "./parse-select-resolve.ts"
 import type { ColumnRefEntry, EntryData, NamesIn } from "./parse-select-names.ts"
 
 /**

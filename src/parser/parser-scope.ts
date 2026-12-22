@@ -227,3 +227,8 @@ export type FoldedNames<Names extends readonly string[], Acc extends readonly st
 ]
 	? FoldedNames<R, [...Acc, FoldAsciiCase<H>]>
 	: Acc
+
+/** First scope entry whose bound table matches `schema.table` (`never`: none). */
+export type ScopeEntryForQualifiedName<Scope extends ScopeMap, Sch extends string, Tab extends string> = {
+	[K in keyof Scope]: Scope[K]["schema"] extends Sch ? (Scope[K]["table"] extends Tab ? Scope[K] : never) : never
+}[keyof Scope]

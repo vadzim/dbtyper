@@ -11,7 +11,7 @@ import type {
 	JsqlDbReplaceData,
 	JsqlDbSetProp,
 } from "../core/jsql-utils.ts"
-import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAtName, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenEot } from "../lexer/sql-lexer.ts"
 import type { TokenIdent } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
@@ -258,7 +258,15 @@ type ParseCreateViewNamed<
 		infer Vname extends string,
 	]
 		? E extends null
-			? ParseCreateViewColumns<R0, Db, Params, Temp extends true ? "temp" : Sch0, Vname, IfNotExists>
+			? ParseCreateViewColumns<
+					R0,
+					Db,
+					Params,
+					Temp extends true ? "temp" : Sch0,
+					Vname,
+					IfNotExists,
+					PeekToken<Tokens, "after">
+				>
 			: [R0, Db, E]
 		: never
 
@@ -269,6 +277,7 @@ type ParseCreateViewColumns<
 	Sch extends string,
 	Vname extends string,
 	IfNotExists extends boolean | "replace",
+	NameAt extends string,
 > =
 	JsqlDbGetSchema<Db, Sch> extends JsqlSchemaShape
 		? ParseCteColumnList<R0> extends [infer R0b extends ParserMonad, infer Cols]
@@ -290,4 +299,4 @@ type ParseCreateViewColumns<
 						: never
 					: SkipFailedStatement<R0b, Db, FormatError<Errors["EXPECTED_AS_IN_CREATE_VIEW"], []>>
 			: never
-		: SkipFailedStatement<R0, Db, FormatError<Errors["UNKNOWN_SCHEMA"], [Sch, "CREATE VIEW"]>>
+		: SkipFailedStatement<R0, Db, ErrorAtName<FormatError<Errors["UNKNOWN_SCHEMA"], [Sch, "CREATE VIEW"]>, NameAt>>

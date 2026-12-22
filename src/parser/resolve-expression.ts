@@ -31,7 +31,7 @@ import type {
 	ResolveLikeAst,
 	ResolvePgRegexMatchAst,
 } from "./resolve-expression-compare.ts"
-import type { LookupParam, LookupPositionalParam, ResolveIdentChainValue } from "./resolve-expression-ident.ts"
+import type { ParamNodeValue, ResolveIdentChainValue } from "./resolve-expression-ident.ts"
 import type { ResolveFts5MatchAst } from "./resolve-fts5.ts"
 import type { CollectParamProbes } from "../core/param-probe.ts"
 import type { ApplyOperandNullability, LeafOperandResult, ParamProbeAt } from "./resolve-expression-params.ts"
@@ -107,17 +107,15 @@ type ExpressionResolvers<
 			: SqlText
 		: never
 	number: Ast extends { kind: "number"; raw: infer Raw extends string } ? NumberLiteralType<Db, Raw> : never
-	param: Ast extends { kind: "param"; name: infer N extends string } ? LookupParam<Params, N> : never
-	"positional-param": Ast extends { kind: "positional-param"; index: infer I extends number }
-		? LookupPositionalParam<Params, I>
-		: never
+	param: ParamNodeValue<Ast, Params>
+	"positional-param": ParamNodeValue<Ast, Params>
 	custom_op: Ast extends {
 		kind: "custom_op"
 		op: infer Op extends string
 		left: infer L extends ScalarExprAst
 		right: infer R extends ScalarExprAst
 	}
-		? ResolveCustomOp<Op, L, R, Db, Scope, Params>
+		? ResolveCustomOp<Op, L, R, Db, Scope, Params, Ast extends { at: infer At } ? At : null>
 		: never
 	exp: Ast extends { kind: "exp"; left: infer L extends ScalarExprAst; right: infer R extends ScalarExprAst }
 		? ResolveScalarExprAstPair<L, R, Db, Scope, Params>

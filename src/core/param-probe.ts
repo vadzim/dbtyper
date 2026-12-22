@@ -213,7 +213,7 @@ type Derive<
 			: Err extends { __param_unresolved__: infer U extends string | number }
 				? CannotInfer<U, Syntax>
 				: Err extends DbtyperErrorShape
-					? Err
+					? Err & ErrorParams<Params>
 					: Rec extends readonly []
 						? DeriveLeftovers<Db, Stmt, Syntax, Params>
 						: BindProbes<Params, Rec> extends infer Bound extends ExpressionParamsShape
@@ -222,6 +222,13 @@ type Derive<
 								: DeriveLeftovers<Db, Stmt, Syntax, Bound>
 							: never
 		: never
+
+/**
+ * #389 (ERR-14): an error of the parser run with these parameters, so the error path can run the parser again with
+ * them for the error's place (src/core/error-statement.ts); the values of a query are not at hand there. Dropped with
+ * the place (`WithoutPlace`).
+ */
+export type ErrorParams<Params extends ExpressionParamsShape> = { __sql_error_params__: Params }
 
 /**
  * #234: the result of a run that typed parameters where they stand and went on. `parse` is what the run was given (the

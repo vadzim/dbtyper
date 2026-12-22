@@ -44,6 +44,7 @@ export type ResolveCustomOp<
 	Db extends JsqlDatabaseShape,
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape = EmptyExpressionParams,
+	At = null,
 > =
 	ResolveExpressionAST<L, Db, Scope, Params> extends infer Lv
 		? Lv extends DbtyperErrorShape
@@ -70,8 +71,8 @@ export type ResolveCustomOp<
 												[OperandArg<L, Lv>, OperandArg<R, Rv>]
 											> extends infer Cat
 											? Lv["type"] extends "json" | "jsonb"
-												? PgJsonKey<Op, Lv, R, Cat> // JSON-12
-												: JsonTextKey<Op, Lv, R, Cat> // JSON-14
+												? PgJsonKey<Op, Lv, R, Cat, At> // JSON-12
+												: JsonTextKey<Op, Lv, R, Cat, At> // JSON-14
 											: never
 										: SqlUnknown
 									: Probe

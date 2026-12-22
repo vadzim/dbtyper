@@ -3,8 +3,8 @@ import type { JsqlDatabaseShape, JsqlSelectStatementResult } from "../core/jsql-
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
 import type { ExpressionParamsShape, ScalarExprAst, ScalarIdentParts } from "./parse-expression.ts"
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
-import type { NameErrorAt, ReadParam } from "./resolve-expression-ident.ts"
-import type { ScopeEntry, ScopeMap, RowidResultKey } from "./parser-scope.ts"
+import type { NameErrorAt, ReadParam, UnknownQualifiedStar } from "./resolve-expression-ident.ts"
+import type { ScopeEntry, ScopeEntryForQualifiedName, ScopeMap, RowidResultKey } from "./parser-scope.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { FirstDuplicateName } from "./set-operation-types.ts"
 import type { ItemAs, RawSelectItem } from "./parse-select.ts"
@@ -261,11 +261,6 @@ type NamedExprKinds = {
 	row: "row"
 }
 
-/** First scope entry whose bound table matches `schema.table`. */
-export type ScopeEntryForQualifiedName<Scope extends ScopeMap, Sch extends string, Tab extends string> = {
-	[K in keyof Scope]: Scope[K]["schema"] extends Sch ? (Scope[K]["table"] extends Tab ? Scope[K] : never) : never
-}[keyof Scope]
-
 /**
  * What one item adds to the entries: `{ add: entries }`, or the error that ends the list. The loop below hands it each
  * item as a type argument, like {@link SelectItemNames} (an item is never inferred from inside the loop).
@@ -301,18 +296,20 @@ type ResolveItem<
 				table: infer Tab extends string
 				at: infer At
 			}
-			? ScopeEntryForQualifiedName<Scope, Sch, Tab> extends infer E
-				? E extends ScopeEntry
-					? ResolveSelectListAcc<
-							Items,
-							Db,
-							Scope,
-							Params,
-							Sqls | RecordEntries<StarColumns<KeyDb<Db>, E>>,
-							[...Before, 1],
-							FromScope
-						>
-					: NameErrorAt<FormatError<Errors["UNKNOWN_TABLE"], [Sch, "SELECT ... *"]>, At, 5>
+			? ScopeEntryForQualifiedName<Scope, Sch, Tab> extends infer E // #389: `never` (none) would distribute away
+				? [E] extends [never]
+					? UnknownQualifiedStar<`${Sch}.${Tab}`, At>
+					: E extends ScopeEntry
+						? ResolveSelectListAcc<
+								Items,
+								Db,
+								Scope,
+								Params,
+								Sqls | RecordEntries<StarColumns<KeyDb<Db>, E>>,
+								[...Before, 1],
+								FromScope
+							>
+						: UnknownQualifiedStar<`${Sch}.${Tab}`, At>
 				: never
 			: Ast extends { kind: "alias_table_star"; alias: infer Al extends string; at: infer At }
 				? Al extends keyof Scope
@@ -365,17 +362,17 @@ type ResolveItem<
 							: never
 					: never
 		: H extends { kind: "param"; param: infer P extends string; as?: infer As }
-			? ResolveParamItem<P, As, Params> extends infer PR
+			? ResolveParamItem<P, As, Params, H extends { at: infer At } ? At : null> extends infer PR
 				? PR extends { add: infer Add extends SelectEntry }
 					? ResolveSelectListAcc<Items, Db, Scope, Params, Sqls | Add, [...Before, 1], FromScope>
 					: PR
 				: never
 			: never
 
-type ResolveParamItem<P extends string, As, Params extends ExpressionParamsShape> =
+type ResolveParamItem<P extends string, As, Params extends ExpressionParamsShape, At> =
 	LookupSelectParam<Params, P> extends infer PV
 		? PV extends DbtyperErrorShape
-			? PV
+			? NameErrorAt<PV, At, 1> // #389: 2400 at the parameter (the item's `at`, as `AstParam`'s)
 			: PV extends { sql: infer SqlP extends SqlTypeShape }
 				? ParamSelectOut<As, P, SqlP> extends {
 						out: infer O extends string
