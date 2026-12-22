@@ -37,13 +37,17 @@ export type SelectGroupClauseMeta = {
  */
 type SetsSoFar = { always: unknown; qual: boolean } | null
 
-/** The {@link SetsSoFar} after one more item; the plain keys before the first form are always there. */
+/**
+ * The {@link SetsSoFar} after one more item; the plain keys before the first form are always there. CORE-30: the
+ * sets of the whole are the cross product of the items' sets, so none is empty when one item has no empty set (a
+ * plain key, `Qual` true): `region, cube (city)` qualifies.
+ */
 type SetsWith<S extends SetsSoFar, Acc extends readonly ScalarExprAst[], Always, Qual extends boolean> = S extends {
 	always: infer A
 	qual: infer Q
 }
-	? { always: A | Always; qual: Q extends true ? Qual : false }
-	: { always: WithoutPlaces<Acc[number]> | Always; qual: Qual } // CORE-30: every item must qualify
+	? { always: A | Always; qual: Q extends true ? true : Qual }
+	: { always: WithoutPlaces<Acc[number]> | Always; qual: Acc extends readonly [] ? Qual : true }
 
 /** The HAVING targets of a group clause (`never` when none). */
 export type HavingTargetsOf<Meta> = Meta extends { having_targets: infer T } ? T : never
