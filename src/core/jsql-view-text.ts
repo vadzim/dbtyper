@@ -1,6 +1,5 @@
 import type { LexerFact } from "./dialect.ts"
 import type { LastOf } from "./type-utils.ts"
-import type { ViewUse } from "./jsql-view-reads.ts"
 import type { SkipSpaces } from "../lexer/sql-lexer-chars.ts"
 import type { ReadTokenFromString } from "../lexer/sql-lexer.ts"
 
@@ -10,7 +9,7 @@ import type { ReadTokenFromString } from "../lexer/sql-lexer.ts"
  * of {@link TextSegment}s, the text between the names and the names that resolved to a table's column or name. A
  * rename rewrites the names whose table (and column) it changes; the text between them, string literals, comments,
  * aliases and function names stay as written. The names come from the parse of the CREATE VIEW (#426: no second
- * reading of the text, which got a subquery's scope wrong in four ways), each as a {@link TextMark} at its place.
+ * reading of the text, which got a subquery's scope wrong in four ways), each as a {@link NameMark} at its place.
  */
 type TextSegment = string | ColumnName | TableName
 
@@ -24,13 +23,20 @@ type ColumnName<Tab = string, Col = string, W = string> = { k: "c"; tab: Tab; co
 type TableName<Tab = string, W = string> = { k: "t"; tab: Tab; w: W }
 
 /**
- * The mark of a name in the SELECT of a SQLite CREATE VIEW. It travels in the channel that visits every clause,
- * subquery and CTE (the user types, src/parser/parse-select-user-types.ts) as
- * `${TextMark}${kind}\u0004${schema.table}\u0004${column}\u0004${text before}`: the text before is the view's
- * text (`viewFrom`) up to the whitespace before the name, so a mark says where its name is without the name's
- * position in any one expression. `kind` names its tokens ({@link Roles}).
+ * The mark of a name in the SELECT of a SQLite CREATE VIEW (one of the view marks, src/core/jsql-view-reads.ts, which
+ * visit every clause, subquery and CTE): `name` its kind ({@link Roles}), `tab` and `col` what it resolved to (`col`
+ * `""` for a table), `from` the view's text from the whitespace before the name on (the token's own, so a mark says
+ * where its name is without its place in any one expression, and holds no new text).
  */
-export type TextMark = `${ViewUse}$`
+export type NameMark<Kind extends keyof Roles, Tab extends string, Col extends string, From extends string> = {
+	name: Kind
+	tab: Tab
+	col: Col
+	from: From
+}
+
+/** Any {@link NameMark}. */
+export type AnyNameMark = NameMark<keyof Roles, string, string, string>
 
 /**
  * The tokens of a name by its mark's kind: `c` the column, `t` the table, `-` a token kept as written. `1`: `col`;
@@ -44,46 +50,31 @@ type Roles = {
 	T: ["t"]
 }
 
-/** A name's mark (see {@link TextMark}); `Before`: the view's text before it (and before the whitespace before it). */
-export type NameMark<
-	Kind extends keyof Roles,
-	Tab extends string,
-	Col extends string,
-	Before extends string,
-> = `${TextMark}${Kind}\u0004${Tab}\u0004${Col}\u0004${Before}`
-
 /**
  * The segments of an expression's text `Text` (trimmed), read from `ItemFrom` (the view's text from the expression
- * on, its leading whitespace included) of the view's text `ViewFrom`, with the names `Marks` (any of the view: the
- * ones outside the expression are left out). `Syntax`: the lexer that reads each name's tokens.
+ * on, its leading whitespace included), with the name marks `Marks` (any of the view: the ones outside the expression
+ * are left out). `Syntax`: the lexer that reads each name's tokens.
  */
 export type TextSegments<
 	Marks,
 	Text extends string,
-	ItemFrom,
-	ViewFrom,
+	ItemFrom extends string,
 	Syntax extends string,
-> = ViewFrom extends `${infer Pi}${ItemFrom & string}`
-	? ItemFrom extends `${infer Lead}${Text}${string}`
-		? Built<Placed<Marks, Pi, Lead, Text>, Text, Syntax>
-		: [Text]
-	: [Text]
+> = ItemFrom extends `${infer Lead}${Text}${string}` ? Built<Placed<Marks, ItemFrom, Lead, Text>, Text, Syntax> : [Text]
 
 /** Each mark inside `Text` as `[text before it in Text, kind, table, column]`. */
-type Placed<
-	Marks,
-	Pi extends string,
-	Lead extends string,
-	Text extends string,
-> = Marks extends `${TextMark}${infer K extends keyof Roles}\u0004${infer Tab}\u0004${infer Col}\u0004${Pi}${infer Rel}`
-	? (Rel extends `${Lead}${infer B}` ? B : Rel extends "" ? "" : never) extends infer B extends string
-		? Text extends `${B}${infer After}`
-			? After extends ""
-				? never
-				: readonly [B, K, Tab, Col]
+type Placed<Marks, ItemFrom extends string, Lead extends string, Text extends string> =
+	Marks extends NameMark<infer K, infer Tab, infer Col, infer F>
+		? ItemFrom extends `${infer Rel}${F}`
+			? (Rel extends `${Lead}${infer B}` ? B : Rel extends "" ? "" : never) extends infer B extends string
+				? Text extends `${B}${infer After}`
+					? After extends ""
+						? never
+						: readonly [B, K, Tab, Col]
+					: never
+				: never
 			: never
 		: never
-	: never
 
 type Place = readonly [string, keyof Roles, string, string]
 

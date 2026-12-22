@@ -2,10 +2,10 @@ import type { DbDialectSyntax, DialectFact } from "../core/dialect.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { JsqlDbSetProp } from "../core/jsql-utils.ts"
 import type { ExprRef, StarRef, SubRef, ViewColumns } from "../core/jsql-view-lineage.ts"
-import type { NameMark, TextMark, TextSegments } from "../core/jsql-view-text.ts"
+import type { AnyNameMark, NameMark, TextSegments } from "../core/jsql-view-text.ts"
 import type { FromEntries } from "../core/type-utils.ts"
 import type { ScalarIdentParts } from "./parse-expression-ast.ts"
-import type { ViewUse } from "../core/jsql-view-reads.ts"
+import type { ColumnMark, TableMark } from "../core/jsql-view-reads.ts"
 import type { ScopeEntry, ScopeEntryForQualifiedName, ScopeMap, VisibleColumnsOf } from "./parser-scope.ts"
 import type { RawSelectItem } from "./parse-select.ts"
 import type { ScopeEntryOfSingle } from "./parse-select-returning.ts"
@@ -110,7 +110,7 @@ type PassedRef<R, E> = R extends { star: infer St; nullable: infer N }
  * #408: the table columns an expression names (`never`: none); #421: a subquery in it gives the table columns it
  * names anywhere (its `uses` marks), as SQLite rewrites them in the text too (`(select a from t)` → `(select z from
  * t)`). #423: those are marked {@link SubRef}, and each table a subquery reads gives `~schema.table.` (no column), so
- * RENAME TO finds `(select count(*) from t)`. #426: and the {@link TextMark} of each name that SQLite rewrites, the
+ * RENAME TO finds `(select count(*) from t)`. #426: and the {@link NameMark} of each name that SQLite rewrites, the
  * expression's own and its subqueries' (they travel with the subquery's user types).
  */
 type ExprTableRefs<A, Db, Scope extends ScopeMap> = A extends { kind: "col"; parts: infer P extends ScalarIdentParts }
@@ -125,39 +125,31 @@ type ExprTableRefs<A, Db, Scope extends ScopeMap> = A extends { kind: "col"; par
 				? { [K in keyof A]: K extends "kind" ? never : ExprTableRefs<A[K], Db, Scope> }[keyof A]
 				: never
 
-type SubqueryRefs<Sel> = Sel extends { user_types: infer U }
-	? U[keyof U] extends infer M
-		? M extends `${ViewUse}${infer R}`
-			? R extends `$${string}`
+type SubqueryRefs<Sel> = Sel extends { view_marks: infer M }
+	? M extends ColumnMark<infer R>
+		? `${SubRef}${R}`
+		: M extends TableMark<infer Tab>
+			? `${SubRef}${Tab}.`
+			: M extends AnyNameMark
 				? M
-				: R extends `%${infer Tab}`
-					? `${SubRef}${Tab}.`
-					: R extends `${">" | "@" | "#"}${string}`
-						? never
-						: `${SubRef}${R}`
-			: never
-		: never
+				: never
 	: never
 
-type TextMarks = `${TextMark}${string}`
-
 /** #426: the refs, and the expression's text as segments at the names its marks place (`H`: the item). */
-type ExprFollow<Refs, H, Db> = [Exclude<Refs, TextMarks>] extends [never]
+type ExprFollow<Refs, H, Db> = [Exclude<Refs, AnyNameMark>] extends [never]
 	? never
-	: ExprRef<Exclude<Refs, TextMarks>, ItemText<Extract<Refs, TextMarks>, H, Db>>
+	: ExprRef<Exclude<Refs, AnyNameMark>, ItemText<Extract<Refs, AnyNameMark>, H, Db>>
 
-type ItemText<Marks, H, Db> = H extends { key: infer K extends string; keyAt: infer F }
-	? Db extends { viewFrom: infer VF }
-		? TextSegments<Marks, K, F, VF, DbDialectSyntax<Db>>
-		: [K]
+type ItemText<Marks, H, Db> = H extends { key: infer K extends string; keyAt: infer F extends string }
+	? TextSegments<Marks, K, F, DbDialectSyntax<Db>>
 	: H extends { key: infer K extends string }
 		? [K]
 		: []
 
 /**
  * SQLT-84, #426: in the SELECT of a CREATE VIEW, the database the select is parsed against: `pendingView`, and where
- * views follow their tables (SQLite) `viewFrom`, the view's text from the select on (`Tok`: its first token),
- * against which a name's {@link TextMark} says where the name is.
+ * views follow their tables (SQLite) `viewFrom`, the view's text from the select on (`Tok`: its first token), so
+ * that the names in it keep their place (`NamePos`, {@link NameMark}).
  */
 export type ViewQueryDb<Db extends JsqlDatabaseShape, Tok> =
 	DialectFact<Db, "viewsFollowTables"> extends true
@@ -167,18 +159,14 @@ export type ViewQueryDb<Db extends JsqlDatabaseShape, Tok> =
 		: JsqlDbSetProp<Db, "pendingView", true>
 
 /**
- * #426: the {@link TextMark} of a column reference `A` (parts `P`, its place `pos`, src/parser/parse-ident-chain.ts)
+ * #426: the {@link NameMark} of a column reference `A` (parts `P`, its place `pos`, src/parser/parse-ident-chain.ts)
  * that resolved to the scope entry `E`: only a table's column (SQLite renames no column of a view, a CTE or a
  * subquery in the text).
  */
 export type ColumnTextMark<Db, E, P extends ScalarIdentParts, A> = A extends { pos: infer F extends string }
-	? Db extends { viewFrom: infer VF extends string }
-		? E extends { schema: infer S extends string; table: infer T extends string }
-			? EntryData<Db, E> extends { kind: "table" }
-				? VF extends `${infer Before}${F}`
-					? NameMark<ColumnKind<P, T>, `${S}.${T}`, LastPart<P> & string, Before>
-					: never
-				: never
+	? E extends { schema: infer S extends string; table: infer T extends string }
+		? EntryData<Db, E> extends { kind: "table" }
+			? NameMark<ColumnKind<P, T>, `${S}.${T}`, LastPart<P> & string, F>
 			: never
 		: never
 	: never
@@ -192,14 +180,10 @@ type ColumnKind<P, T> = P extends readonly [string]
 			: "2"
 		: "3"
 
-/** #426: the {@link TextMark} of a FROM item's table `Sch.Tab`, its name token read from `From`. */
-export type TableTextMark<Db, Sch extends string, Tab extends string, From> = Db extends {
-	viewFrom: infer VF extends string
-}
+/** #426: the {@link NameMark} of a FROM item's table `Sch.Tab` in a SQLite view, its name token read from `From`. */
+export type TableTextMark<Db, Sch extends string, Tab extends string, From> = Db extends { viewFrom: string }
 	? From extends string
-		? VF extends `${infer Before}${From}`
-			? NameMark<"T", `${Sch}.${Tab}`, "", Before>
-			: never
+		? NameMark<"T", `${Sch}.${Tab}`, "", From>
 		: never
 	: never
 

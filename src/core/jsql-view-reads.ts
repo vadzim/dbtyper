@@ -2,19 +2,30 @@ import type { LastOf } from "./type-utils.ts"
 import type { JsqlDatabaseShape } from "./jsql-shapes.ts"
 import type { JsqlDbGetData } from "./jsql-utils.ts"
 
-/**
- * SQLT-86, #419: what a SQLite CREATE VIEW collects about its select, besides `follow` (jsql-view-follow.ts), and
- * whether a view can be read (3914). The marks travel with the select's user types (parse-select-user-types.ts:
- * SQLite has no user types, so the channel that already visits every clause, subquery and CTE of a CREATE VIEW
- * carries them), each starting with {@link ViewUse}:
- * - `schema.table.column` / `>schema.table.column`: a table column the view names, directly or through a view's,
- *   CTE's or subquery's column (the view's `uses`, jsql-view-breaks.ts);
- * - `@schema.view`: a view the select reads in FROM, at any depth (in `uses` too); `%schema.table`: a table
- *   (#423: a DROP of either breaks the view);
- * - `#arms`: the arms of a set operation inside a CTE or subquery ({@link ArmsMark}), which join the view's `arms`;
- * - `$…`: where a name SQLite rewrites is written (`TextMark`, src/core/jsql-view-text.ts, #426); not kept.
+/*
+ * SQLT-86, #419, #428: what a SQLite CREATE VIEW collects about its select, besides `follow` (jsql-view-follow.ts), and
+ * whether a view can be read (3914). A select result carries them in its own field, `view_marks` (a union of the
+ * marks below), next to the user types (#207) that travel the same way (parse-select-user-types.ts: every clause,
+ * subquery and CTE of a CREATE VIEW); the view keeps them as `uses` and `arms` (`JsqlViewBreaksOf`).
  */
-export type ViewUse = "\u0001"
+
+/** A table column the view names, `schema.table.column` (the view's `uses`, jsql-view-breaks.ts). */
+export type ColumnMark<R extends string> = { column: R }
+
+/**
+ * A view's, CTE's or subquery's column the view names, by the table column `schema.table.column` SQLite names it after
+ * (its `follow`), which a RENAME COLUMN renames under the view (in `uses` as `>schema.table.column`).
+ */
+export type ThroughMark<R extends string> = { through: R }
+
+/** A view the select reads in FROM, at any depth, `schema.view` (in `uses` as `@schema.view`; #423: a DROP breaks it). */
+export type ViewReadMark<R extends string> = { view: R }
+
+/** A table the select reads in FROM, at any depth, `schema.table` (in `uses` as `%schema.table`, #423). */
+export type TableMark<R extends string> = { table: R }
+
+/** The arms of a set operation or of a column list inside a CTE or subquery, which join the view's `arms`. */
+type ArmsMark<A extends ArmList> = { arms: A }
 
 /**
  * SQLT-86, #422: an arm list is `[head, ...arms]`: per arm, per output column, the `schema.table` whose `*` gives the
@@ -25,54 +36,47 @@ export type ViewUse = "\u0001"
  */
 export type ArmsHead = "\u0002"
 
-/**
- * An arm list as one mark: head and arms joined by `|`, columns by `,`. Only an arm with a `*` can break, so a list
- * without one has no mark.
- */
-export type ArmsMark<Arms extends readonly unknown[]> = [Exclude<ArmEntry<Arms>, "">] extends [never]
-	? never
-	: `${ViewUse}#${Joined<Arms, "|">}`
+type ArmList = readonly unknown[]
+
+/** The mark of the arm lists `Arms` (a union distributes): only an arm with a `*` can break, so one without has none. */
+export type ArmsMarkOf<Arms> = Arms extends ArmList
+	? [Exclude<ArmEntry<Arms>, "">] extends [never]
+		? never
+		: ArmsMark<Arms>
+	: never
 
 /** The entries of every arm of `Arms` (a union of arm lists distributes). */
 export type ArmEntry<Arms> = Arms extends readonly (infer A)[] ? (A extends readonly (infer E)[] ? E : never) : never
 
-/** The parts of `L` (strings, or lists of strings joined by `,`) joined by `D`. Tail-recursive (#192). */
-type Joined<L extends readonly unknown[], D extends string, Acc extends string = never> = L extends readonly [
-	infer H,
-	...infer R extends readonly unknown[],
-]
-	? Joined<R, D, [Acc] extends [never] ? Part<H> : `${Acc}${D}${Part<H>}`>
-	: [Acc] extends [never]
-		? ""
-		: Acc
+/** A mark as the view's `uses` keeps it (jsql-view-breaks.ts, jsql-view-follow.ts read that form). */
+type StoredUse<M> =
+	M extends ColumnMark<infer R>
+		? R
+		: M extends ThroughMark<infer R>
+			? `>${R}`
+			: M extends ViewReadMark<infer R>
+				? `@${R}`
+				: M extends TableMark<infer R>
+					? `%${R}`
+					: never
 
-type Part<H> = H extends readonly unknown[] ? Joined<H, ","> : H & string
+/**
+ * The `uses` and `arms` of a new view from its select's marks `Marks` and its top-level arm lists `Arms` (its column
+ * list's, its set operation's; a union): `arms` is a union of arm lists, those and each nested one's (a set operation,
+ * a CTE's column list), each kept only when it has a `*`.
+ */
+export type JsqlViewBreaksOf<Marks, Arms> =
+	StoredUse<Marks> extends infer U
+		? ([U] extends [never] ? {} : { uses: U }) &
+				ViewArms<StarLists<Arms> | (Marks extends ArmsMark<infer A> ? A : never)>
+		: never
 
-/** `S` split at `D`. Tail-recursive (#192). */
+/** `S` split at `D` (the operators of a set operation's head). Tail-recursive (#192). */
 type Split<
 	S extends string,
 	D extends string,
 	Acc extends readonly string[] = [],
 > = S extends `${infer H}${D}${infer R}` ? Split<R, D, [...Acc, H]> : [...Acc, S]
-
-/** The arm lists of the marks `#arms` among `Keys`. */
-type NestedArms<Keys> = Keys extends `${ViewUse}#${infer A}` ? SplitArms<Split<A, "|">> : never
-
-/** A type parameter, so the mapped type keeps the tuple; the head stays a string. */
-type SplitArms<Arms extends readonly string[]> = {
-	[I in keyof Arms]: Arms[I] extends `${ArmsHead}${string}` ? Arms[I] : Split<Arms[I], ",">
-}
-
-/**
- * The `uses` and `arms` of a new view from its select's marked user types `Keys` and its top-level arm lists `Arms`
- * (its column list's, its set operation's; a union): `arms` is a union of arm lists, those and each nested one's
- * (a set operation, a CTE's column list), each kept only when it has a `*`.
- */
-export type JsqlViewBreaksOf<Keys, Arms> = (
-	Keys extends `${ViewUse}${infer R}` ? (R extends `${"#" | "$"}${string}` ? never : R) : never
-) extends infer U // `$`: TextMark, #426
-	? ([U] extends [never] ? {} : { uses: U }) & ViewArms<StarLists<Arms> | NestedArms<Keys>>
-	: never
 
 /** The arm lists of `A` (a union) that have a `*`. */
 type StarLists<A> = A extends readonly unknown[] ? ([Exclude<ArmEntry<A>, "">] extends [never] ? never : A) : never

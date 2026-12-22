@@ -28,7 +28,7 @@ import type { MissingQualifiedTableError, MissingTableError } from "./name-sugge
 import type { BuiltinSchemaView } from "./builtin-schema.ts"
 import type { JsqlViewUnreadable } from "../core/jsql-view-reads.ts"
 import type { TableTextMark } from "./parse-select-follow.ts"
-import type { WithJoinReads } from "./parse-select-resolve.ts"
+import type { WithJoinReads } from "./parse-select-user-types.ts"
 
 /**
  * One FROM item (a `,` item too: SEL-43, SQLT-72), as `[rest, error | null, scope]`. `, LATERAL (select …)` is
@@ -385,7 +385,7 @@ type ParseAliasAfterTable<
 			: [R, E, Alias]
 		: never
 
-/** SQLT-84, #426: a SQLite view's FROM table name as a `TextMark`, kept with the JOIN conditions' reads. */
+/** SQLT-84, #426: a SQLite view's FROM table name as a `NameMark`, kept with the JOIN conditions' reads. */
 type WithTableText<Scope extends ScopeMap, Db, Sch extends string, Tab extends string, Tok> = Db extends {
 	viewFrom: string
 }

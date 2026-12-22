@@ -33,7 +33,7 @@ export type JsqlDatabaseShape = {
 	pendingView?: true
 	/**
 	 * SQLT-84, #426: set with `pendingView` where views follow their tables (SQLite): the view's text from its select
-	 * on, against which a name's place in it is kept (`TextMark`, src/core/jsql-view-text.ts); never in a finished state.
+	 * on; its names then keep their place (`NameMark`, src/core/jsql-view-text.ts). Never in a finished state.
 	 */
 	viewFrom?: string
 	/** Set while the SELECT of an `INSERT … SELECT` is parsed: the columns match by position, so no output name is needed (#166). */

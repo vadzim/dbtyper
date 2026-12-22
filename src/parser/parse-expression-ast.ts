@@ -39,7 +39,7 @@ export interface AstCol<Parts, W, At = string | null, Pos = null> {
 	at: At
 	/**
 	 * SQLT-84, #426: in the SELECT of a SQLite CREATE VIEW, the text from the name's first token on (its leading
-	 * whitespace included), for the place of the name in the view's text (`TextMark`, src/core/jsql-view-text.ts);
+	 * whitespace included), for the place of the name in the view's text (`NameMark`, src/core/jsql-view-text.ts);
 	 * else `null`.
 	 */
 	pos: Pos

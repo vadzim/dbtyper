@@ -10,6 +10,8 @@ import type {
 	UsingColumnsOf,
 	EntryWith,
 } from "./parser-scope.ts"
+import type { ColumnUse } from "./parse-select-user-types.ts"
+import type { ColumnMark, ThroughMark } from "../core/jsql-view-reads.ts"
 
 /** The scope rules of a join's kind and of `JOIN … USING` / `NATURAL JOIN` (CORE-9, SEL-18, CORE-25). */
 
@@ -62,7 +64,8 @@ export type MarkJoinNullable<Kind extends JoinKind, Old extends ScopeMap, New ex
 					: New[K]
 		}
 
-type NewJoinKey<Old extends ScopeMap, Merged extends ScopeMap> = Exclude<keyof Merged, keyof Old>
+// #426: of the FROM items only: a SQLite view's FROM table also adds the hidden entry of the reads
+type NewJoinKey<Old extends ScopeMap, Merged extends ScopeMap> = Exclude<keyof FromItemsOnly<Merged>, keyof Old>
 
 /** Scope keys (FROM items of the left side) that expose `Col` as a visible column. */
 type LeftKeysWithColumn<Old extends ScopeMap, Col extends string> = {
@@ -204,3 +207,34 @@ export type ApplyJoinUsing<Kind extends JoinKind, Old extends ScopeMap, Merged e
 					: never
 				: FormatError<Errors["JOIN_USING_COLUMN_NOT_FOUND"], [FirstUsingColumnError<Old, NK, Merged, Cols>]>
 		: never
+
+/**
+ * SQLT-86, #428: in a SQLite CREATE VIEW, the columns `JOIN … USING (Cols)` names, on both sides (a `ViewReads`, or
+ * `null`). SQLite rejects a RENAME or DROP COLUMN of one ("cannot join using column a - column not present in both
+ * tables"), so each is marked as a column read through the join ({@link ThroughMark}: 3912 at RENAME COLUMN, 3913 at
+ * DROP COLUMN). A NATURAL JOIN has none: SQLite joins on the columns the two sides share at each read.
+ */
+export type UsingReads<Db, Old extends ScopeMap, Merged extends ScopeMap, Cols extends string> = Db extends {
+	pendingView: true
+}
+	? (
+			Cols extends string
+				? | UsingColumnUse<Db, Old[OnlyKey<LeftKeysWithColumn<Old, Cols>>], Cols>
+					| UsingColumnUse<Db, Merged[NewJoinKey<Old, Merged>], Cols>
+				: never
+		) extends infer U
+		? [U] extends [never]
+			? null
+			: { viewTypes: U }
+		: null
+	: null
+
+/**
+ * The key `K` when it is the only one, else `never`. SQLite binds a USING column to the leftmost FROM item that has
+ * it; the scope does not keep the order of its items, so with two such items neither is marked (a false 3913 for the
+ * one SQLite does not bind would be worse than none).
+ */
+type OnlyKey<K, All = K> = K extends unknown ? ([Exclude<All, K>] extends [never] ? K : never) : never
+
+type UsingColumnUse<Db, E, Col extends string> =
+	ColumnUse<Db, E, Col> extends infer M ? (M extends ColumnMark<infer R> ? ThroughMark<R> : M) : never

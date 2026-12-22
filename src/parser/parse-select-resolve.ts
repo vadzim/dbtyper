@@ -9,7 +9,7 @@ import type { SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { FirstDuplicateName } from "./set-operation-types.ts"
 import type { ItemAs, RawSelectItem } from "./parse-select.ts"
 import type { OutNameFromParts, ScopeEntryOfSingle, SingleAliasScope } from "./parse-select-returning.ts"
-import type { ItemUserTypes, AllUserTypes, AstUserTypes, FromItemReads } from "./parse-select-user-types.ts"
+import type { ItemUserTypes, FromItemReads, ReadsFields } from "./parse-select-user-types.ts"
 import type { SelectLineage } from "./parse-select-lineage.ts"
 import type { DuplicateOutputColumnError, ScalarItemNeedsAliasError } from "./expression-place.ts"
 import type {
@@ -111,7 +111,8 @@ type LiteralItemAsts<Items extends readonly RawSelectItem[], Names extends reado
 /**
  * #207 (item 1): in the SELECT of a CREATE VIEW (`pendingView`), the domain and composite types (`schema.name`) the
  * select list reads: a column of one (the table's `user_types`), any column of a view that has one, `*` and `alias.*`
- * over them, a subquery's. The view keeps them as its `user_types` (keyed by the type itself), so DROP DOMAIN | TYPE
+ * over them, a subquery's; in SQLite the marks of SQLT-86 instead (`view_marks`, #428). The view keeps the types as
+ * its `user_types` (keyed by the type itself), so DROP DOMAIN | TYPE
  * … CASCADE drops it as PostgreSQL does; and what each output column reads (`lineage`, SCHEMA-17, #315). Other queries
  * never compute this.
  */
@@ -122,57 +123,8 @@ type WithViewUserTypes<
 	FromScope extends ScopeMap,
 	Scope extends ScopeMap,
 > = Db extends { pendingView: true }
-	? ItemUserTypes<Items[number], Db, FromScope, Scope> | FromItemReads<Db, FromScope> extends infer U extends string
-		? [U] extends [never]
-			? Res & SelectLineage<Items, Db, FromScope, Scope>
-			: Res & { user_types: { [K in U]: K } } & SelectLineage<Items, Db, FromScope, Scope>
-		: Res
-	: Res
-
-/**
- * #210: the user types an expression of another clause (WHERE, HAVING, GROUP BY, JOIN ON) reads, in the SELECT of a
- * CREATE VIEW only: `null` (no `pendingView`, or none read) or `{ viewTypes }`. It travels in the slot where the clause
- * parser put its `null` (no error), and {@link AddViewReads} adds it to the select's `user_types`.
- */
-export type ViewReads<Db, Ast, Scope extends ScopeMap> = Db extends { pendingView: true }
-	? [AstUserTypes<Ast, Db, Scope>] extends [never]
-		? null
-		: { viewTypes: AstUserTypes<Ast, Db, Scope> }
-	: null
-
-/** `Res` with the user types a clause read (`ViewReads`) added to its `user_types`. */
-export type AddViewReads<Res, W> = W extends { viewTypes: infer U extends string }
-	? Res & { user_types: { [K in U]: K } }
-	: Res
-
-/** The union of two `ViewReads` results. */
-export type MergeViewReads<A, B> = A extends { viewTypes: infer U1 extends string }
-	? B extends { viewTypes: infer U2 extends string }
-		? { viewTypes: U1 | U2 }
-		: A
-	: B
-
-/** The reads of the JOIN … ON conditions, kept by {@link WithJoinReads} as a hidden scope entry. */
-type JoinReadsKey = "__view_reads__"
-
-/** `Scope` with the user types `W` (`ViewReads`) read by a JOIN … ON condition added to its hidden entry. */
-export type WithJoinReads<Scope extends ScopeMap, W> = W extends { viewTypes: infer U extends string }
-	? {
-			[K in keyof Scope | JoinReadsKey]: K extends JoinReadsKey
-				? {
-						schema: "__cte__"
-						table: "__subquery__"
-						columns: {}
-						user_types: { [T in U | AllUserTypes<Scope[JoinReadsKey & keyof Scope]>]: T }
-					}
-				: Scope[K & keyof Scope]
-		}
-	: Scope
-
-/** `Res` with the user types the JOIN … ON conditions of `Scope` read. */
-export type AddJoinReads<Res, Db, Scope extends ScopeMap> = Db extends { pendingView: true }
-	? JoinReadsKey extends keyof Scope
-		? AddViewReads<Res, { viewTypes: AllUserTypes<Scope[JoinReadsKey]> }>
+	? ItemUserTypes<Items[number], Db, FromScope, Scope> | FromItemReads<Db, FromScope> extends infer U
+		? Res & ReadsFields<U> & SelectLineage<Items, Db, FromScope, Scope>
 		: Res
 	: Res
 
