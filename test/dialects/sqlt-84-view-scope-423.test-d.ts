@@ -70,6 +70,25 @@ const _a2 = await m
 	.query(`select * from v`)
 expectType<typeof _a2>(toBe<{ "(select t.a from u t)": T }[]>())
 
+// SQLT-84: an alias after a subquery's table is not a column reference, and a RENAME TO leaves an alias alone
+const _a3 = await m
+	.apply(
+		`create view v as select (select n from u a where a.n > 1 and t.a is not null) from t; alter table t rename column a to z;`,
+	)
+	.database()
+	.query(`select * from v`)
+expectType<typeof _a3>(toBe<{ "(select n from u a where a.n > 1 and t.z is not null)": N }[]>())
+const _a4 = await m
+	.apply(`create view v as select (select n from u as a where a.n > 1) from t; alter table t rename column a to z;`)
+	.database()
+	.query(`select * from v`)
+expectType<typeof _a4>(toBe<{ "(select n from u as a where a.n > 1)": N }[]>())
+const _a5 = await m
+	.apply(`create view v as select (select count(*) from u t) from t; alter table t rename to t2;`)
+	.database()
+	.query(`select * from v`)
+expectType<typeof _a5>(toBe<{ "(select count(*) from u t)": number }[]>())
+
 // SQLT-84: RENAME TO of a subquery's table that names no column, and of a schema-qualified one
 const _t1 = await m
 	.apply(`create view v as select (select count(*) from t) from t; alter table t rename to t2;`)

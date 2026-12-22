@@ -42,6 +42,24 @@ test("SQLT-84: RENAME COLUMN resolves an expression's names by scope", () => {
 	assert.deepEqual(names(`${alias} alter table t rename column a to z;`), ["(select t.a from u t)"])
 })
 
+test("SQLT-84: an alias after a subquery's table is not a column reference", () => {
+	assert.deepEqual(
+		names(
+			`create view v as select (select n from u a where a.n > 1 and t.a is not null) from t; alter table t rename column a to z;`,
+		),
+		["(select n from u a where a.n > 1 and t.z is not null)"],
+	)
+	assert.deepEqual(
+		names(
+			`create view v as select (select n from u as a where a.n > 1) from t; alter table t rename column a to z;`,
+		),
+		["(select n from u as a where a.n > 1)"],
+	)
+	assert.deepEqual(names(`create view v as select (select count(*) from u t) from t; alter table t rename to t2;`), [
+		"(select count(*) from u t)",
+	])
+})
+
 test("SQLT-84: RENAME TO rewrites a subquery's FROM that names no column", () => {
 	assert.deepEqual(names(`${ren("(select count(*) from t)")} alter table t rename to t2;`), [
 		'(select count(*) from "t2")',

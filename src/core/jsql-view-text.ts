@@ -27,11 +27,15 @@ export type RewrittenText<Text extends string, R extends TextRule> =
  * none), of any other paren {@link Plain}. The stack is empty at the top.
  */
 type Frame = readonly [unknown, boolean]
+
+/** Where the next word is: a table name (`true`), the alias after one (#423: `from u a`, `from u as a`), else `false`. */
+type Pos = boolean | "alias"
 type Plain = "\u0000"
 
 /**
  * `Last`: the folded word just read (a qualifier when `.` follows); `Q`: the qualifier of the next word; `TP`: the
- * next word names a table (after FROM, JOIN, a FROM list's `,`, or a schema's `.` there); `St`: the open parens.
+ * next word names a table (after FROM, JOIN, a FROM list's `,`, or a schema's `.` there) or its alias ({@link Pos});
+ * `St`: the open parens.
  */
 type Scan<
 	S extends string,
@@ -39,7 +43,7 @@ type Scan<
 	Acc extends string = "",
 	Last = false,
 	Q = false,
-	TP extends boolean = false,
+	TP extends Pos = false,
 	St extends readonly Frame[] = [],
 > = S extends `${infer C}${infer Rest}`
 	? C extends "'"
@@ -84,7 +88,7 @@ type Word<
 	Acc extends string,
 	Q,
 	Num extends boolean,
-	TP extends boolean,
+	TP extends Pos,
 	St extends readonly Frame[],
 > = S extends `${infer C}${infer Rest}`
 	? C extends IdentChar
@@ -105,7 +109,7 @@ type Comment<
 	Acc extends string,
 	Last,
 	Q,
-	TP extends boolean,
+	TP extends Pos,
 	St extends readonly Frame[],
 > = S extends `/*${infer Body}*/${infer After}`
 	? Scan<After, R, `${Acc}/*${Body}*/`, Last, Q, TP, St>
@@ -122,7 +126,7 @@ type Name<
 	R extends TextRule,
 	Acc extends string,
 	Q,
-	TP extends boolean,
+	TP extends Pos,
 	St extends readonly Frame[],
 > =
 	FoldAsciiCase<N> extends infer F extends string
@@ -132,7 +136,17 @@ type Name<
 				`${Acc}${F extends R["old"] ? NewName<Orig, Quoted, Next<After>, R, Q, TP, St> : Orig}`,
 				F,
 				false,
-				F extends "from" | "join" ? true : Next<After> extends "." ? TP : false,
+				F extends "from" | "join"
+					? true
+					: Next<After> extends "."
+						? TP
+						: TP extends true
+							? "alias"
+							: TP extends "alias"
+								? F extends "as"
+									? "alias"
+									: false
+								: false,
 				F extends "from" | Ender ? WithFrom<St, F extends "from" ? true : false> : St
 			>
 		: never
@@ -143,12 +157,12 @@ type NewName<
 	Next,
 	R extends TextRule,
 	Q,
-	TP extends boolean,
+	TP extends Pos,
 	St extends readonly Frame[],
 > = R extends { kind: "column"; out: infer Out extends string }
 	? Next extends "(" | "."
 		? Orig
-		: TP extends true
+		: TP extends true | "alias"
 			? Orig
 			: ColumnIs<R, Q, St> extends true
 				? [Quoted, R["quoted"]] extends [false, false]
