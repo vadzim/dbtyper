@@ -1,6 +1,6 @@
 import type { DialectFact } from "../core/dialect.ts"
 import type { JsqlDatabaseShape, JsqlDataShape } from "../core/jsql-shapes.ts"
-import type { ErrorAtName, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAt, ErrorAtName, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenEot } from "../lexer/sql-lexer.ts"
 import type { AsIdent, TokenIdent } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
@@ -55,7 +55,10 @@ export type ParseFromTableRef<
 							: ParseFromTableAfterLeadingIdent<R1, Db, A, Scope, PeekToken<Tokens, "after">>
 						: [
 								R1,
-								FormatError<Errors["EXPECTED_TABLE_NAME_OR_OPEN_PAREN_IN_FROM"], []>,
+								ErrorAt<
+									FormatError<Errors["EXPECTED_TABLE_NAME_OR_OPEN_PAREN_IN_FROM"], []>,
+									PeekToken<Tokens, "place">
+								>,
 								ParserRefErrorThirdSentinel,
 							]
 			: never

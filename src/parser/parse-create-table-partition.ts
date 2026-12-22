@@ -1,3 +1,4 @@
+import type { TokenText } from "./error-message-args.ts"
 import type { JsqlDatabaseShape, JsqlDataShape } from "../core/jsql-shapes.ts"
 import type { JsqlDbGetData, JsqlDbReplaceData } from "../core/jsql-utils.ts"
 import type { OmitProp, ReplaceProp } from "../core/type-utils.ts"
@@ -17,8 +18,6 @@ import type { DialectConstruct } from "../core/dialect-constructs.ts"
 
 /** The token is the word `W`, whether the lexer made it a keyword or a name. */
 export type IsWord<Tok, W extends string> = Tok extends TokenIdent<W> | TokenKey<W> ? true : false
-
-type TokenText<Tok> = Tok extends { value: infer V extends string } ? V : "end of text"
 
 export type Unexpected<Tokens extends ParserMonad, Db extends JsqlDatabaseShape> = SkipFailedStatement<
 	Tokens,
@@ -84,7 +83,10 @@ export type ParseTableTail<
 							: SkipFailedStatement<
 									SkipToken<Tokens>,
 									Db,
-									FormatError<Errors["EXPECTED_SEMICOLON"], ["CREATE TABLE"]>
+									ErrorAt<
+										FormatError<Errors["EXPECTED_SEMICOLON"], ["CREATE TABLE"]>,
+										PeekToken<Tokens, "place">
+									>
 								>
 
 /** PGT-38: SQLite's table options `STRICT` and `WITHOUT ROWID` after the column list of another chain. */

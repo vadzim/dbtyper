@@ -271,7 +271,14 @@ type ParseInsertAfterColumnNamesChecked<
 							>
 					: never
 				: SkipToken<R1> extends infer Rv extends ParserMonad
-					? [Rv, Db, FormatError<Errors["EXPECTED_VALUES_OR_SELECT_AFTER_COLUMN_LIST_IN_INSERT"], []>]
+					? [
+							Rv,
+							Db,
+							ErrorAt<
+								FormatError<Errors["EXPECTED_VALUES_OR_SELECT_AFTER_COLUMN_LIST_IN_INSERT"], []>,
+								PeekToken<R1, "place">
+							>,
+						]
 					: never
 		: never
 
