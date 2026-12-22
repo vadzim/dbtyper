@@ -5,7 +5,7 @@ import { mockDriver, sqliteMockDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
 
 const schema = `create table users (id integer not null, name text not null);`
-const pg = sqlMigrations({ driver: mockDriver }).apply(schema).database()
+const _pg = sqlMigrations({ driver: mockDriver }).apply(schema).database()
 const lite = sqlMigrations({ driver: sqliteMockDriver }).apply(schema).database()
 
 const query = `select a from (select id as a from users)` as const
@@ -15,7 +15,7 @@ const _liteRows = await lite.query(query)
 expectType<typeof _liteRows>(toBe<Array<{ a: number }>>())
 
 // Check SEL-19: PostgreSQL: the same query is error 1113 (alias required)
-expectType<GetQueryError<typeof pg, typeof query>>(toBe<DbtyperError<1113, "Expected alias after derived table">>())
+expectType<GetQueryError<typeof _pg, typeof query>>(toBe<DbtyperError<1113, "Expected alias after derived table">>())
 
 // SEL-19 (#417), my own additions: an unaliased derived table joined with a table, and two of them
 const joinQ = `select a, name from (select id as a from users) join users on users.id = a` as const
