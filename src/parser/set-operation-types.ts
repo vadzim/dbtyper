@@ -1,7 +1,8 @@
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { LastOf } from "../core/type-utils.ts"
 import type { Nullable, SqlTypeOf, SqlTypeShape } from "../core/sql-type-shape.ts"
-import type { NumericChoice } from "./common-numeric-type.ts"
+import type { CommonTypeName } from "./common-numeric-type.ts"
+import type { NoNumberFacts, NumberFacts } from "../core/dialect-lookup.ts"
 import type { AffinityCommonType } from "../core/comparison-classes.ts"
 import type { JsonArgUnion } from "../core/json-shape-union.ts"
 import type { SameComparisonClass } from "./resolve-expression.ts"
@@ -20,51 +21,25 @@ type OutputOrder<Res> = Res extends { order: infer O extends readonly string[] }
 		? UnionToStringTuple<keyof R & string>
 		: []
 
-/** Numeric widening order of one comparison class; a wider type has a longer tuple. */
-type NumericRank = {
-	smallint: [1]
-	int2: [1]
-	integer: [1, 1]
-	int: [1, 1]
-	int4: [1, 1]
-	bigint: [1, 1, 1]
-	int8: [1, 1, 1]
-	numeric: [1, 1, 1, 1]
-	decimal: [1, 1, 1, 1]
-	real: [1, 1, 1, 1, 1]
-	float4: [1, 1, 1, 1, 1]
-	"double precision": [1, 1, 1, 1, 1, 1]
-	float8: [1, 1, 1, 1, 1, 1]
-	"integer or real": [1, 1, 1, 1, 1] // CORE-21: a SQLite choice ranks as REAL; NumericChoice keeps it
-}
-
-type WiderType<L extends SqlTypeShape, R extends SqlTypeShape> =
-	Lowercase<L["type"]> extends infer Lt
-		? Lowercase<R["type"]> extends infer Rt
-			? Lt extends keyof NumericRank
-				? Rt extends keyof NumericRank
-					? NumericRank[Rt] extends [...NumericRank[Lt], ...unknown[]]
-						? R
-						: L
-					: L
-				: L
-			: L
-		: L
-
 /**
- * CORE-21: the wider of two numeric columns, turned by the dialect's `numericChoices` (SQLite INTEGER with REAL is
- * "integer or real", as the row holds whichever value the branch gave).
+ * CORE-21, CORE-8: the common type of two set-operation columns of one comparison class by the one common-type rule
+ * ({@link CommonTypeName}: the dialect's `numericOrder` and `numericChoices`, #412 folded the second order table
+ * this file kept): SQLite INTEGER with REAL is "integer or real", as the row holds whichever value the branch gave;
+ * unlike types keep the left column's.
  */
-type ChosenType<L extends SqlTypeShape, R extends SqlTypeShape, Choices> =
-	WiderType<L, R> extends infer W extends SqlTypeShape
-		? [L["type"]] extends [R["type"]]
-			? W
-			: NumericChoice<Choices, W["type"], Exclude<L["type"] | R["type"], W["type"]>> extends infer T extends
-						string
-				? T extends W["type"]
-					? W
-					: SqlTypeOf<T, null, false>
-				: never
+type ChosenType<L extends SqlTypeShape, R extends SqlTypeShape, Numbers extends NumberFacts> =
+	CommonTypeName<
+		Numbers["numericOrder"],
+		L["type"],
+		R["type"],
+		L["type"],
+		Numbers["numericChoices"]
+	> extends infer T extends string
+		? T extends L["type"]
+			? L
+			: T extends R["type"]
+				? R
+				: SqlTypeOf<T, null, false>
 		: never
 
 /** The common type of two matching set-operation columns (CORE-8); nullable if either is. */
@@ -72,7 +47,7 @@ type CommonSqlType<
 	L extends SqlTypeShape,
 	R extends SqlTypeShape,
 	Classes = {},
-	Choices = {},
+	Numbers extends NumberFacts = NoNumberFacts,
 > = L["type"] extends "null"
 	? R["type"] extends "null"
 		? L
@@ -81,7 +56,7 @@ type CommonSqlType<
 		? Nullable<L>
 		: (
 					[AffinityCommonType<L, R, Classes>] extends [never]
-						? ChosenType<L, R, Choices>
+						? ChosenType<L, R, Numbers>
 						: AffinityCommonType<L, R, Classes>
 			  ) extends infer W extends SqlTypeShape
 			? {
@@ -99,7 +74,7 @@ type MergeColumns<
 	Op extends string,
 	Classes,
 	All extends boolean,
-	Choices,
+	Numbers extends NumberFacts,
 	Acc extends Record<string, SqlTypeShape> = {},
 > = LNames extends readonly [infer Ln extends string, ...infer LRest extends readonly string[]]
 	? RNames extends readonly [infer Rn extends string, ...infer RRest extends readonly string[]]
@@ -114,8 +89,8 @@ type MergeColumns<
 						Op,
 						Classes,
 						All,
-						Choices,
-						Acc & Record<Ln, CommonSqlType<LRet[Ln], RRet[Rn], Classes, Choices>>
+						Numbers,
+						Acc & Record<Ln, CommonSqlType<LRet[Ln], RRet[Rn], Classes, Numbers>>
 					>
 				: FormatError<
 						Errors["SET_OPERATION_INCOMPATIBLE_TYPES"],
@@ -129,7 +104,7 @@ type MergeColumns<
  * CORE-8: result of `Left <Op> Right`: names from the left, common types, nullable when either side is.
  * `All`: written with `ALL` (JSON-8: `UNION` over a `json` column is 3409). `Op` is the keyword text for error messages (`UNION`, `INTERSECT`, `EXCEPT`). `Classes`: the dialect's
  * `comparisonClasses` fact (`ComparisonClassesOf<Db>`): SQLite NUMERIC with TEXT is `number | string` (#205).
- * `Choices`: the dialect's `numericChoices` fact (CORE-21, `NumericChoicesOf<Db>`).
+ * `Numbers`: the dialect's `numericOrder` and `numericChoices` facts (CORE-21, `NumberFactsOf<Db>`).
  */
 export type MergeSetOperation<
 	Left extends { returning: Record<string, SqlTypeShape> },
@@ -137,7 +112,7 @@ export type MergeSetOperation<
 	Op extends string,
 	Classes = {},
 	All extends boolean = false,
-	Choices = {},
+	Numbers extends NumberFacts = NoNumberFacts,
 > =
 	OutputOrder<Left> extends infer LNames extends readonly string[]
 		? OutputOrder<Right> extends infer RNames extends readonly string[]
@@ -150,7 +125,7 @@ export type MergeSetOperation<
 						Op,
 						Classes,
 						All,
-						Choices
+						Numbers
 					> extends infer M
 					? M extends DbtyperErrorShape
 						? M

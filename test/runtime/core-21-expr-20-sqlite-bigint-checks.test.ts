@@ -45,11 +45,16 @@ const suite = (name: string, db: typeof nodeDb) =>
 			expectType<typeof rows>(toBe<{ x: number | bigint; y: number | bigint }[]>())
 			assert.deepEqual({ ...rows[0] }, { x: 1n, y: 2.5 })
 		})
-		// #411: NUMERIC with REAL is `number | string` (CORE-21)
-		test("Check CORE-21: NUMERIC union REAL is number | string", { skip: "#411" }, async () => {
-			const _rows = await db.query(`select n as x from s union select r from s`)
-			// @ts-expect-error #411: today `number | string | bigint`; delete this line when fixed
-			expectType<typeof _rows>(toBe<{ x: number | string }[]>())
+		test("Check CORE-21, SQLT-7: NUMERIC (alone and union REAL) is number | bigint | string", async () => {
+			const alone = await db.query(`select n from s`)
+			expectType<typeof alone>(toBe<{ n: number | bigint | string }[]>())
+			assert.equal(alone[0]?.n, 3n)
+			const rows = await db.query(`select n as x from s union select r from s`)
+			expectType<typeof rows>(toBe<{ x: number | bigint | string }[]>())
+			assert.deepEqual(
+				rows.map(r => r.x),
+				[2.5, 3n],
+			)
 		})
 	})
 

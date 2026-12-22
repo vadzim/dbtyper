@@ -19,7 +19,7 @@ import type {
 import type { AstEqualsGroupKey, GroupKeysWithPositionsResolved } from "./parse-select-grouped.ts"
 import type { Nullable } from "../core/sql-type-shape.ts"
 import type { DialectFact } from "../core/dialect.ts"
-import type { NullableScopeEntry } from "./parse-select-join-using.ts"
+import type { BareColumnsNullable } from "./bare-columns-nullable.ts"
 
 /**
  * CORE-30: the select list of a SELECT after its GROUP BY and HAVING. With a qualifying GROUP BY (at least one key;
@@ -49,7 +49,8 @@ export type GroupedSelectResult<
 					Db,
 					From,
 					Scope,
-					Params
+					Params,
+					Pairs
 				>
 			: NarrowSelectByPairs<Res, Items, Db, From, Scope, Params, Pairs>
 		: NarrowSelectByPairs<Res, Items, Db, From, Scope, Params, Pairs>
@@ -101,57 +102,6 @@ type HasJsonShapedColumn<Res> = Res extends { returning: infer Ret }
 	: false
 
 type JsonShapedFlags<C> = C extends { arg: { json: unknown } } ? true : false
-
-/**
- * SQLT-66: an aggregate query without GROUP BY on SQLite returns one row even for an empty table, and there its bare
- * columns are NULL. The items without an aggregate call are resolved again over the FROM items made nullable (as the
- * optional side of an outer join, SEL-18), and their columns replace those of the first pass; the aggregates keep
- * theirs (`count(*)` stays non-null). A literal item stays non-null, since it reads no column.
- */
-type BareColumnsNullable<
-	Res,
-	Items extends readonly RawSelectItem[],
-	Db extends JsqlDatabaseShape,
-	From extends ScopeMap,
-	Scope extends ScopeMap,
-	Params extends ExpressionParamsShape,
-> =
-	ItemsWithoutAggregate<Db, Items> extends infer Bare extends readonly RawSelectItem[]
-		? Bare extends readonly []
-			? Res
-			: Res extends { returning: infer Ret }
-				? ResolveSelectListFrom<Bare, Db, NullableFrom<From, From>, NullableFrom<Scope, From>, Params> extends {
-						returning: infer BareRet
-					}
-					? WithReturningOf<
-							Res,
-							{ returning: { [K in keyof Ret]: K extends keyof BareRet ? BareRet[K] : Ret[K] } }
-						>
-					: Res
-				: Res
-		: Res
-
-/** The items of `Items` that call no aggregate (walked by index, #179). */
-type ItemsWithoutAggregate<
-	Db,
-	Items extends readonly RawSelectItem[],
-	Before extends readonly 1[] = [],
-	Acc extends readonly RawSelectItem[] = [],
-> = Before["length"] extends Items["length"]
-	? Acc
-	: ItemsWithoutAggregate<
-			Db,
-			Items,
-			[...Before, 1],
-			RawSelectItemsHaveAggregateCall<Db, [Items[Before["length"]]]> extends true
-				? Acc
-				: [...Acc, Items[Before["length"]]]
-		>
-
-/** The entries of `S` that are FROM items of `From`, nullable; the outer scopes stay. */
-type NullableFrom<S extends ScopeMap, From extends ScopeMap> = {
-	[K in keyof S]: K extends keyof From ? NullableScopeEntry<S[K]> : S[K]
-}
 
 /** CORE-30: the mark of an aggregate call that the grouped pass resolves as grouped (`ResolveFunctionCall`). */
 export interface GroupedCallMark {
