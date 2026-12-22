@@ -24,6 +24,7 @@ import type { UntrackedRead, ViewColumnOf } from "../core/jsql-view-lineage.ts"
 import type { FromEntries } from "../core/type-utils.ts"
 import type { JsqlViewSelectNamed, JsqlViewWithLeftOut } from "../core/jsql-view-new-names.ts"
 import type { ViewQueryDb } from "./parse-select-follow.ts"
+import type { PositionalFollow, PositionalReads, PositionalTypes } from "./parse-select-view-types.ts"
 import type { FirstArm } from "./parse-select-set-op.ts"
 import type { ArmsHead, JsqlViewBreaksOf } from "../core/jsql-view-reads.ts"
 import type { JsqlDbViewsSourceCreated } from "../core/jsql-view-walk.ts"
@@ -51,7 +52,7 @@ type ParseQualifiedViewName<Tokens extends ParserMonad, Db extends JsqlDatabaseS
 
 /**
  * `NameAt`: the text after the view name's first token, where 3910 points; `ListAt`: the text after the `(` of the
- * column list, where 3911 finds the repeated name (ERR-14, #391; both read on the error path only).
+ * column list, where 3410 finds the repeated name (ERR-14, #391; both read on the error path only).
  */
 type ParseCreateViewAfterSelect<
 	Tokens extends ParserMonad,
@@ -68,62 +69,47 @@ type ParseCreateViewAfterSelect<
 		: never
 ) extends infer Dup
 	? [Dup] extends [never]
-		? ApplyCteColumnList<Sel, Cols> extends infer Listed extends JsqlSelectStatementResult
-			? ParseCreateViewStore<
+		? ParseCreateViewListed<Tokens, Db, Schema, Name, Sel, Cols, NameAt>
+		: DialectFact<Db, "viewsFollowTables"> extends true
+			? // SQLT-84, #441: SQLite names a repeat in the column list `<name>:1` (JsqlViewSelectNamed), with its type
+				ParseCreateViewListed<Tokens, Db, Schema, Name, Sel & PositionalTypes<Sel>, Cols, NameAt>
+			: // CORE-11, #441: PostgreSQL rejects a name given twice in the view's column list
+				SkipFailedStatement<
 					Tokens,
 					Db,
-					Schema,
-					Name,
-					JsqlViewSelectNamed<Db, Listed>,
-					PositionalReads<Cols extends readonly string[] ? Sel : JsqlViewSelectNamed<Db, Listed>>, // #423: as named
-					// SQLT-84: a column-list name is the view's own: SQLite neither renames it nor re-expands under it
-					Cols extends readonly string[] ? [] : PositionalFollow<JsqlViewSelectNamed<Db, Listed>>,
-					// SQLT-86: but a `*` under it still widens the select, and the list no longer matches
-					| SetOpArms<Sel>
-					| (Cols extends readonly string[]
-							? [`${ArmsHead}=`, { [I in keyof Cols]: "" }, FirstArm<Sel>]
-							: never)
+					ErrorAtRepeatedName<
+						FormatError<Errors["DUPLICATE_OUTPUT_COLUMN"], [`\`${Dup & string}\``]>,
+						ListAt,
+						Dup & string
+					>
 				>
-			: SkipFailedStatement<
-					Tokens,
-					Db,
-					ErrorAtName<FormatError<Errors["VIEW_COLUMN_LIST_MISMATCH"], [Name]>, NameAt>
-				>
-		: // PostgreSQL and SQLite both reject a name given twice in the view's column list
-			SkipFailedStatement<
-				Tokens,
-				Db,
-				ErrorAtRepeatedName<
-					FormatError<Errors["DUPLICATE_VIEW_COLUMN"], [Name, Dup & string]>,
-					ListAt,
-					Dup & string
-				>
-			>
 	: never
 
-/**
- * SCHEMA-17, #315: what each output column of the view's select reads, by position (the column list and SQLite's
- * folding rename the columns, not their places); a select without `lineage` (a set operation) or with a `lineage`
- * of another length has none.
- */
-type PositionalReads<Sel> = Sel extends {
-	order: infer O extends readonly string[]
-	lineage: infer L extends readonly unknown[]
-}
-	? L["length"] extends O["length"]
-		? L
-		: []
-	: []
-
-/** SQLT-84: what each output column follows (`never`: nothing), by position, like {@link PositionalReads}. */
-type PositionalFollow<Sel> = Sel extends {
-	order: infer O extends readonly string[]
-	follow: infer F extends readonly unknown[]
-}
-	? F["length"] extends O["length"]
-		? F
-		: []
-	: []
+/** The view's select `Sel` renamed by its column list `Cols` (SQLite: named), stored. */
+type ParseCreateViewListed<
+	Tokens extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Schema extends string,
+	Name extends string,
+	Sel extends JsqlSelectStatementResult,
+	Cols,
+	NameAt extends string,
+> =
+	ApplyCteColumnList<Sel, Cols> extends infer Listed extends JsqlSelectStatementResult
+		? ParseCreateViewStore<
+				Tokens,
+				Db,
+				Schema,
+				Name,
+				JsqlViewSelectNamed<Db, Listed>,
+				PositionalReads<Cols extends readonly string[] ? Sel : JsqlViewSelectNamed<Db, Listed>>, // #423: as named
+				// SQLT-84: a column-list name is the view's own: SQLite neither renames it nor re-expands under it
+				Cols extends readonly string[] ? [] : PositionalFollow<JsqlViewSelectNamed<Db, Listed>>,
+				// SQLT-86: but a `*` under it still widens the select, and the list no longer matches
+				| SetOpArms<Sel>
+				| (Cols extends readonly string[] ? [`${ArmsHead}=`, { [I in keyof Cols]: "" }, FirstArm<Sel>] : never)
+			>
+		: SkipFailedStatement<Tokens, Db, ErrorAtName<FormatError<Errors["VIEW_COLUMN_LIST_MISMATCH"], [Name]>, NameAt>>
 
 /** SQLT-86: the arm list of the view's set operation (`never`: none). */
 type SetOpArms<Sel> = Sel extends { arms: infer A extends readonly unknown[] } ? A : never
@@ -235,7 +221,7 @@ type ParseCreateViewSelectAndSemi<
 			: false
 ) extends true
 	? // #207: the select names the domain and composite types it reads (`pendingView`, see `WithViewUserTypes`)
-		ParseViewQuery<R2, ViewQueryDb<Db, PeekToken<R2>>, Params, Paren> extends [
+		ParseViewQuery<R2, ViewQueryDb<Db, PeekToken<R2>, Cols>, Params, Paren> extends [
 			infer R3 extends ParserMonad,
 			infer _Db2,
 			infer Res,

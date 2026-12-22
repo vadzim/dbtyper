@@ -36,6 +36,13 @@ export type JsqlDatabaseShape = {
 	 * on; its names then keep their place (`NameMark`, src/core/jsql-view-text.ts). Never in a finished state.
 	 */
 	viewFrom?: string
+	/**
+	 * SQLT-84, #437, #441: set with `pendingView` while the select list of a SQLite view, or of a view with a column
+	 * list (both dialects), is resolved: a repeated output name is no CORE-11 error there (SQLite names it
+	 * `<name>:1`; a column list renames it), and the select keeps each column's own type (`view_types`). Taken off for
+	 * every nested query (`ParseInnerSelect`), which keeps CORE-11. Never in a finished state.
+	 */
+	viewOwnNames?: true
 	/** Set while the SELECT of an `INSERT … SELECT` is parsed: the columns match by position, so no output name is needed (#166). */
 	positionalSelect?: true
 	/** JSON-9: the `jsonTypes` declarations of the chain, `JsonDecl` per key (src/core/json-types.ts); absent without `jsonTypes`. */

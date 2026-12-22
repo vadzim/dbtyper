@@ -156,14 +156,18 @@ type ItemText<Marks, H, Db> = H extends { key: infer K extends string; keyAt: in
 /**
  * SQLT-84, #426: in the SELECT of a CREATE VIEW, the database the select is parsed against: `pendingView`, and where
  * views follow their tables (SQLite) `viewFrom`, the view's text from the select on (`Tok`: its first token), so
- * that the names in it keep their place (`NamePos`, {@link NameMark}).
+ * that the names in it keep their place (`NamePos`, {@link NameMark}); and `viewOwnNames` where the select list may
+ * repeat an output name: on SQLite always (SQLT-84, #437: CORE-11 does not apply to a SQLite CREATE VIEW), in both
+ * dialects when a column list (`Cols`) names the columns (CORE-11, #441).
  */
-export type ViewQueryDb<Db extends JsqlDatabaseShape, Tok> =
+export type ViewQueryDb<Db extends JsqlDatabaseShape, Tok, Cols> =
 	DialectFact<Db, "viewsFollowTables"> extends true
 		? Tok extends { from: infer F extends string }
-			? JsqlDbSetProp<JsqlDbSetProp<Db, "pendingView", true>, "viewFrom", F>
+			? JsqlDbSetProp<JsqlDbSetProp<Db, "pendingView", true>, "viewFrom", F> & { viewOwnNames: true }
 			: JsqlDbSetProp<Db, "pendingView", true>
-		: JsqlDbSetProp<Db, "pendingView", true>
+		: Cols extends readonly string[]
+			? JsqlDbSetProp<Db, "pendingView", true> & { viewOwnNames: true }
+			: JsqlDbSetProp<Db, "pendingView", true>
 
 /**
  * #426: the {@link NameMark} of a column reference `A` (parts `P`, its place `pos`, src/parser/parse-ident-chain.ts)

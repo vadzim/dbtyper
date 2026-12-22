@@ -11,6 +11,7 @@ import type { ItemAs, RawSelectItem } from "./parse-select.ts"
 import type { OutNameFromParts, ScopeEntryOfSingle, SingleAliasScope } from "./parse-select-returning.ts"
 import type { ItemUserTypes, FromItemReads, ReadsFields } from "./parse-select-user-types.ts"
 import type { SelectLineage } from "./parse-select-lineage.ts"
+import type { ViewItemTypes } from "./parse-select-view-types.ts"
 import type { DuplicateOutputColumnError, ScalarItemNeedsAliasError } from "./expression-place.ts"
 import type {
 	KeyDb,
@@ -83,7 +84,23 @@ export type ResolveSelectListFrom<
 						: FirstDuplicateName<Names> extends infer Dup
 							? [Dup] extends [never]
 								? WithViewUserTypes<Res & { order: Names }, Items, Db, FromScope, Scope>
-								: DuplicateOutputColumnError<Items, Names, Dup>
+								: Db extends { viewOwnNames: true }
+									? // SQLT-84, #437: a SQLite view's own select list may repeat a name
+										WithViewUserTypes<
+											Res & { order: Names } & ViewItemTypes<
+													Items,
+													Db,
+													Scope,
+													Params,
+													FromScope,
+													IsSingleItem<Items>
+												>,
+											Items,
+											Db,
+											FromScope,
+											Scope
+										>
+									: DuplicateOutputColumnError<Items, Names, Dup>
 							: never
 					: never
 				: never
