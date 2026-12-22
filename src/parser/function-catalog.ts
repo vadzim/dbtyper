@@ -22,7 +22,8 @@ import type { DeclaredRowByCount, IsDeclaredFunction } from "./declared-function
  *   scalar, JSON-3, JSON-4, JSON-7: its `<base>/<build>` result is typed by `JsonBuildResult`; the resolver tests this kind
  *   together with `"window"`, so other rows pay nothing, JSON-16), or `"json-aggregate"` (`json_agg` and the like, JSON-5: an aggregate
  *   in every respect, grouping, FILTER, OVER and CORE-30 nullability, whose result is typed by `JsonBuildResult` too).
- * - `arity`: `null` (any count) or a key of {@link ArityRules}.
+ * - `arity`: `null` (any count), a key of `ArityRules` (function-catalog-arity.ts), or `"star"`: any count, and `*`
+ *   is its argument (`count(*)`, FCAT-8: the resolver reads this column, not the name).
  * - `params`: the SQL type a parameter gets as argument N (CORE-6: a tuple of types by position, or `{ head; cycle }`:
  *   the `head` types, then the `cycle` types repeated, SQLT-75), `"peer"` (the type
  *   of another argument), or `null` (a parameter there is not typed).

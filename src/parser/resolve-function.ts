@@ -87,6 +87,9 @@ type BuiltinOutsideItsPlace<
 			: UnknownFunction<Db, C, Name, L>
 		: UnknownFunction<Db, C, Name, L>
 
+/** A row whose arity is `star`: it takes `*` as its argument (`count(*)`, function-catalog.ts). */
+type StarRow = readonly [unknown, string, string, "star", ...unknown[]]
+
 /** {@link ResolveCatalogFunctionCall} of a name that is in the catalog, in a position its kind allows. */
 type ResolveCatalogRowCall<
 	Name extends string,
@@ -99,8 +102,8 @@ type ResolveCatalogRowCall<
 	C extends FunctionCatalogFacts,
 > =
 	ArgsTupleContainsStar<Args> extends true
-		? L extends "count"
-			? CatalogRowResult<C, CatalogRow<C, "count", 0>, [], Place extends "grouped" ? true : false>
+		? CatalogRow<C, L, 0> extends infer Row extends StarRow // FCAT-8: `count(*)`, the `star` arity
+			? CatalogRowResult<C, Row, [], Place extends "grouped" ? true : false>
 			: FormatError<Errors["STAR_IS_ONLY_ALLOWED_AS_COUNT_STAR_ARGUMENT"], []>
 		: // SQLT-61: the FTS5 table argument of an auxiliary function
 			Fts5AuxArgs<CatalogRow<C, L, Args["length"]>, Args, Db, Scope, L> extends infer A
@@ -264,24 +267,29 @@ type CallRow<
 
 type PgHint<Hint extends string> = Hint extends "" ? "" : `; ${Hint}`
 
-/** FN-1; SQLT-52, PGT-34: a name of the other dialect's catalog names its replacement. */
-type UnknownFunction<Db, C extends FunctionCatalogFacts, Name extends string, L extends string> =
-	ExtensionNameError<Db, L, "function"> extends infer ExtErr extends DbtyperErrorShape
-		? ExtErr // PGT-55: a pgvector function before CREATE EXTENSION vector
-		: L extends keyof C["hints"]
-			? C["hints"][L] extends infer Hint extends string | { note: string }
-				? FormatError<
-						Errors["UNKNOWN_FUNCTION"],
-						[
-							Hint extends { note: infer Note extends string }
-								? `${Name}. ${Note}` // PGT-64: a sentence of its own
-								: Hint extends ""
-									? Name
-									: `${Name}. ${Name}() is ${OtherDialectTitle<Db>}-only${PgHint<Hint & string>}`,
-						]
-					>
-				: never
-			: FormatError<Errors["UNKNOWN_FUNCTION"], [Name]>
+/**
+ * FN-1; SQLT-52, PGT-34: a name of the other dialect's catalog names its replacement. Every caller is behind the
+ * PGT-55 extension test of {@link ResolveCatalogFunctionCall}, so a pgvector name never gets here.
+ */
+type UnknownFunction<
+	Db,
+	C extends FunctionCatalogFacts,
+	Name extends string,
+	L extends string,
+> = L extends keyof C["hints"]
+	? C["hints"][L] extends infer Hint extends string | { note: string }
+		? FormatError<
+				Errors["UNKNOWN_FUNCTION"],
+				[
+					Hint extends { note: infer Note extends string }
+						? `${Name}. ${Note}` // PGT-64: a sentence of its own
+						: Hint extends ""
+							? Name
+							: `${Name}. ${Name}() is ${OtherDialectTitle<Db>}-only${PgHint<Hint & string>}`,
+				]
+			>
+		: never
+	: FormatError<Errors["UNKNOWN_FUNCTION"], [Name]>
 
 /**
  * CORE-2, CORE-30: nullability of a function call on top of its base result type. An aggregate is resolved as grouped
