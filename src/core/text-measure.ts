@@ -95,6 +95,9 @@ export type CountAdd<C extends Count, K extends number> = C extends `${infer D e
 			? `${U}${T}`
 			: `${K}`
 
+/** The number `N` as a {@link Count} (`""` for 0). */
+export type NumberCount<N extends number> = N extends 0 ? "" : Reverse<`${N}`>
+
 /** `C` as a number. */
 export type CountValue<C extends Count> = Reverse<C> extends `${infer N extends number}` ? N : 0
 

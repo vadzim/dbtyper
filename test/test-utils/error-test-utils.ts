@@ -1,5 +1,5 @@
 import type { CreateParserMonad } from "../../src/lexer/parser-monad.ts"
-import type { ParseSqlStatement } from "../../src/parser/parse-sql-statement.ts"
+import type { ParseSqlStatement } from "../../src/parser/parse-sql-statement-dispatch.ts"
 import type { DbtyperError, DbtyperErrorShape, ErrorCodes, WithoutPlace } from "../../src/dbtyper-error.ts"
 import type { DbPublicUsers } from "./test-databases.ts"
 import type { JsqlDatabaseShape } from "../../src/core/jsql-shapes.ts"

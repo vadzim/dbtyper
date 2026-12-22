@@ -1,10 +1,10 @@
 import type { ApplyCteColumnList } from "./parse-select-cte.ts"
 import type { ComparisonClassesOf } from "../core/dialect.ts"
 import type { JsqlDatabaseShape, JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
-import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAt, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
-import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
+import type { FormatError, Errors, DbtyperErrorShape, TokenPlace } from "../dbtyper-error.ts"
 import type { ExpressionParamsShape } from "./parse-expression.ts"
 import type { MergeScope, ScopeMap } from "./parser-scope.ts"
 import type { DialectFact } from "../core/dialect.ts"
@@ -41,25 +41,41 @@ type RecursiveCteAfterAnchor<
 > =
 	PeekToken<Ra> extends TokenKey<"union">
 		? SkipToken<Ra> extends infer R0 extends ParserMonad
-			? ParseSetOperationRightArm<
-					R0,
-					Db,
-					Params,
-					MergeScope<Record<CteName, SelectResultToCteScopeEntry<Db, Named>>, Visible>,
-					{}
-				> extends [infer Rb extends ParserMonad, infer Res2]
-				? RecursiveCteAfterUnion<
-						Rb,
+			? PeekToken<R0> extends TokenKey<"all" | "distinct">
+				? RecursiveCteArm<
+						SkipToken<R0>,
 						Db,
 						Params,
+						CteName,
+						Visible,
 						Named,
-						Res2,
 						PeekToken<R0> extends TokenKey<"all"> ? true : false
 					>
-				: never
+				: RecursiveCteArm<R0, Db, Params, CteName, Visible, Named, false>
 			: never
 		: ConsumeClosingParen<Ra, Named>
 
+/** The recursive arm (`R1` at its first word, after `ALL` / `DISTINCT`), merged with the anchor `Named`. */
+type RecursiveCteArm<
+	R1 extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Params extends ExpressionParamsShape,
+	CteName extends string,
+	Visible extends ScopeMap,
+	Named extends JsqlSelectStatementResult,
+	All extends boolean,
+> =
+	ParseSetOperationRightArm<
+		R1,
+		Db,
+		Params,
+		MergeScope<Record<CteName, SelectResultToCteScopeEntry<Db, Named>>, Visible>,
+		{}
+	> extends [infer Rb extends ParserMonad, infer Res2]
+		? RecursiveCteAfterUnion<Rb, Db, Params, Named, Res2, All, PeekToken<R1, "place">>
+		: never
+
+/** `ArmAt`: the first word of the recursive arm, where a column count or type mismatch points (ERR-14, #390, as #391 for set operations). */
 type RecursiveCteAfterUnion<
 	Rb extends ParserMonad,
 	Db extends JsqlDatabaseShape,
@@ -67,12 +83,13 @@ type RecursiveCteAfterUnion<
 	Named extends JsqlSelectStatementResult,
 	Res2,
 	All extends boolean,
+	ArmAt extends TokenPlace,
 > = Res2 extends DbtyperErrorShape
 	? SkipFailedExpression<Rb, Res2>
 	: Res2 extends JsqlSelectStatementResult
 		? MergeSetOperation<Named, Res2, "UNION", ComparisonClassesOf<Db>, All> extends infer Merged
 			? Merged extends DbtyperErrorShape
-				? SkipFailedExpression<Rb, Merged>
+				? SkipFailedExpression<Rb, ErrorAt<Merged, ArmAt>>
 				: ParseCompoundTrailing<Rb, Db, Merged, Params> extends [
 							infer Rc extends ParserMonad,
 							infer _Db3,

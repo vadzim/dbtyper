@@ -13,6 +13,7 @@ import type { DbtyperErrorShape, ErrorPlace, ErrorPlaceFrom, StatementPlace, Wit
 import type { JsqlDatabaseShape } from "./jsql-shapes.ts"
 import type { EmptyExpressionParams, ExpressionParamsShape } from "../parser/parse-expression.ts"
 import type { Inc } from "./type-utils.ts"
+import type { NumberCount } from "./text-measure.ts"
 import type { StatementEnd } from "../parser/skip-statement.ts"
 import type { ParseStatementOrEffect } from "../parser/effect-statement.ts"
 import type { ApplyParsedStatements } from "../parser/parse-sql-statement.ts"
@@ -181,7 +182,7 @@ type StatementWalk<
 					? StatementPlace<
 							PeekToken<Tokens, "place">["after"],
 							PeekToken<Rest, "place">,
-							[0, Count]
+							NumberCount<Count>
 						> extends infer S
 						? [Goal, PeekToken<Rest, "recorded">] extends ["recorded", DbtyperErrorShape]
 							? [Rest, S]

@@ -304,27 +304,29 @@ type LastLine<
 		: [Lines, S]
 
 /**
- * ERR-16: the number of the statement `S`, from 1, when the text holds more than one (`null`: one statement):
- * `[batch, statement]` of the statement loop of src/parser/parse-sql-statement.ts, 50 statements a batch (TLVL-4).
+ * ERR-16: the number of the statement `S`, from 1, when the text holds more than one (`null`: one statement): its
+ * index, the statements before it as a {@link Count} (src/parser/parse-sql-statement.ts); an empty statement (`;;`)
+ * is not counted, so a first statement followed by empty ones only is the one statement of its text.
  */
 type StatementNumber<S, Nested extends boolean> =
-	S extends StatementPlace<
-		string,
-		TokenPlace<infer Next, infer Kind>,
-		readonly [infer B extends number, infer D extends number]
-	>
-		? [B, D] extends [0, 0]
+	S extends StatementPlace<string, TokenPlace<infer Next, infer Kind>, infer Seen extends Count>
+		? Seen extends ""
 			? Kind extends "end"
 				? null
 				: Kind extends ";"
-					? SkipSpaces<Next, Nested> extends ""
+					? EmptyStatementsOnly<Next, Nested> extends true
 						? null
 						: 1
 					: 1
-			: CountValue<CountAdd<Times50<B, CountAdd<"", D>>, 1>>
+			: CountValue<CountAdd<Seen, 1>>
 		: null
 
-/** `C + 50 * B`. */
-type Times50<B extends number, C extends Count, Done extends number = 0> = Done extends B
-	? C
-	: Times50<B, CountAdd<CountAdd<CountAdd<C, 18>, 18>, 14>, Inc<Done>>
+/** ERR-16: whether the text `S` after a `;` holds empty statements only (spaces, comments and `;`). */
+type EmptyStatementsOnly<S, Nested extends boolean> =
+	SkipSpaces<S, Nested> extends infer R extends string
+		? R extends ""
+			? true
+			: R extends `;${infer After}`
+				? EmptyStatementsOnly<After, Nested>
+				: false
+		: false

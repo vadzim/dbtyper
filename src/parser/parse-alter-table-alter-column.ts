@@ -13,7 +13,7 @@ import type { ErrorAt, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenIdent, AsIdent } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
-import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
+import type { FormatError, Errors, DbtyperErrorShape, TokenPlace } from "../dbtyper-error.ts"
 import type { SkipFailedExpression, SkipFailedStatement } from "./skip-statement.ts"
 import type { PartitionGuard } from "./parse-alter-table-partition.ts"
 import type { ParseSqlType } from "./parse-sql-type-words.ts"
@@ -42,9 +42,10 @@ type ParseAlterColumnTypeAfterTypeKw<
 	Sch extends string,
 	Tab extends string,
 	Col extends string,
+	ColAt extends TokenPlace,
 > =
 	PartitionGuard<Db, Sch, Tab, Col, "type"> extends infer PartErr extends DbtyperErrorShape
-		? SkipFailedStatement<R3, Db, PartErr>
+		? SkipFailedStatement<R3, Db, ErrorAt<PartErr, ColAt>>
 		: ParseSqlType<R3, Db, true, Sch> extends [infer AfterType extends ParserMonad, infer TypeShape]
 			? TypeShape extends DbtyperErrorShape
 				? [AfterType, Db, TypeShape]
@@ -77,11 +78,12 @@ type ParseAlterColumnTypeBranch<
 	Sch extends string,
 	Tab extends string,
 	Col extends string,
+	ColAt extends TokenPlace,
 > =
 	PeekToken<R2> extends infer Tkw
 		? SkipToken<R2> extends infer R3 extends ParserMonad
 			? Tkw extends TokenKey<"type"> | TokenIdent<"type">
-				? ParseAlterColumnTypeAfterTypeKw<R3, Db, Sch, Tab, Col>
+				? ParseAlterColumnTypeAfterTypeKw<R3, Db, Sch, Tab, Col, ColAt>
 				: never
 			: never
 		: never
@@ -92,6 +94,7 @@ type ParseAlterColumnSetBranch<
 	Sch extends string,
 	Tab extends string,
 	Col extends string,
+	ColAt extends TokenPlace,
 > =
 	PeekToken<R2> extends TokenKey<"set">
 		? SkipToken<R2> extends infer Rs extends ParserMonad
@@ -131,7 +134,7 @@ type ParseAlterColumnSetBranch<
 						: PeekToken<Rs> extends TokenKey<"data"> | TokenIdent<"data">
 							? // `SET DATA TYPE t`: the same as `TYPE t`
 								SkipToken<Rs> extends infer Rt extends ParserMonad
-								? ParseAlterColumnTypeBranch<Rt, Db, Sch, Tab, Col>
+								? ParseAlterColumnTypeBranch<Rt, Db, Sch, Tab, Col, ColAt>
 								: never
 							: SkipFailedStatement<
 									Rs,
@@ -147,13 +150,14 @@ type ParseAlterColumnDropNotNullChain<
 	Sch extends string,
 	Tab extends string,
 	Col extends string,
+	ColAt extends TokenPlace,
 > =
 	PeekToken<Rd0> extends TokenKey<"not">
 		? SkipToken<Rd0> extends infer Rd1 extends ParserMonad
 			? PeekToken<Rd1> extends infer Tk2
 				? Tk2 extends TokenKey<"null">
 					? PartitionGuard<Db, Sch, Tab, Col, "drop-not-null"> extends infer PartErr extends DbtyperErrorShape
-						? SkipFailedStatement<Rd1, Db, PartErr>
+						? SkipFailedStatement<Rd1, Db, ErrorAt<PartErr, ColAt>>
 						: ParseAlterActions<
 								SkipToken<Rd1>,
 								// SCHEMA-17, #315: the views that read the column get NULL too
@@ -192,11 +196,12 @@ type ParseAlterColumnDropAfterRd0<
 	Sch extends string,
 	Tab extends string,
 	Col extends string,
+	ColAt extends TokenPlace,
 > =
 	AlterColumnFormError<TokenKey<"drop">, Db, PeekToken<Rd0>> extends infer FormErr extends DbtyperErrorShape
 		? SkipFailedStatement<Rd0, Db, FormErr>
 		: PeekToken<Rd0> extends TokenKey<"not">
-			? ParseAlterColumnDropNotNullChain<Rd0, Db, Sch, Tab, Col>
+			? ParseAlterColumnDropNotNullChain<Rd0, Db, Sch, Tab, Col, ColAt>
 			: PeekToken<Rd0> extends TokenKey<"default">
 				? ParseAlterColumnDropDefaultNoop<Rd0, Db, Sch, Tab, Col>
 				: PeekToken<Rd0> extends TokenIdent<"identity"> | TokenKey<"identity">
@@ -209,21 +214,27 @@ type ParseAlterColumnDropBranch<
 	Sch extends string,
 	Tab extends string,
 	Col extends string,
-> = PeekToken<R2> extends TokenKey<"drop"> ? ParseAlterColumnDropAfterRd0<SkipToken<R2>, Db, Sch, Tab, Col> : never
+	ColAt extends TokenPlace,
+> =
+	PeekToken<R2> extends TokenKey<"drop">
+		? ParseAlterColumnDropAfterRd0<SkipToken<R2>, Db, Sch, Tab, Col, ColAt>
+		: never
 
+/** `ColAt`: the place of the column name, where 3217 and 3218 point (ERR-14, #390). */
 type ParseAlterColumnAfterIdent<
 	R2 extends ParserMonad,
 	Db extends JsqlDatabaseShape,
 	Sch extends string,
 	Tab extends string,
 	Col extends string,
+	ColAt extends TokenPlace,
 > =
 	PeekToken<R2> extends TokenKey<"type"> | TokenIdent<"type">
-		? ParseAlterColumnTypeBranch<R2, Db, Sch, Tab, Col>
+		? ParseAlterColumnTypeBranch<R2, Db, Sch, Tab, Col, ColAt>
 		: PeekToken<R2> extends TokenKey<"set">
-			? ParseAlterColumnSetBranch<R2, Db, Sch, Tab, Col>
+			? ParseAlterColumnSetBranch<R2, Db, Sch, Tab, Col, ColAt>
 			: PeekToken<R2> extends TokenKey<"drop">
-				? ParseAlterColumnDropBranch<R2, Db, Sch, Tab, Col>
+				? ParseAlterColumnDropBranch<R2, Db, Sch, Tab, Col, ColAt>
 				: PeekToken<R2> extends TokenKey<"add">
 					? // `ADD GENERATED … AS IDENTITY` (PGT-19): the column becomes NOT NULL with a default
 						ParseAlterSkipAction<
@@ -283,7 +294,7 @@ export type ParseAlterColumnAfterAlterKw<
 													PeekToken<R1, "place">
 												>
 											>
-										: ParseAlterColumnAfterIdent<R2, Db, Sch, Tab, Col>
+										: ParseAlterColumnAfterIdent<R2, Db, Sch, Tab, Col, PeekToken<R1, "place">>
 								: SkipFailedExpression<
 											R2,
 											FormatError<Errors["EXPECTED_COLUMN_NAME"], ["after ALTER COLUMN"]>
