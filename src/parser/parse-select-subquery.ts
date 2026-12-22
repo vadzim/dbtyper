@@ -4,7 +4,7 @@ import type { TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { FormatError, Errors, DbtyperErrorShape, TokenPlace, WithPlaceOf } from "../dbtyper-error.ts"
 import type { ErrorLeadArgs } from "./error-message-args.ts"
-import type { DbDialectOnlyError } from "../core/dialect.ts"
+import type { DbDialectOnlyError, DialectFact } from "../core/dialect.ts"
 import type { ExpressionParamsShape } from "./parse-expression-ast.ts"
 import type { ParseAlias } from "./parse-alias.ts"
 import type { ParserRefErrorThirdSentinel } from "./parser-ref-error-third-sentinel.ts"
@@ -87,15 +87,27 @@ type ValidateSingleColumn<Result extends JsqlSelectStatementResult> = Result["re
 		: FormatError<Errors["SCALAR_SUBQUERY_MUST_PROJECT_EXACTLY_ONE_COLUMN"], []>
 	: never
 
-type DerivedAliasRow = {
+/** SEL-19: the alias place of a derived table; the `unaliasedDerived` fact decides whether a missing alias is 1113. */
+type DerivedAliasRow<Db extends JsqlDatabaseShape> = {
 	ends: never
 	bare: "allowed"
 	verb: ""
 	afterAs: FormatError<Errors["EXPECTED_ALIAS_NAME_AFTER_AS"], []>
-	bad: FormatError<Errors["EXPECTED_ALIAS_AFTER_DERIVED_TABLE"], []>
+	bad: DialectFact<Db, "unaliasedDerived"> extends true
+		? null
+		: FormatError<Errors["EXPECTED_ALIAS_AFTER_DERIVED_TABLE"], []>
 	tail: never
 	tailError: null
 }
+
+/**
+ * SEL-19 (#417): the scope key of a derived table without alias. It starts with a space, so no unquoted name (and in practice no quoted one) matches it, and no
+ * qualifier reaches it; `_` is appended
+ * until it is free, so two unaliased derived tables both keep their columns (unqualified they clash as ambiguous).
+ */
+type HiddenDerivedKey<Scope extends ScopeMap, K extends string = " derived"> = K extends keyof Scope
+	? HiddenDerivedKey<Scope, `${K}_`>
+	: K
 
 /** Helper: Parse alias after derived table and merge into scope. Returns [Tokens, null, Scope] or error. */
 type ParseAliasAfterDerived<
@@ -105,11 +117,11 @@ type ParseAliasAfterDerived<
 	Result extends JsqlSelectStatementResult,
 > =
 	SelectResultToDerivedScopeEntry<Db, Result> extends infer Entry extends ScopeEntry
-		? ParseAlias<Tokens, Db, DerivedAliasRow> extends [infer R extends ParserMonad, infer E, infer Alias]
+		? ParseAlias<Tokens, Db, DerivedAliasRow<Db>> extends [infer R extends ParserMonad, infer E, infer Alias]
 			? E extends null
 				? Alias extends string
 					? [R, null, MergeScope<Record<Alias, Entry>, OuterScope>]
-					: never
+					: [R, null, MergeScope<Record<HiddenDerivedKey<OuterScope>, Entry>, OuterScope>]
 				: [R, E, Alias]
 			: never
 		: never
