@@ -123,6 +123,8 @@ The row type follows what the driver returns, so it depends on the driver.
 
 <!-- PGT-3 -->
 
+`postgres` 3 returns the string `"NULL"` instead of `null` for a NULL element of a `text[]` or `bigint[]` value (an `int[]` gives `null`), so such an element is typed as the element type but is the text `NULL` at run time.
+
 A column whose type has no TypeScript mapping (an extension type such as `geometry`) can be created, but selecting it is a compile error that suggests a cast (`::text`). dbtyper never changes the configuration of your `postgres` client, so the types are the ones the client returns with its default parsers.
 
 ```ts
