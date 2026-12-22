@@ -94,3 +94,11 @@ expectType<CheckedSql<typeof pg, `select id, ghost from users where id = 1; sele
 expectType<CheckedSql<typeof pg, `select 1; select from from; select 2`>>(
 	toBe<"error [dbtyper:1121]: Expected table name or `(` in FROM (statement 2, line 1, col 11): ▶select◀ from from;">(),
 )
+// a subquery whose `(` closes later keeps 4901
+expectType<CheckedSql<typeof lite, `select (select 1 from users limit 1 2) from users`>>(
+	toBe<"error [dbtyper:4901]: Expected `)` after subquery (line 1, col 1): ▶select◀ (select 1 from users…">(),
+)
+// an IN list whose `(` closes later keeps 4402
+expectType<CheckedSql<typeof lite, `select id from users where id in (1 2)`>>(
+	toBe<"error [dbtyper:4402]: Expected `,` or `)` in IN list (line 1, col 1): ▶select◀ id from users where id…">(),
+)
