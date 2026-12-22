@@ -4,6 +4,7 @@
 import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
 import { mockDriver, sqliteMockDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
+import type { ErrorCode } from "../test-utils/error-test-utils.ts"
 
 const db = sqlMigrations({ driver: mockDriver })
 	.apply(
@@ -26,7 +27,7 @@ expectType<typeof _mixed>(toBe<{ a: string; b: Date | null; c: Date; d: string; 
 // in WHERE, as a parameter value
 await db.query(`select id from t where at < now() + make_interval(mins => $1::int)`, [5])
 
-type Code<S extends string> = GetQueryError<typeof db, S> extends { __sql_parser_error_code__: infer C } ? C : null
+type Code<S extends string> = ErrorCode<GetQueryError<typeof db, S>>
 // a name the function does not have
 expectType<Code<`select make_interval(seconds => 5) as x`>>(toBe<3640>())
 // a function dbtyper knows no parameter names for

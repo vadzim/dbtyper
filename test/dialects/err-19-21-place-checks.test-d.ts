@@ -6,7 +6,7 @@ import type { DataBase } from "../../src/core/sql-database.ts"
 import type { CheckSqlValidForStream, QueryParams } from "../../src/core/sql-query-types.ts"
 import type { ParamsDriverConfig } from "../../src/core/sql-driver.ts"
 import { mockDriver, sqliteDriver } from "../test-utils/test-databases.ts"
-import { expectType, toBe } from "../test-utils/type-test-utils.ts"
+import { expectType, toBe, type Matches } from "../test-utils/type-test-utils.ts"
 
 const schema = `create table users (id text not null, name text);`
 export const lite = sqlMigrations({ driver: sqliteDriver }).apply(schema).database()
@@ -39,11 +39,11 @@ expectType<Stream3501<StreamText<typeof lite, "insert into users (id, name) valu
 expectType<Stream3501<StreamText<typeof pg, "insert into users (id, name) values ('1', 'Alice')">>>(toBe<true>())
 // Check ERR-19: a parameter value of the wrong type has no place
 type WrongValue = CheckedSql<typeof lite, "select id from users where id = :id", { id: 1 }>
-expectType<WrongValue extends `error [dbtyper:${number}]: ${string}` ? true : false>(toBe<true>())
+expectType<Matches<WrongValue, `error [dbtyper:${number}]: ${string}`>>(toBe<true>())
 expectType<HasPlace<WrongValue>>(toBe<false>())
 // Check ERR-19: SQL that is not a literal (2120) has no place
 type NotLiteral = CheckedSql<typeof pg, string>
-expectType<NotLiteral extends `error [dbtyper:2120]: ${string}` ? true : false>(toBe<true>())
+expectType<Matches<NotLiteral, `error [dbtyper:2120]: ${string}`>>(toBe<true>())
 expectType<HasPlace<NotLiteral>>(toBe<false>())
 
 // Check ERR-21: SQL of 20 000 characters with an error at its end: the excerpt is kept, the place is left out, no TS2589
@@ -53,5 +53,5 @@ type X1000 = `${X100}${X100}${X100}${X100}${X100}${X100}${X100}${X100}${X100}${X
 type X20000 =
 	`${X1000}${X1000}${X1000}${X1000}${X1000}${X1000}${X1000}${X1000}${X1000}${X1000}${X1000}${X1000}${X1000}${X1000}${X1000}${X1000}${X1000}${X1000}${X1000}${X1000}`
 type Long = CheckedSql<typeof lite, `select '${X20000}' as a from users where`>
-expectType<Long extends `error [dbtyper:${number}]: ${string}: ${string}where ▶◀` ? true : false>(toBe<true>())
+expectType<Matches<Long, `error [dbtyper:${number}]: ${string}: ${string}where ▶◀`>>(toBe<true>())
 expectType<HasPlace<Long>>(toBe<false>())

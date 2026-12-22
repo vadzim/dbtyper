@@ -4,7 +4,7 @@
 import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import { mockDriver, sqliteDriver } from "../test-utils/test-databases.ts"
-import { expectType, toBe } from "../test-utils/type-test-utils.ts"
+import { expectType, toBe, type Matches } from "../test-utils/type-test-utils.ts"
 
 const sqliteDb = sqlMigrations({ driver: sqliteDriver })
 	.apply(`create table t (id integer primary key, name text not null, age integer not null);`)
@@ -22,7 +22,7 @@ expectType<typeof _sqliteAgg>(toBe<Array<{ name: string; m: number }>>())
 const _pgAgg = await pgDb.query(`select name, max(age) as m from t group by name`)
 expectType<typeof _pgAgg>(toBe<Array<{ name: string; m: number }>>())
 type PgBare = GetQueryError<typeof pgDb, `select age, max(age) as m from t`>
-expectType<PgBare extends DbtyperError<3403, string> ? true : false>(toBe<true>())
+expectType<Matches<PgBare, DbtyperError<3403, string>>>(toBe<true>())
 // PostgreSQL: `max(age, 1)` is decided by the PostgreSQL row (an aggregate), not by SQLite's scalar `max/2`, so `age`
 // inside it needs no GROUP BY (before, SQLite's row decided in every chain and this was the GROUP BY error 3403)
 const _pgTwo = await pgDb.query(`select name, max(age, 1) as m from t group by name`)

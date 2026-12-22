@@ -3,12 +3,12 @@ import { sqlMigrations, type GetApplyError, type GetQueryError } from "../../src
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import { betterSqlite3Driver } from "../../src/sqlite/index.ts"
 import { mockDriver } from "../test-utils/test-databases.ts"
-import { expectType, toBe } from "../test-utils/type-test-utils.ts"
+import { expectType, toBe, type Matches } from "../test-utils/type-test-utils.ts"
 import type BetterSqlite3 from "better-sqlite3"
 
 type Code<E> = E extends DbtyperError<infer C, string> ? C : E
 type Message<E> = E extends DbtyperError<number, infer M> ? M : E
-type Contains<E, Part extends string> = Message<E> extends `${string}${Part}${string}` ? true : false
+type Contains<E, Part extends string> = Matches<Message<E>, `${string}${Part}${string}`>
 
 const ddl = `create schema if not exists "$schema"; create table "$schema".checkpoints (id integer not null, note text);`
 const chain = sqlMigrations({ driver: mockDriver }).apply(ddl)

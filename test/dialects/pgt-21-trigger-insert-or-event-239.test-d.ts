@@ -3,6 +3,7 @@
 import { sqlMigrations, type GetApplyError } from "../../src/core/sql-database.ts"
 import { mockDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
+import type { ErrorCode } from "../test-utils/error-test-utils.ts"
 
 const base = sqlMigrations({ driver: mockDriver }).apply(`create table t (id int primary key);`)
 
@@ -19,7 +20,7 @@ const _rows = await _trg.query(`select id from t`)
 expectType<typeof _rows>(toBe<Array<{ id: number }>>())
 
 // DSEL-6: every SQLite conflict action after INSERT OR is still the SQLite-only error
-type Code<S extends string> = GetApplyError<typeof base, S> extends { __sql_parser_error_code__: infer C } ? C : null
+type Code<S extends string> = ErrorCode<GetApplyError<typeof base, S>>
 expectType<Code<`insert or abort into t (id) values (1);`>>(toBe<1901>())
 expectType<Code<`insert or fail into t (id) values (1);`>>(toBe<1901>())
 expectType<Code<`insert or rollback into t (id) values (1);`>>(toBe<1901>())
