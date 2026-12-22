@@ -2,12 +2,17 @@ import type { JsqlDatabaseShape } from "./jsql-shapes.ts"
 import type { DialectFact } from "./dialect.ts"
 import type { Nullable, SqlTypeShape } from "./sql-type-shape.ts"
 import type { LastOf, ObjectOf, OmitProp, PropertyPair as Pair, ReplaceProp } from "./type-utils.ts"
-import type { JsqlSchemaRelationPairs, JsqlSchemaRelations, JsqlSchemaWithSets } from "./jsql-sets.ts"
+import type {
+	JsqlSchemaRelationPairs,
+	JsqlSchemaRelations,
+	JsqlSchemaSetsOrder,
+	JsqlSchemaWithSets,
+} from "./jsql-sets.ts"
 import type { JsqlDbGetData } from "./jsql-utils.ts"
 import type { StarKeys, StarRef } from "./jsql-view-follow.ts"
 import type { ViewColumnOf, ViewColumns } from "./jsql-view-lineage.ts"
 import type { JsqlViewSettled } from "./jsql-view-follow-names.ts"
-import type { ArmEntry } from "./jsql-view-reads.ts"
+import type { ArmEntry, ExpandedArms, JsqlArmsBreak, RenamedArmList, WidenedArms } from "./jsql-view-reads.ts"
 
 /*
  * SQLT-86: SQLite checks its views again after RENAME COLUMN and DROP COLUMN and rejects the ALTER when one no longer
@@ -20,7 +25,9 @@ import type { ArmEntry } from "./jsql-view-reads.ts"
  * - `arms`: when its select has a set operation (at any depth, #419) or the view a column list, a union of arm lists:
  *   per arm (the list is one) and per output column, the `schema.table` whose `*` gives the column, else `""`; the
  *   view reads only while the arms of each list are as wide;
- * - `broken`: why it can no longer be read (3914 at a read, parse-select-from.ts; a view that reads it fails too).
+ * - `broken`: why it can no longer be read (3914 at a read, parse-select-from.ts; a view that reads it fails too);
+ * - `blocks`: while it is broken by anything but its own column list, SQLite's reason, and every later RENAME TO,
+ *   RENAME COLUMN or DROP COLUMN of any table is 3915 (#422: SQLite checks every view before it rewrites the schema).
  * PostgreSQL views keep none of them.
  */
 
@@ -61,6 +68,40 @@ export type JsqlViewBlockingDrop<Db extends JsqlDatabaseShape, Tab extends strin
 	Db,
 	`${Tab}.${Col}` | `>${Tab}.${Col}`
 >
+
+/**
+ * SQLT-86, #422: `[view, reason]` of the first view, in creation order, that blocks a RENAME TO, RENAME COLUMN or DROP
+ * COLUMN (its `blocks`), else `null`. A view over such a view has none of its own: SQLite names the broken one.
+ */
+export type JsqlViewBlockingAlter<Db extends JsqlDatabaseShape> =
+	DialectFact<Db, "viewsFollowTables"> extends true
+		? {
+				[S in keyof Db["schemas"]]: Blocking<JsqlSchemaRelationPairs<Db["schemas"][S]>> extends infer H extends
+					readonly [string, string]
+					? [H] extends [never]
+						? never
+						: FirstCreated<JsqlSchemaSetsOrder<Db["schemas"][S]>, H>
+					: never
+			}[keyof Db["schemas"]] extends infer R
+			? [R] extends [never]
+				? null
+				: LastOf<R>
+			: null
+		: null
+
+type Blocking<P> = P extends readonly [infer N extends string, { kind: "view"; blocks: infer B extends string }]
+	? [N, B]
+	: never
+
+/** The pair of `H` whose name comes first in `O` (a schema without an order: any). Tail-recursive (#192). */
+type FirstCreated<O extends readonly string[], H extends readonly [string, string]> = O extends readonly [
+	infer N extends string,
+	...infer R extends readonly string[],
+]
+	? N extends H[0]
+		? Extract<H, readonly [N, unknown]>
+		: FirstCreated<R, H>
+	: LastOf<H>
 
 /** What happened to the table `tab` (`schema.table`). */
 type Change =
@@ -158,7 +199,7 @@ type ViewChanged<V, Ch extends Change> = Ch extends { kind: "column" | "table"; 
 	? WithArms<WithUses<V, RenamedUses<V, Ch, N>>, Ch extends { kind: "table" } ? RenamedArms<V, Ch["tab"], N> : never>
 	: Ch extends { kind: "add" | "drop" }
 		? V extends { arms: infer A extends readonly unknown[] }
-			? Rebroken<V, WidenedArms<A, Ch["tab"], Ch["kind"]>, never>
+			? Rebroken<V, WidenedArms<A, Ch["tab"], Ch["kind"]>, KeptMissing<V>>
 			: V
 		: Ch extends { kind: "created"; data: infer D }
 			? Recreated<V, Ch["tab"], D>
@@ -183,84 +224,30 @@ type RenamedArms<V, Tab extends string, N extends string> = V extends { arms: in
 	: never
 
 /**
- * Type parameters, so the mapped types distribute over a union of arm lists and keep the tuples (#419: `A[I]` mapped
- * in place gave an object with the array's methods, which the next ADD no longer read as an arm).
- */
-type RenamedArmList<A extends readonly unknown[], Tab extends string, N extends string> = {
-	[I in keyof A]: A[I] extends readonly unknown[] ? RenamedArm<A[I], Tab, N> : A[I]
-}
-
-type RenamedArm<Arm extends readonly unknown[], Tab extends string, N extends string> = {
-	[J in keyof Arm]: Arm[J] extends Tab ? N : Arm[J]
-}
-
-/** Each arm with a `*` over `Tab` one column wider (ADD) or narrower (DROP). */
-type WidenedArms<A extends readonly unknown[], Tab extends string, K extends "add" | "drop"> = {
-	[I in keyof A]: A[I] extends readonly string[]
-		? Tab extends A[I][number]
-			? K extends "add"
-				? [...A[I], Tab]
-				: WithoutOne<A[I], Tab>
-			: A[I]
-		: A[I]
-}
-
-/** Tail-recursive (#192). */
-type WithoutOne<
-	A extends readonly string[],
-	X extends string,
-	Acc extends readonly string[] = [],
-> = A extends readonly [infer H extends string, ...infer R extends readonly string[]]
-	? H extends X
-		? [...Acc, ...R]
-		: WithoutOne<R, X, [...Acc, H]>
-	: Acc
-
-/** Each arm with its `*` over `Tab` now giving `N` columns. */
-type ExpandedArms<A extends readonly unknown[], Tab extends string, N extends readonly unknown[]> = {
-	[I in keyof A]: A[I] extends readonly string[]
-		? Tab extends A[I][number]
-			? [...WithoutAll<A[I], Tab>, ...{ [J in keyof N]: Tab }]
-			: A[I]
-		: A[I]
-}
-
-type WithoutAll<
-	A extends readonly string[],
-	X extends string,
-	Acc extends readonly string[] = [],
-> = A extends readonly [infer H extends string, ...infer R extends readonly string[]]
-	? WithoutAll<R, X, H extends X ? Acc : [...Acc, H]>
-	: Acc
-
-/** Why the arms `A` no longer read: the first arm whose width differs from the first one's. */
-type WidthReason<A extends readonly unknown[]> = A extends readonly [
-	infer F extends readonly unknown[],
-	...infer R extends readonly unknown[],
-]
-	? Exclude<R[number], { length: F["length"] }> extends infer Odd
-		? [Odd] extends [never]
-			? never
-			: `expected ${F["length"]} columns but got ${OneOf<Odd> extends { length: infer L extends number } ? L : 0}`
-		: never
-	: never
-
-/**
- * The view with its new `arms` and its `broken` again: `Missing` (a name a re-created table lacks) first, else the
- * arms' width; a view whose arms match again loses a width `broken`.
+ * The view with its new `arms` and why it can no longer be read, again: `Missing` (a name a re-created table lacks)
+ * first, else its arm lists' ({@link JsqlArmsBreak}); a view that reads again loses both.
  */
 type Rebroken<V, A, Missing> =
 	ReplaceProp<V, "arms", A> extends infer V2
-		? (
-				[Missing] extends [never] ? (A extends readonly unknown[] ? WidthReason<A> : never) : Missing
-			) extends infer Why
-			? [Why] extends [never]
-				? V2 extends { broken: `expected ${string}` }
-					? OmitProp<V2, "broken">
-					: V2
-				: ReplaceProp<V2, "broken", OneOf<Why>>
-			: V2
+		? WithBreak<V2, [Missing] extends [never] ? JsqlArmsBreak<A> : [Missing, Missing]>
 		: V
+
+/**
+ * SQLT-86, #422: the view with `broken` (3914) and `blocks` (3915, the reason SQLite gives at a later ALTER) set from
+ * `B` (`[reason, reason or never]`, `never`: it reads).
+ */
+type WithBreak<V, B> = [B] extends [never]
+	? V extends { broken: unknown }
+		? OmitProp<OmitProp<V, "broken">, "blocks">
+		: V
+	: B extends readonly [infer Why, infer Block]
+		? [Block] extends [never]
+			? OmitProp<ReplaceProp<V, "broken", Why>, "blocks">
+			: ReplaceProp<ReplaceProp<V, "broken", Why>, "blocks", Block>
+		: V
+
+/** The name a re-created table lacked, which an ADD or DROP COLUMN of another table does not change. */
+type KeptMissing<V> = V extends { broken: infer Why extends `no such column: ${string}` } ? Why : never
 
 /** CREATE TABLE of `Tab` again: `*` re-expands, `arms` widen, and a name the new table `D` lacks breaks the view. */
 type Recreated<V, Tab extends string, D> = D extends {
@@ -279,9 +266,7 @@ type Recreated<V, Tab extends string, D> = D extends {
 		? Reexpanded<V, Tab, D, DC, DO> extends infer V2
 			? V2 extends { arms: infer A extends readonly unknown[] }
 				? Rebroken<V2, ExpandedArms<A, Tab, DO>, OneOf<Missing>>
-				: [Missing] extends [never]
-					? V2
-					: ReplaceProp<V2, "broken", OneOf<Missing>>
+				: WithBreak<V2, [Missing] extends [never] ? never : [OneOf<Missing>, OneOf<Missing>]>
 			: V
 		: V
 	: V

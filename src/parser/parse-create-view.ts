@@ -31,8 +31,8 @@ import type { SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { JsqlDbWidenViews, UntrackedRead, ViewColumnOf } from "../core/jsql-view-lineage.ts"
 import type { FromEntries } from "../core/type-utils.ts"
 import type { JsqlViewSelectNamed } from "../core/jsql-view-follow-names.ts"
-import type { ArmStars } from "./parse-select-set-op.ts"
-import type { JsqlViewBreaksOf, ViewUse } from "../core/jsql-view-reads.ts"
+import type { FirstArm } from "./parse-select-set-op.ts"
+import type { ArmsHead, JsqlViewBreaksOf, ViewUse } from "../core/jsql-view-reads.ts"
 
 type ViewNameRow = {
 	name: FormatError<Errors["EXPECTED_VIEW_NAME_IN_CREATE_VIEW"], []>
@@ -85,7 +85,10 @@ type ParseCreateViewAfterSelect<
 					// SQLT-84: a column-list name is the view's own: SQLite neither renames it nor re-expands under it
 					Cols extends readonly string[] ? [] : PositionalFollow<Sel>,
 					// SQLT-86: but a `*` under it still widens the select, and the list no longer matches
-					Cols extends readonly string[] ? [{ [I in keyof Cols]: "" }, ...SelectArms<Sel>] : SelectArms<Sel>
+					| SetOpArms<Sel>
+					| (Cols extends readonly string[]
+							? [`${ArmsHead}=`, { [I in keyof Cols]: "" }, FirstArm<Sel>]
+							: never)
 				>
 			: SkipFailedStatement<
 					Tokens,
@@ -131,8 +134,8 @@ type PositionalFollow<Sel> = Sel extends {
 /** The view's own user types: its select's, without the column references SQLT-86 marks there. */
 type ViewUserTypes<U> = { [K in keyof U as K extends `${ViewUse}${string}` ? never : K]: U[K] }
 
-/** SQLT-86: the arms of the view's select (one, or each of a set operation's, `ArmStars`). */
-type SelectArms<Sel> = Sel extends { arms: infer A extends readonly unknown[] } ? A : [ArmStars<Sel>]
+/** SQLT-86: the arm list of the view's set operation (`never`: none). */
+type SetOpArms<Sel> = Sel extends { arms: infer A extends readonly unknown[] } ? A : never
 
 /**
  * #419: the view's `view_columns` keyed by its column names (`Order`): per column, what it reads (a column without a
@@ -165,7 +168,7 @@ type ParseCreateViewStore<
 	Sel extends JsqlSelectStatementResult,
 	Reads extends readonly unknown[],
 	Follow extends readonly unknown[] = [],
-	Arms extends readonly unknown[] = [],
+	Arms = never,
 > =
 	PeekToken<Tokens> extends TokenIdent<"with">
 		? // PGT-20: `CREATE MATERIALIZED VIEW … WITH [NO] DATA`

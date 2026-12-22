@@ -22,7 +22,7 @@ import type {
 	SelectResultToCteScopeEntry,
 } from "./parse-select-subquery.ts"
 import type { ParseSelectArm } from "./parse-select.ts"
-import type { ParseCompoundTrailing, ParseSetOperationRightArm } from "./parse-select-set-op.ts"
+import type { ParseCompoundTrailing, ParseSetOperationRightArm, SetOperationViewParts } from "./parse-select-set-op.ts"
 
 /** The body of one CTE (split from parse-select-cte.ts): SELECT, VALUES, recursive and data-modifying forms. */
 
@@ -91,11 +91,12 @@ type RecursiveCteAfterUnion<
 		? MergeSetOperation<Named, Res2, "UNION", ComparisonClassesOf<Db>, All, NumberFactsOf<Db>> extends infer Merged
 			? Merged extends DbtyperErrorShape
 				? SkipFailedExpression<Rb, ErrorAt<Merged, ArmAt>>
-				: ParseCompoundTrailing<Rb, Db, Merged, Params> extends [
-							infer Rc extends ParserMonad,
-							infer _Db3,
-							infer Mt,
-					  ]
+				: ParseCompoundTrailing<
+							Rb,
+							Db,
+							Merged & SetOperationViewParts<Named, Res2, All extends true ? "UNION ALL" : "UNION">,
+							Params
+					  > extends [infer Rc extends ParserMonad, infer _Db3, infer Mt]
 					? Mt extends DbtyperErrorShape
 						? SkipFailedExpression<Rc, Mt>
 						: ConsumeClosingParen<Rc, Mt>

@@ -2001,6 +2001,10 @@ const errors = {
 		code: 3914,
 		msg: ["View ", " can no longer be read: ", ""],
 	},
+	VIEW_BLOCKS_ALTER: {
+		code: 3915,
+		msg: ["ALTER TABLE ", ": view ", " can no longer be read: ", ""],
+	},
 
 	// ALTER TYPE
 	EXPECTED_EXISTS_AFTER_IF_IN_ALTER_TYPE: {
