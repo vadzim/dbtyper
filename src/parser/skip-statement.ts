@@ -90,7 +90,7 @@ export type SkipFailedExpression<
 	Error extends DbtyperErrorShape,
 	EndToken extends TokenType<TokenKind, string> = TokenEot | TokenKey<";">,
 > =
-	SkipBracketedUntil<Tokens, EndToken> extends [infer Rest extends ParserMonad, unknown]
+	SkipBracketedUntil<Tokens, EndToken, [], "batch"> extends [infer Rest extends ParserMonad, unknown]
 		? [SkipToken<Rest>, SyntaxErrorAt<PeekToken<Tokens, "place">, Error>]
 		: never
 
@@ -100,7 +100,7 @@ export type SkipFailedExpressionWithEnv<
 	Env,
 	EndToken extends TokenType<TokenKind, string> = TokenEot | TokenKey<";">,
 > =
-	SkipBracketedUntil<Tokens, EndToken> extends [infer Rest extends ParserMonad, unknown]
+	SkipBracketedUntil<Tokens, EndToken, [], "batch"> extends [infer Rest extends ParserMonad, unknown]
 		? [SkipToken<Rest>, SyntaxErrorAt<PeekToken<Tokens, "place">, Error>, Env]
 		: never
 
@@ -110,7 +110,7 @@ export type SkipFailedStatement<
 	Error extends DbtyperErrorShape,
 	EndToken extends TokenType<TokenKind, string> = TokenEot | TokenKey<";">,
 > =
-	SkipBracketedUntil<Tokens, EndToken> extends [infer Rest extends ParserMonad, unknown]
+	SkipBracketedUntil<Tokens, EndToken, [], "batch"> extends [infer Rest extends ParserMonad, unknown]
 		? [
 				SkipToken<Rest>,
 				Db,
@@ -140,9 +140,16 @@ export type SkipFailedQualifiedName<
 	Error extends DbtyperErrorShape,
 	EndToken extends TokenType<TokenKind, string> = TokenEot | TokenKey<";">,
 > =
-	SkipBracketedUntil<Tokens, EndToken> extends [infer Rest extends ParserMonad, unknown]
+	SkipBracketedUntil<Tokens, EndToken, [], "batch"> extends [infer Rest extends ParserMonad, unknown]
 		? [SkipToken<Rest>, SyntaxErrorAt<PeekToken<Tokens, "place">, Error>, never, never]
 		: never
+
+/**
+ * How {@link SkipBracketedUntil} walks: a token a step (`skip`), collecting the names it passes (`collect`), or, on the
+ * error path, two plain tokens a step (`batch`, {@link SkipPlainTokens}; on the success path it cost +1.3% on the
+ * LIM-13 chain).
+ */
+type SkipMode = "skip" | "collect" | "batch"
 
 /**
  * The stream at the first `EndToken` outside brackets, skipping bracketed text. `ClosingBracketsStack`: the brackets
@@ -153,7 +160,7 @@ export type SkipBracketedUntil<
 	Tokens extends ParserMonad,
 	EndToken extends TokenType<TokenKind, string> = TokenEot | TokenKey<";">,
 	ClosingBracketsStack extends OpenBracket[] = [],
-	Collect extends boolean = false,
+	Mode extends SkipMode = "skip",
 	Names extends string = never,
 > =
 	PeekToken<Tokens> extends TokenKey<"(">
@@ -161,7 +168,7 @@ export type SkipBracketedUntil<
 				SkipToken<Tokens>,
 				EndToken,
 				[[")", PeekToken<Tokens, "place">], ...ClosingBracketsStack],
-				Collect,
+				Mode,
 				Names
 			>
 		: PeekToken<Tokens> extends TokenKey<"[">
@@ -169,7 +176,7 @@ export type SkipBracketedUntil<
 					SkipToken<Tokens>,
 					EndToken,
 					[["]", PeekToken<Tokens, "place">], ...ClosingBracketsStack],
-					Collect,
+					Mode,
 					Names
 				>
 			: ClosingBracketsStack extends [
@@ -182,19 +189,19 @@ export type SkipBracketedUntil<
 							ErrorAt<FormatError<Errors["CLOSING_BRACKET_NOT_FOUND"], [CurrentClosingBracket]>, Opening>,
 						]
 					: PeekToken<Tokens> extends TokenKey<CurrentClosingBracket>
-						? SkipBracketedUntil<SkipToken<Tokens>, EndToken, Tail, Collect, Names>
+						? SkipBracketedUntil<SkipToken<Tokens>, EndToken, Tail, Mode, Names>
 						: PeekToken<Tokens> extends TokenKey<ClosingBrackets>
 							? [Tokens, UnmatchedClosingBracket<PeekToken<Tokens, "place">, PeekToken<Tokens>["value"]>]
 							: SkipBracketedUntil<
-									SkipToken<Tokens>,
+									Mode extends "batch" ? SkipPlainTokens<Tokens, EndToken> : SkipToken<Tokens>,
 									EndToken,
 									ClosingBracketsStack,
-									Collect,
-									Collect extends true ? CollectName<Names, PeekToken<Tokens>> : Names
+									Mode,
+									Mode extends "collect" ? CollectName<Names, PeekToken<Tokens>> : Names
 								>
 				: PeekToken<Tokens> extends infer EndTok
 					? EndTok extends EndToken
-						? Collect extends true
+						? Mode extends "collect"
 							? [Tokens, { names: Names }]
 							: [Tokens, SkippedStatement<EndTok>]
 						: PeekToken<Tokens> extends TokenEot
@@ -205,13 +212,27 @@ export type SkipBracketedUntil<
 										UnmatchedClosingBracket<PeekToken<Tokens, "place">, PeekToken<Tokens>["value"]>,
 									]
 								: SkipBracketedUntil<
-										SkipToken<Tokens>,
+										Mode extends "batch" ? SkipPlainTokens<Tokens, EndToken> : SkipToken<Tokens>,
 										EndToken,
 										ClosingBracketsStack,
-										Collect,
-										Collect extends true ? CollectName<Names, PeekToken<Tokens>> : Names
+										Mode,
+										Mode extends "collect" ? CollectName<Names, PeekToken<Tokens>> : Names
 									>
 					: never
+
+/**
+ * The stream past the current token and the next one when it is plain too (no bracket, no `EndToken`, not the end),
+ * which {@link SkipBracketedUntil} would skip one by one: one alias step per token stopped a 1,000-token statement
+ * (LIM-1) at TypeScript's 1,000 tail-recursion steps (#464).
+ */
+type SkipPlainTokens<Tokens extends ParserMonad, EndToken> =
+	SkipToken<Tokens> extends infer T1 extends ParserMonad
+		? PeekToken<T1> extends SkipStop<EndToken>
+			? T1
+			: SkipToken<T1>
+		: never
+
+type SkipStop<EndToken> = EndToken | TokenEot | TokenKey<"(" | "[" | ClosingBrackets>
 
 /**
  * ERR-16 (#388): `[stream, null]`, the stream where the statement that starts at `Start` (`PeekToken<M, "stream">` at
@@ -230,7 +251,7 @@ export type StatementEnd<Stopped extends ParserMonad, Start> = Start extends [in
  * opened (#388: `select 1 + 2) from users` is one statement; only a `;` ends one, ERR-11).
  */
 export type SkipToStatementEnd<Tokens extends ParserMonad> =
-	SkipBracketedUntil<Tokens> extends [infer R extends ParserMonad, unknown]
+	SkipBracketedUntil<Tokens, TokenEot | TokenKey<";">, [], "batch"> extends [infer R extends ParserMonad, unknown]
 		? PeekToken<R> extends TokenKey<ClosingBrackets>
 			? SkipToStatementEnd<SkipToken<R>>
 			: [R, null]
@@ -289,7 +310,7 @@ type UnmatchedClosingBracket<At extends TokenPlace, Value extends string> = Erro
 	At
 >
 
-/** With `Collect` (a named CHECK, #179): the names the skipped tokens hold. */
+/** In `collect` mode (a named CHECK, #179): the names the skipped tokens hold. */
 type CollectName<Names extends string, Tok> =
 	AsIdent<Tok> extends TokenIdent<infer N extends string> ? Names | N : Names
 
@@ -308,7 +329,10 @@ export type NeverClosedOr<Start, E extends DbtyperErrorShape> = E extends ErrorP
 	: E["__sql_parser_error_code__"] extends BracketErrorCode
 		? E
 		: Start extends [infer S extends ParserMonad]
-			? SkipBracketedUntil<S> extends [infer _Rest extends ParserMonad, infer B]
+			? SkipBracketedUntil<S, TokenEot | TokenKey<";">, [], "batch"> extends [
+					infer _Rest extends ParserMonad,
+					infer B,
+				]
 				? B extends ErrorPlace<infer Open extends string> & {
 						__sql_parser_error_code__: Errors["CLOSING_BRACKET_NOT_FOUND"]["code"]
 					}

@@ -162,7 +162,7 @@ type PartitionKeyExpression<
 	Data extends JsqlDataShape<"table">,
 	Cols extends string,
 > =
-	SkipBracketedUntil<Tokens, TokenKey<"," | ")">, [], true> extends [infer R extends ParserMonad, infer Names]
+	SkipBracketedUntil<Tokens, TokenKey<"," | ")">, [], "collect"> extends [infer R extends ParserMonad, infer Names]
 		? Names extends { names: infer N extends string }
 			? AfterKeyItem<R, null, Db, Sch, Tab, Data, Cols | Extract<N, keyof Data["columns"]>>
 			: AfterKeyItem<R, Names extends DbtyperErrorShape ? Names : null, Db, Sch, Tab, Data, Cols>

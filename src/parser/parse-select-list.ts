@@ -13,6 +13,10 @@ import type { SkipFailedExpression } from "./skip-statement.ts"
 import type { RawSelectItem, RawSelectParamItem } from "./parse-select.ts"
 import type { NamePos } from "./parse-ident-chain.ts"
 
+/**
+ * The select list, one type-alias step per item: TypeScript allows 1,000 tail-recursive alias steps, so two aliases
+ * per item stopped at 500 items, a 1,000-token `select 1, 1, …` (LIM-1, #464). Keep the comma handling inline.
+ */
 export type ParseRawSelectList<
 	Tokens extends ParserMonad,
 	Db extends JsqlDatabaseShape,
@@ -22,34 +26,24 @@ export type ParseRawSelectList<
 > =
 	PeekToken<Tokens> extends TokenKey<"from">
 		? [Tokens, Acc]
-		: PeekToken<Tokens> extends TokenKey<"*">
-			? ParseRawSelectListAfterItem<SkipToken<Tokens>, Db, Params, OuterScope, [...Acc, AstLeaf<"star">]>
-			: ParseOneRawSelectItem<Tokens, Db, Params, OuterScope> extends [
-						infer AfterItem extends ParserMonad,
-						infer It,
-				  ]
-				? It extends DbtyperErrorShape
-					? SkipFailedExpression<AfterItem, It>
-					: It extends RawSelectItem
-						? ParseRawSelectListAfterItem<AfterItem, Db, Params, OuterScope, [...Acc, It]>
-						: never
-				: never
-
-type ParseRawSelectListAfterItem<
-	Tokens extends ParserMonad,
-	Db extends JsqlDatabaseShape,
-	Params extends ExpressionParamsShape,
-	OuterScope extends ScopeMap,
-	Acc extends readonly RawSelectItem[],
-> =
-	PeekToken<Tokens> extends TokenKey<",">
-		? SkipToken<Tokens> extends infer R1 extends ParserMonad
-			? PeekToken<R1> extends TokenKey<"from">
-				? // `select id, from t`: an item is missing after the comma (#168)
-					SkipFailedExpression<R1, FormatError<Errors["UNEXPECTED_TOKEN"], ["from"]>>
-				: ParseRawSelectList<R1, Db, Params, OuterScope, Acc>
+		: (
+					PeekToken<Tokens> extends TokenKey<"*">
+						? [SkipToken<Tokens>, AstLeaf<"star">]
+						: ParseOneRawSelectItem<Tokens, Db, Params, OuterScope>
+			  ) extends [infer AfterItem extends ParserMonad, infer It]
+			? It extends DbtyperErrorShape
+				? SkipFailedExpression<AfterItem, It>
+				: It extends RawSelectItem
+					? PeekToken<AfterItem> extends TokenKey<",">
+						? SkipToken<AfterItem> extends infer R1 extends ParserMonad
+							? PeekToken<R1> extends TokenKey<"from">
+								? // `select id, from t`: an item is missing after the comma (#168)
+									SkipFailedExpression<R1, FormatError<Errors["UNEXPECTED_TOKEN"], ["from"]>>
+								: ParseRawSelectList<R1, Db, Params, OuterScope, [...Acc, It]>
+							: never
+						: [AfterItem, [...Acc, It]]
+					: never
 			: never
-		: [Tokens, Acc]
 
 /** Select items as interface instances, for the reason given at `AstCol` (parse-expression-ast.ts, #231). */
 interface RawExprItem<Ast> {
