@@ -3,12 +3,16 @@
 // pass with the project's TypeScript 7 `tsc` (a guard that fires everywhere is no guard).
 // Run: npm run test:ts6-guard
 import { execFile } from "node:child_process"
-import { mkdir, rm, writeFile } from "node:fs/promises"
+import { access, mkdir, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
 import { promisify } from "node:util"
 import * as z from "zod"
 
 const run = promisify(execFile)
 const dir = ".logs/ts6-guard"
+// TypeScript 6.0 as the user would install it; the folder is outside the repository and named by the version, so one
+// install serves every run (the gate must not download it each time).
+const TS6 = "6.0.3"
 const MESSAGE = "dbtyper needs TypeScript 7.0 or newer"
 
 const consumer = `import { createDriver, migration, sqlMigrations } from "../../src/index.ts"
@@ -40,8 +44,11 @@ async function tsc(command: string, args: string[]) {
 const seven = await tsc("node_modules/.bin/tsc", [])
 if (seven.code !== 0) throw new Error(`ts6-guard: TypeScript 7 rejects the consumer:\n${seven.out}`)
 // Installed into its own folder: `npx -p` would still find the project's own `tsc` first.
-await run("npm", ["install", "--prefix", `${dir}/ts6`, "--no-save", "--no-audit", "--no-fund", "typescript@6.0"])
-const six = await tsc("node", [`${dir}/ts6/node_modules/typescript/bin/tsc`])
+const six6 = `${tmpdir()}/dbtyper-typescript-${TS6}`
+await access(`${six6}/node_modules/typescript/bin/tsc`).catch(() =>
+	run("npm", ["install", "--prefix", six6, "--no-save", "--no-audit", "--no-fund", `typescript@${TS6}`]),
+)
+const six = await tsc("node", [`${six6}/node_modules/typescript/bin/tsc`])
 if (six.code === 0) throw new Error("ts6-guard: typescript@6.0 accepts the consumer; the PKG-1 guard did not fire")
 if (!six.out.includes(MESSAGE) || /TS2589/.test(six.out))
 	throw new Error(`ts6-guard: typescript@6.0 gave neither the PKG-1 message nor only it:\n${six.out}`)

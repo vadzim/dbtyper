@@ -122,6 +122,7 @@
 			"optional": true
 		}
 	},
+	"//typescript": "The `typescript` dev dependency is TypeScript 6, kept only as a tool: typescript-eslint and scripts/gen-error-codes.ts need the JavaScript API, which TypeScript 7 does not ship. dbtyper itself is built, tested and type-checked with TypeScript 7 (`@typescript/native`); TypeScript 6 is not supported (PKG-1).",
 	"devDependencies": {
 		"@types/node": "^26.6.6",
 		"@typescript-eslint/eslint-plugin": "^8.73.0",
