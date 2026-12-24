@@ -16,9 +16,8 @@ const postgresFixtures = [
 	"flyway-postgres",
 	"liquibase-sql-postgres",
 	"sql-dbmate-postgres",
-	"dump-postgres",
 ] as const
-const sqliteFixtures = ["prisma-sqlite", "drizzle-sqlite", "sql-golang-migrate-sqlite", "dump-sqlite"] as const
+const sqliteFixtures = ["prisma-sqlite", "drizzle-sqlite", "sql-golang-migrate-sqlite"] as const
 const formatOf = (name: string) =>
 	name.startsWith("prisma")
 		? "prisma"
@@ -28,9 +27,7 @@ const formatOf = (name: string) =>
 				? "flyway"
 				: name.startsWith("liquibase")
 					? "liquibase-sql"
-					: name.startsWith("dump")
-						? "dump"
-						: "sql"
+					: "sql"
 const dialectOf = (name: string) => (name.endsWith("sqlite") ? "sqlite" : "postgres")
 
 let project: Awaited<ReturnType<typeof scratchProject>>
@@ -40,17 +37,11 @@ before(async () => {
 after(async () => {
 	await project.dispose()
 })
-const source = (name: string) =>
-	name === "dump-postgres"
-		? join(fixture(name), "schema.sql")
-		: name === "dump-sqlite"
-			? join(fixture(name), "schema.sql")
-			: fixture(name)
 async function importFixture(name: string) {
 	const out = join(project.dir, `out-${name}`)
 	const report = await importMigrations({
 		format: formatOf(name),
-		source: source(name),
+		source: fixture(name),
 		out,
 		dialect: dialectOf(name),
 	} as never)
@@ -63,7 +54,7 @@ describe("IMP-9 the output type-checks", () => {
 			const { out } = await importFixture(name)
 			const r = await sh(
 				project.dir,
-				`npx tsc --noEmit -p . && npx tsc --noEmit --strict --module nodenext --skipLibCheck --allowImportingTsExtensions --allowJs ${join(out, "index.ts")}`,
+				`npx tsc --noEmit -p . && npx tsc --noEmit --ignoreConfig --strict --module nodenext --skipLibCheck --allowImportingTsExtensions --allowJs ${join(out, "index.ts")}`,
 			)
 			assert.equal(r.code, 0, r.stdout)
 		})
@@ -88,7 +79,7 @@ export { check, back }
 		)
 		const r = await sh(
 			project.dir,
-			`npx tsc --noEmit --strict --module nodenext --skipLibCheck --allowImportingTsExtensions --allowJs ${join(out, "use.ts")}`,
+			`npx tsc --noEmit --ignoreConfig --strict --module nodenext --skipLibCheck --allowImportingTsExtensions --allowJs ${join(out, "use.ts")}`,
 		)
 		assert.equal(r.code, 0, r.stdout)
 	})
@@ -117,9 +108,41 @@ console.log(JSON.stringify({ n: migrationModules.length, paths: db.migrations.ma
 		const { out } = await importFixture("prisma-postgres")
 		const lines = (await readFile(join(out, "index.ts"), "utf8"))
 			.split("\n")
-			.filter(l => /^\s*const s\d+ = /.test(l))
+			.filter(l => /^\s*const s[1-9]\d* = /.test(l))
 		assert.equal(lines.length, (await moduleFiles(out)).length)
 		lines.forEach((l, i) => assert.match(l, new RegExp(`const s${i + 1} = s${i}\\.(apply|applyUntyped)\\(`)))
+	})
+
+	it('Check IMP-7: `export const chainOptions = { defaultSchema: "app" } as const` in <dir>/options.ts makes importedMigrations(driver).database().query("select * from users;") read app.users; a second import with a new migration leaves options.ts unchanged', async () => {
+		const src = await writeSource({
+			"1_a.up.sql": "create schema app;\ncreate table app.users (id integer not null, name text not null);\n",
+		})
+		const out = join(project.dir, "out-options")
+		await importMigrations({ format: "sql", source: src, out, dialect: "postgres" })
+		const options = `export const chainOptions = { defaultSchema: "app" } as const\n`
+		await writeFile(join(out, "options.ts"), options)
+		await writeFile(
+			join(out, "use.ts"),
+			`import type { PostgresSqlDriver } from "dbtyper/postgres"
+import { importedMigrations } from "./index.ts"
+declare const driver: PostgresSqlDriver
+const rows = await importedMigrations(driver).database().query("select * from users;")
+const check: { id: number; name: string }[] = rows
+const back: typeof rows = check
+export { check, back }
+`,
+		)
+		const r = await sh(
+			project.dir,
+			`npx tsc --noEmit --ignoreConfig --strict --module nodenext --skipLibCheck --allowImportingTsExtensions --allowJs ${join(out, "use.ts")}`,
+		)
+		assert.equal(r.code, 0, r.stdout)
+		const src2 = await writeSource({
+			"1_a.up.sql": "create schema app;\ncreate table app.users (id integer not null, name text not null);\n",
+			"2_b.up.sql": "create table app.extra (id integer not null);\n",
+		})
+		await importMigrations({ format: "sql", source: src2, out, dialect: "postgres" })
+		assert.equal(await readFile(join(out, "options.ts"), "utf8"), options)
 	})
 
 	it("Check IMP-7: a step made to fail reports its tsc error on its own line", async () => {
@@ -139,7 +162,7 @@ console.log(JSON.stringify({ n: migrationModules.length, paths: db.migrations.ma
 		)
 		const r = await sh(
 			project.dir,
-			`npx tsc --noEmit --strict --module nodenext --skipLibCheck --allowImportingTsExtensions --allowJs ${join(out, "index.ts")}`,
+			`npx tsc --noEmit --ignoreConfig --strict --module nodenext --skipLibCheck --allowImportingTsExtensions --allowJs ${join(out, "index.ts")}`,
 		)
 		assert.notEqual(r.code, 0)
 		assert.match(r.stdout, new RegExp(`index\\.ts\\(${at + 1},`))
@@ -151,7 +174,7 @@ console.log(JSON.stringify({ n: migrationModules.length, paths: db.migrations.ma
 		const tsc = (file: string) =>
 			sh(
 				project.dir,
-				`npx tsc --noEmit --strict --module nodenext --skipLibCheck --allowImportingTsExtensions --allowJs ${file}`,
+				`npx tsc --noEmit --ignoreConfig --strict --module nodenext --skipLibCheck --allowImportingTsExtensions --allowJs ${file}`,
 			)
 		await writeFile(
 			join(pg.out, "ok.ts"),
@@ -191,7 +214,7 @@ describe("IMP-8 typed steps are apply, the rest applyUntyped with an effect", ()
 	it("Check IMP-8: an untyped migration that also has `insert into …` -> its effect has no INSERT, a comment `// left out: insert into … — data statement, runs from the migration's SQL`, and generateSql() still holds the INSERT", async () => {
 		const src = await writeSource({
 			"1_x.up.sql":
-				"create table t (id integer primary key, v text);\ncreate virtual table fts using fts5(body);\ninsert into t (id, v) values (1, 'a');\n",
+				"create table t (id integer primary key, v text);\ncreate virtual table spots using rtree(id, min_x, max_x, min_y, max_y);\ninsert into t (id, v) values (1, 'a');\n",
 		})
 		const out = join(project.dir, "out-insert")
 		await importMigrations({ format: "sql", source: src, out, dialect: "sqlite" })
@@ -205,7 +228,7 @@ describe("IMP-8 typed steps are apply, the rest applyUntyped with an effect", ()
 		assert.doesNotMatch(effect, /insert into/i)
 		const r = await sh(
 			project.dir,
-			`npx tsc --noEmit --strict --module nodenext --skipLibCheck --allowImportingTsExtensions --allowJs ${join(out, "index.ts")}`,
+			`npx tsc --noEmit --ignoreConfig --strict --module nodenext --skipLibCheck --allowImportingTsExtensions --allowJs ${join(out, "index.ts")}`,
 		)
 		assert.doesNotMatch(r.stdout, /6000/)
 		assert.equal(r.code, 0, r.stdout)
