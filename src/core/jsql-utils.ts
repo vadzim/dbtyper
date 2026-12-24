@@ -334,7 +334,6 @@ export type {
 } from "./jsql-columns-db.ts"
 export type {
 	JsqlConstraintNames,
-	JsqlConstraintRefs,
 	JsqlConstraints,
 	JsqlDbAddConstraintName,
 	JsqlDbAddDefaultConstraint,
