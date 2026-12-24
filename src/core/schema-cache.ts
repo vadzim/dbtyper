@@ -18,6 +18,8 @@ import type { CheckSqlValid, ParsedSql } from "./sql-query-types.ts"
 declare global {
 	/** CACHE-2: empty as shipped; `dbtyper cache` augments it (see src/core/schema-cache.ts). */
 	interface DbtyperSchemaCache {}
+	/** The built-in drivers' `scalarTypes` maps by name (src/postgres, src/sqlite): the schema cache key of a chain. */
+	interface DbtyperTypeMaps {}
 }
 
 type Steps = DbtyperSchemaCache extends { steps: infer S } ? S : {}
@@ -29,15 +31,19 @@ type CacheRecord<Root extends string, Sql extends readonly string[], Done> = { r
 export type CacheCursor = CacheHit<string, readonly string[]> | CacheRecord<string, readonly string[], unknown>
 
 /**
- * What decides a step: the default schema and the date storage (the start, `InitialDatabase`) and the driver's
- * `typeMapName`, which stands for its dialect and `scalarTypes` (the only parts of the config an `apply` check reads).
- * A driver without one, or a chain with `jsonTypes` or `functions` (more start than the key holds), gets no cursor.
+ * What decides a step: the default schema and the date storage (the start, `InitialDatabase`) and the driver's dialect
+ * and `scalarTypes` (the only parts of the config an `apply` check reads, 3506). The map is keyed by its name in
+ * `DbtyperTypeMaps`, only when it is that very type: a copy with one type changed, a custom `createDriver` map, or a
+ * chain with `jsonTypes` or `functions` (more start than the key holds) gets no cursor.
  */
-type CacheRootKey<Config extends DriverConfig, DS extends string> = Config extends {
-	typeMapName: infer N extends string
-}
-	? `${N} ${DS} ${Config extends { dateStorage: "integer" } ? "integer" : "text"}`
+type CacheRootKey<Config extends DriverConfig, DS extends string> = {
+	[N in keyof DbtyperTypeMaps]: Same<DbtyperTypeMaps[N], Config["scalarTypes"]> extends true ? N : never
+}[keyof DbtyperTypeMaps] extends infer N extends string
+	? `${Config["dialect"]} ${N} ${DS} ${Config extends { dateStorage: "integer" } ? "integer" : "text"}`
 	: never
+
+/** Identity, not mutual assignability (which `any` and optional members pass). */
+type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
 
 /** The cursor of a new chain (`sqlMigrations`). */
 export type CacheStart<Config extends DriverConfig, DS extends string, J, F> = [
