@@ -1,9 +1,9 @@
 // The fast test tier (#418): `npm run test:fast`, about 50 s, run on every change; the full suite runs once, in the gate.
-// It builds src (type-checks it, emits dist/ for the packed-package tests) and runs the runtime tests (real-PostgreSQL tests skip without DBTYPER_PG_URL).
+// It type-checks src (tsconfig.json) and runs the runtime tests (real-PostgreSQL tests skip without DBTYPER_PG_URL).
 // With file arguments (`npm run test:fast -- test/x.test-d.ts`) it also type-checks just those files with the test
 // config's options. Output is quiet: a log per step in `.logs/fast/`; only a failing step prints its tail.
 import { spawn } from "node:child_process"
-import { mkdir, open, readFile, writeFile } from "node:fs/promises"
+import { glob, mkdir, open, readFile, writeFile } from "node:fs/promises"
 
 const files = process.argv.slice(2)
 const logDir = ".logs/fast"
@@ -22,10 +22,13 @@ const run = async (name: string, cmd: string[]): Promise<boolean> => {
 }
 
 await mkdir(logDir, { recursive: true })
+// `*.pack.test.ts` need npm pack and a network install (scratchProject): the slow tier, run by test:ci and the gate.
+const runtimeTests: string[] = []
+for await (const file of glob("test/**/*.test.ts", { exclude: name => name.endsWith(".pack.test.ts") }))
+	runtimeTests.push(file)
 const steps: [string, string[]][] = [
-	// The build type-checks src and emits dist/, which the packed-package tests (test/import) need.
-	["build", ["npx", "tsc", "-p", "tsconfig.build.json"]],
-	["runtime", ["node", "--test", "test/**/*.test.ts"]],
+	["typecheck", ["npx", "tsc", "--noEmit", "-p", "tsconfig.json"]],
+	["runtime", ["node", "--test", ...runtimeTests]],
 ]
 if (files.length > 0) {
 	const config = `${logDir}/tsconfig.files.json`

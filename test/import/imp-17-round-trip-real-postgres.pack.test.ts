@@ -9,7 +9,7 @@ import { after, before, describe, it } from "node:test"
 
 import { importMigrations } from "../../src/import/index.ts"
 import { testEnv } from "../test-utils/test-env.ts"
-import { fixture, moduleFiles, scratchProject, sh } from "./import-test-utils.ts"
+import { fixture, moduleFiles, repoRoot, scratchProject, sh } from "./import-test-utils.ts"
 
 const url = testEnv.DBTYPER_PG_URL
 let project: Awaited<ReturnType<typeof scratchProject>>
@@ -20,6 +20,19 @@ after(async () => {
 	await project.dispose()
 })
 
+// a tool missing on the machine skips its case, naming the tool (not a pass)
+const missing = async (...tools: string[]) => {
+	for (const t of tools) if ((await sh(repoRoot, `command -v ${t}`)).code !== 0) return `${t} not installed`
+	return false
+}
+const toolOf: Record<string, string> = {
+	"prisma-postgres": "npx",
+	"flyway-postgres": "flyway",
+	"liquibase-sql-postgres": "liquibase",
+	"sql-dbmate-postgres": "dbmate",
+}
+const skips: Record<string, string | false> = {}
+for (const [n, t] of Object.entries(toolOf)) skips[n] = await missing(t, "pg_dump")
 const history =
 	/_prisma_migrations|__drizzle_migrations|flyway_schema_history|databasechangelog|databasechangeloglock|schema_migrations/i
 const dumpOf = async (db: string) =>
@@ -39,37 +52,41 @@ describe("IMP-17 round trip (PostgreSQL)", { skip: url === undefined }, () => {
 		"sql-dbmate-postgres": (dir, db) => `dbmate --url "${url}/${db}" --migrations-dir ${dir} up`,
 	}
 	for (const [name, runner] of Object.entries(runners)) {
-		it(`Check IMP-17: ${name}: pg_dump --schema-only of A (source tool's runner) and B (output modules in order, postgrator) are equal apart from the history table`, async () => {
-			const out = join(project.dir, `rt-${name}`)
-			await importMigrations({
-				format: name.startsWith("prisma")
-					? "prisma"
-					: name.startsWith("flyway")
-						? "flyway"
-						: name.startsWith("liquibase")
-							? "liquibase-sql"
-							: "sql",
-				source: fixture(name),
-				out,
-				dialect: "postgres",
-			} as never)
-			const a = `rt_a_${name.replace(/\W/g, "_")}`
-			const b = `rt_b_${name.replace(/\W/g, "_")}`
-			for (const d of [a, b])
-				await sh(project.dir, `psql "${url}" -c 'drop database if exists ${d}' -c 'create database ${d}'`)
-			assert.equal((await sh(project.dir, runner(fixture(name), a))).code, 0)
-			const Postgrator = (await import("postgrator")).default
-			const pg = (await import("postgres")).default
-			const sql = pg(`${url}/${b}`, { max: 1 })
-			const mods = await moduleFiles(out)
-			const sources = await Promise.all(
-				mods.map(async f => ((await import(join(out, f))) as { generateSql(): string }).generateSql()),
-			)
-			for (const s of sources) await sql.unsafe(s)
-			await sql.end()
-			void Postgrator
-			assert.equal(await dumpOf(b), await dumpOf(a))
-		})
+		it(
+			`Check IMP-17: ${name}: pg_dump --schema-only of A (source tool's runner) and B (output modules in order, postgrator) are equal apart from the history table`,
+			{ skip: skips[name] },
+			async () => {
+				const out = join(project.dir, `rt-${name}`)
+				await importMigrations({
+					format: name.startsWith("prisma")
+						? "prisma"
+						: name.startsWith("flyway")
+							? "flyway"
+							: name.startsWith("liquibase")
+								? "liquibase-sql"
+								: "sql",
+					source: fixture(name),
+					out,
+					dialect: "postgres",
+				} as never)
+				const a = `rt_a_${name.replace(/\W/g, "_")}`
+				const b = `rt_b_${name.replace(/\W/g, "_")}`
+				for (const d of [a, b])
+					await sh(project.dir, `psql "${url}" -c 'drop database if exists ${d}' -c 'create database ${d}'`)
+				assert.equal((await sh(project.dir, runner(fixture(name), a))).code, 0)
+				const Postgrator = (await import("postgrator")).default
+				const pg = (await import("postgres")).default
+				const sql = pg(`${url}/${b}`, { max: 1 })
+				const mods = await moduleFiles(out)
+				const sources = await Promise.all(
+					mods.map(async f => ((await import(join(out, f))) as { generateSql(): string }).generateSql()),
+				)
+				for (const s of sources) await sql.unsafe(s)
+				await sql.end()
+				void Postgrator
+				assert.equal(await dumpOf(b), await dumpOf(a))
+			},
+		)
 	}
 
 	it("Check IMP-17: on database B, for every table and view, the keys, order and nullability of the typed `select *` row equal information_schema.columns; a mismatch names the table and column", async () => {
@@ -91,7 +108,7 @@ import { importedMigrations } from "${join(out, "index.ts")}"
 declare const d: PostgresSqlDriver
 export const rows = await importedMigrations(d).database().query("select * from ${table_name};")
 `
-			const types = compileSnippets({ cols: snippet })["cols"]!.types["rows"]!
+			const types = (await compileSnippets({ cols: snippet }))["cols"]!.types["rows"]!
 			for (const [i, c] of real.entries()) {
 				const order = types.indexOf(`${c.column_name}:`)
 				assert.ok(order >= 0, `table ${table_name}, column ${c.column_name}: missing in the typed row`)

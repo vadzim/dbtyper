@@ -72,17 +72,24 @@ describe("IMP-1 the command and the library function", () => {
 	})
 })
 
+// GitHub runners refuse user namespaces (unshare: "write failed /proc/self/uid_map"): the network cut is then unavailable.
+const cut = (await sh(repoRoot, "unshare -rn true")).code === 0
+
 describe("IMP-2 no database, no network", () => {
-	it("Check IMP-2: with no network and no DATABASE_URL the output is the same", async () => {
-		const withEnv = await sh(project.dir, `npx dbtyper import prisma ${fixture("prisma-postgres")} --out out-a`)
-		const bare = await sh(
-			project.dir,
-			`env -u DATABASE_URL unshare -rn npx dbtyper import prisma ${fixture("prisma-postgres")} --out out-b`,
-		)
-		assert.equal(withEnv.code, 0)
-		assert.equal(bare.code, 0, bare.stderr)
-		assert.deepEqual(await hashTree(join(project.dir, "out-b")), await hashTree(join(project.dir, "out-a")))
-	})
+	it(
+		"Check IMP-2: with no network and no DATABASE_URL the output is the same",
+		{ skip: cut ? false : "no user namespaces: network cut unavailable" },
+		async () => {
+			const withEnv = await sh(project.dir, `npx dbtyper import prisma ${fixture("prisma-postgres")} --out out-a`)
+			const bare = await sh(
+				project.dir,
+				`env -u DATABASE_URL unshare -rn npx dbtyper import prisma ${fixture("prisma-postgres")} --out out-b`,
+			)
+			assert.equal(withEnv.code, 0)
+			assert.equal(bare.code, 0, bare.stderr)
+			assert.deepEqual(await hashTree(join(project.dir, "out-b")), await hashTree(join(project.dir, "out-a")))
+		},
+	)
 
 	it("Check IMP-2: the code of the tool opens no socket (grep: no driver import)", async () => {
 		const r = await sh(
