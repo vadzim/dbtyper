@@ -7,7 +7,7 @@ import type { SqlArray, SqlBigint, SqlBoolean, SqlInteger, SqlText, SqlType } fr
  *
  * `result`: a type name of the PostgreSQL type map, or
  *   `arg` the type of the first argument, `arg2` the type of the second, `common` the common numeric/other type of all
- *   arguments, `first-value` the type of the first argument that is not a NULL literal, `sum`/`avg` per argument type
+ *   arguments, `first-value` the type of the first argument that is not a NULL literal, or a wider numeric one of the later arguments (#330), `sum`/`avg` per argument type
  *   (PGT-27), `array-of-arg` an array of the first argument's type (elements nullable when it is, PGT-27), `text[]` an array of text, `numeric-or-double`
  *   `numeric` when an argument is `numeric`, else `double precision` (`power`, `sqrt`, `sign`; #153), `at-time-zone`
  *   the type `AT TIME ZONE` gives for the second argument (#250), `<base>/<build>` a JSON-building call typed by
@@ -52,9 +52,16 @@ export type PostgresOperators = {
 
 export type PostgresFunctions = {
 	// PGT-27 aggregates; nullability CORE-30 (`agg-rows`: NULL only on no rows; `agg-values`: also on all-NULL input)
-	count: ["bigint", "non-null", "aggregate", null, null]
+	count: ["bigint", "non-null", "aggregate", "star", null]
 	sum: ["sum", "agg-values", "aggregate", "sum", null]
 	avg: ["avg", "agg-values", "aggregate", "sum", null]
+	// PGT-27 (#407): `avg`'s result type (floats → double precision, else numeric); always nullable (NULL for one row)
+	stddev: ["avg", "null", "aggregate", "atLeastOne", null]
+	stddev_samp: ["avg", "null", "aggregate", "atLeastOne", null]
+	stddev_pop: ["avg", "null", "aggregate", "atLeastOne", null]
+	variance: ["avg", "null", "aggregate", "atLeastOne", null]
+	var_samp: ["avg", "null", "aggregate", "atLeastOne", null]
+	var_pop: ["avg", "null", "aggregate", "atLeastOne", null]
 	min: ["arg", "agg-values", "aggregate", "atLeastOne", "peer"]
 	max: ["arg", "agg-values", "aggregate", "atLeastOne", "peer"]
 	bool_and: ["boolean", "agg-values", "aggregate", null, null]

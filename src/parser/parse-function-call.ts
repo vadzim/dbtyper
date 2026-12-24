@@ -1,15 +1,13 @@
-import type { AstCol, AstLeaf, AstString } from "./parse-expression-ast.ts"
+import type { TokenText } from "./error-message-args.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
-import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAt, ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { AsIdent, TokenIdent, TokenKey, TokenString } from "../lexer/sql-lexer.ts"
 import type { DbDialectOnlyError, DialectFact } from "../core/dialect.ts"
-import type {
-	ExprParseEnv,
-	ParseOrScalarUntyped,
-	ParseOtherOpScalarUntyped,
-	ScalarExprAst,
-} from "./parse-expression.ts"
+import type { AstCol, AstLeaf, AstString, ExprParseEnv, ScalarExprAst } from "./parse-expression-ast.ts"
+import type { ParseOrScalarUntyped } from "./parse-expression-bool.ts"
+import type { ParseOtherOpScalarUntyped } from "./parse-expression-other-op.ts"
 import type { SkipFailedExpressionWithEnv } from "./skip-statement.ts"
+import type { ExpressionErrorAt } from "./expression-place.ts"
 import type { ParseWindowOrderByList } from "./parse-window-spec.ts"
 
 type ParseFunctionArgsAccum<
@@ -36,12 +34,12 @@ type ParseNamedArgValue<
 > =
 	E extends AstCol<readonly [infer Param extends string], unknown>
 		? PeekToken<R1> extends TokenKey<"=>">
-			? NamedArgError<Env1["db"], Name, Param> extends infer Err extends DbtyperErrorShape
+			? NamedArgError<Env1["db"], Name, Param, E> extends infer Err extends DbtyperErrorShape
 				? SkipFailedExpressionWithEnv<SkipToken<R1>, Err, Env1>
 				: ParseFunctionArgValue<SkipToken<R1>, Env1, Acc, Name>
 			: SkipToken<R1> extends infer R2 extends ParserMonad
 				? PeekToken<R2> extends TokenKey<"=">
-					? NamedArgError<Env1["db"], Name, Param> extends infer Err extends DbtyperErrorShape
+					? NamedArgError<Env1["db"], Name, Param, E> extends infer Err extends DbtyperErrorShape
 						? SkipFailedExpressionWithEnv<SkipToken<R2>, Err, Env1>
 						: ParseFunctionArgValue<SkipToken<R2>, Env1, Acc, Name>
 					: SkipFailedExpressionWithEnv<
@@ -58,18 +56,25 @@ type ParseNamedArgValue<
 
 /**
  * #251: a named argument (`name => value`) is accepted for the parameter names of the dialect's catalog
- * (`namedParams`) and then typed in the order written; anything else is 3640, and 1900 in SQLite (DSEL-5).
+ * (`namedParams`) and then typed in the order written; anything else is 3640 (1900 in SQLite: in the caller,
+ * {@link ParseFunctionArgValue}, where the name's place is at hand).
  */
-type NamedArgError<Db, Name extends string, Param extends string> =
-	DbDialectOnlyError<Db, "pg-named-arg"> extends infer E extends DbtyperErrorShape
-		? E
-		: DialectFact<Db, "functionCatalog">["namedParams"] extends infer P
-			? Lowercase<Name> extends keyof P
-				? Param extends P[Lowercase<Name>]
-					? null
-					: FormatError<Errors["UNKNOWN_NAMED_ARGUMENT"], [Param, Name]>
-				: FormatError<Errors["UNKNOWN_NAMED_ARGUMENT"], [Param, Name]>
-			: never
+type NamedArgError<Db, Name extends string, Param extends string, Col> = DialectFact<
+	Db,
+	"functionCatalog"
+>["namedParams"] extends infer P
+	? Lowercase<Name> extends keyof P
+		? Param extends P[Lowercase<Name>]
+			? null
+			: UnknownNamedArgError<Name, Param, Col>
+		: UnknownNamedArgError<Name, Param, Col>
+	: never
+
+/** 3640 placed at the parameter name `Col` (ERR-14 (#393): its place is known when read again with `place-names`). */
+type UnknownNamedArgError<Name extends string, Param extends string, Col> = ExpressionErrorAt<
+	FormatError<Errors["UNKNOWN_NAMED_ARGUMENT"], [Param, Name]>,
+	Col
+>
 
 /** One argument and what follows it: `,` (or `FROM` / `FOR` of the SQL forms) and the next, or `)`. */
 type ParseFunctionArgValue<
@@ -88,7 +93,17 @@ type ParseFunctionArgValue<
 								TokenKey<"," | "from" | "for"> | TokenIdent<"for"> // `substring(s from 1 for 2)`, `trim(x from y)`
 						? ParseFunctionArgsAccum<SkipToken<R1>, Env1, readonly [...Acc, E], Name>
 						: PeekToken<R1> extends TokenKey<"=>" | ":">
-							? ParseNamedArgValue<R1, E, Env1, Acc, Name>
+							? [E, DbDialectOnlyError<Env1["db"], "pg-named-arg">] extends [
+									AstCol<readonly [string], unknown>,
+									infer DialectErr extends DbtyperErrorShape,
+								]
+								? // DSEL-5: 1900 in SQLite; ERR-18 (#393): at the argument's name
+									SkipFailedExpressionWithEnv<
+										R1,
+										ErrorAt<DialectErr, PeekToken<Tokens, "place">>,
+										Env1
+									>
+								: ParseNamedArgValue<R1, E, Env1, Acc, Name>
 							: E extends AstCol<readonly ["variadic"], unknown>
 								? ParseVariadicArg<R1, Env1, Acc>
 								: PeekToken<R1> extends TokenKey<"order">
@@ -167,12 +182,20 @@ export type ParseCallArgs<Tokens extends ParserMonad, Parts, Env extends ExprPar
 	"extract",
 ]
 	? [ExtractField<PeekToken<Tokens>>] extends [never]
-		? SkipFailedExpressionWithEnv<Tokens, FormatError<Errors["UNEXPECTED_TOKEN"], ["EXTRACT"]>, Env>
+		? SkipFailedExpressionWithEnv<
+				Tokens,
+				FormatError<Errors["UNEXPECTED_TOKEN"], [TokenText<PeekToken<Tokens>>]>,
+				Env
+			>
 		: ExtractField<PeekToken<Tokens>> extends infer Field extends string
 			? SkipToken<Tokens> extends infer R1 extends ParserMonad
 				? PeekToken<R1> extends TokenKey<"from">
 					? ParseCallArgsTail<SkipToken<R1>, Env, readonly [AstString<Field>], "from">
-					: SkipFailedExpressionWithEnv<R1, FormatError<Errors["UNEXPECTED_TOKEN"], ["EXTRACT"]>, Env>
+					: SkipFailedExpressionWithEnv<
+							R1,
+							FormatError<Errors["UNEXPECTED_TOKEN"], [TokenText<PeekToken<R1>>]>,
+							Env
+						> // ERR-14 (#393)
 				: never
 			: never
 	: Parts extends readonly ["position"]

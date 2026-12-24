@@ -11,18 +11,20 @@ import type { DeclaredRowByCount, IsDeclaredFunction } from "./declared-function
  *
  * - `result`: a type name of the dialect's type map, or a code (`arg` the type of the first argument, `arg2` of the
  *   second, `common` the common type of all arguments, `common-tail` of all but the first, `numeric-or-double` (`numeric` when an argument is, else `double precision`), `at-time-zone` (timestamptz ↔ timestamp, time → timetz, #250), `first-value` the first
- *   argument that is not a NULL literal, `sum`/`avg` per argument type, `array-of-arg`, `text[]`, and the array
+ *   argument that is not a NULL literal (a wider numeric later one wins, #330), `sum`/`avg` per argument type, `array-of-arg`, `text[]`, and the array
  *   functions `array-length`, `array-append`, `array-prepend`, `unnest`, which can give their own error, FN-19…FN-21), the `op-…` codes of operator rows (function-catalog-operators.ts, #281), or `<base>/<build>` (`json/object`,
  *   `jsonb/array`, …, with kind `"json"`): a JSON-building call with a structural JSON type (resolve-json.ts); base
  *   `text` is SQLite's JSON text (`text/object`, `text/parse`, …, JSON-13).
- * - `nulls` (CORE-2): the names of {@link IsResultNullable}.
+ * - `nulls` (CORE-2): a nullability name of the `NullRules` table (function-catalog-result.ts).
  * - `kind`: `"scalar"`, `"aggregate"` (also valid before OVER and in a grouped query as an aggregate), `"window"`
  *   (needs OVER) or `"table"` (a table-valued function: a FROM item only, elsewhere unknown as in the engine; its
  *   columns are the `tables` row of the same name, its `result` is unused; SQLT-69…SQLT-72), or `"json"` (a JSON-building
- *   scalar, JSON-3, JSON-4, JSON-7: its `<base>/<build>` result is typed by `JsonBuildResult`; the resolver tests this kind
- *   together with `"window"`, so other rows pay nothing, JSON-16), or `"json-aggregate"` (`json_agg` and the like, JSON-5: an aggregate
+ *   scalar, JSON-3, JSON-4, JSON-7: its `<base>/<build>` result is typed by `JsonBuildResult`; one test of the resolver
+ *   picks the JSON rows, so other rows pay nothing, JSON-16), or `"json-aggregate"` (`json_agg` and the like, JSON-5: an aggregate
  *   in every respect, grouping, FILTER, OVER and CORE-30 nullability, whose result is typed by `JsonBuildResult` too).
- * - `arity`: `null` (any count) or a key of {@link ArityRules}.
+ *   What each kind is without and with OVER is the `KindPlaces` table (resolve-function-place.ts).
+ * - `arity`: `null` (any count), a key of `ArityRules` (function-catalog-arity.ts), or `"star"`: any count, and `*`
+ *   is its argument (`count(*)`, FCAT-8: the resolver reads this column, not the name).
  * - `params`: the SQL type a parameter gets as argument N (CORE-6: a tuple of types by position, or `{ head; cycle }`:
  *   the `head` types, then the `cycle` types repeated, SQLT-75), `"peer"` (the type
  *   of another argument), or `null` (a parameter there is not typed).
@@ -32,7 +34,7 @@ import type { DeclaredRowByCount, IsDeclaredFunction } from "./declared-function
  *   (resolve-fts5.ts).
  *
  * This file holds the row lookup and row predicates; the argument-count rules are in function-catalog-arity.ts and the
- * result codes and nullability names in function-catalog-result.ts.
+ * result-code and nullability tables in function-catalog-result.ts (the operator codes in function-catalog-operators.ts).
  */
 
 type CatalogKey<Cat, L extends string, N extends number> = `${L}/${N}` extends keyof Cat
@@ -77,19 +79,6 @@ export type IsCatalogFunction<C extends FunctionCatalogFacts, L extends string> 
 /** Whether the row is a table-valued function (a FROM item only). */
 export type IsTableRow<Row> = Row extends readonly [unknown, string, "table", ...unknown[]] ? true : false
 
-/** Whether the row needs an OVER clause. */
-export type IsWindowOnlyRow<Row> = Row extends readonly [unknown, string, "window", ...unknown[]] ? true : false
-
-/** Whether the row may be used before OVER (an aggregate or a window function). */
-export type IsWindowCapableRow<Row> = Row extends readonly [
-	unknown,
-	string,
-	"aggregate" | "json-aggregate" | "window",
-	...unknown[],
-]
-	? true
-	: false
-
 /**
  * Whether a call `L(...N arguments)` is an aggregate (the `"aggregate"` kind of its row in the catalog of the
  * chain's dialect: only SQLite overloads by argument count, `max(a, b)` is the scalar there).
@@ -103,6 +92,13 @@ type IsAggregateRow<Row> = [Row] extends [never]
 	: Row extends readonly [unknown, string, "aggregate" | "json-aggregate", ...unknown[]]
 		? true
 		: false
+
+/**
+ * #400: whether a call `L(...N arguments)` is an aggregate whose row says `non-null` (`count`: a result for every
+ * group and for no rows too, CORE-2), read from the catalog, not from the function's name.
+ */
+export type IsNonNullAggregateCall<D extends FunctionCatalogFacts, L extends string, N extends number> =
+	CatalogRow<D, L, N> extends readonly [unknown, "non-null", "aggregate", ...unknown[]] ? true : false
 
 /**
  * CORE-6: the SQL type a parameter gets as argument `Index` of a call; `never` when the row gives none. `"peer"`

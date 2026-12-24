@@ -3,14 +3,16 @@ import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { NonNull, Nullable, SqlArray, SqlType, SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { IsAggregateCall } from "./function-catalog.ts"
-import type { ExpressionParamsShape, ScalarExprAst } from "./parse-expression.ts"
+import type { ExpressionParamsShape, ScalarExprAst } from "./parse-expression-ast.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
 import type { FirstExprError, ResolveFunctionCall } from "./resolve-function.ts"
 import type { ConditionProbeOr, IsConditionType } from "./resolve-operators.ts"
 import type { WithErrorClause } from "./resolve-column-ref.ts"
+import type { ExpressionErrorAt } from "./expression-place.ts"
+import type { GroupedCallMark } from "./parse-select-grouped-rows.ts"
 
-/** A plain call (`function_call`) and its tail; FILTER is passed on, as a filtered aggregate stays nullable (CORE-30). */
+/** A plain call (`function_call`) and its tail; an aggregate the grouped pass marked resolves as grouped (CORE-30). */
 export type ResolveCallWithTail<
 	Ast,
 	FnName extends string,
@@ -27,7 +29,7 @@ export type ResolveCallWithTail<
 		Scope,
 		Params,
 		Ast extends { from: true } ? true : false,
-		Ast extends { filter: ScalarExprAst } ? true : false
+		Ast extends GroupedCallMark ? true : false
 	>,
 	FnName,
 	FArgs,
@@ -182,7 +184,10 @@ type FilterError<
 			: C extends SqlTypeShape
 				? IsConditionType<Db, C> extends true
 					? R
-					: ConditionProbeOr<Db, C, FormatError<Errors["EXPRESSION_MUST_BE_BOOLEAN"], [C["type"]]>>
+					: ExpressionErrorAt<
+							ConditionProbeOr<Db, C, FormatError<Errors["EXPRESSION_MUST_BE_BOOLEAN"], [C["type"]]>>,
+							F
+						> // ERR-14: at the condition
 				: FormatError<Errors["EXPRESSION_MUST_BE_BOOLEAN"], ["unknown"]>
 		: never
 	: R

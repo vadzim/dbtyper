@@ -1,7 +1,7 @@
 import { addSyncMethods } from "./sql-database-sync.ts"
 import type { JsqlDatabaseShape, JsqlSchemaShape, JsqlDataShape } from "./jsql-shapes.ts"
 import type { ParsedSql } from "./sql-query-types.ts"
-import type { EmptyExpressionParams } from "../parser/parse-expression.ts"
+import type { EmptyExpressionParams } from "../parser/parse-expression-ast.ts"
 import type { ApplyStatements } from "../parser/parse-sql-statement.ts"
 import type { ParserSyntaxOf } from "./dialect.ts"
 import type { JsonTypesConfig, JsonTypesThis, WithJsonTypes } from "./json-types.ts"
@@ -195,8 +195,19 @@ type FlattenedJsqlDatabase<Db extends JsqlDatabaseShape> = {
 													(Table extends { partition_key: infer Pk2 }
 														? { partition_key: Pk2 }
 														: {}) &
-													// SCHEMA-17, #315: what each view column reads
-													(Table extends { lineage: infer L } ? { lineage: L } : {}) &
+													// SCHEMA-17, #315, #419: what each view column reads, follows, is named after
+													(Table extends { view_columns: infer L }
+														? { view_columns: L }
+														: {}) &
+													// SQLT-86, #427: the facts it no longer reads by
+													(Table extends { gone: infer Go } ? { gone: Go } : {}) &
+													(Table extends { lacks: infer La } ? { lacks: La } : {}) &
+													// SQLT-86: why a SQLite view no longer reads
+													(Table extends { broken: infer Br } ? { broken: Br } : {}) &
+													// #422: and the reason it blocks later ALTERs (3915)
+													(Table extends { blocks: infer Bl } ? { blocks: Bl } : {}) &
+													// SQLT-86, #419: and the views it reads, which fail it too
+													(Table extends { uses: infer Us } ? { uses: Us } : {}) &
 													// SQLT-58: an FTS5 table and the name of its table-name column
 													(Table extends { fts5: infer F } ? { fts5: F } : {})
 											: never
@@ -207,7 +218,7 @@ type FlattenedJsqlDatabase<Db extends JsqlDatabaseShape> = {
 										[TKey in keyof Types as NonIndexKey<TKey>]: Types[TKey]
 									}
 								: {}
-						}
+						} & (Schema extends { sets_order: infer O } ? { sets_order: O } : {}) // SEL-9: declaration order
 					: never
 			}
 		: never

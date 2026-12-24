@@ -1,10 +1,9 @@
 import type { FormatError, Errors } from "../dbtyper-error.ts"
-import type { ScalarExprAst } from "./parse-expression.ts"
+import type { ScalarExprAst, WindowSpecAst } from "./parse-expression-ast.ts"
 import type { RawSelectItem } from "./parse-select.ts"
 import type { GroupKeysForCheck } from "./parse-select-grouped.ts"
 import type { ExprValidInsideGroupedSelection } from "./parse-select-grouped-valid.ts"
 import type { ScopeMap } from "./parser-scope.ts"
-import type { WindowSpecAst } from "./parse-expression-ast.ts"
 import type { AstChildren } from "./ast-children.ts"
 
 /**

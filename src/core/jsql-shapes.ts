@@ -31,13 +31,20 @@ export type JsqlDatabaseShape = {
 	pendingGenerated?: readonly (readonly [string, unknown])[]
 	/** Set while the SELECT of a CREATE VIEW is parsed: the result names the user types it reads (#207); never in a finished state. */
 	pendingView?: true
+	/**
+	 * SQLT-84, #426: set with `pendingView` where views follow their tables (SQLite): the view's text from its select
+	 * on; its names then keep their place (`NameMark`, src/core/jsql-view-text.ts). Never in a finished state.
+	 */
+	viewFrom?: string
+	/**
+	 * SQLT-84, #437, #441: set with `pendingView` while the select list of a SQLite view, or of a view with a column
+	 * list (both dialects), is resolved: a repeated output name is no CORE-11 error there (SQLite names it
+	 * `<name>:1`; a column list renames it), and the select keeps each column's own type (`view_types`). Taken off for
+	 * every nested query (`ParseInnerSelect`), which keeps CORE-11. Never in a finished state.
+	 */
+	viewOwnNames?: true
 	/** Set while the SELECT of an `INSERT … SELECT` is parsed: the columns match by position, so no output name is needed (#166). */
 	positionalSelect?: true
-	/**
-	 * Set while the select list of a SELECT with a qualifying GROUP BY is resolved: every group holds at least one row,
-	 * so a value aggregate can be non-null (CORE-30); never in a finished state.
-	 */
-	groupedRows?: true
 	/** JSON-9: the `jsonTypes` declarations of the chain, `JsonDecl` per key (src/core/json-types.ts); absent without `jsonTypes`. */
 	json_types?: unknown
 }
@@ -89,8 +96,23 @@ export type JsqlDataShape<Kind extends "table" | "view" = "table" | "view"> = {
 	partition_of?: unknown
 	/** A partitioned table: the columns its key reads, a union (PGT-49, error 3218). */
 	partition_key?: unknown
-	/** A view: what each column reads, `schema.table.column` or `?` (SCHEMA-17, #315, src/core/jsql-view-lineage.ts). */
-	lineage?: unknown
+	/**
+	 * A view: per column, a `ViewColumn` of what it reads (SCHEMA-17), what SQLite renames or re-expands for it
+	 * (SQLT-84) and the base of a `name:n` name (#408); src/core/jsql-view-lineage.ts, #419.
+	 */
+	view_columns?: unknown
+	/** A SQLite view: the table columns its SQL names, `>` when through a view, CTE or subquery (SQLT-86, src/core/jsql-view-breaks.ts). */
+	uses?: unknown
+	/** A SQLite view with a column list or a set operation: its arm lists, per arm the table of each `*` column (SQLT-86). */
+	arms?: unknown
+	/** A SQLite view: the sources a DROP removed and no CREATE gave back (SQLT-86, #427). */
+	gone?: unknown
+	/** A SQLite view: `[source, column]` of each name it uses that a source created again lacks (SQLT-86, #427). */
+	lacks?: unknown
+	/** A SQLite view an accepted ALTER broke: why it can no longer be read (SQLT-86, 3914). */
+	broken?: unknown
+	/** A SQLite view broken by anything but its own column list: SQLite's reason, which blocks later ALTERs (3915, #422). */
+	blocks?: unknown
 	/** SQLite: an FTS5 table (`CREATE VIRTUAL TABLE … USING fts5`, SQLT-57): the name of its table-name column (SQLT-58). */
 	fts5?: unknown
 }
@@ -132,3 +154,6 @@ export type JsqlUpdateStatementResult = {
 	/** Column names that appeared in `SET` (each assignment is type-checked). */
 	set_columns: readonly string[]
 }
+
+/** `T` when it is a database state, else `Db` (the state an operation that gave no database leaves). */
+export type AsDb<T, Db extends JsqlDatabaseShape> = T extends JsqlDatabaseShape ? T : Db

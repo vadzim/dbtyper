@@ -1,5 +1,5 @@
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
-import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAt, ErrorUpTo, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenEot } from "../lexer/sql-lexer.ts"
 import type { TokenString } from "../lexer/sql-lexer.ts"
 import type { TokenIdent } from "../lexer/sql-lexer.ts"
@@ -55,13 +55,21 @@ type ParseAlterTypeQualified<Tokens extends ParserMonad, Db extends JsqlDatabase
 						: AlterTypeError<
 								R,
 								Db,
-								FormatError<Errors["TYPE_DOES_NOT_EXIST_OR_IS_NOT_AN_ENUM_USE_IF_EXISTS"], []>
+								ErrorUpTo<
+									FormatError<Errors["TYPE_DOES_NOT_EXIST_OR_IS_NOT_AN_ENUM_USE_IF_EXISTS"], []>,
+									PeekToken<Tokens, "place">,
+									PeekToken<R, "place">
+								>
 							>
 					: // #281: a domain or composite type exists, but only an enum is changed here
 						AlterTypeError<
 							R,
 							Db,
-							FormatError<Errors["ALTER_TYPE_OF_A_TYPE_THAT_IS_NO_ENUM"], [`${Sch}.${Typ}`]>
+							ErrorUpTo<
+								FormatError<Errors["ALTER_TYPE_OF_A_TYPE_THAT_IS_NO_ENUM"], [`${Sch}.${Typ}`]>,
+								PeekToken<Tokens, "place">,
+								PeekToken<R, "place">
+							>
 						>
 			: [R, Db, E extends DbtyperErrorShape ? E : FormatError<Errors["INVALID_ALTER_TYPE_PARSE"], []>]
 		: never
@@ -255,7 +263,11 @@ type ParseAlterTypeRenameTo<
 	AsIdent<PeekToken<Tokens>> extends TokenIdent<infer New extends string>
 		? JsqlDbGetType<Db, Sch, New> extends null
 			? ParseAlterTypeCloseSemi<SkipToken<Tokens>, JsqlDbRenameEnum<Db, Sch, Typ, New>>
-			: SkipFailedStatement<SkipToken<Tokens>, Db, FormatError<Errors["TYPE_ALREADY_EXISTS"], [New]>>
+			: SkipFailedStatement<
+					SkipToken<Tokens>,
+					Db,
+					ErrorAt<FormatError<Errors["TYPE_ALREADY_EXISTS"], [New]>, PeekToken<Tokens, "place">>
+				>
 		: SkipFailedStatement<Tokens, Db, FormatError<Errors["EXPECTED_TYPE_NAME"], ["after RENAME TO in ALTER TYPE"]>>
 
 type ParseAlterTypeCloseSemi<Tokens extends ParserMonad, NewDb extends JsqlDatabaseShape> =

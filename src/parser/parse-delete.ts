@@ -1,10 +1,10 @@
 import type { DbDialectOnlyError } from "../core/dialect.ts"
 import type { JsqlDatabaseShape, JsqlDataShape, JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
-import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAt, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenEot } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
-import type { FormatError, Errors, DbtyperError, DbtyperErrorShape } from "../dbtyper-error.ts"
+import type { FormatError, Errors, DbtyperError, DbtyperErrorShape, WithPlaceOf } from "../dbtyper-error.ts"
 import type { SkipFailedStatement } from "./skip-statement.ts"
 import type { ParseAlias } from "./parse-alias.ts"
 import type { IndexNamesOf } from "./parse-index.ts"
@@ -12,9 +12,9 @@ import type { ParseTableRef, TableRefTarget } from "./parse-table-ref.ts"
 import type { ParserRefErrorThirdSentinel } from "./parser-ref-error-third-sentinel.ts"
 import type { CteDefsOnly, MergeFromItems, MergeScope, ScopeMap, TableScopeColumns } from "./parser-scope.ts"
 import type { ParseFromJoinScope } from "./parse-select-from.ts"
-import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expression.ts"
+import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expression-ast.ts"
 
-import type { ParseWhereExpression } from "./parse-where-expression.ts"
+import type { ConditionClauses, ParseWhereExpression } from "./parse-where-expression.ts"
 import type { ParseAndResolveReturningClause } from "./parse-select-returning.ts"
 import type { NarrowScopeBy, TargetsOf } from "./narrow-not-null.ts"
 
@@ -44,11 +44,11 @@ type ParseDeleteAfterFrom<
 				? Third extends ScopeMap
 					? PeekToken<R> extends TokenKey<"using">
 						? DbDialectOnlyError<Db, "pg-delete-using"> extends infer OnlyErr extends DbtyperErrorShape
-							? [R, Db, OnlyErr]
+							? [R, Db, ErrorAt<OnlyErr, PeekToken<R, "place">>] // ERR-18 (#393)
 							: ParseDeleteUsingClause<SkipToken<R>, Db, Third, Params>
 						: PeekToken<R> extends TokenKey<"where">
 							? SkipToken<R> extends infer Rw0 extends ParserMonad
-								? ParseWhereExpression<Rw0, Db, Third, Params, "WHERE", true, "none"> extends [
+								? ParseWhereExpression<Rw0, Db, Third, Params, ConditionClauses["DML WHERE"]> extends [
 										infer Rw extends ParserMonad,
 										infer We,
 									]
@@ -80,10 +80,13 @@ type ParseDeleteUsingClause<
 					? MergedScope extends ScopeMap
 						? PeekToken<RUsing> extends TokenKey<"where">
 							? SkipToken<RUsing> extends infer Rw0 extends ParserMonad
-								? ParseWhereExpression<Rw0, Db, MergedScope, Params, "WHERE", true, "none"> extends [
-										infer Rw extends ParserMonad,
-										infer We,
-									]
+								? ParseWhereExpression<
+										Rw0,
+										Db,
+										MergedScope,
+										Params,
+										ConditionClauses["DML WHERE"]
+									> extends [infer Rw extends ParserMonad, infer We]
 									? We extends DbtyperErrorShape
 										? [Rw, Db, We]
 										: FinishDeleteStatement<
@@ -121,7 +124,7 @@ type InDeleteUsing<E> =
 		infer C extends Errors["UNKNOWN_TABLE" | "UNKNOWN_SCHEMA_OR_TABLE"]["code"],
 		`${infer M} in FROM`
 	>
-		? DbtyperError<C, `${M} in DELETE USING`>
+		? WithPlaceOf<E, DbtyperError<C, `${M} in DELETE USING`>> // ERR-14 (#393): keeps the place of the name
 		: E
 
 type FinishDeleteStatement<

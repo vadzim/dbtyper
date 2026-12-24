@@ -8,7 +8,7 @@ const db = sqlMigrations({ driver: mockDriver })
 	.apply(`create table users (id text not null, name text not null);`)
 	.database()
 
-// ❌ ERROR: Unbalanced parentheses in IN list
+// ❌ ERROR: Unbalanced parentheses in IN list (ERR-17: 1008 at the `(` never closed)
 const query = `select users.id from users where users.id in ( 'u';` as const
 
 // @ts-expect-error
@@ -16,4 +16,4 @@ await db.query(query)
 
 type ReturnedError = GetQueryError<typeof db, typeof query>
 
-expectType<ReturnedError>(toBe<DbtyperError<4402, "Expected `,` or `)` in IN list">>())
+expectType<ReturnedError>(toBe<DbtyperError<1008, "Closing bracket not found: )">>())

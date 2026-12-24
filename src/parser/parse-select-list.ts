@@ -1,4 +1,3 @@
-import type { AstLeaf, ExprEnvOf } from "./parse-expression-ast.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { PeekToken, SkipToken, SourceSpan, TokenEotWithDialectError } from "../lexer/parser-monad.ts"
 import type { TokenParam } from "../lexer/sql-lexer.ts"
@@ -6,11 +5,13 @@ import type { AsIdent, TokenIdent } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
-import type { ExpressionParamsShape, ParseExpressionAST, ScalarExprAst } from "./parse-expression.ts"
+import type { AstLeaf, ExprEnvOf, ExpressionParamsShape, ScalarExprAst } from "./parse-expression-ast.ts"
+import type { ParseExpressionAST } from "./parse-expression.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { DialectFact } from "../core/dialect.ts"
 import type { SkipFailedExpression } from "./skip-statement.ts"
 import type { RawSelectItem, RawSelectParamItem } from "./parse-select.ts"
+import type { NamePos } from "./parse-ident-chain.ts"
 
 export type ParseRawSelectList<
 	Tokens extends ParserMonad,
@@ -61,6 +62,10 @@ interface RawExprItemAs<Ast, As> extends RawExprItem<Ast> {
 interface RawExprItemKey<Ast, Key> extends RawExprItem<Ast> {
 	key: Key
 }
+/** SQLT-84, #426: in a SQLite CREATE VIEW, also the text from the item on, where its names are placed (`NamePos`). */
+interface RawExprItemKeyAt<Ast, Key, At> extends RawExprItemKey<Ast, Key> {
+	keyAt: At
+}
 
 type ParseOneRawSelectExprItem<
 	Tokens extends ParserMonad,
@@ -94,7 +99,9 @@ type ParseOneRawSelectExprItem<
 												| { kind: "alias_table_star" }
 										? [M2, RawExprItem<Out>]
 										: // SQLT-67: the result key is the expression text as written
-											[M2, RawExprItemKey<Out, Text>]
+											NamePos<Db, PeekToken<Tokens>> extends infer At extends string
+											? [M2, RawExprItemKeyAt<Out, Text, At>]
+											: [M2, RawExprItemKey<Out, Text>]
 						: never
 					: never
 				: never
@@ -109,8 +116,12 @@ type ParseOneRawSelectItem<
 	PeekToken<Tokens> extends TokenParam<string>
 		? // parse a full expression (`:x + 1`); a bare `:x` stays a param item
 			ParseOneRawSelectExprItem<Tokens, Db, Params, OuterScope> extends [infer M2 extends ParserMonad, infer It]
-			? It extends { kind: "expr"; ast: { kind: "param"; name: infer P extends string }; as?: infer As }
-				? [M2, RawSelectParamItem<P, [As] extends [string] ? As : undefined>]
+			? It extends {
+					kind: "expr"
+					ast: { kind: "param"; name: infer P extends string; at: infer At extends string | null }
+					as?: infer As
+				}
+				? [M2, RawSelectParamItem<P, [As] extends [string] ? As : undefined, At>]
 				: [M2, It]
 			: never
 		: PeekToken<Tokens> extends TokenEotWithDialectError

@@ -1,7 +1,7 @@
 // PGT-50: storage options change no type. Check PGT-50 of verification/postgres.md.
 import { sqlMigrations, type GetApplyError } from "../../src/core/sql-database.ts"
 import { mockDriver } from "../test-utils/test-databases.ts"
-import { expectType, toBe } from "../test-utils/type-test-utils.ts"
+import { expectType, toBe, type Matches } from "../test-utils/type-test-utils.ts"
 
 type Code<E> = E extends { __sql_parser_error_code__: infer C } ? C : E
 
@@ -27,7 +27,7 @@ expectType<typeof _s3>(toBe<Array<{ id: number | null }>>())
 // column-level options stay errors (SCHEMA-23)
 const _base = sqlMigrations({ driver: mockDriver }).apply(`create table s (id integer not null);`)
 type Apply<S extends string> = Code<GetApplyError<typeof _base, S>>
-expectType<Apply<`alter table s alter column id set statistics 100;`> extends null ? true : false>(toBe<false>())
+expectType<Matches<Apply<`alter table s alter column id set statistics 100;`>, null>>(toBe<false>())
 expectType<Apply<`alter table s set (fillfactor = 70);`>>(toBe<null>())
 
 const _chain = sqlMigrations({ driver: mockDriver }).apply(`create table s (id integer not null);`)

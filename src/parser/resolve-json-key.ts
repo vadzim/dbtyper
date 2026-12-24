@@ -1,6 +1,7 @@
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { DbtyperErrorShape } from "../dbtyper-error.ts"
 import type { JsonKeyType, JsonLiteralKey, JsonOf, JsonOperandName } from "./resolve-json-lookup.ts"
+import type { NameErrorAt } from "./resolve-expression-ident.ts"
 
 // `->` / `->>` with a literal key on a typed JSON value: the key lookup and 2309 are dialect-neutral
 // (resolve-json-lookup.ts); this file wraps the result in the operand's kind of value. A `json` / `jsonb` operand
@@ -9,9 +10,9 @@ import type { JsonKeyType, JsonLiteralKey, JsonOf, JsonOperandName } from "./res
 
 /**
  * JSON-12: `->` / `->>` with a literal key on a typed JSON operand (`arg: { json: T }`); anything else is `Fallback`
- * (PGT-24). The key lookup and 2309 are in resolve-json-lookup.ts.
+ * (PGT-24). `At`: where the key is written (the operator node's `at`); 2309 points at it (#389, ERR-14). The key lookup and 2309 are in resolve-json-lookup.ts.
  */
-export type PgJsonKey<Op extends string, Lv extends SqlTypeShape, R, Fallback> = Op extends "->" | "->>"
+export type PgJsonKey<Op extends string, Lv extends SqlTypeShape, R, Fallback, At = null> = Op extends "->" | "->>"
 	? Lv["arg"] extends { json: infer T }
 		? [unknown] extends [T]
 			? Fallback
@@ -20,7 +21,7 @@ export type PgJsonKey<Op extends string, Lv extends SqlTypeShape, R, Fallback> =
 					? Fallback
 					: JsonKeyType<T, K, JsonOperandName<Lv>> extends infer V
 						? [V] extends [DbtyperErrorShape]
-							? V
+							? NameErrorAt<V, At, 1>
 							: PgJsonKeyResult<Op, Lv, V>
 						: never
 				: Fallback
@@ -47,7 +48,7 @@ type PgJsonKeyResult<Op extends string, Lv extends SqlTypeShape, V> = [
  * with a literal key: a label (`'k'`), a one-step path (`'$.k'`, `'$[0]'`) or an integer; anything else is `Fallback`
  * (the operator's catalog row, SQLT-36). `->` → JSON text of the property's type, `->>` → its SQL value.
  */
-export type JsonTextKey<Op extends string, Lv extends SqlTypeShape, R, Fallback> = Op extends "->" | "->>"
+export type JsonTextKey<Op extends string, Lv extends SqlTypeShape, R, Fallback, At = null> = Op extends "->" | "->>"
 	? Lv["arg"] extends { json: infer T }
 		? [unknown] extends [T]
 			? Fallback
@@ -56,7 +57,7 @@ export type JsonTextKey<Op extends string, Lv extends SqlTypeShape, R, Fallback>
 					? Fallback
 					: JsonKeyType<T, K, JsonOperandName<Lv>> extends infer V
 						? [V] extends [DbtyperErrorShape]
-							? V
+							? NameErrorAt<V, At, 1>
 							: JsonTextKeyResult<Op, Lv, V>
 						: never
 				: Fallback

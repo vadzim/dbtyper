@@ -4,6 +4,7 @@ import { sqlMigrations, type GetApplyError, type GetQueryError } from "../../src
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import { mockDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
+import type { ErrorCode } from "../test-utils/error-test-utils.ts"
 
 type Code<E> = E extends DbtyperError<infer C, string> ? C : E
 
@@ -46,8 +47,7 @@ expectType<typeof _added>(toBe<{ m: "x" | "z" | null }[]>())
 const _base = sqlMigrations({ driver: mockDriver }).apply(
 	`create type mood as enum ('x'); create type other as enum ('o');`,
 )
-type ApplyCode<S extends string> =
-	GetApplyError<typeof _base, S> extends { __sql_parser_error_code__: infer C } ? C : null
+type ApplyCode<S extends string> = ErrorCode<GetApplyError<typeof _base, S>>
 expectType<ApplyCode<`alter type mood rename to other;`>>(toBe<3215>())
 expectType<ApplyCode<`alter type mood rename to;`>>(toBe<4105>())
 expectType<ApplyCode<`alter type mood rename x to y;`>>(toBe<1818>())

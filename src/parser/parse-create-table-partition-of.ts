@@ -1,7 +1,7 @@
 import type { JsqlDatabaseShape, JsqlDataShape } from "../core/jsql-shapes.ts"
 import type { JsqlDbGetData, JsqlDbReplaceData } from "../core/jsql-utils.ts"
 import type { JsqlTableReplaceColumnNullability, JsqlTableReplaceColumnDefault } from "../core/jsql-columns.ts"
-import type { PeekToken, SkipToken, ParserMonad } from "../lexer/parser-monad.ts"
+import type { ErrorAt, ErrorUpTo, ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { AsIdent, TokenEot, TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
 import type { DbDialectOnlyError } from "../core/dialect.ts"
@@ -45,20 +45,32 @@ export type ParseCreatePartitionOf<
 	Tab extends string,
 > =
 	DbDialectOnlyError<Db, "pg-partition"> extends infer OnlyErr extends DbtyperErrorShape
-		? SkipFailedStatement<Tokens, Db, OnlyErr>
+		? SkipToken<Tokens> extends infer R0 extends ParserMonad // ERR-18 (#393): `▶partition of◀`
+			? SkipFailedStatement<R0, Db, ErrorAt<OnlyErr, PeekToken<Tokens, "place">, PeekToken<R0, "place">>>
+			: never
 		: SkipToken<Tokens> extends infer R1 extends ParserMonad
 			? IsWord<PeekToken<R1>, "of"> extends true
-				? ParseNameParts<SkipToken<R1>, Db, ParentNameRow> extends [
-						infer R extends ParserMonad,
-						infer E,
-						infer PSch extends string,
-						infer PTab extends string,
-					]
-					? E extends DbtyperErrorShape
-						? [R, Db, E]
-						: JsqlDbGetData<Db, PSch, PTab> extends infer P extends JsqlDataShape<"table">
-							? PartitionOfList<R, Db, Sch, Tab, PSch, PTab, PartitionChild<P, PSch, PTab, Tab>>
-							: SkipFailedStatement<R, Db, FormatError<Errors["UNKNOWN_TABLE"], [PTab, "PARTITION OF"]>>
+				? SkipToken<R1> extends infer RName extends ParserMonad
+					? ParseNameParts<RName, Db, ParentNameRow> extends [
+							infer R extends ParserMonad,
+							infer E,
+							infer PSch extends string,
+							infer PTab extends string,
+						]
+						? E extends DbtyperErrorShape
+							? [R, Db, E]
+							: JsqlDbGetData<Db, PSch, PTab> extends infer P extends JsqlDataShape<"table">
+								? PartitionOfList<R, Db, Sch, Tab, PSch, PTab, PartitionChild<P, PSch, PTab, Tab>>
+								: SkipFailedStatement<
+										R,
+										Db,
+										ErrorUpTo<
+											FormatError<Errors["UNKNOWN_TABLE"], [PTab, "PARTITION OF"]>,
+											PeekToken<RName, "place">,
+											PeekToken<R, "place">
+										>
+									>
+						: never
 					: never
 				: Unexpected<R1, Db>
 			: never
@@ -112,7 +124,11 @@ type PartitionOverrides<
 						: AfterOverride<R, Db, Sch, Tab, PSch, PTab, Overridden<Child, C, Nn, Def>>
 					: never
 				: never
-			: SkipFailedStatement<Tokens, Db, FormatError<Errors["UNKNOWN_COLUMN"], [C, "PARTITION OF"]>>
+			: SkipFailedStatement<
+					Tokens,
+					Db,
+					ErrorAt<FormatError<Errors["UNKNOWN_COLUMN"], [C, "PARTITION OF"]>, PeekToken<Tokens, "place">>
+				>
 		: PeekToken<Tokens> extends TokenKey<")">
 			? AfterOverride<Tokens, Db, Sch, Tab, PSch, PTab, Child>
 			: PeekToken<Tokens> extends TokenKey<"constraint" | "primary" | "unique" | "check" | "foreign">

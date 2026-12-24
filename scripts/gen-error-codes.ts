@@ -22,7 +22,8 @@ function readCategories(text: string): { from: number; name: string }[] {
 
 function readEntries(text: string): Entry[] {
 	const body = text.slice(text.indexOf("const errors = {"))
-	const re = /^\t(\w+): \{\s*code: (\d+),\s*msg: (\[[\s\S]*?\]),?\s*\},?$/gm
+	// an entry may end with plain string fields after `msg` (`didYouMean`, ERR-24)
+	const re = /^\t(\w+): \{\s*code: (\d+),\s*msg: (\[[\s\S]*?\]),?(?:\s*\w+: "[^"]*",?)*\s*\},?$/gm
 	return [...body.matchAll(re)].map(m => ({ id: m[1]!, code: Number(m[2]), msg: stringLiterals(m[3]!) }))
 }
 

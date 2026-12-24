@@ -3,7 +3,7 @@ import { createDriver, sqlMigrations, type GetQueryError } from "../../src/core/
 import type { LexerFeatures } from "../../src/lexer/sql-lexer.ts"
 import { postgresSqlDriver } from "../../src/postgres/index.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
-import { expectType, toBe } from "../test-utils/type-test-utils.ts"
+import { expectType, toBe, type Matches } from "../test-utils/type-test-utils.ts"
 
 const schema = `create table t (id integer not null, name text not null);`
 type Config<Map> = { dialect: "postgres"; scalarTypes: Map; syntax: LexerFeatures }
@@ -23,7 +23,7 @@ const q = `select name from t` as const
 // @ts-expect-error
 await dbNoText.query(q)
 type E = GetQueryError<typeof dbNoText, typeof q>
-expectType<E extends DbtyperError<3506, string> ? true : false>(toBe<true>())
+expectType<Matches<E, DbtyperError<3506, string>>>(toBe<true>())
 
 // postgresSqlDriver({ sql, bigint: true }) types int8 as bigint (PGT-4)
 const pgBig = sqlMigrations({ driver: postgresSqlDriver({ sql: undefined as never, bigint: true }) })

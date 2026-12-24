@@ -28,6 +28,8 @@ export type SqliteTypeMap<Integer extends number | bigint = number> = {
 	json_value: Integer | number | string
 	/** A value argument of a JSON function (SQLT-75): only a parameter has this type; it accepts `null` besides (see the parameter map). */
 	json_arg: Integer | number | string
+	/** CORE-21: a choice of INTEGER and REAL values (`coalesce(real_col, 0)`, a UNION of both), handed back unchanged. */
+	"integer or real": Integer | number
 	/** `->>` of a number property of a declared JSON column (JSON-14): INTEGER or REAL. */
 	json_number: Integer | number
 	/**
@@ -56,6 +58,7 @@ type SqliteParamTypeMap = Omit<
 	| "json_arg"
 	| "json_number"
 	| "json_text"
+	| "integer or real"
 > & {
 	integer: number | bigint
 	numeric: number | bigint | string
@@ -65,6 +68,7 @@ type SqliteParamTypeMap = Omit<
 	json_key: number | bigint | string
 	json_value: number | bigint | string
 	json_number: number | bigint
+	"integer or real": number | bigint
 	/** SQLT-75: any SQLite value but a blob; `null` is part of the type, the argument does not make a result nullable. */
 	json_arg: number | bigint | string | null
 }

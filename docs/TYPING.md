@@ -123,6 +123,8 @@ The row type follows what the driver returns, so it depends on the driver.
 
 <!-- PGT-3 -->
 
+`postgres` 3 returns the string `"NULL"` instead of `null` for a NULL element of a `text[]` or `bigint[]` value (an `int[]` gives `null`), so such an element is typed as the element type but is the text `NULL` at run time.
+
 A column whose type has no TypeScript mapping (an extension type such as `geometry`) can be created, but selecting it is a compile error that suggests a cast (`::text`). dbtyper never changes the configuration of your `postgres` client, so the types are the ones the client returns with its default parsers.
 
 ```ts
@@ -168,7 +170,7 @@ SQLite types a value by its storage class, and a column by its declared type's a
 
 <!-- SQLT-4 -->
 
-In big-integer mode (`betterSqlite3Driver(db, { bigint: true })`, `nodeSqliteDriver(db, { bigint: true })`) every integer is a `bigint` instead of a `number`; `real` stays `number`. Both SQLite drivers return dates as the text SQLite stores.
+In big-integer mode (`betterSqlite3Driver(db, { bigint: true })`, `nodeSqliteDriver(db, { bigint: true })`) every integer is a `bigint` instead of a `number`; `real` stays `number`. A value that may be either, because SQLite hands back the chosen input unchanged (`coalesce(real_col, 0)`, `ifnull`, `iif`, two-argument `max`/`min`, a `CASE` or a `UNION` of an integer and a real), is `number | bigint`; arithmetic with a `real` operand stays `number`. Both SQLite drivers return dates as the text SQLite stores.
 
 ```ts
 import Database from "better-sqlite3"

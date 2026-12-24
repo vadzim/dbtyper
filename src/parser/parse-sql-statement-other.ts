@@ -1,4 +1,4 @@
-import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAt, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { DbDialectOnlyError, DialectFact, OtherDialectFormError } from "../core/dialect.ts"
 import type { TokenEot } from "../lexer/sql-lexer.ts"
 import type { TokenIdent } from "../lexer/sql-lexer.ts"
@@ -25,7 +25,7 @@ import type { ParseDropView, ParseDropDomain } from "./parse-drop.ts"
 import type { ParseCreateIndex, ParseDropIndex } from "./parse-index.ts"
 import type { ParseSkipStatement, ParseSkipTrigger, SkipBracketedUntil, SkipFailedStatement } from "./skip-statement.ts"
 import type { ParseDoBlock } from "./parse-do-block.ts"
-import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expression.ts"
+import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expression-ast.ts"
 import type { RenameUntracked, StatementVerb, UnknownFormError, UnknownStatementError } from "./statement-keywords.ts"
 
 /** The result of a statement that returns no rows and no row list (DDL, skipped statements). */
@@ -184,7 +184,13 @@ export type ParseCreate<
 									? // PGT-38: SQLite-only in another chain
 										DbDialectOnlyError<Db, "sqlite-virtual-table"> extends infer E extends
 											DbtyperErrorShape
-										? SkipFailedStatement<Tokens, Db, E>
+										? SkipToken<Tokens> extends infer R0 extends ParserMonad // ERR-18 (#393)
+											? SkipFailedStatement<
+													R0,
+													Db,
+													ErrorAt<E, PeekToken<Tokens, "place">, PeekToken<R0, "place">>
+												>
+											: never
 										: ParseCreateVirtualTable<SkipToken<Tokens>, Db> // SQLT-57, SQLT-64
 									: ParseCreateNamedForm<Tokens, Db, Params>
 

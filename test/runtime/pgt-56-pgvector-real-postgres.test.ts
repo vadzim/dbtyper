@@ -1,4 +1,4 @@
-// Check PGT-56 (runtime) of verification/postgres.md (spec 3eae3a3), written from the Check (METHOD §6.5, #380):
+// Check PGT-56 (runtime) of verification/postgres.md, written from the Check (METHOD §6.5, #380):
 // against a real PostgreSQL with pgvector ≥ 0.7 and `postgres` 3.4.x with default parsers, after
 // `insert into items (id, body, embedding, bits) values (1, 'a', '[1,2,3]', '101')`, `select embedding from items`
 // returns `{ embedding: "[1,2,3]" }`. Opt-in: skipped unless DBTYPER_PG_URL is set. Un-skipped by #376 (rename to .test.ts; the name ends in .test-d.skip.ts so that lint ignores it while it cannot compile).
@@ -8,11 +8,12 @@ import postgres from "postgres"
 
 import { sqlMigrations } from "../../src/core/sql-database.ts"
 import { postgresSqlDriver } from "../../src/postgres/index.ts"
+import { pgInferOptions } from "../test-utils/pg-client-options.ts"
 import { testEnv } from "../test-utils/test-env.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
 
 const url = testEnv.DBTYPER_PG_URL
-const sql = postgres(url ?? "postgres://skipped@127.0.0.1:1/skipped", { max: 1, onnotice: () => {} })
+const sql = postgres(url ?? "postgres://skipped@127.0.0.1:1/skipped", { max: 1, onnotice: () => {}, ...pgInferOptions })
 
 const migration1 = `create extension if not exists vector`
 const migration2 = `create table items (id int primary key, body text not null, note text, embedding vector(3) not null, half halfvec(3), sparse sparsevec(5), bits bit(3) not null, tsv tsvector generated always as (to_tsvector('english', body)) stored)`

@@ -52,7 +52,7 @@ expectType<typeof _p>(toBe<Array<{ p: number | null }>>())
 expectType<LiteErr<`select mode() within group (order by name) from users`>>(toBe<1900>())
 expectType<LiteErr<`select percentile_cont(0.5) within group (order by id) from users`>>(toBe<1900>())
 
-// EXPR-12 (spec 89e5e7c: IS [NOT] TRUE|FALSE|UNKNOWN, EXPR-Q11 A), CORE-2
+// EXPR-12 (IS [NOT] TRUE|FALSE|UNKNOWN, EXPR-Q11 A), CORE-2
 const _t = await pg.query(`select b is true as x, b is not unknown as y from f`)
 expectType<typeof _t>(toBe<Array<{ x: boolean; y: boolean }>>())
 const _t2 = await pg.query(

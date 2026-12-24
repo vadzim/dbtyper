@@ -1,4 +1,4 @@
-// JSON-13, JSON-14, JSON-10 (SQLite row), SQLT-49 (product/json.md, spec 884ea0c; #277): SQLite JSON text typed
+// JSON-13, JSON-14, JSON-10 (SQLite row), SQLT-49 (product/json.md; #277): SQLite JSON text typed
 // `JsonText<S>`, declared SQLite JSON columns, `->` / `->>` on them.
 import {
 	sqlMigrations,
@@ -7,13 +7,15 @@ import {
 	type GetQueryError,
 	type JsonText,
 } from "../../src/core/sql-database.ts"
+import type { DatabaseBound } from "../../src/core/sql-query-types.ts"
 import type { JsonValue } from "../../src/core/json-value.ts"
 import { sqliteBigintDriver, sqliteDriver } from "../test-utils/test-databases.ts"
 import type { QueryParamTypes } from "../test-utils/query-param-types.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
+import type { ErrorCode, ErrorMessage } from "../test-utils/error-test-utils.ts"
 
-type Code<D, S extends string> = GetQueryError<D, S> extends { __sql_parser_error_code__: infer C } ? C : null
-type Message<D, S extends string> = GetQueryError<D, S> extends { __sql_parser_error__: infer M } ? M : null
+type Code<D extends DatabaseBound, S extends string> = ErrorCode<GetQueryError<D, S>>
+type Message<D extends DatabaseBound, S extends string> = ErrorMessage<GetQueryError<D, S>>
 
 const tSchema = `create table t (id integer primary key, nick text, score real, pic blob)`
 const db = sqlMigrations({ driver: sqliteDriver }).apply(tSchema).database()

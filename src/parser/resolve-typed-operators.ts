@@ -33,15 +33,40 @@ type TypedByRows<
 			? ProbeLeft<Rows, Rv, K, S>
 			: Rv extends { type: "param-probe"; arg: infer K extends string | number }
 				? ProbeRight<Rows, Lv, K, S>
-				: [PickRow<Rows, Lv, Rv>] extends [never]
-					? S extends true
-						? FormatError<Errors["PGVECTOR_OPERATOR_OPERANDS"], [Op, Lv["type"], Rv["type"]]>
+				: DialectFact<Db, "operandRules">[Op] extends { probeOnly: true }
+					? never // SQLT-85: the rows only type a bare parameter; the operator's `operatorRows` rule types the rest
+					: PickRow<Rows, Lv, Rv> extends infer Picked
+						? [Picked] extends [never]
+							? [
+									NoOwnType<Lv>,
+									NoOwnType<Rv>,
+									[TextPairRow<Rows>] extends [never] ? false : true,
+								] extends [true, true, true]
+								? Nullability<Lv, Rv, TextPairRow<Rows>> // #395: `'a' @@ 'b'` is `text @@ text`
+								: S extends true
+									? FormatError<Errors["PGVECTOR_OPERATOR_OPERANDS"], [Op, Lv["type"], Rv["type"]]>
+									: never
+							: Nullability<Lv, Rv, Picked>
 						: never
-					: Nullability<Lv, Rv, PickRow<Rows, Lv, Rv>>
 		: never
 	: never
 
 type Row = readonly [string, string, string]
+
+/**
+ * #395: two operands of no type of their own (string literals, NULL, bare parameters) take the row whose sides are
+ * both of the text class, as PostgreSQL does: an unknown operand prefers the string category, so `'a' @@ 'b'` and
+ * `$1 @@ $2` are `text @@ text` (PostgreSQL 17: `pg_typeof('a' @@ 'b')` is boolean, `prepare p as select $1 @@ $2`
+ * takes `{text,text}`). `never` when no row is (`'a' <-> 'b'` is "operator is not unique" there as well).
+ */
+type TextPairRow<Rows extends readonly Row[]> = Rows extends readonly [
+	infer H extends Row,
+	...infer T extends readonly Row[],
+]
+	? H extends readonly ["text", "text", string]
+		? H
+		: TextPairRow<T>
+	: never
 
 /** How an operand fits a side of a row: `exact`, `loose` (a string literal, NULL or an unknown type fit any type), or never. */
 type Fit<P extends string, V extends SqlTypeShape> = P extends "prefix"
@@ -95,13 +120,16 @@ type ProbeRight<
 	Lv extends SqlTypeShape,
 	K extends string | number,
 	S,
+	All extends readonly Row[] = Rows,
 > = Rows extends readonly [infer H extends Row, ...infer T extends readonly Row[]]
 	? "exact" extends Fit<H[0], Lv>
 		? ParamProbeFound<K, SqlType<H[1]>>
-		: ProbeRight<T, Lv, K, S>
-	: S extends true
-		? ParamUnresolved<K>
-		: never
+		: ProbeRight<T, Lv, K, S, All>
+	: NoOwnType<Lv> extends true
+		? ProbeTextPair<All, K, S> // #395: `'a' @@ $1`
+		: S extends true
+			? ParamUnresolved<K>
+			: never
 
 /** A parameter on the left takes the left side of the first row the right operand fits exactly. */
 type ProbeLeft<
@@ -109,12 +137,33 @@ type ProbeLeft<
 	Rv extends SqlTypeShape,
 	K extends string | number,
 	S,
+	All extends readonly Row[] = Rows,
 > = Rows extends readonly [infer H extends Row, ...infer T extends readonly Row[]]
 	? "exact" extends Fit<H[1], Rv>
 		? H[0] extends "prefix"
 			? never
 			: ParamProbeFound<K, SqlType<H[0]>>
-		: ProbeLeft<T, Rv, K, S>
-	: S extends true
+		: ProbeLeft<T, Rv, K, S, All>
+	: NoOwnType<Rv> extends true
+		? ProbeTextPair<All, K, S> // #395: `$1 @@ 'b'`, `$1 @@ $2`
+		: S extends true
+			? ParamUnresolved<K>
+			: never
+
+/** #395: an operand with no type of its own: a string literal, NULL, an unknown type or a bare parameter. */
+type NoOwnType<V extends SqlTypeShape> = V extends { type: "param-probe" }
+	? true
+	: Fit<"text", V> extends infer F
+		? [F] extends [never]
+			? false
+			: [F] extends ["loose"]
+				? true
+				: false
+		: never
+
+/** #395: a parameter opposite an operand of no type takes `text` when the operator has a {@link TextPairRow}. */
+type ProbeTextPair<Rows extends readonly Row[], K extends string | number, S> = [TextPairRow<Rows>] extends [never]
+	? S extends true
 		? ParamUnresolved<K>
 		: never
+	: ParamProbeFound<K, SqlType<"text">>

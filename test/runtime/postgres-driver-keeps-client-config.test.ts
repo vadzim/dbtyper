@@ -3,6 +3,7 @@ import { describe, it } from "node:test"
 import postgres from "postgres"
 
 import { postgresSqlDriver } from "../../src/postgres/index.ts"
+import { pgInferOptions } from "../test-utils/pg-client-options.ts"
 
 describe("postgresSqlDriver", () => {
 	it("PGT-39: never changes the parsers of the user's postgres client", () => {
@@ -17,7 +18,7 @@ describe("postgresSqlDriver", () => {
 describe("PGT-39 (#359)", () => {
 	it("PGT-39: a real postgres client keeps its options.parsers and options.types after the driver is built", () => {
 		// `postgres()` connects lazily: no server is needed.
-		const sql = postgres("postgres://skipped@127.0.0.1:1/skipped", { max: 1 })
+		const sql = postgres("postgres://skipped@127.0.0.1:1/skipped", { max: 1, ...pgInferOptions })
 		const parsers = { ...sql.options.parsers }
 		const types = Object.keys(sql.options.types)
 		postgresSqlDriver({ sql })

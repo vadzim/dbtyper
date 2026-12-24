@@ -1,4 +1,4 @@
-// Check SQLT-77, last clause (spec 89e5e7c): `create table n (c integer default 'x')` → dbtyper:2510 (CORE-16).
+// Check SQLT-77, last clause: `create table n (c integer default 'x')` → dbtyper:2510 (CORE-16).
 import { sqlMigrations, type GetApplyError } from "../../src/core/sql-database.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import { sqliteMockDriver } from "../test-utils/test-databases.ts"

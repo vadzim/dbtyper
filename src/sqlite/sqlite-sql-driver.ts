@@ -1,6 +1,7 @@
 import { createDriver, type SqlDriver, type SqlDriverParams } from "../core/sql-database.ts"
 import { STREAM_REQUIRES_ROWS_MESSAGE } from "../core/stream-requires-rows.ts"
 import { SQLITE_SCAN_RULES, skipNonCode } from "../core/sql-text-scanner.ts"
+import { shareConnection } from "../core/transaction.ts"
 import type { SqliteDriverConfig, SqliteDriverOptions, SqliteOptionsConfig } from "./sqlite-type-map.ts"
 import { sqliteMethods, type SqliteMethods } from "./sqlite-transaction.ts"
 
@@ -200,7 +201,9 @@ function adapt<Stmt extends StatementLike, Big extends boolean, Single extends b
 			streamSync: on.streamSync,
 			transaction: (options, fn) => on.transaction(options, txMethods => fn(driverOf(txMethods))),
 		})
-	return driverOf(methods)
+	const driver = driverOf(methods)
+	shareConnection(driver, handle) // RUN-37, RTC-7: every database on this handle is one connection to the core
+	return driver
 }
 
 /**

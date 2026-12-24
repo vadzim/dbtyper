@@ -3,7 +3,7 @@
  * overloads in the internal catalog shape (`FunctionSignature`, src/core/sql-functions.ts). Overloads are keyed by
  * their argument types (`key`); these are the add, replace, drop and rename operations on it.
  */
-import type { DialectFact } from "../core/dialect.ts"
+import type { DialectFact, IsSingle } from "../core/dialect.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { JsqlDbSetProp } from "../core/jsql-utils.ts"
 import type { FunctionSignature } from "../core/sql-functions.ts"
@@ -134,8 +134,6 @@ type FindKey<Db, L extends string, Key extends string | null, IfExists extends b
 							[`${Shown} is not unique; give its argument types`]
 						>
 		: never
-
-type IsSingle<U, A = U> = [U] extends [never] ? false : U extends unknown ? ([A] extends [U] ? true : false) : never
 
 /** FN-52: `DROP FUNCTION`: removes the overloads of one key. Returns `[db, error | null]`. */
 export type DropFunction<

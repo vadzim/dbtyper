@@ -5,12 +5,8 @@ import type { NonNull, Nullable, SqlArray, SqlBoolean, SqlTypeShape, SqlUnknown 
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { WiderNumeric } from "./common-numeric-type.ts"
 import type { EnumComparisonCheck, WithEnumCheck } from "./parse-enum-checks.ts"
-import type {
-	EmptyExpressionParams,
-	ExpressionParamsShape,
-	ScalarExprAst,
-	SingleProjectionColumn,
-} from "./parse-expression.ts"
+import type { EmptyExpressionParams, ExpressionParamsShape, ScalarExprAst } from "./parse-expression-ast.ts"
+import type { SingleProjectionColumn } from "./parse-expression-cast.ts"
 import type { ReturnsExactlyOneRow } from "./scalar-subquery-one-row.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { MergeComparison, SameComparisonClass } from "./resolve-expression-compare.ts"

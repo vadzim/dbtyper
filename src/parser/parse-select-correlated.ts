@@ -2,7 +2,7 @@ import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenEot, TokenKey } from "../lexer/sql-lexer.ts"
 import type { DbtyperErrorShape } from "../dbtyper-error.ts"
-import type { ExpressionParamsShape, ScalarExprAst } from "./parse-expression.ts"
+import type { ExpressionParamsShape, ScalarExprAst } from "./parse-expression-ast.ts"
 import type { CteDefsOnly, FromItemsOnly, MergeScope, ScopeMap } from "./parser-scope.ts"
 import type { ParseRawSelectList } from "./parse-select-list.ts"
 import type { ParseFromJoinScope } from "./parse-select-from.ts"
@@ -174,25 +174,27 @@ type SkipSelectList<
 	HasSubquery extends boolean = false,
 	AfterDistinct extends boolean = false,
 > =
-	PeekToken<Tokens> extends TokenKey<"(" | "[">
-		? SkipSelectList<SkipToken<Tokens>, [...Depth, 0], HasSubquery, false>
-		: Depth extends readonly [unknown, ...infer Outer]
-			? PeekToken<Tokens> extends TokenKey<")" | "]">
-				? SkipSelectList<SkipToken<Tokens>, Outer, HasSubquery, false>
-				: PeekToken<Tokens> extends TokenKey<"select" | "with">
-					? SkipSelectList<SkipToken<Tokens>, Depth, true, false>
-					: PeekToken<Tokens> extends TokenEot
+	PeekToken<Tokens> extends { kind: "ident" | "int" | "float" | "string" | "param" | "indexed_param" }
+		? SkipSelectList<SkipToken<Tokens>, Depth, HasSubquery, false> // #395: a name or a value ends nothing, one test
+		: PeekToken<Tokens> extends TokenKey<"(" | "[">
+			? SkipSelectList<SkipToken<Tokens>, [...Depth, 0], HasSubquery, false>
+			: Depth extends readonly [unknown, ...infer Outer]
+				? PeekToken<Tokens> extends TokenKey<")" | "]">
+					? SkipSelectList<SkipToken<Tokens>, Outer, HasSubquery, false>
+					: PeekToken<Tokens> extends TokenKey<"select" | "with">
+						? SkipSelectList<SkipToken<Tokens>, Depth, true, false>
+						: PeekToken<Tokens> extends TokenEot
+							? [Tokens, HasSubquery]
+							: SkipSelectList<SkipToken<Tokens>, Depth, HasSubquery, false>
+				: PeekToken<Tokens> extends TokenKey<"from">
+					? AfterDistinct extends true
+						? SkipSelectList<SkipToken<Tokens>, Depth, HasSubquery, false>
+						: [Tokens, HasSubquery]
+					: PeekToken<Tokens> extends SelectListEnd
 						? [Tokens, HasSubquery]
-						: SkipSelectList<SkipToken<Tokens>, Depth, HasSubquery, false>
-			: PeekToken<Tokens> extends TokenKey<"from">
-				? AfterDistinct extends true
-					? SkipSelectList<SkipToken<Tokens>, Depth, HasSubquery, false>
-					: [Tokens, HasSubquery]
-				: PeekToken<Tokens> extends SelectListEnd
-					? [Tokens, HasSubquery]
-					: SkipSelectList<
-							SkipToken<Tokens>,
-							Depth,
-							HasSubquery,
-							PeekToken<Tokens> extends TokenKey<"distinct"> ? true : false
-						>
+						: SkipSelectList<
+								SkipToken<Tokens>,
+								Depth,
+								HasSubquery,
+								PeekToken<Tokens> extends TokenKey<"distinct"> ? true : false
+							>

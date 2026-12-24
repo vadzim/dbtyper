@@ -1,11 +1,11 @@
 import type { JsqlDatabaseShape, JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
-import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAt, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenEot } from "../lexer/sql-lexer.ts"
 import type { TokenIdent } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
-import type { EmptyExpressionParams, ExpressionParamsShape, ScalarExprAst } from "./parse-expression.ts"
+import type { EmptyExpressionParams, ExpressionParamsShape, ScalarExprAst } from "./parse-expression-ast.ts"
 import type { ParserRefErrorThirdSentinel } from "./parser-ref-error-third-sentinel.ts"
 import type { CteDefsOnly, FromItemsOnly, MarkOuterScope, MergeScope, ScopeMap } from "./parser-scope.ts"
 import type { WithErrorClause } from "./resolve-column-ref.ts"
@@ -14,7 +14,8 @@ import type { SkipFailedStatement } from "./skip-statement.ts"
 import type { ParseSelectWithCtes } from "./parse-select-cte.ts"
 import type { ParseRawSelectList } from "./parse-select-list.ts"
 import type { ParseFromJoinScope } from "./parse-select-from.ts"
-import type { AddJoinReads, AddViewReads, ResolveSelectListFrom } from "./parse-select-resolve.ts"
+import type { ResolveSelectListFrom } from "./parse-select-resolve.ts"
+import type { AddJoinReads, AddViewReads } from "./parse-select-user-types.ts"
 import type { ParseDistinctOnList, DistinctOnError } from "./parse-select-distinct-on.ts"
 import type { ParseSetOperationTail } from "./parse-select-set-op.ts"
 import type { FinishSelectStatement } from "./parse-select-finish.ts"
@@ -31,7 +32,7 @@ export type JoinScopeOnly<T> = Exclude<T, ParserRefErrorThirdSentinel | DbtyperE
 
 export type RawSelectItem =
 	| { kind: "star" }
-	| { kind: "param"; param: string; as?: string }
+	| { kind: "param"; param: string; as?: string; at: string | null }
 	| { kind: "expr"; ast: ScalarExprAst; as?: string; key?: string }
 
 /** SQLT-67: an item's output name before the AST rules: the alias, else the source text kept for dialects with `exprKeys: "text"`. */
@@ -42,9 +43,11 @@ export type ItemAs<H> = H extends { as: infer A extends string }
 		: undefined
 
 /** With `exactOptionalPropertyTypes`, do not set `as: undefined` — omit the key instead. */
-export type RawSelectParamItem<P extends string, As extends string | undefined> = [As] extends [undefined]
-	? { kind: "param"; param: P }
-	: { kind: "param"; param: P; as: As }
+export type RawSelectParamItem<P extends string, As extends string | undefined, At extends string | null> = [
+	As,
+] extends [undefined]
+	? { kind: "param"; param: P; at: At }
+	: { kind: "param"; param: P; as: As; at: At }
 
 /**
  * Parse SELECT expression (does NOT consume terminator `;`).
@@ -104,7 +107,7 @@ export type ParseSelectArm<
 		? SkipToken<Tokens> extends infer R0 extends ParserMonad
 			? PeekToken<R0> extends TokenKey<"on">
 				? DbDialectOnlyError<Db, "pg-distinct-on"> extends infer OnlyErr extends DbtyperErrorShape
-					? SkipFailedStatement<R0, Db, OnlyErr>
+					? SkipFailedStatement<R0, Db, ErrorAt<OnlyErr, PeekToken<Tokens, "place">, PeekToken<R0, "place">>> // ERR-18 (#393)
 					: ParseDistinctOnList<SkipToken<R0>, Db, Params, OuterScope> extends [
 								infer R1 extends ParserMonad,
 								infer OnAsts,
@@ -337,7 +340,8 @@ export type SelectListAndRest<
 							ListMentionsGrouping<PeekToken<Tokens>>
 						>
 					: PeekToken<AfterList> extends SelectListEnd
-						? MergeScope<{}, MarkOuterScope<OuterScope>> extends infer MergedScope extends ScopeMap
+						? // the FROM-less copy of SelectAfterFromItems' tail: one alias for both cost +6 to +65 per query (#372, #395)
+							MergeScope<{}, MarkOuterScope<OuterScope>> extends infer MergedScope extends ScopeMap
 							? ResolveSelectListFrom<Items, Db, {}, MergedScope, Params> extends infer Res
 								? Res extends DbtyperErrorShape
 									? [AfterList, Db, WithErrorClause<Res, "SELECT list">]

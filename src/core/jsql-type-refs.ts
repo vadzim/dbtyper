@@ -1,4 +1,4 @@
-import type { JsqlDatabaseShape } from "./jsql-shapes.ts"
+import type { AsDb, JsqlDatabaseShape } from "./jsql-shapes.ts"
 import type { DialectFact } from "./dialect.ts"
 import type { FromEntries, OmitProp, ReplaceProp } from "./type-utils.ts"
 import type { JsqlSchemaRelationPairs, JsqlSchemaWithSets } from "./jsql-sets.ts"
@@ -159,8 +159,6 @@ export type JsqlDbDropReferencingConstraints<Db extends JsqlDatabaseShape, Refs 
 >
 
 /** `T` as a database state (the rebuilt state of a `ReplaceProp`), else `Db`. */
-type AsDb<T, Db extends JsqlDatabaseShape> = T extends JsqlDatabaseShape ? T : Db
-
 /** The table without its FOREIGN KEYs that reference one of `Refs`. */
 type TableWithoutReferencing<Tbl, Refs extends string> =
 	JsqlConstraintRefs<Tbl> extends infer R

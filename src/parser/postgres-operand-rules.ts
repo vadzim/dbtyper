@@ -67,7 +67,25 @@ export type PostgresOperandRules = {
 	"-": { strict: false; rows: VectorArithmeticRows }
 	"*": { strict: false; rows: VectorArithmeticRows }
 	"!!": { strict: true; rows: [["prefix", "tsquery", "tsquery"]] }
+	// SQLT-85 (#407): the prefix `~` the parser now reads for SQLite is PostgreSQL's bitwise NOT of an integer type
+	"~": {
+		strict: false
+		rows: [["prefix", "smallint", "smallint"], ["prefix", "integer", "integer"], ["prefix", "bigint", "bigint"]]
+	}
 }
 
-/** SQLite has no operator typed by its operands. */
-export type SqliteOperandRules = {}
+/**
+ * SQLT-85: SQLite's binary bit operators, here only so that a bare parameter operand gets a type (the first row whose other
+ * side its neighbour fits: `:p & 1` is an INTEGER parameter); `probeOnly`: every pair without a parameter goes to
+ * the `op-bit` row of `SqliteOperators`, which types them all and rejects TEXT and BLOB (`'a' | 1` too, which a row
+ * would take, a string literal fitting any side). A parameter alone under
+ * prefix `~` has no type from its place, as under unary minus (CORE-7).
+ */
+type SqliteBitRows = [["integer", "integer", "integer"], ["real", "real", "integer"], ["numeric", "numeric", "integer"]]
+
+export type SqliteOperandRules = {
+	"&": { strict: false; probeOnly: true; rows: SqliteBitRows }
+	"|": { strict: false; probeOnly: true; rows: SqliteBitRows }
+	"<<": { strict: false; probeOnly: true; rows: SqliteBitRows }
+	">>": { strict: false; probeOnly: true; rows: SqliteBitRows }
+}

@@ -1,0 +1,14 @@
+{
+	// #354: the program eslint reads these files through. tsconfig.json resolves "dbtyper" through node_modules to dist/
+	// (that is the point of its typecheck: it checks the package's exports map and build), so a fresh checkout without
+	// `npm run build` cannot lint them. Linting needs types, not the build: map the package to src/ like the other examples.
+	"extends": "./tsconfig.json",
+	"compilerOptions": {
+		"paths": {
+			"dbtyper": ["../../src/index.ts"],
+			"dbtyper/postgres": ["../../src/postgres/index.ts"],
+			"dbtyper/sqlite": ["../../src/sqlite/index.ts"]
+		}
+	},
+	"include": ["src/**/*.ts", "migrations/**/*.ts", "test/**/*.ts", "declaration/*.ts"]
+}

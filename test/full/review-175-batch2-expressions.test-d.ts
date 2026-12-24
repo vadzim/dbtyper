@@ -119,12 +119,7 @@ expectType<typeof _any>(toBe<{ id: number }[]>())
 await pg.query(`select id from users where name = any(:names) and id <> all(:ids)`, { names: ["a"], ids: [1] })
 const _anyWrong = `select id from users where id = any($1)` as const
 expectType<GetQueryError<typeof pg, typeof _anyWrong, [string[]]>>(
-	toBe<
-		DbtyperError<
-			2509,
-			"Incompatible value type for parameter $1 (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
-		>
-	>(),
+	toBe<DbtyperError<2509, "Incompatible value type for parameter $1">>(),
 )
 
 // #164 (CORE-6): a parameter in ||, under unary minus and where a condition is needed
@@ -142,21 +137,11 @@ await lite.query(`select id from users where id = - ?`, [1])
 await lite.query(`select id from users where ? and ok`, [1])
 const _concatNumber = `select id from users where name like $1 || '%'` as const
 expectType<GetQueryError<typeof pg, typeof _concatNumber, [number]>>(
-	toBe<
-		DbtyperError<
-			2509,
-			"Incompatible value type for parameter $1 (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
-		>
-	>(),
+	toBe<DbtyperError<2509, "Incompatible value type for parameter $1">>(),
 )
 const _condNumber = `select id from users where $1 and ok` as const
 expectType<GetQueryError<typeof pg, typeof _condNumber, [number]>>(
-	toBe<
-		DbtyperError<
-			2509,
-			"Incompatible value type for parameter $1 (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
-		>
-	>(),
+	toBe<DbtyperError<2509, "Incompatible value type for parameter $1">>(),
 )
 // a parameter alone under a minus has no type from its position (CORE-7), not "requires a number"
 const _negAlone = `select -$1 as x` as const
@@ -189,12 +174,7 @@ expectType<GetQueryError<typeof pg, typeof _notTested, [null]>>(
 )
 const _nullTestedWrong = `select id from users where ($1 is null or age > $1)` as const
 expectType<GetQueryError<typeof pg, typeof _nullTestedWrong, [string]>>(
-	toBe<
-		DbtyperError<
-			2509,
-			"Incompatible value type for parameter $1 (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
-		>
-	>(),
+	toBe<DbtyperError<2509, "Incompatible value type for parameter $1">>(),
 )
 
 // PGT-17: a date parameter accepts Date | string
@@ -224,12 +204,7 @@ const _anyCast = await pg.query(`select id from users where id = any($1::int[])`
 expectType<typeof _anyCast>(toBe<{ id: number }[]>())
 const _anyCastWrong = `select id from users where id = any($1::int[])` as const
 expectType<GetQueryError<typeof pg, typeof _anyCastWrong, [number]>>(
-	toBe<
-		DbtyperError<
-			2509,
-			"Incompatible value type for parameter $1 (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
-		>
-	>(),
+	toBe<DbtyperError<2509, "Incompatible value type for parameter $1">>(),
 )
 // a hint's target parses: `::` after a function call
 await pg.query(`select pg_typeof(id)::text as t, lower(name)::varchar as l from users`)

@@ -1,9 +1,11 @@
-import type { AstCall, AstWindowCall, WindowSpecAst } from "./parse-expression-ast.ts"
+import type { TokenText } from "./error-message-args.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
-import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAt, ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { NodeAt } from "./expression-place.ts"
 import type { AsIdent, TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { DbDialectOnlyError } from "../core/dialect.ts"
-import type { ExprParseEnv, ParseOrScalarUntyped, ScalarExprAst } from "./parse-expression.ts"
+import type { AstCall, AstWindowCall, ExprParseEnv, ScalarExprAst, WindowSpecAst } from "./parse-expression-ast.ts"
+import type { ParseOrScalarUntyped } from "./parse-expression-bool.ts"
 import type { SkipFailedExpressionWithEnv } from "./skip-statement.ts"
 import type { ParseWindowOrderByList, ParseWindowSpec } from "./parse-window-spec.ts"
 import type { CallTail } from "./parse-function-call.ts"
@@ -35,7 +37,9 @@ export type ParseOptionalOverClause<
  */
 type ParseWithinGroup<Tokens extends ParserMonad, Env extends ExprParseEnv> =
 	DbDialectOnlyError<Env["db"], "pg-within-group"> extends infer OnlyErr extends DbtyperErrorShape
-		? [SkipToken<Tokens>, OnlyErr, Env]
+		? SkipToken<Tokens> extends infer R0 extends ParserMonad // ERR-18 (#393): `▶within group◀`
+			? [R0, ErrorAt<OnlyErr, PeekToken<Tokens, "place">, PeekToken<R0, "place">>, Env]
+			: never
 		: SkipToken<Tokens> extends infer R1 extends ParserMonad
 			? PeekToken<R1> extends TokenKey<"group">
 				? SkipToken<R1> extends infer R2 extends ParserMonad
@@ -122,13 +126,17 @@ type ParseOverAfterFilter<
 											kind: "window_function"
 											name: FnName
 											args: Args
-											over: {
-												ref: W
-												bare: true
-												partition_by: readonly []
-												order_by: readonly []
-												frame: null
-											}
+											// #391, ERR-14: the window's name keeps its place in a text parsed again for an error
+											over: NodeAt<
+												{
+													ref: W
+													bare: true
+													partition_by: readonly []
+													order_by: readonly []
+													frame: null
+												},
+												PeekToken<R1, "name">
+											>
 										},
 										Tail
 									>,
@@ -161,7 +169,7 @@ type ParseFilterClause<Tokens extends ParserMonad, Env extends ExprParseEnv> =
 								? [SkipToken<R3>, Cond, Env3]
 								: [R3, FormatError<Errors["EXPECTED_CLOSE_PAREN"], []>, Env3]
 						: never
-					: [R2, FormatError<Errors["UNEXPECTED_TOKEN"], ["FILTER"]>, Env]
+					: [R2, FormatError<Errors["UNEXPECTED_TOKEN"], [TokenText<PeekToken<R2>>]>, Env] // ERR-14: the token marked (#393)
 				: never
 			: [R1, FormatError<Errors["EXPECTED_OPEN_PAREN_AFTER_OVER"], []>, Env]
 		: never

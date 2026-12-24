@@ -1,6 +1,4 @@
-import type { FromEntries, ObjectOf } from "./type-utils.ts"
-
-type Pair = readonly [PropertyKey, unknown]
+import type { FromEntries, ObjectOf, PropertyPair as Pair } from "./type-utils.ts"
 
 /**
  * #227: the relations of a schema, `sets`, are an object built from `[name, relation]` pairs (`ObjectOf`, #192).
@@ -37,21 +35,46 @@ type SetsFields = "sets" | "sets_entries"
 export type JsqlSchemaSetRelation<Schema, Name extends string, Data> = [
 	SetsEntries<Schema>,
 	readonly [Name, unknown],
-] extends [infer E0 extends Pair, infer Gone]
+	SetsOrderWith<JsqlSchemaSetsOrder<Schema>, Name, Data>,
+] extends [infer E0 extends Pair, infer Gone, infer O extends readonly string[]]
 	? // a fresh union (not an alias instantiation, whose arguments would keep the previous state, #192); `Gone` is
-		// built once, not once per pair (#339)
+		// built once, not once per pair (#339); the order likewise (an alias argument here kept every schema before
+		// it: TS2589 on a schema of a dozen views)
 
 		(E0 extends Gone ? never : E0) | (Data extends null ? never : [Name, Data]) extends infer E extends Pair
-		? SchemaWith<Schema, ["sets", ObjectOf<E>] | ["sets_entries", E]>
+		? SchemaWith<Schema, ["sets", ObjectOf<E>] | ["sets_entries", E] | ["sets_order", O], SetsFields | "sets_order">
 		: never
 	: never
+
+/**
+ * SEL-9: the names of the relations in the order they were declared (`sets_order`), so that of several tables one
+ * edit away from an unknown name the suggestion is the first declared (src/parser/name-suggest.ts). A relation
+ * changed in place keeps its place; a dropped one leaves; a renamed one is declared again (it is dropped and added).
+ * A schema built by hand or read from a catalog has none: {@link JsqlSchemaSetsOrder} is then `[]`.
+ */
+export type JsqlSchemaSetsOrder<Schema> = Schema extends { sets_order: infer O extends readonly string[] } ? O : []
+
+type SetsOrderWith<O extends readonly string[], Name extends string, Data> = Data extends null
+	? Name extends O[number]
+		? Without<O, Name>
+		: O
+	: Name extends O[number]
+		? O
+		: [...O, Name]
+
+type Without<O extends readonly string[], Name extends string, Acc extends string[] = []> = O extends readonly [
+	infer H extends string,
+	...infer R extends readonly string[],
+]
+	? Without<R, Name, H extends Name ? Acc : [...Acc, H]>
+	: Acc
 
 /** The schema with the relations object `Sets` (a rewrite of all of them); `sets_entries` goes (read again from `sets`). */
 export type JsqlSchemaWithSets<Schema, Sets> = SchemaWith<Schema, ["sets", Sets]>
 
-/** `Schema` with its {@link SetsFields} replaced by `Fields` (`[key, value]` pairs). */
-type SchemaWith<Schema, Fields extends Pair> = {
+/** `Schema` with its fields `Drop` ({@link SetsFields} by default) replaced by `Fields` (`[key, value]` pairs). */
+type SchemaWith<Schema, Fields extends Pair, Drop extends string = SetsFields> = {
 	[P in keyof Schema]-?: [P, Schema[P]]
 }[keyof Schema] extends infer Own extends Pair
-	? FromEntries<(Own extends readonly [SetsFields, unknown] ? never : Own) | Fields>
+	? FromEntries<(Own extends readonly [Drop, unknown] ? never : Own) | Fields>
 	: never

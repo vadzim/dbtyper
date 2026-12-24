@@ -4,10 +4,8 @@
  * (better-sqlite3's own `db.transaction()` takes only synchronous functions). While a transaction is open, a call on
  * the database from outside it waits (RUN-36): the connection is never shared with someone else's transaction.
  */
-import { AsyncLocalStorage } from "node:async_hooks"
-
 import type { DriverTransactionOptions, SqlDriverParams } from "../core/sql-driver.ts"
-import { TX_INSIDE_MESSAGE } from "../core/transaction.ts"
+import { assertNotInside } from "../core/transaction.ts"
 
 /** RUN-34: the BEGIN statement of each mode; without one, `deferred` (SQLite's own default). */
 const BEGIN_OF_MODE: Readonly<Record<string, string>> = {
@@ -72,20 +70,11 @@ export type SqliteMethods = {
 	transaction<R>(options: DriverTransactionOptions, fn: (txDriver: SqliteMethods) => Promise<R>): Promise<R>
 }
 
-/** RUN-37 on the connection: the transaction whose callback the current async context runs in (`open` until it settles). */
-const holder = new AsyncLocalStorage<{ connection: ConnectionTurn; open: boolean }>()
-
 /**
- * SQLT-83, RUN-36, RUN-37: a call on the database from inside a transaction callback on this connection (also through
- * another driver made on the same handle) rejects; a sync call cannot wait for a transaction held elsewhere.
+ * SQLT-83, RUN-36: a sync call cannot wait for a transaction held elsewhere. (One from inside a transaction on this
+ * connection, also through another driver made on the same handle, the core has already rejected: RUN-37, RTC-7.)
  */
-function assertNotHeldHere(connection: ConnectionTurn): void {
-	const held = holder.getStore()
-	if (held !== undefined && held.connection === connection && held.open) throw new Error(TX_INSIDE_MESSAGE)
-}
-
 function assertFree(connection: ConnectionTurn): void {
-	assertNotHeldHere(connection)
 	if (connection.busy) {
 		throw new Error(
 			"dbtyper: querySync and streamSync cannot wait for the open transaction on this connection; use query or stream",
@@ -107,12 +96,12 @@ function quietly(work: SqliteWork, statement: string): unknown {
  * RUN-36: a stream of the database is read row by row later; each step waits for its turn while a transaction holds the
  * connection, so it never reads inside someone else's transaction.
  */
-function inTurn(connection: ConnectionTurn, source: AsyncIterable<unknown>): AsyncIterable<unknown> {
+function inTurn(handle: object, connection: ConnectionTurn, source: AsyncIterable<unknown>): AsyncIterable<unknown> {
 	return {
 		[Symbol.asyncIterator]: () => {
 			const it = source[Symbol.asyncIterator]()
 			const step = <T>(op: () => Promise<T>) => {
-				assertNotHeldHere(connection) // RUN-37: it would wait for the transaction around it
+				assertNotInside(handle) // RUN-37: it would wait for the transaction around it
 				return connection.busy ? connection.take(op) : op()
 			}
 			return {
@@ -191,16 +180,15 @@ export function sqliteMethods(
 		return result
 	}
 	return {
+		// RUN-37: a call from inside a transaction on this handle the core has rejected already (shareConnection, RTC-7)
 		query: async (sql, params) => {
-			assertNotHeldHere(connection)
 			return connection.busy ? connection.take(() => work.querySync(sql, params)) : work.querySync(sql, params)
 		},
 		stream: async (sql, params) => {
-			assertNotHeldHere(connection)
 			const source = await (connection.busy
 				? connection.take(() => work.stream(sql, params))
 				: work.stream(sql, params))
-			return inTurn(connection, source)
+			return inTurn(handle, connection, source)
 		},
 		querySync: (sql, params) => {
 			assertFree(connection)
@@ -210,20 +198,16 @@ export function sqliteMethods(
 			assertFree(connection)
 			return work.streamSync(sql, params)
 		},
-		transaction: (options, fn) => {
-			assertNotHeldHere(connection)
-			return connection.take(async () => {
+		transaction: (options, fn) =>
+			connection.take(async () => {
 				work.querySync(beginStatement(options)) // RUN-35: if BEGIN fails, `fn` is not called
 				const state: TransactionState = { spoiled: undefined }
-				const held = { connection, open: true }
 				let result
 				try {
-					result = await holder.run(held, () => fn(bound(state)))
+					result = await fn(bound(state))
 				} catch (error) {
 					quietly(work, "ROLLBACK")
 					throw error
-				} finally {
-					held.open = false
 				}
 				try {
 					assertStillOpen(state)
@@ -233,7 +217,6 @@ export function sqliteMethods(
 					throw error
 				}
 				return result
-			})
-		},
+			}),
 	}
 }

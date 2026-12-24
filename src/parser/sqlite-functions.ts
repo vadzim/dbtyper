@@ -57,9 +57,11 @@ export type SqliteFunctions = {
 	random: ["integer", "args", "scalar", null, null]
 	max: ["common", "args", "scalar", null, "peer"]
 	min: ["common", "args", "scalar", null, "peer"]
-	ceil: ["real", "args", "scalar", null, null]
-	ceiling: ["real", "args", "scalar", null, null]
-	floor: ["real", "args", "scalar", null, null]
+	// SQLT-46 (#407): `sum`'s rule, INTEGER for an INTEGER argument (SQLite 3.35+ keeps the integer), else REAL
+	ceil: ["sum", "args", "scalar", null, null]
+	ceiling: ["sum", "args", "scalar", null, null]
+	floor: ["sum", "args", "scalar", null, null]
+	trunc: ["sum", "args", "scalar", null, null]
 	sqrt: ["real", "null", "scalar", null, null] // SQLT-46: NULL out of domain (#319)
 	pow: ["real", "null", "scalar", null, null]
 	power: ["real", "null", "scalar", null, null]
@@ -71,7 +73,7 @@ export type SqliteFunctions = {
 	mod: ["real", "null", "scalar", null, null]
 	pi: ["real", "args", "scalar", null, null]
 	// SQLT-81 aggregates; nullability CORE-30 (`agg-values`: NULL on no rows and on all-NULL input)
-	count: ["integer", "non-null", "aggregate", null, null]
+	count: ["integer", "non-null", "aggregate", "star", null]
 	sum: ["sum", "agg-values", "aggregate", null, null]
 	total: ["real", "non-null", "aggregate", null, null]
 	avg: ["real", "agg-values", "aggregate", null, null]
@@ -190,6 +192,12 @@ export type SqliteOperators = {
 	"||": ["text", "args"]
 	"->": ["text", "null"]
 	"->>": ["any", "null"]
+	// SQLT-85: the bit operators (prefix `~` too, over the parser's TRUE left side); a parameter operand: SqliteOperandRules
+	"&": ["op-bit", "non-null"]
+	"|": ["op-bit", "non-null"]
+	"<<": ["op-bit", "non-null"]
+	">>": ["op-bit", "non-null"]
+	"~": ["op-bit", "non-null"]
 }
 
 /**
@@ -209,6 +217,7 @@ export type SqlitePgOnlyFunctions = {
 	to_char: "use strftime(format, x)"
 	to_timestamp: "use datetime(x, 'unixepoch')"
 	date_trunc: "use date(x) or strftime(format, x)"
+	grouping: { construct: "pg-grouping-call" } // SEL-50: 1900, as ROLLUP / CUBE / GROUPING SETS
 	initcap: ""
 	left: "use substr(x, 1, n)"
 	right: "use substr(x, -n)"

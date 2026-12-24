@@ -1,4 +1,4 @@
-// JSON-15 (product/json.md, spec 884ea0c; #273): the runtime parts of Check JSON-1…JSON-4 against a real
+// JSON-15 (product/json.md; #273): the runtime parts of Check JSON-1…JSON-4 against a real
 // PostgreSQL through the `postgres` driver: each row deep-equals the expected value, whose type is pinned by
 // `expectType` on the same query. Opt-in like PGT-35: skipped unless DBTYPER_PG_URL is set (the real-postgres CI job,
 // scripts/test-real-postgres.ts). Session TimeZone is UTC, as the Checks say.
@@ -8,10 +8,11 @@ import postgres from "postgres"
 
 import { sqlMigrations } from "../../src/core/sql-database.ts"
 import { postgresSqlDriver } from "../../src/postgres/index.ts"
+import { pgInferOptions } from "../test-utils/pg-client-options.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
 
 const url = process.env.DBTYPER_PG_URL
-const sql = postgres(url ?? "postgres://skipped@127.0.0.1:1/skipped", { max: 1, onnotice: () => {} })
+const sql = postgres(url ?? "postgres://skipped@127.0.0.1:1/skipped", { max: 1, onnotice: () => {}, ...pgInferOptions })
 const schemaName = "json273"
 
 const ddl = `create type st as enum ('new', 'paid');

@@ -1,6 +1,6 @@
-import type { UnionToStringTuple } from "./set-operation-types.ts"
+import type { SortedNames, WithTableColumnSuggestion } from "./name-suggest.ts"
 import type { JsqlDatabaseShape, JsqlInsertStatementResult, JsqlDataShape } from "../core/jsql-shapes.ts"
-import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAt, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenEot } from "../lexer/sql-lexer.ts"
 import type { TokenIdent } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
@@ -10,7 +10,7 @@ import type { ParserRefErrorThirdSentinel } from "./parser-ref-error-third-senti
 import type { MergeScope, ScopeMap } from "./parser-scope.ts"
 import type { DialectFact } from "../core/dialect.ts"
 import type { ColumnFacts, IsGeneratedColumn, IsIdentityAlwaysColumn } from "./parser-validate-mutation-value.ts"
-import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expression.ts"
+import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expression-ast.ts"
 import type { JsqlDataGetColumnType } from "../core/jsql-utils.ts"
 import type { SkipFailedExpression, SkipFailedStatement } from "./skip-statement.ts"
 import type { ParseInsertAfterValuesKeyword } from "./parse-insert-values.ts"
@@ -37,11 +37,24 @@ type ParseInsertColumnNameList<
 			? SkipToken<Tokens> extends infer R1 extends ParserMonad
 				? ColumnNameToken<Tok, Db> extends TokenIdent<infer Col extends string>
 					? JsqlDataGetColumnType<Tbl, Col> extends null
-						? SkipFailedExpression<R1, FormatError<Errors["UNKNOWN_COLUMN"], [Col, "INSERT column list"]>>
+						? SkipFailedExpression<
+								R1,
+								ErrorAt<
+									WithTableColumnSuggestion<
+										FormatError<Errors["UNKNOWN_COLUMN"], [Col, "INSERT column list"]>,
+										Tbl,
+										Col
+									>,
+									PeekToken<Tokens, "place">
+								>
+							>
 						: Col extends Acc[number]
 							? SkipFailedExpression<
 									R1,
-									FormatError<Errors["DUPLICATE_COLUMN_IN_WRITE"], [Col, "INSERT"]>
+									ErrorAt<
+										FormatError<Errors["DUPLICATE_COLUMN_IN_WRITE"], [Col, "INSERT"]>,
+										PeekToken<Tokens, "place">
+									>
 								>
 							: IsGeneratedColumn<Tbl, Col> extends true
 								? IsIdentityAlwaysColumn<Tbl, Col> extends true
@@ -50,7 +63,13 @@ type ParseInsertColumnNameList<
 										? InsertColumnListNext<R1, Db, Tbl, Acc, Col> // PGT-63: only DEFAULT, checked per VALUES cell
 										: SkipFailedExpression<
 												R1,
-												FormatError<Errors["CANNOT_WRITE_GENERATED_COLUMN"], [Col, "INSERT"]>
+												ErrorAt<
+													FormatError<
+														Errors["CANNOT_WRITE_GENERATED_COLUMN"],
+														[Col, "INSERT"]
+													>,
+													PeekToken<Tokens, "place">
+												>
 											>
 								: InsertColumnListNext<R1, Db, Tbl, Acc, Col>
 					: SkipFailedExpression<R1, FormatError<Errors["EXPECTED_COLUMN_NAME"], ["in INSERT column list"]>>
@@ -100,9 +119,9 @@ type ValidateInsertRequiredColumns<Tbl extends JsqlDataShape, Cols extends reado
 /** #150: an INSERT without a column list fills the real columns in declaration order. */
 type InsertColumnOrder<Tbl extends JsqlDataShape> = Tbl extends { order: infer O extends readonly string[] }
 	? string[] extends O
-		? UnionToStringTuple<Extract<keyof InsertRealColumns<Tbl>, string>>
+		? SortedNames<Extract<keyof InsertRealColumns<Tbl>, string>>
 		: O
-	: UnionToStringTuple<Extract<keyof InsertRealColumns<Tbl>, string>>
+	: SortedNames<Extract<keyof InsertRealColumns<Tbl>, string>>
 
 type ParseInsertAfterOpenParenCols<
 	Tokens extends ParserMonad,
@@ -256,7 +275,14 @@ type ParseInsertAfterColumnNamesChecked<
 							>
 					: never
 				: SkipToken<R1> extends infer Rv extends ParserMonad
-					? [Rv, Db, FormatError<Errors["EXPECTED_VALUES_OR_SELECT_AFTER_COLUMN_LIST_IN_INSERT"], []>]
+					? [
+							Rv,
+							Db,
+							ErrorAt<
+								FormatError<Errors["EXPECTED_VALUES_OR_SELECT_AFTER_COLUMN_LIST_IN_INSERT"], []>,
+								PeekToken<R1, "place">
+							>,
+						]
 					: never
 		: never
 

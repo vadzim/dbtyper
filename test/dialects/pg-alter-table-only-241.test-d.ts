@@ -3,6 +3,7 @@
 import { sqlMigrations, type GetApplyError } from "../../src/core/sql-database.ts"
 import { mockDriver, sqliteMockDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
+import type { ErrorCode } from "../test-utils/error-test-utils.ts"
 
 const db = sqlMigrations({ driver: mockDriver })
 	.apply(
@@ -18,5 +19,5 @@ expectType<typeof _rows>(toBe<Array<{ id: number; extra: string | null; more: nu
 
 // DSEL-5: SQLite has no ALTER TABLE ONLY
 const _lite = sqlMigrations({ driver: sqliteMockDriver }).apply(`create table t (id integer primary key);`)
-type Code<S extends string> = GetApplyError<typeof _lite, S> extends { __sql_parser_error_code__: infer C } ? C : null
+type Code<S extends string> = ErrorCode<GetApplyError<typeof _lite, S>>
 expectType<Code<`alter table only t add column extra text;`>>(toBe<1900>())

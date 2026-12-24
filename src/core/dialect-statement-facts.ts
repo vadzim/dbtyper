@@ -6,9 +6,13 @@ export type FunctionCatalogFacts = {
 	tables: object
 	hints: object
 	anyType: string
-	unlikeTypes: "first" | "any"
+	unlikeTypes: "first" | "union"
+	/** CORE-21 (#413): whether the arguments of a peer-typed row must share one comparison class (src/parser/function-catalog-peers.ts). */
+	peerClasses: "one" | "any"
 	sum: { else: string }
 	numericOrder: readonly string[]
+	/** CORE-21: the dialect's `numericChoices` fact (`NumericChoice` of src/parser/common-numeric-type.ts). */
+	numericChoices: object
 	/** The chain's declared functions as catalog rows, lower-case name -> one row per overload (FN-36, FunctionCatalogOf). */
 	declared?: object
 	namedParams: object

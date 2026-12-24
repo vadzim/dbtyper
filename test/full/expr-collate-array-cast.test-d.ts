@@ -38,7 +38,11 @@ expectType<Ast<`'{1,2}'::integer[]`>>(
 	toBe<{ kind: "pg_cast"; expr: { kind: "string"; value: "{1,2}" }; type_parts: readonly ["integer", "[]"] }>(),
 )
 expectType<Ast<`$1::int[][]`>>(
-	toBe<{ kind: "pg_cast"; expr: { kind: "positional-param"; index: 0 }; type_parts: readonly ["int", "[]", "[]"] }>(),
+	toBe<{
+		kind: "pg_cast"
+		expr: { kind: "positional-param"; index: 0; at: null }
+		type_parts: readonly ["int", "[]", "[]"]
+	}>(),
 )
 expectType<Ast<`cast(x as text[])`>["type_parts"]>(toBe<readonly ["text", "[]"]>())
 // no longer 1007 / 4501; today the resolver answers 3506 (no TypeScript type for the array type)

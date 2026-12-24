@@ -1,10 +1,11 @@
 import type { DbDialectOnlyError } from "../core/dialect.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
-import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAt, ErrorUpTo, ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { AsIdent, TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
-import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
+import type { DbtyperErrorShape, Errors, FormatError, TokenPlace } from "../dbtyper-error.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { SkipFailedExpression } from "./skip-statement.ts"
+import type { ExpectedWordError } from "./unexpected-word.ts"
 
 /**
  * SEL-44: the locking clauses after ORDER BY and paging, `FOR {UPDATE | NO KEY UPDATE | SHARE | KEY SHARE}
@@ -24,12 +25,15 @@ export type ParseLockingClauses<
 		? LockStrength<SkipToken<Tokens>> extends [infer R1 extends ParserMonad, infer Strength]
 			? Strength extends DbtyperErrorShape
 				? DbDialectOnlyError<Db, "pg-locking-clause", "update"> extends infer OnlyErr extends DbtyperErrorShape
-					? SkipFailedExpression<R1, OnlyErr>
+					? SkipFailedExpression<R1, ErrorUpTo<OnlyErr, PeekToken<Tokens, "place">, PeekToken<R1, "place">>> // ERR-18 (#393)
 					: SkipFailedExpression<R1, Strength>
 				: Strength extends string
 					? DbDialectOnlyError<Db, "pg-locking-clause", Strength> extends infer OnlyErr extends
 							DbtyperErrorShape
-						? SkipFailedExpression<R1, OnlyErr>
+						? SkipFailedExpression<
+								R1,
+								ErrorUpTo<OnlyErr, PeekToken<Tokens, "place">, PeekToken<R1, "place">>
+							>
 						: Ban extends ""
 							? LockOf<R1, Scope> extends [infer R2 extends ParserMonad, infer OfErr]
 								? OfErr extends DbtyperErrorShape
@@ -42,9 +46,14 @@ export type ParseLockingClauses<
 								: never
 							: SkipFailedExpression<
 									R1,
-									FormatError<
-										Errors["LOCKING_CLAUSE_NOT_ALLOWED"],
-										[`FOR ${Uppercase<Strength>}`, Ban]
+									// ERR-14 (#393): at the clause, `▶for update◀`
+									ErrorUpTo<
+										FormatError<
+											Errors["LOCKING_CLAUSE_NOT_ALLOWED"],
+											[`FOR ${Uppercase<Strength>}`, Ban]
+										>,
+										PeekToken<Tokens, "place">,
+										PeekToken<R1, "place">
 									>
 								>
 					: never
@@ -75,7 +84,16 @@ type LockStrength<Tokens extends ParserMonad> =
 							? [SkipToken<R1>, "key share"]
 							: [R1, StrengthError]
 						: never
-					: [Tokens, StrengthError]
+					: [
+							Tokens,
+							// ERR-23: `for updat` names the word, with UPDATE suggested
+							ExpectedWordError<
+								PeekToken<Tokens>,
+								PeekToken<Tokens, "place">,
+								["update", "share"],
+								StrengthError
+							>,
+						]
 		: never
 
 type StrengthError = FormatError<
@@ -91,16 +109,20 @@ type LockOfNames<Tokens extends ParserMonad, Scope extends ScopeMap> =
 	AsIdent<PeekToken<Tokens>> extends TokenIdent<infer N extends string>
 		? N extends keyof Scope
 			? Scope[N] extends { outerDepth: unknown } | { schema: "__cte__" }
-				? [Tokens, UnknownLockTable<N>]
+				? [Tokens, UnknownLockTable<N, PeekToken<Tokens, "place">>]
 				: SkipToken<Tokens> extends infer R1 extends ParserMonad
 					? PeekToken<R1> extends TokenKey<",">
 						? LockOfNames<SkipToken<R1>, Scope>
 						: [R1, null]
 					: never
-			: [Tokens, UnknownLockTable<N>]
+			: [Tokens, UnknownLockTable<N, PeekToken<Tokens, "place">>]
 		: [Tokens, FormatError<Errors["EXPECTED_LOCK_STRENGTH_AFTER_FOR"], ["a table name", "OF"]>]
 
-type UnknownLockTable<N extends string> = FormatError<Errors["UNKNOWN_TABLE"], [N, "FOR UPDATE OF"]>
+/** 2200 at the name (#389, ERR-14). */
+type UnknownLockTable<N extends string, At extends TokenPlace> = ErrorAt<
+	FormatError<Errors["UNKNOWN_TABLE"], [N, "FOR UPDATE OF"]>,
+	At
+>
 
 /** Optional `NOWAIT` or `SKIP LOCKED`. */
 type LockWait<Tokens extends ParserMonad> =

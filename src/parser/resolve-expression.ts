@@ -1,5 +1,3 @@
-import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
-import type { AsIdent, TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { JsqlDatabaseShape, JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
 import type { ComparisonClassesOf } from "../core/dialect.ts"
 import type { SqlBoolean, Nullable, SqlNull, SqlText, SqlTypeShape, SqlUnknown } from "../core/sql-type-shape.ts"
@@ -11,7 +9,7 @@ import type {
 	ScalarCmpOp,
 	ScalarExprAst,
 	ScalarIdentParts,
-} from "./parse-expression.ts"
+} from "./parse-expression-ast.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { ResolveCastAst } from "./resolve-cast.ts"
 import type { ZeroDivisorResult } from "./zero-divisor.ts"
@@ -31,7 +29,12 @@ import type {
 	ResolveLikeAst,
 	ResolvePgRegexMatchAst,
 } from "./resolve-expression-compare.ts"
-import type { LookupParam, LookupPositionalParam, ResolveIdentChainValue } from "./resolve-expression-ident.ts"
+import type {
+	LookupParam,
+	LookupPositionalParam,
+	NameErrorAt,
+	ResolveIdentChainValue,
+} from "./resolve-expression-ident.ts"
 import type { ResolveFts5MatchAst } from "./resolve-fts5.ts"
 import type { CollectParamProbes } from "../core/param-probe.ts"
 import type { ApplyOperandNullability, LeafOperandResult, ParamProbeAt } from "./resolve-expression-params.ts"
@@ -46,45 +49,6 @@ import type {
 	ResolveScalarExprAstNeg,
 	ResolveScalarExprAstPair,
 } from "./resolve-operators.ts"
-
-/** Longest `a` / `a.b` / `a.b.c` chain starting at an identifier (used by SELECT list fast path).
- * Also recognizes `alias.*` and `schema.table.*` via sentinel tuples `["__ats__", alias]` / `["__qts__", sch, tab]`.
- */
-export type MaximalIdentChain<Tokens extends ParserMonad> =
-	PeekToken<Tokens> extends infer T1
-		? AsIdent<T1> extends TokenIdent<infer A extends string>
-			? SkipToken<Tokens> extends infer R1 extends ParserMonad
-				? PeekToken<R1> extends TokenKey<".">
-					? IdentChainAfterDot<SkipToken<R1>, A>
-					: [R1, readonly [A], WrittenOf<T1>]
-				: never
-			: never
-		: never
-
-/** After `a.`: `*`, or `b`, or `b.*`, or `b.c`. An alias of its own: a plain name does not pay for these levels (#231, #227). */
-type IdentChainAfterDot<R2 extends ParserMonad, A extends string> =
-	PeekToken<R2> extends TokenKey<"*">
-		? [SkipToken<R2>, readonly ["__ats__", A], ""]
-		: PeekToken<R2> extends infer T2
-			? AsIdent<T2> extends TokenIdent<infer B extends string>
-				? SkipToken<R2> extends infer R3 extends ParserMonad
-					? PeekToken<R3> extends TokenKey<".">
-						? SkipToken<R3> extends infer R4 extends ParserMonad
-							? PeekToken<R4> extends TokenKey<"*">
-								? [SkipToken<R4>, readonly ["__qts__", A, B], ""]
-								: PeekToken<R4> extends infer T4
-									? AsIdent<T4> extends TokenIdent<infer C extends string>
-										? [SkipToken<R4>, readonly [A, B, C], WrittenOf<T4>]
-										: never
-									: never
-							: never
-						: [R3, readonly [A, B], WrittenOf<T2>]
-					: never
-				: never
-			: never
-
-/** SQLite (SQLT-67): how an identifier token was written in the query; "" when the token does not say. */
-type WrittenOf<T> = T extends { written: infer W extends string } ? W : ""
 
 /** Resolve after `FROM` scope is known */
 type ExpressionResolvers<
@@ -102,9 +66,13 @@ type ExpressionResolvers<
 			: SqlText
 		: never
 	number: Ast extends { kind: "number"; raw: infer Raw extends string } ? NumberLiteralType<Db, Raw> : never
-	param: Ast extends { kind: "param"; name: infer N extends string } ? LookupParam<Params, N> : never
-	"positional-param": Ast extends { kind: "positional-param"; index: infer I extends number }
-		? LookupPositionalParam<Params, I>
+	// #389, ERR-14: a parameter's error at the parameter (`at`, as in `AstCol`); inline, ERR-21 (#393): a layer per
+	// parameter cost a valid query an instantiation each
+	param: Ast extends { kind: "param"; name: infer N extends string; at: infer At }
+		? NameErrorAt<LookupParam<Params, N>, At, 1>
+		: never
+	"positional-param": Ast extends { kind: "positional-param"; index: infer I extends number; at: infer At }
+		? NameErrorAt<LookupPositionalParam<Params, I>, At, 1>
 		: never
 	custom_op: Ast extends {
 		kind: "custom_op"
@@ -112,7 +80,7 @@ type ExpressionResolvers<
 		left: infer L extends ScalarExprAst
 		right: infer R extends ScalarExprAst
 	}
-		? ResolveCustomOp<Op, L, R, Db, Scope, Params>
+		? ResolveCustomOp<Op, L, R, Db, Scope, Params, Ast extends { at: infer At } ? At : null>
 		: never
 	exp: Ast extends { kind: "exp"; left: infer L extends ScalarExprAst; right: infer R extends ScalarExprAst }
 		? ResolveScalarExprAstPair<L, R, Db, Scope, Params>
@@ -178,8 +146,8 @@ type ExpressionResolvers<
 					: never
 			: never
 		: never
-	col: Ast extends { kind: "col"; parts: infer P extends ScalarIdentParts }
-		? ResolveIdentChainValue<Db, Scope, P>
+	col: Ast extends { kind: "col"; parts: infer P extends ScalarIdentParts; at: infer At }
+		? ResolveIdentChainValue<Db, Scope, P, At>
 		: never
 	neg: Ast extends { kind: "neg"; inner: infer I extends ScalarExprAst }
 		? ResolveScalarExprAstNeg<I, Db, Scope, Params>

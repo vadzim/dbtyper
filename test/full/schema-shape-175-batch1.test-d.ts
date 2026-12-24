@@ -101,15 +101,16 @@ const inlineAndTablePk = `create table x (a int primary key, b int, primary key 
 pg.apply(inlineAndTablePk)
 pg.apply(`create table x (a int, b int, primary key (a, b));`)
 
-// duplicate names in a view's column list (both engines reject them)
+// duplicate names in a view's column list: PostgreSQL rejects them (SCHEMA-17, 3911; #441 made it 3410, #442 back), SQLite names
+// the repeat `a:1` (SQLT-84)
 const dupView = `create view dv (a, a) as select id, title from y;` as const
 // @ts-expect-error 3911
 pg.apply(dupView)
 expectType<GetApplyError<typeof pg, typeof dupView>>(
 	toBe<DbtyperError<3911, "CREATE VIEW dv: column a is named more than once in the column list">>(),
 )
-// @ts-expect-error 3911
-lite.apply(dupView)
+const _dupLite = await lite.apply(dupView).database().query(`select * from dv`)
+expectType<keyof (typeof _dupLite)[number]>(toBe<"a" | "a:1">())
 
 // lexer: a non-ASCII letter or `$` in an unquoted name, form feed as whitespace, an unclosed block comment
 const names = pg.apply(`create table імя (назва text, col$1 int);`).database()
@@ -124,7 +125,6 @@ expectType<Code<GetQueryError<typeof pgDb, typeof unclosed>>>(toBe<1011>())
 expectType<Code<GetApplyError<typeof lite, typeof trailingAfterConstraint>>>(toBe<1520>())
 expectType<Code<GetApplyError<typeof lite, typeof twoTablePks>>>(toBe<1519>())
 expectType<Code<GetApplyError<typeof pg, typeof inlineAndTablePk>>>(toBe<1519>())
-expectType<Code<GetApplyError<typeof lite, typeof dupView>>>(toBe<3911>())
 const _wrongOrder = `insert into y values (1, 't', 2)` as const
 expectType<Code<GetQueryError<typeof pgDb, typeof _wrongOrder>>>(toBe<2507>())
 expectType<Code<GetQueryError<typeof liteDb, typeof _wrongOrder>>>(toBe<2510>())

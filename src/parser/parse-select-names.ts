@@ -1,13 +1,13 @@
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
-import type { ScalarExprAst, ScalarIdentParts } from "./parse-expression.ts"
-import type { ScopeEntry, ScopeMap, VisibleColumnsOf } from "./parser-scope.ts"
+import type { ScalarExprAst, ScalarIdentParts } from "./parse-expression-ast.ts"
+import type { ScopeEntry, ScopeEntryForQualifiedName, ScopeMap, VisibleColumnsOf } from "./parser-scope.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { UnionToStringTuple } from "./set-operation-types.ts"
 import type { JsqlColumnResultKey, JsqlDbGetData } from "../core/jsql-utils.ts"
 import type { DialectFact } from "../core/dialect.ts"
 import type { ItemAs, RawSelectItem } from "./parse-select.ts"
 import type { ScopeEntryOfSingle } from "./parse-select-returning.ts"
-import type { OutNameFromExprAst, ScopeEntryForQualifiedName } from "./parse-select-resolve.ts"
+import type { OutNameFromExprAst } from "./parse-select-resolve.ts"
 
 /**
  * The database the result keys are looked up in: only where names match case-insensitively (SQLite, fact `foldQuoted`)
@@ -36,15 +36,17 @@ export type EntryData<Db, E> = E extends { schema: "__subquery__" | "__cte__" }
 			: null
 		: null
 
-/** `Names` that are keys of `Keys`, in order. */
-export type NamesIn<Names extends readonly string[], Keys> = Names extends readonly [
-	infer H extends string,
-	...infer R extends readonly string[],
-]
-	? H extends Keys
-		? [H, ...NamesIn<R, Keys>]
-		: NamesIn<R, Keys>
-	: []
+/**
+ * `Names` that are keys of `Keys`, in order. Tail-recursive (#408: the nested form made `create view v as select *
+ * from t` TS2589 from about 40 columns of `t`, its depth added to the statement parser's).
+ */
+export type NamesIn<
+	Names extends readonly string[],
+	Keys,
+	Acc extends readonly string[] = [],
+> = Names extends readonly [infer H extends string, ...infer R extends readonly string[]]
+	? NamesIn<R, Keys, H extends Keys ? [...Acc, H] : Acc>
+	: Acc
 
 /**
  * The columns `*` / `alias.*` give: the visible columns, keyed by their declared spelling where the table has one
@@ -277,3 +279,6 @@ export type ParamItemNames<Items extends readonly RawSelectItem[], Names extends
 		? {}
 		: { param_items: M }
 	: never
+
+/** The column name of a reference `c`, `t.c` or `s.t.c`. */
+export type LastPart<P extends ScalarIdentParts> = P extends readonly [...unknown[], infer L extends string] ? L : never

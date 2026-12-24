@@ -2,36 +2,27 @@ import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts
 import type { FunctionCatalogFacts } from "../core/dialect-statement-facts.ts"
 import type { CoalesceJsonArgs } from "../core/json-shape-union.ts"
 import type { Nullable, SqlArray, SqlTypeShape, NonNull } from "../core/sql-type-shape.ts"
-import type { OperatorResult } from "./function-catalog-operators.ts"
+import type { OperatorResultCodes } from "./function-catalog-operators.ts"
+import type { CommonTypeName, WiderNumeric } from "./common-numeric-type.ts"
 
 /**
  * The result of a catalog row: the result codes of the row grammar (see function-catalog.ts) and the nullability
- * names, one grammar for every dialect; the dialect only picks the widening and `sum` rules.
+ * names, each a table keyed by its code or name ({@link ResultCodes}, {@link NullRules}), one grammar for every
+ * dialect; the dialect only picks the widening and `sum` rules.
  */
-
-/** The first type of `Order` (a dialect's `numericOrder`: widest first) that is in the union `U`; `never` for none. */
-export type FirstInOrder<Order extends readonly string[], U extends string> = Order extends readonly [
-	infer H extends string,
-	...infer T extends readonly string[],
-]
-	? H extends U
-		? H
-		: FirstInOrder<T, U>
-	: never
 
 /**
- * The common type of two argument types: equal types stay, two numeric types give the wider one (the dialect's
- * `numericOrder`), other unlike types the first one or the dialect's "any type" (`unlikeTypes`).
+ * What two unlike, non-numeric argument types give: the first one, or both (`unlikeTypes: "union"`, CORE-21: SQLite's
+ * `coalesce`, `ifnull`, `iif` and two-argument `max`/`min` hand back whichever argument was chosen, #414).
  */
-type Common2<C extends FunctionCatalogFacts, A extends string, B extends string> = A extends B
-	? A
-	: [A | B] extends [C["numericOrder"][number]]
-		? FirstInOrder<C["numericOrder"], A | B>
-		: C["unlikeTypes"] extends "any"
-			? C["anyType"]
-			: A
+type UnlikeTypes<C extends FunctionCatalogFacts, A extends string, B extends string> = C["unlikeTypes"] extends "union"
+	? A | B
+	: A
 
-/** Common type of argument types: null literals are ignored; the dialect's widening decides the rest. */
+/** The type names an argument stands for: the names of a choice ({@link ChoiceShape}), else its type. */
+type ChoiceNames<S extends SqlTypeShape> = S["arg"] extends { choice: infer U extends string } ? U : S["type"]
+
+/** Common type of argument types (EXPR-20, {@link CommonTypeName}): null literals are ignored. */
 type CommonType<
 	C extends FunctionCatalogFacts,
 	Args extends readonly SqlTypeShape[],
@@ -40,20 +31,48 @@ type CommonType<
 	? H["type"] extends "null"
 		? CommonType<C, T, Acc>
 		: [Acc] extends [never]
-			? CommonType<C, T, H["type"]>
-			: CommonType<C, T, Common2<C, Acc, H["type"]>>
+			? CommonType<C, T, ChoiceNames<H>>
+			: CommonType<
+					C,
+					T,
+					CommonTypeName<
+						C["numericOrder"],
+						Acc,
+						ChoiceNames<H>,
+						UnlikeTypes<C, Acc, ChoiceNames<H>>,
+						C["numericChoices"]
+					>
+				>
 	: [Acc] extends [never]
 		? "null"
 		: Acc
 
-type FirstValue<Args extends readonly SqlTypeShape[]> = Args extends readonly [
-	infer H extends SqlTypeShape,
-	...infer T extends readonly SqlTypeShape[],
-]
+/**
+ * CORE-21 (#414): the shape of a common type `T`: one type name, or for a union of names (`unlikeTypes: "union"`) the
+ * dialect's any-type, which every comparison class takes, carrying the names as `arg: { choice: T }`; the row is typed
+ * by the union of their TS types (src/core/sql-to-ts-conversion.ts).
+ */
+type ChoiceShape<C extends FunctionCatalogFacts, T extends string> =
+	true extends IsUnionMember<T> ? { type: C["anyType"]; arg: { choice: T }; nullable: false } : Shape<T>
+
+type IsUnionMember<T, U = T> = T extends unknown ? ([U] extends [T] ? false : true) : never
+
+/**
+ * FN-8, #330: COALESCE's value shape. PostgreSQL resolves it like CASE (docs 10.5, `pg_typeof(coalesce(qty, big))` is
+ * `bigint`), so the first non-NULL-literal argument's own shape (enum labels, array elements) is kept unless a later
+ * argument's numeric type is wider (the dialect's `numericOrder`, {@link WiderNumeric}); then that one.
+ */
+type FirstValue<
+	C extends FunctionCatalogFacts,
+	Args extends readonly SqlTypeShape[],
+	Acc extends SqlTypeShape | null = null,
+> = Args extends readonly [infer H extends SqlTypeShape, ...infer T extends readonly SqlTypeShape[]]
 	? H["type"] extends "null"
-		? FirstValue<T>
-		: H
-	: { type: "null"; arg: null; nullable: true }
+		? FirstValue<C, T, Acc>
+		: FirstValue<C, T, Acc extends SqlTypeShape ? WiderNumeric<C["numericOrder"], Acc, H, C["numericChoices"]> : H>
+	: Acc extends SqlTypeShape
+		? Acc
+		: { type: "null"; arg: null; nullable: true }
 
 /** `sum` per argument type, from the dialect's `sum` table (SQLite: integer over integers, else real; PGT-27). */
 type SumType<C extends FunctionCatalogFacts, T extends string> = T extends keyof C["sum"]
@@ -75,55 +94,41 @@ type FirstArg<C extends FunctionCatalogFacts, Args extends readonly SqlTypeShape
 	? A
 	: Shape<C["anyType"]>
 
+/**
+ * The result-code table (FCAT-1, #343): one entry per code, the shape it gives for the resolved argument types `Args`
+ * of a row of dialect `C`. A new code is a new entry here (or in the array or operator tables it extends), never a
+ * branch of a shared conditional. An interface, not an object type: TypeScript instantiates only the entry a row reads.
+ */
+interface ResultCodes<C extends FunctionCatalogFacts, Args extends readonly SqlTypeShape[]>
+	extends ArrayResultCodes<Args>, OperatorResultCodes<Args> {
+	arg: NonNull<FirstArg<C, Args>>
+	arg2: Args extends readonly [unknown, infer A extends SqlTypeShape, ...unknown[]] ? NonNull<A> : Shape<C["anyType"]>
+	common: ChoiceShape<C, CommonType<C, Args>>
+	"common-tail": ChoiceShape<C, CommonType<C, Tail<Args>>>
+	"first-value": FirstValue<C, Args> extends infer F extends SqlTypeShape ? CoalesceJsonArgs<NonNull<F>, Args> : never // JSON-8
+	"numeric-or-double": Shape<"numeric" extends Args[number]["type"] ? "numeric" : "double precision">
+	sum: Shape<SumType<C, FirstArg<C, Args>["type"]> & string>
+	avg: Shape<AvgType<FirstArg<C, Args>["type"]>>
+	// #328 (PGT-29): numeric, but a float first argument is an error
+	"numeric-cast-float": FirstArg<C, Args>["type"] extends "real" | "double precision"
+		? FormatError<Errors["ROUND_TRUNC_NEEDS_NUMERIC"], []>
+		: Shape<"numeric">
+	"array-of-arg": SqlArray<FirstArg<C, Args>> // PGT-27 (PGT-Q14 B): elements as nullable as the argument
+	"text[]": SqlArray<Shape<"text">>
+	"ts-headline": TsHeadline<Args>
+	"at-time-zone": Shape<AtTimeZoneType<Arg2Type<Args>>>
+}
+
+/** A row's result: a declared function's shape (FN-37), a code of {@link ResultCodes}, else a type name of the dialect. */
 type ResultShape<
 	C extends FunctionCatalogFacts,
 	R extends string | SqlTypeShape,
 	Args extends readonly SqlTypeShape[],
 > = R extends SqlTypeShape
 	? R // a declared function's result, already read (FN-37)
-	: R extends string
-		? R extends "arg"
-			? NonNull<FirstArg<C, Args>>
-			: R extends "arg2"
-				? Args extends readonly [unknown, infer A extends SqlTypeShape, ...unknown[]]
-					? NonNull<A>
-					: Shape<C["anyType"]>
-				: R extends "common"
-					? Shape<CommonType<C, Args>>
-					: R extends "common-tail"
-						? Shape<CommonType<C, Tail<Args>>>
-						: R extends "first-value"
-							? FirstValue<Args> extends infer F extends SqlTypeShape
-								? CoalesceJsonArgs<NonNull<F>, Args> // JSON-8
-								: never
-							: R extends "numeric-or-double"
-								? Shape<"numeric" extends Args[number]["type"] ? "numeric" : "double precision">
-								: R extends "sum"
-									? Shape<SumType<C, FirstArg<C, Args>["type"]> & string>
-									: R extends "avg"
-										? Shape<AvgType<FirstArg<C, Args>["type"]>>
-										: R extends "numeric-cast-float" // #328 (PGT-29): numeric, but a float first argument is an error
-											? FirstArg<C, Args>["type"] extends "real" | "double precision"
-												? FormatError<Errors["ROUND_TRUNC_NEEDS_NUMERIC"], []>
-												: Shape<"numeric">
-											: R extends "array-of-arg" // PGT-27 (PGT-Q14 B): elements as nullable as the argument
-												? SqlArray<FirstArg<C, Args>>
-												: R extends "text[]"
-													? SqlArray<Shape<"text">>
-													: R extends "ts-headline"
-														? TsHeadline<Args>
-														: R extends "at-time-zone"
-															? Shape<AtTimeZoneType<Arg2Type<Args>>>
-															: R extends
-																		| "array-length"
-																		| "array-append"
-																		| "array-prepend"
-																		| "unnest"
-																? PgArrayFunctionResult<R, Args>
-																: R extends `op-${string}`
-																	? OperatorResult<R, Args>
-																	: Shape<R>
-		: never
+	: R extends keyof ResultCodes<C, Args>
+		? ResultCodes<C, Args>[R]
+		: Shape<R & string>
 
 /** PGT-62: `ts_headline` gives the type of a `json` / `jsonb` document among its arguments, else text. */
 type TsHeadline<Args extends readonly SqlTypeShape[]> = Args extends readonly [
@@ -177,6 +182,69 @@ export type CatalogRowResult<
 
 type Shape<T extends string> = { type: T; arg: null; nullable: false }
 
+/**
+ * FN-19…FN-21: the result codes of the array functions, part of {@link ResultCodes}.
+ * Each checks its argument types (the argument count is the row's arity) and gives its own error.
+ */
+interface ArrayResultCodes<Args extends readonly SqlTypeShape[]> {
+	"array-length": Args extends readonly [infer S1 extends SqlTypeShape, SqlTypeShape]
+		? S1["type"] extends "array" | "unknown"
+			? Shape<"integer">
+			: FormatError<Errors["ARRAY_LENGTH_EXPECTS_ARRAY_INTEGER"], []>
+		: never
+	"array-append": Args extends readonly [infer S1 extends SqlTypeShape, SqlTypeShape]
+		? S1["type"] extends "array" | "unknown"
+			? S1
+			: FormatError<Errors["ARRAY_APPEND_EXPECTS_ARRAY_ELEMENT"], []>
+		: never
+	"array-prepend": Args extends readonly [SqlTypeShape, infer S2 extends SqlTypeShape]
+		? S2["type"] extends "array" | "unknown"
+			? S2
+			: FormatError<Errors["ARRAY_PREPEND_EXPECTS_ELEMENT_ARRAY"], []>
+		: never
+	unnest: Args extends readonly [infer S1 extends SqlTypeShape]
+		? S1 extends { type: "array"; arg: infer E extends SqlTypeShape }
+			? E
+			: S1["type"] extends "array" | "unknown"
+				? Shape<"unknown">
+				: FormatError<Errors["UNNEST_EXPECTS_AN_ARRAY"], []>
+		: never
+}
+
+/**
+ * CORE-2: the nullability names of the catalog rows (the `nulls` column, function-catalog.ts), one entry per name: is
+ * the result nullable, given the resolved argument types `Args`. A name no entry lists (`args`) is nullable when any
+ * argument is. A new name is a new entry here, not a change of the resolver (FCAT-1, #343).
+ *
+ * The two aggregate classes of CORE-30: `agg-rows` NULL only on no rows (`array_agg`, `json_agg`, …), non-null when
+ * `Grouped` (an aggregate call whose every group holds at least one input row); `agg-values` NULL also when every
+ * input is NULL (`sum`, `max`, `string_agg`, …), non-null when `Grouped` and no argument is nullable.
+ *
+ * An interface, not an object type: TypeScript instantiates only the entry a row reads.
+ */
+interface NullRules<Args extends readonly SqlTypeShape[], Grouped extends boolean> {
+	"non-null": false
+	"agg-rows": Grouped extends true ? false : true
+	"agg-values": Grouped extends true ? AnyNullable<Args> : true
+	null: true
+	all: Args extends readonly [] ? false : AllNullable<Args>
+	tail: AnyNullable<Tail<Args>>
+	first: Args extends readonly [infer F extends SqlTypeShape, ...unknown[]] ? F["nullable"] : false
+	lag: Args extends readonly [SqlTypeShape, SqlTypeShape, infer D extends SqlTypeShape]
+		? D["nullable"] extends true
+			? true
+			: AnyNullable<Args>
+		: true
+}
+
+/** CORE-2 for one row: whether the result of nullability name `N` is nullable for `Args` ({@link NullRules}). */
+type IsResultNullable<
+	N extends string,
+	Args extends readonly SqlTypeShape[],
+	Grouped extends boolean,
+> = N extends keyof NullRules<Args, Grouped> ? NullRules<Args, Grouped>[N] : AnyNullable<Args>
+
+/** All arguments but the first. */
 type Tail<Args extends readonly SqlTypeShape[]> = Args extends readonly [
 	unknown,
 	...infer T extends readonly SqlTypeShape[],
@@ -201,69 +269,3 @@ type AllNullable<Args extends readonly SqlTypeShape[]> = Args extends readonly [
 		? AllNullable<T>
 		: false
 	: true
-
-/**
- * CORE-2 for one row: is the result nullable, given the argument types. The two aggregate classes of CORE-30:
- * `agg-rows` NULL only on no rows (`array_agg`, `json_agg`, …), non-null when `Grouped`; `agg-values` NULL also when
- * every input is NULL (`sum`, `max`, `string_agg`, …), non-null when `Grouped` and no argument is nullable.
- */
-type IsResultNullable<
-	N extends string,
-	Args extends readonly SqlTypeShape[],
-	Grouped extends boolean,
-> = N extends "non-null"
-	? false
-	: N extends "agg-rows"
-		? Grouped extends true
-			? false
-			: true
-		: N extends "agg-values"
-			? Grouped extends true
-				? AnyNullable<Args>
-				: true
-			: N extends "null"
-				? true
-				: N extends "all"
-					? Args extends readonly []
-						? false
-						: AllNullable<Args>
-					: N extends "tail"
-						? AnyNullable<Tail<Args>>
-						: N extends "first"
-							? Args extends readonly [infer F extends SqlTypeShape, ...unknown[]]
-								? F["nullable"]
-								: false
-							: N extends "lag"
-								? Args extends readonly [SqlTypeShape, SqlTypeShape, infer D extends SqlTypeShape]
-									? D["nullable"] extends true
-										? true
-										: AnyNullable<Args>
-									: true
-								: AnyNullable<Args>
-
-/** FN-19…FN-21: the array functions check their argument types (the argument count is the row's arity). */
-type PgArrayFunctionResult<R extends string, Args extends readonly SqlTypeShape[]> = R extends "array-length"
-	? Args extends readonly [infer S1 extends SqlTypeShape, SqlTypeShape]
-		? S1["type"] extends "array" | "unknown"
-			? Shape<"integer">
-			: FormatError<Errors["ARRAY_LENGTH_EXPECTS_ARRAY_INTEGER"], []>
-		: never
-	: R extends "array-append"
-		? Args extends readonly [infer S1 extends SqlTypeShape, SqlTypeShape]
-			? S1["type"] extends "array" | "unknown"
-				? S1
-				: FormatError<Errors["ARRAY_APPEND_EXPECTS_ARRAY_ELEMENT"], []>
-			: never
-		: R extends "array-prepend"
-			? Args extends readonly [SqlTypeShape, infer S2 extends SqlTypeShape]
-				? S2["type"] extends "array" | "unknown"
-					? S2
-					: FormatError<Errors["ARRAY_PREPEND_EXPECTS_ELEMENT_ARRAY"], []>
-				: never
-			: Args extends readonly [infer S1 extends SqlTypeShape]
-				? S1 extends { type: "array"; arg: infer E extends SqlTypeShape }
-					? E
-					: S1["type"] extends "array" | "unknown"
-						? Shape<"unknown">
-						: FormatError<Errors["UNNEST_EXPECTS_AN_ARRAY"], []>
-				: never

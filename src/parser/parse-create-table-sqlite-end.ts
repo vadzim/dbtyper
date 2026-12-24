@@ -1,15 +1,16 @@
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
-import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAt, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenEot } from "../lexer/sql-lexer.ts"
 import type { TokenIdent } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
-import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
+import type { DbtyperErrorShape, FormatError, Errors, TokenPlace } from "../dbtyper-error.ts"
 import type { DbDialectOnlyError } from "../core/dialect.ts"
 import type { DialectConstruct } from "../core/dialect-constructs.ts"
 import type { SqliteStrictTypeNames } from "../core/dialect-types.ts"
 import type { SkipFailedStatement } from "./skip-statement.ts"
 import type { JsqlCreateTable, JsqlCreateRowidTable, JsqlDbReplaceData } from "../core/jsql-utils.ts"
+import type { JsqlDbViewsSourceCreated } from "../core/jsql-view-walk.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
 import type {
 	ColumnDef,
@@ -73,30 +74,39 @@ type ParseTableOptions<Tokens extends ParserMonad, Acc extends TableOptions, Db 
 				? PeekToken<R1> extends TokenIdent<"rowid">
 					? AfterTableOption<SkipToken<R1>, { strict: Acc["strict"]; withoutRowid: true }, Db>
 					: PeekToken<R1> extends TokenIdent<"oids">
-						? [R1, PgOnly<Db, "pg-table-storage">]
+						? [R1, PgOnly<Db, "pg-table-storage", PeekToken<Tokens, "place">, PeekToken<R1, "place">>]
 						: [R1, FormatError<Errors["EXPECTED_TABLE_OPTION_IN_CREATE_TABLE"], []>]
 				: never
 			: PeekToken<Tokens> extends TokenKey<";"> | TokenEot
 				? [Tokens, Acc]
 				: PeekToken<Tokens> extends TokenKey<"partition">
-					? [Tokens, PgOnly<Db, "pg-partition">]
+					? SkipToken<Tokens> extends infer R0 extends ParserMonad
+						? [R0, PgOnly<Db, "pg-partition", PeekToken<Tokens, "place">, PeekToken<R0, "place">>]
+						: never
 					: PeekToken<Tokens> extends TokenIdent<"with" | "tablespace">
-						? [Tokens, PgOnly<Db, "pg-table-storage">]
+						? [Tokens, PgOnly<Db, "pg-table-storage", PeekToken<Tokens, "place">>]
 						: [Tokens, FormatError<Errors["EXPECTED_TABLE_OPTION_IN_CREATE_TABLE"], []>]
 
 /** The other-dialect error of `Construct`, or the generic table-option error when the dialect has the construct. */
-type PgOnly<Db extends JsqlDatabaseShape, Construct extends DialectConstruct> =
+type PgOnly<
+	Db extends JsqlDatabaseShape,
+	Construct extends DialectConstruct,
+	At extends TokenPlace, // ERR-18 (#393): the option's first token, read on this error path only
+	End extends TokenPlace = At,
+> =
 	DbDialectOnlyError<Db, Construct> extends infer E extends DbtyperErrorShape
-		? E
+		? ErrorAt<E, At, End>
 		: FormatError<Errors["EXPECTED_TABLE_OPTION_IN_CREATE_TABLE"], []>
 
 type AfterTableOption<Tokens extends ParserMonad, Acc extends TableOptions, Db extends JsqlDatabaseShape> =
 	PeekToken<Tokens> extends TokenKey<",">
 		? ParseTableOptions<SkipToken<Tokens>, Acc, Db>
 		: PeekToken<Tokens> extends TokenKey<"partition"> // SQLT-18, SQLT-53: PostgreSQL's tail after an option is 1900 too
-			? [Tokens, PgOnly<Db, "pg-partition">]
+			? SkipToken<Tokens> extends infer R0 extends ParserMonad
+				? [R0, PgOnly<Db, "pg-partition", PeekToken<Tokens, "place">, PeekToken<R0, "place">>]
+				: never
 			: PeekToken<Tokens> extends TokenIdent<"with" | "tablespace">
-				? [Tokens, PgOnly<Db, "pg-table-storage">]
+				? [Tokens, PgOnly<Db, "pg-table-storage", PeekToken<Tokens, "place">>]
 				: [Tokens, Acc]
 
 /** SQLT-18: a WITHOUT ROWID table needs a PRIMARY KEY (a column or a table constraint). */
@@ -148,7 +158,8 @@ type RowidTableBuiltOk<
 						>
 			> extends infer NewDb extends JsqlDatabaseShape
 			? PeekToken<Tokens> extends TokenKey<";"> | TokenEot
-				? [SkipToken<Tokens>, NewDb, null]
+				? // SQLT-86, SCHEMA-Q6: views of a dropped table of this name read the new one
+					[SkipToken<Tokens>, JsqlDbViewsSourceCreated<NewDb, Schema, Table>, null]
 				: SkipFailedStatement<Tokens, Db, FormatError<Errors["EXPECTED_SEMICOLON"], ["CREATE TABLE"]>>
 			: never
 		: never

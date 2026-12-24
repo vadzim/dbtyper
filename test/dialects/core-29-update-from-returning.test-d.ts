@@ -1,4 +1,4 @@
-// Check CORE-29 (spec 89e5e7c), the UPDATE … FROM … RETURNING clause: PostgreSQL types the FROM item's column,
+// Check CORE-29, the UPDATE … FROM … RETURNING clause: PostgreSQL types the FROM item's column,
 // SQLite gives dbtyper:2307 as in DML-22 (its RETURNING sees only the target table).
 import type { GetQueryError } from "../../src/core/sql-database.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"

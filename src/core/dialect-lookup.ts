@@ -3,6 +3,21 @@ import type { LexerFeatures } from "../lexer/sql-lexer.ts"
 import type { DialectConstruct, DialectOnlyConstructs } from "./dialect-constructs.ts"
 import type { DialectName, Dialects } from "./dialect.ts"
 
+/**
+ * The readers of the dialect facts of {@link Dialects} (src/core/dialect.ts re-exports them), #51:
+ * - The check runs in the token stream, not in the parsers: the lexer tags one-token constructs (`$1`, `$$…$$`,
+ *   backticks), the parser monad matches keyword phrases of {@link DialectPhrases} (`::`, `INSERT OR …`) when it
+ *   reads their first word. The first other-dialect error is recorded in the monad, the token is still read
+ *   normally (parsing goes on, so the error is not lost in parser recovery, STMT-Q3), and the end-of-text token
+ *   carries the error to `ApplyStatements`, which reports it before any parser error: it is the root cause.
+ *   No parser file needs a dialect condition for this, and later rows cost nothing to the parsers.
+ *   A construct that only context can recognise (a type name, `DISTINCT ON`) is checked by its parser with
+ *   {@link DialectOnlyError} on `Syntax` and returns the error directly.
+ * - Without a dialect flag (low-level parser tests that call `CreateParserMonad`/`ApplyStatements` directly), or with
+ *   both flags, nothing is gated: that is dialect-neutral parsing, never reachable through `sqlMigrations`, which
+ *   requires a driver with exactly one declared dialect.
+ */
+
 /** The dialect a chain without a dialect flag or a state without one is read as: what the parser did before dialects. */
 type DefaultDialect = "postgres"
 
@@ -38,8 +53,15 @@ export type SingleStatementFlag = "single-statement"
 
 /** `effect-only`: the text is the declared effect of an untyped migration step, so a row or data statement is an error (SCHEMA-35). */
 export type EffectOnlyFlag = "effect-only"
+/**
+ * `place-names`: the text is parsed again for the place of an error found after parsing (#384, ERR-Q10 A): only then
+ * does a name node of the parsed statement keep where it is written (`AstCol`, src/parser/parse-expression-ast.ts).
+ * A node with its place is a node of that one text, so a valid query never carries it: equal names of other queries
+ * share their parse and their resolution (ERR-21; with the place kept always, +9% per query, bench:query).
+ */
+export type PlaceNamesFlag = "place-names"
 /** Everything the lexer/parser `Syntax` union may hold: driver lexer features plus the dialect flag. */
-export type ParserSyntax = LexerFeatures | DialectFlags | SingleStatementFlag | EffectOnlyFlag
+export type ParserSyntax = LexerFeatures | DialectFlags | SingleStatementFlag | EffectOnlyFlag | PlaceNamesFlag
 
 /**
  * The parser syntax of a driver config: its lexer features plus its dialect flag (DSEL-1, DSEL-3).
@@ -79,6 +101,17 @@ export type SyntaxDialectFact<Syntax extends string, Fact extends keyof Dialects
  * caller without a database compares by the shared table.
  */
 export type ComparisonClassesOf<Db> = [Db] extends [never] ? {} : DialectFact<Db, "comparisonClasses">
+
+/** A dialect's `numericOrder` and `numericChoices` facts: what the common-type rule reads (CORE-21). */
+export type NumberFacts = { numericOrder: readonly string[]; numericChoices: object }
+
+/** No dialect's number facts: no numeric order, no choices (a caller without a database). */
+export type NoNumberFacts = { numericOrder: readonly []; numericChoices: {} }
+
+/** The number facts of a database state's dialect (CORE-21); {@link NoNumberFacts} for no state, as {@link ComparisonClassesOf}. */
+export type NumberFactsOf<Db> = [Db] extends [never]
+	? NoNumberFacts
+	: { numericOrder: DialectFact<Db, "numericOrder">; numericChoices: DialectFact<Db, "numericChoices"> }
 
 /** The dialect of a database state; the default dialect when the state names none (see {@link DialectFact}). */
 type DialectOf<Db> = Db extends { dialect: infer D extends DialectName } ? D : DefaultDialect

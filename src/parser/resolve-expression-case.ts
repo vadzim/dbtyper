@@ -5,7 +5,7 @@ import type { MergeJsonArgs } from "../core/json-shape-union.ts"
 import type { Nullable, SqlNull, SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { EnumComparisonCheck, WithEnumCheck } from "./parse-enum-checks.ts"
-import type { EmptyExpressionParams, ExpressionParamsShape, ScalarExprAst } from "./parse-expression.ts"
+import type { EmptyExpressionParams, ExpressionParamsShape, ScalarExprAst } from "./parse-expression-ast.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { MergeComparison, SameComparisonClass } from "./resolve-expression-compare.ts"
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
@@ -67,7 +67,12 @@ type MergeCaseThenAccum<
 				: SameComparisonClass<Acc, Tv, AccAst, TvAst, Classes> extends true
 					? CaseLiteralToEnum<
 							[AffinityCommonType<Acc, Tv, Classes>] extends [never]
-								? WiderNumeric<DialectFact<Db, "numericOrder">, Acc, Tv> // #316: docs 10.5
+								? WiderNumeric<
+										DialectFact<Db, "numericOrder">,
+										Acc,
+										Tv,
+										DialectFact<Db, "numericChoices">
+									> // #316: docs 10.5; CORE-21
 								: AffinityCommonType<Acc, Tv, Classes>,
 							AccAst,
 							Tv

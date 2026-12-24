@@ -11,13 +11,16 @@ import { perQueryCost, type QueryShape } from "../bench/per-query-cost.ts"
  * and 9.1k; their budgets are those values plus about 10%.
  * #340: a select with an unknown column and a named parameter (what the editor checks while a name is typed) cost 14.6k,
  * one parse per overload pass; now 8.3k, budget plus about 10%.
+ * #389: that error now has its place (ERR-13, ERR-14; before, an error of a query with values had none): one more
+ * parse of the text with `place-names` on the error path (src/core/error-statement.ts), 16.0k; ERR-Q10 A accepts
+ * 9k–20k more per error. Budget plus about 10%. A valid query is unchanged (ERR-21).
  */
 const budgets: Record<QueryShape, number> = {
 	"select, positional parameter": 10_200,
 	"left join, named parameter": 14_100,
 	"insert returning, three parameters": 10_000,
 	"select, no parameters": 9_000,
-	"select, unknown column, named parameter": 9_100,
+	"select, unknown column, named parameter": 17_600,
 }
 
 test("#231: per-query type-check cost stays within its budget", async () => {

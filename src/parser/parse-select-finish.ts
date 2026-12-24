@@ -3,17 +3,17 @@ import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
-import type { ExpressionParamsShape, ScalarExprAst } from "./parse-expression.ts"
+import type { ExpressionParamsShape, ScalarExprAst } from "./parse-expression-ast.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { SkipFailedExpression, SkipFailedStatement } from "./skip-statement.ts"
-import type { ParseWhereExpression } from "./parse-where-expression.ts"
-import type { AddViewReads, ViewReads } from "./parse-select-resolve.ts"
+import type { ConditionClauses, ParseWhereExpression } from "./parse-where-expression.ts"
+import type { AddViewReads, MergeViewReads, ViewReads } from "./parse-select-user-types.ts"
 import type { HavingTargetsOf, ParseOptionalGroupHaving, SelectGroupClauseMeta } from "./parse-select-group-by.ts"
 import type { GroupedProjValidationOutcome } from "./parse-select-grouped.ts"
 import type { ParseOptionalOrderByTokens, ParseOptionalPagingTokens } from "./parse-select-order-limit.ts"
 import type { ParseOptionalWindowClause, WindowDefs, WindowUsesError } from "./parse-select-window.ts"
 import type { HavingKeyTargets, NarrowSelect, ReadsOf, TargetsOf } from "./narrow-not-null.ts"
-import type { GroupedSelectResult } from "./parse-select-grouped-rows.ts"
+import type { GroupedSelectResult, GroupingSetsSelectResult } from "./parse-select-grouped-rows.ts"
 import type { RawSelectItem, SelectTrailing } from "./parse-select.ts"
 import type { ParseLockingClauses } from "./parse-select-locking.ts"
 import type { SelectItemsNeedGroupedProjRules } from "./parse-select-grouped-aggregate.ts"
@@ -33,6 +33,9 @@ type SelectTail = {
 	grouping: boolean
 	relist: unknown
 }
+
+/** SEL-50: the grouping-set facts of a GROUP BY meta. */
+type GroupingSetsOf<Meta extends SelectGroupClauseMeta> = NonNullable<Meta["grouping_sets"]>
 
 /** PGT-52: the context a `grouping` call is checked in (`null` when the text never names the word). */
 type GroupingCtxOf<Sel extends SelectTail, Keys extends readonly ScalarExprAst[] | null> = Sel["grouping"] extends true
@@ -99,16 +102,32 @@ type SelectAfterGroupClauses<
 									AddViewReads<
 										AddViewReads<
 											// CORE-24: a HAVING test of a GROUP BY key column narrows it; CORE-30: grouped aggregates
-											GroupedSelectResult<
-												Res0,
-												Sel["items"],
-												Db,
-												NFrom,
-												NScope,
-												Params,
-												HavingKeyTargets<NScope, HavingTargetsOf<Meta>, Meta["group_key_asts"]>,
-												Meta["group_key_asts"]
-											>,
+											Meta extends { grouping_sets: infer Gs extends GroupingSetsOf<Meta> }
+												? GroupingSetsSelectResult<
+														Res0,
+														Sel["items"],
+														Db,
+														NFrom,
+														NScope,
+														Params,
+														HavingTargetsOf<Meta>,
+														Meta["group_key_asts"],
+														Gs
+													> // SEL-50
+												: GroupedSelectResult<
+														Res0,
+														Sel["items"],
+														Db,
+														NFrom,
+														NScope,
+														Params,
+														HavingKeyTargets<
+															NScope,
+															HavingTargetsOf<Meta>,
+															Meta["group_key_asts"]
+														>,
+														Meta["group_key_asts"]
+													>,
 											Gh
 										>,
 										ViewReads<Db, Meta["group_key_asts"], Scope>
@@ -197,11 +216,11 @@ export type ParseSelectTrailingClauses<
 								Db,
 								Scope,
 								Params,
-								E1,
+								MergeViewReads<E1, E2>,
 								LockBanIn<LockCtx>,
 								PeekToken<T1> extends PagingToken ? true : false
 							>
-						: AfterTrailing<T2, E1, PeekToken<T1> extends PagingToken ? true : false>
+						: AfterTrailing<T2, MergeViewReads<E1, E2>, PeekToken<T1> extends PagingToken ? true : false>
 				: never
 		: never
 
@@ -223,13 +242,13 @@ type TrailingLocks<
 				: ParseOptionalPagingTokens<T3, Db, Scope, Params> extends [infer T4 extends ParserMonad, infer E4]
 					? E4 extends DbtyperErrorShape
 						? SkipFailedExpression<T4, E4>
-						: AfterTrailing<T4, E1, PeekToken<T3> extends PagingToken ? true : false>
+						: AfterTrailing<T4, MergeViewReads<E1, E4>, PeekToken<T3> extends PagingToken ? true : false>
 					: never
 		: never
 
 type PagingToken = TokenKey<"limit" | "offset" | "fetch">
 
-/** E1: the user types a CREATE VIEW's ORDER BY reads (#212), else null; `Paged`: was there paging (CORE-31). */
+/** E1: the user types a CREATE VIEW's ORDER BY and paging read (#212, #428), else null; `Paged`: was there paging (CORE-31). */
 type AfterTrailing<T extends ParserMonad, E1, Paged extends boolean> =
 	PeekToken<T> extends TokenKey<"window">
 		? SkipFailedExpression<T, FormatError<Errors["WINDOW_CLAUSE_MISPLACED"], []>> // FN-34
@@ -305,10 +324,14 @@ type SelectAfterWhere<
 > =
 	PeekToken<Tokens> extends TokenKey<"where">
 		? SkipToken<Tokens> extends infer Rw0 extends ParserMonad
-			? ParseWhereExpression<Rw0, Db, Scope, Params, "WHERE", true, GroupingCtxOf<Sel, null>> extends [
-					infer Rw extends ParserMonad,
-					infer We,
-				]
+			? ParseWhereExpression<
+					Rw0,
+					Db,
+					Scope,
+					Params,
+					ConditionClauses["SELECT WHERE"],
+					GroupingCtxOf<Sel, null>
+				> extends [infer Rw extends ParserMonad, infer We]
 				? We extends DbtyperErrorShape
 					? [Rw, Db, We]
 					: // CORE-24: the WHERE's top-level tests narrow the FROM items' columns

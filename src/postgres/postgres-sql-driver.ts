@@ -10,6 +10,8 @@ import { STREAM_REQUIRES_ROWS_MESSAGE } from "../core/stream-requires-rows.ts"
 import { POSTGRES_SCAN_RULES, skipNonCode } from "../core/sql-text-scanner.ts"
 import { bindColonNamedParamsForPg } from "./bind-colon-named-params-for-pg.ts"
 import { hasSeveralStatements } from "./has-several-statements.ts"
+import { transactionStream } from "./transaction-cursor.ts"
+import { untypedArrayParams } from "./untyped-array-params.ts"
 import type { PostgresParamTypeMap, PostgresTypeMap } from "./postgres-type-map.ts"
 
 export type PostgresDriverConfig<Bigint extends boolean = false> = {
@@ -114,19 +116,26 @@ function rejectPostgres4WithoutInfer(sql: ReturnType<typeof postgres>): void {
 }
 
 /** The client, a transaction of it (`sql.begin`) or a savepoint (`savepoint`): the queries go the same way (RUN-40). */
-type PostgresClient = Pick<ReturnType<typeof postgres>, "unsafe">
+type PostgresClient = Pick<ReturnType<typeof postgres>, "unsafe" | "typed">
 
 function createConnectedPostgresDriver(
 	sql: PostgresClient,
 	pageSize: number,
+	/** True for a transaction or savepoint: its stream is an SQL cursor (transaction-cursor.ts, #356). */
+	inOpenTransaction: boolean,
 	/** RUN-40: `sql.begin` on the client; `savepoint` in a transaction. */
 	transaction: (
 		options: DriverTransactionOptions,
 		fn: (tx: postgres.TransactionSql) => Promise<unknown>,
 	) => Promise<unknown>,
 ): SqlDriver<PostgresDriverConfig> {
+	/** #404: array parameters go out untyped, for the server to type (untyped-array-params.ts). */
+	const queryArgs = (text: string, params?: SqlDriverParams) => {
+		const args = pgQueryArgs(text, params)
+		return { text: args.text, values: untypedArrayParams(sql, args.values) }
+	}
 	const inTransaction = (tx: postgres.TransactionSql) =>
-		createConnectedPostgresDriver(tx, pageSize, (_options, fn) => tx.savepoint(fn))
+		createConnectedPostgresDriver(tx, pageSize, true, (_options, fn) => tx.savepoint(fn))
 	return createDriver<PostgresDriverConfig>({
 		// RUN-40: postgres.js reserves one connection for the transaction (RUN-36) and settles as `fn` does; the
 		// result goes back through dbtyper (src/core/transaction.ts), so postgres.js never unwraps an array of it.
@@ -144,7 +153,7 @@ function createConnectedPostgresDriver(
 		defaultSchema: "public",
 		scanRules: POSTGRES_SCAN_RULES,
 		async query(text: string, params?: SqlDriverParams) {
-			const { text: sqlText, values } = pgQueryArgs(text, params)
+			const { text: sqlText, values } = queryArgs(text, params)
 			if (values.length > 0) {
 				if (hasSeveralStatements(sqlText)) throw new Error(SEVERAL_STATEMENTS_WITH_PARAMS_MESSAGE)
 				return [...(await sql.unsafe(sqlText, [...values] as never))] as unknown[]
@@ -153,14 +162,16 @@ function createConnectedPostgresDriver(
 		},
 
 		async stream(text: string, params?: SqlDriverParams): Promise<AsyncIterable<unknown>> {
-			const { text: sqlText, values } = pgQueryArgs(text, params)
+			const { text: sqlText, values } = queryArgs(text, params)
 			if (hasSeveralStatements(sqlText)) throw new Error(STREAM_SEVERAL_STATEMENTS_MESSAGE)
 			const pending = () => (values.length > 0 ? sql.unsafe(sqlText, [...values] as never) : sql.unsafe(sqlText))
 			// RUN-12: a statement without result columns cannot be streamed (the cursor would just end without rows).
 			if ((await pending().describe()).columns.length === 0) {
 				throw new Error(STREAM_REQUIRES_ROWS_MESSAGE)
 			}
+			if (inOpenTransaction) return transactionStream(sql, sqlText, values, pageSize)
 
+			// outside a transaction the cursor holds one connection of the pool; other calls take other connections (RUN-36)
 			return (async function* () {
 				// Use postgres.js cursor for true streaming with server-side cursor
 				const cursor = pending().cursor(pageSize)
@@ -193,5 +204,5 @@ export function postgresSqlDriver(
 	rejectPostgres4WithoutInfer(config.sql)
 	const pageSize = config.pageSize ?? 50
 	const sql = config.sql
-	return createConnectedPostgresDriver(sql, pageSize, (options, fn) => sql.begin(beginOptions(options), fn))
+	return createConnectedPostgresDriver(sql, pageSize, false, (options, fn) => sql.begin(beginOptions(options), fn))
 }

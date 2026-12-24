@@ -1,7 +1,7 @@
 import type { FunctionCatalogOf } from "./declared-functions.ts"
 import type { AstChildren } from "./ast-children.ts"
 import type { SelectGroupClauseMeta } from "./parse-select-group-by.ts"
-import type { ScalarExprAst } from "./parse-expression.ts"
+import type { ScalarExprAst } from "./parse-expression-ast.ts"
 import type { RawSelectItem } from "./parse-select.ts"
 import type { IsAggregateCall } from "./function-catalog.ts"
 
@@ -23,17 +23,22 @@ export type KnownAggregateName<Db, N extends string, Args extends readonly unkno
  */
 export type AstContainsAggregateCall<Db, Ast> = true extends AggregateCallIn<Db, Ast> ? true : false
 
-type AggregateCallIn<Db, T> = T extends {
-	kind: "function_call"
-	name: infer N extends string
-	args: infer A extends readonly unknown[]
-}
-	? KnownAggregateName<Db, N, A> extends true
-		? true
-		: AggregateCallIn<Db, AstChildren<T>>
-	: T extends object
-		? AggregateCallIn<Db, AstChildren<T>>
-		: false
+/** A name or a literal: a node with no sub-expression, answered by one test (#371: the walk took six). */
+type AstLeafNode = { kind: "col" | "number" | "string" | "param" | "positional-param" }
+
+type AggregateCallIn<Db, T> = T extends AstLeafNode
+	? false
+	: T extends {
+				kind: "function_call"
+				name: infer N extends string
+				args: infer A extends readonly unknown[]
+		  }
+		? KnownAggregateName<Db, N, A> extends true
+			? true
+			: AggregateCallIn<Db, AstChildren<T>>
+		: T extends object
+			? AggregateCallIn<Db, AstChildren<T>>
+			: false
 
 export type SelectItemsNeedGroupedProjRules<
 	Db,
@@ -59,3 +64,22 @@ export type RawSelectItemsHaveAggregateCall<
 type RawSelectItemHasAggregateCall<Db, H> = H extends { kind: "expr"; ast: infer Ast extends ScalarExprAst }
 	? AstContainsAggregateCall<Db, Ast>
 	: false
+
+/**
+ * #385, ERR-14: where the aggregate call in `Ast` is written (the `at` of its node, src/parser/expression-place.ts),
+ * the place of an error about it; `never` when no aggregate call keeps one. Several calls give a union. Error path
+ * only.
+ */
+export type AggregateCallAt<Db, T> = T extends {
+	kind: "function_call"
+	name: infer N extends string
+	args: infer A extends readonly unknown[]
+}
+	? KnownAggregateName<Db, N, A> extends true
+		? T extends { at: infer At extends string }
+			? At
+			: never
+		: AggregateCallAt<Db, AstChildren<T>>
+	: T extends object
+		? AggregateCallAt<Db, AstChildren<T>>
+		: never

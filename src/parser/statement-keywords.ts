@@ -1,5 +1,5 @@
 import type { FormatError, Errors } from "../dbtyper-error.ts"
-import type { IsOneEdit } from "./name-suggest.ts"
+import type { ClosestName } from "./name-suggest.ts"
 
 /**
  * Statement keywords (STMT-18, STMT-19, SQLT-23, PGT-21). A statement whose first word is one of
@@ -24,26 +24,11 @@ type SuggestionCandidates<Known extends readonly string[]> = readonly [...Parsed
 
 /** STMT-19: the error for an unknown first word, with the closest known keyword when there is one. */
 export type UnknownStatementError<Word extends string, Known extends readonly string[]> =
-	ClosestKeyword<Lowercase<Word>, SuggestionCandidates<Known>> extends infer Close extends string
+	ClosestName<Lowercase<Word>, SuggestionCandidates<Known>> extends infer Close extends string
 		? [Close] extends [never]
 			? FormatError<Errors["UNKNOWN_STATEMENT"], [Word]>
 			: FormatError<Errors["UNKNOWN_STATEMENT_DID_YOU_MEAN"], [Word, Uppercase<Close>]>
 		: never
-
-/** The first candidate one edit away from the word (words of 4+ letters only, so `go` does not become `do`). */
-type ClosestKeyword<
-	Word extends string,
-	Candidates extends readonly string[],
-> = Word extends `${infer _1}${infer _2}${infer _3}${infer _4}${string}` ? FirstNear<Word, Candidates> : never
-
-type FirstNear<Word extends string, Candidates extends readonly string[]> = Candidates extends readonly [
-	infer Head extends string,
-	...infer Tail extends readonly string[],
-]
-	? IsOneEdit<Word, Head> extends true
-		? Head
-		: FirstNear<Word, Tail>
-	: never
 
 /**
  * Second words of `CREATE` / `ALTER` / `DROP` (#158). The parsed ones are dispatched by parse-sql-statement.ts (keep
@@ -136,7 +121,7 @@ export type RenameUntracked = {
 
 /** #158: the error for an unknown second word of `Verb` (`create tabel`), with the closest known form when there is one. */
 export type UnknownFormError<Verb extends StatementVerb, Word extends string, Skipped extends readonly string[]> =
-	ClosestKeyword<Lowercase<Word>, readonly [...ParsedForms[Verb], ...Skipped]> extends infer Close extends string
+	ClosestName<Lowercase<Word>, readonly [...ParsedForms[Verb], ...Skipped]> extends infer Close extends string
 		? [Close] extends [never]
 			? FormatError<Errors["UNKNOWN_STATEMENT_FORM"], [Uppercase<Verb>, Word]>
 			: FormatError<

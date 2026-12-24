@@ -17,6 +17,8 @@ export type ScopeEntry = {
 	spelled?: unknown
 	/** A CTE or subquery: its output order (DML-20), which `*` follows. */
 	order?: unknown
+	/** SQLT-84, #430: a FROM table of a SQLite view that has an alias (parse-select-from.ts `ViewAliased`). */
+	aliased?: true
 	/** PGT-26: a data-modifying CTE without RETURNING: it has no columns and cannot be read (2200). */
 	noReturning?: true
 	/**
@@ -152,15 +154,17 @@ type ScopeEntryOuterDepth<E> = E extends { outerDepth: infer D extends readonly 
  * lookup prefers the innermost level that has the column. Qualified lookups are unaffected.
  */
 export type MarkOuterScope<Outer extends ScopeMap> = {
-	[K in keyof Outer]: {
-		schema: Outer[K]["schema"]
-		table: Outer[K]["table"]
-		columns: Outer[K]["columns"]
-		outerDepth: readonly [...ScopeEntryOuterDepth<Outer[K]>, 1]
-		hidden: HiddenColumnsOf<Outer[K]>
-		using: UsingColumnsOf<Outer[K]>
-	}
+	[K in keyof Outer]: Outer[K] extends infer E extends ScopeEntry
+		? EntryWith<E, { outerDepth: readonly [...ScopeEntryOuterDepth<E>, 1] }>
+		: never
 }
+
+/**
+ * The scope entry `E` with the fields of `F` set; every other field is kept as it is. #398: a rebuild that lists the
+ * fields it knows drops the marks it does not (`optional`, JSON-6; `spelled`, SQLT-67; `order`, DML-20; `using`), so
+ * every rebuild of an entry goes through this.
+ */
+export type EntryWith<E, F> = { [P in keyof E as P extends keyof F ? never : P]: E[P] } & F
 
 /** Only the scope entries that are CTE definitions (DML-21: what the SELECT of `WITH … INSERT … SELECT` sees). */
 export type CteDefsOnly<Scope extends ScopeMap> = {
@@ -227,3 +231,8 @@ export type FoldedNames<Names extends readonly string[], Acc extends readonly st
 ]
 	? FoldedNames<R, [...Acc, FoldAsciiCase<H>]>
 	: Acc
+
+/** First scope entry whose bound table matches `schema.table` (`never`: none). */
+export type ScopeEntryForQualifiedName<Scope extends ScopeMap, Sch extends string, Tab extends string> = {
+	[K in keyof Scope]: Scope[K]["schema"] extends Sch ? (Scope[K]["table"] extends Tab ? Scope[K] : never) : never
+}[keyof Scope]

@@ -13,8 +13,8 @@ import type { SkipFailedStatement } from "./skip-statement.ts"
 import type { ParserRefErrorThirdSentinel } from "./parser-ref-error-third-sentinel.ts"
 import type { CteDefsOnly, FromItemsOnly, MergeFromItems, MergeScope, ScopeMap } from "./parser-scope.ts"
 import type { DialectFact } from "../core/dialect.ts"
-import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expression.ts"
-import type { ParseWhereExpression } from "./parse-where-expression.ts"
+import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expression-ast.ts"
+import type { ConditionClauses, ParseWhereExpression } from "./parse-where-expression.ts"
 import type { ParseAndResolveReturningClause } from "./parse-select-returning.ts"
 import type { NarrowScopeExceptSet, TargetsOf } from "./narrow-not-null.ts"
 import type { ParseFromJoinScope } from "./parse-select-from.ts"
@@ -64,10 +64,13 @@ type ParseUpdateFromClause<
 					? MergedScope extends ScopeMap
 						? PeekToken<RFrom> extends TokenKey<"where">
 							? SkipToken<RFrom> extends infer Rw0 extends ParserMonad
-								? ParseWhereExpression<Rw0, Db, MergedScope, Params, "WHERE", true, "none"> extends [
-										infer Rw extends ParserMonad,
-										infer We,
-									]
+								? ParseWhereExpression<
+										Rw0,
+										Db,
+										MergedScope,
+										Params,
+										ConditionClauses["DML WHERE"]
+									> extends [infer Rw extends ParserMonad, infer We]
 									? We extends DbtyperErrorShape
 										? [Rw, Db, We]
 										: FinishUpdateReturning<
@@ -123,7 +126,7 @@ type FinishUpdateStatement<
 		? ParseUpdateFromClause<SkipToken<Tokens>, Db, Scope, Params, Res, Tbl>
 		: PeekToken<Tokens> extends TokenKey<"where">
 			? SkipToken<Tokens> extends infer Rw0 extends ParserMonad
-				? ParseWhereExpression<Rw0, Db, Scope, Params, "WHERE", true, "none"> extends [
+				? ParseWhereExpression<Rw0, Db, Scope, Params, ConditionClauses["DML WHERE"]> extends [
 						infer Rw extends ParserMonad,
 						infer We,
 					]

@@ -1,5 +1,6 @@
 // #359 Checks SCHEMA-8, SCHEMA-14, SCHEMA-31 (verification/schema.md), PostgreSQL chain (SQLite part of SCHEMA-31 too).
 import { sqlMigrations, type GetApplyError, type GetQueryError } from "../../src/core/sql-database.ts"
+import type { MigrationsBound } from "../../src/core/sql-query-types.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import { mockDriver, sqliteMockDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
@@ -43,7 +44,7 @@ const _missingType = `create table if not exists users (id nosuchtype);` as cons
 const _dupCol = `create table if not exists users (id int, id int);` as const
 const _missingTypePlain = `create table users2 (id nosuchtype);` as const
 const _dupColPlain = `create table users2 (id int, id int);` as const
-type Err<S extends string, Start = typeof users> = Start extends { apply: unknown } ? GetApplyError<Start, S> : never
+type Err<S extends string, Start = typeof users> = Start extends MigrationsBound ? GetApplyError<Start, S> : never
 // the same compile error as without IF NOT EXISTS (not null: the body is checked)
 expectType<Err<typeof _missingType>>(toBe<Err<typeof _missingTypePlain>>())
 expectType<Err<typeof _dupCol>>(toBe<Err<typeof _dupColPlain>>())

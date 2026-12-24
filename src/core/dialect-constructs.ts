@@ -75,6 +75,8 @@ export type DialectOnlyConstructs = {
 	}
 	"pg-similar-to": { only: "postgres"; name: "SIMILAR TO"; hint: "Use LIKE or GLOB" }
 	"pg-json-path": { only: "postgres"; name: "`#>` / `#>>` operators"; hint: "Use json_extract(x, path)" }
+	// SQLT-37 (#436): SQLite takes OFFSET only after LIMIT; PostgreSQL keeps either order (SEL-32)
+	"pg-offset-without-limit": { only: "postgres"; name: "OFFSET without a LIMIT before it"; hint: "" }
 	"pg-limit-all": { only: "postgres"; name: "LIMIT ALL"; hint: "Omit LIMIT" }
 	"pg-lateral": { only: "postgres"; name: "LATERAL"; hint: "Use a correlated subquery" }
 	"pg-create-type": { only: "postgres"; name: "CREATE TYPE"; hint: "Use TEXT with a CHECK constraint" }
@@ -133,6 +135,10 @@ export type DialectOnlyConstructs = {
 		name: "ALTER TABLE … SET (…) / RESET (…) / SET TABLESPACE"
 		hint: ""
 	}
+	// SEL-50 (#407): checked by the GROUP BY parser (parse-select-grouping-sets.ts) and, for the call, by its
+	// `SqlitePgOnlyFunctions` row (`rollup`, `cube`, `grouping` are no keywords, so no phrase of the monad sees them)
+	"pg-grouping-sets": { only: "postgres"; name: "ROLLUP / CUBE / GROUPING SETS"; hint: "" }
+	"pg-grouping-call": { only: "postgres"; name: "grouping()"; hint: "" }
 	"pg-default-expression": {
 		only: "postgres"
 		name: "DEFAULT expression without parentheses"

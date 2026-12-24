@@ -1,4 +1,3 @@
-import type { ExprEnvOf } from "./parse-expression-ast.ts"
 import type { WithErrorClause } from "./resolve-column-ref.ts"
 import type {
 	JsqlDatabaseShape,
@@ -17,7 +16,8 @@ import type {
 	IsIdentityAlwaysColumn,
 	ValidateMutationValueForColumn,
 } from "./parser-validate-mutation-value.ts"
-import type { ExpressionParamsShape, ParseExpressionAST, ScalarExprAst } from "./parse-expression.ts"
+import type { ExprEnvOf, ExpressionParamsShape, ScalarExprAst } from "./parse-expression-ast.ts"
+import type { ParseExpressionAST } from "./parse-expression.ts"
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
 import type { SkipFailedExpression, SkipFailedStatement } from "./skip-statement.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"

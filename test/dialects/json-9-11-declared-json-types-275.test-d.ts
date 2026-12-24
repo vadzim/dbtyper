@@ -1,9 +1,10 @@
-// JSON-9…JSON-11 (product/json.md, spec 884ea0c; #275): declared JSON types of json/jsonb columns (`jsonTypes`,
+// JSON-9…JSON-11 (product/json.md; #275): declared JSON types of json/jsonb columns (`jsonTypes`,
 // `jsonType<T>()`, RUN-1), the stale-key error 2408, writes to a declared column; the declared case of JSON-8; RUN-20.
 import { sqlMigrations, jsonType, type GetQueryError } from "../../src/core/sql-database.ts"
 import type { JsonValue } from "../../src/postgres/postgres-type-map.ts"
 import { mockDriver, sqliteMockDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
+import type { ErrorCode, ErrorMessage } from "../test-utils/error-test-utils.ts"
 import type { QueryParamTypes } from "../test-utils/query-param-types.ts"
 
 type Settings = { theme: "dark" | "light"; size?: number; tags: string[] }
@@ -18,8 +19,8 @@ const chain = sqlMigrations({ driver: mockDriver, jsonTypes }).apply(schema)
 const db = chain.database()
 const plain = sqlMigrations({ driver: mockDriver }).apply(schema).database()
 
-type Code<S extends string> = GetQueryError<typeof db, S> extends { __sql_parser_error_code__: infer C } ? C : null
-type Message<S extends string> = GetQueryError<typeof db, S> extends { __sql_parser_error__: infer M } ? M : null
+type Code<S extends string> = ErrorCode<GetQueryError<typeof db, S>>
+type Message<S extends string> = ErrorMessage<GetQueryError<typeof db, S>>
 type Row<T> = T extends readonly (infer R)[] ? R : never
 type IsJson<T> = [T] extends [JsonValue] ? ([JsonValue] extends [T] ? true : false) : false
 

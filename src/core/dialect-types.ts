@@ -194,6 +194,7 @@ export type SqliteJsonValues = {
 	numeric: number | string
 	boolean: number
 	bigint: number
+	"integer or real": number
 	json_number: number
 	json_key: number | string
 	json_value: number | string
@@ -203,10 +204,37 @@ export type SqliteJsonValues = {
 }
 
 /** PostgreSQL's numeric types, widest first (PGT-35: `integer + bigint` is `bigint`, `integer * numeric` is `numeric`). */
-export type PostgresNumericOrder = readonly ["double precision", "real", "numeric", "bigint", "integer", "smallint"]
+type PostgresNumericOrder = readonly ["double precision", "real", "numeric", "bigint", "integer", "smallint"]
 
-/** SQLT-35: with any REAL operand the result is REAL, else a NUMERIC operand makes it NUMERIC, else it is an integer. */
-export type SqliteNumericOrder = readonly ["real", "numeric", "integer", "bigint"]
+/**
+ * SQLT-35: with any REAL operand the result is REAL, else a NUMERIC operand makes it NUMERIC, else it is an integer;
+ * "integer or real" (a chosen value, {@link SqliteNumericChoices}) stays one under arithmetic with an integer.
+ */
+type SqliteNumericOrder = readonly ["real", "numeric", "integer or real", "integer", "bigint"]
+
+/**
+ * CORE-21, EXPR-20 (#405): a choice (set operation, `coalesce`, `ifnull`, `iif`, two-argument `max`/`min`, CASE)
+ * hands the chosen value back unchanged, so INTEGER with REAL is "integer or real": `number | bigint` in big-integer
+ * mode, where the row holds `0n` for `coalesce(real_col, 0)` (checked on node:sqlite `setReadBigInts(true)`).
+ * NUMERIC with REAL is NUMERIC (#411): the chosen NUMERIC value may be text, or `5n` in big-integer mode (SQLT-7).
+ * `[wider][other]`, read by `NumericChoice` (src/parser/common-numeric-type.ts); arithmetic stays REAL (SQLT-35).
+ * Two unlike classes are `[a][b]`, read by `CommonTypeName`: NUMERIC with TEXT is NUMERIC (SQLT-7: it holds text too,
+ * #414); any other pair is the union of both (`unlikeTypes: "union"`, src/core/dialect.ts).
+ */
+type SqliteNumericChoices = {
+	real: {
+		integer: "integer or real"
+		bigint: "integer or real"
+		"integer or real": "integer or real"
+		numeric: "numeric"
+	}
+	numeric: { text: "numeric" }
+	text: { numeric: "numeric" }
+}
+
+/** A dialect's number facts, in its `Dialects` row and in its `functionCatalog` (src/core/dialect.ts). */
+export type PostgresNumberFacts = { numericOrder: PostgresNumericOrder; numericChoices: {} }
+export type SqliteNumberFacts = { numericOrder: SqliteNumericOrder; numericChoices: SqliteNumericChoices }
 
 /**
  * #253: SQLite's fallback keywords (its parser takes them as names when nothing else fits) that the lexer reads as

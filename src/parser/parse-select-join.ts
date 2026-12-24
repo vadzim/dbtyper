@@ -3,19 +3,28 @@ import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
-import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expression.ts"
+import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expression-ast.ts"
 import type { ParserRefErrorThirdSentinel } from "./parser-ref-error-third-sentinel.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { DialectFact } from "../core/dialect.ts"
 import type { SkipFailedExpression } from "./skip-statement.ts"
-import type { WithJoinReads } from "./parse-select-resolve.ts"
-import type { ParseWhereExpression } from "./parse-where-expression.ts"
+import type { WithJoinReads } from "./parse-select-user-types.ts"
+import type { SourceRank } from "../core/jsql-view-reads.ts"
+import type { ConditionClauses, ParseWhereExpression } from "./parse-where-expression.ts"
 import type { ParseFromTableRef, ParseRightJoinedItem } from "./parse-select-from.ts"
 import type { JoinScopeOnly, TokenKeyOn } from "./parse-select.ts"
 import type { ParseParenNameList } from "./parse-select-cte.ts"
 import type { NarrowPair, NarrowPairs, NarrowScope, ReadsOf, TargetsOf } from "./narrow-not-null.ts"
 import type { ParseCommaGroup } from "./parse-select-join-comma.ts"
-import type { ApplyJoinUsing, JoinKind, MarkJoinNullable, NaturalJoinColumns } from "./parse-select-join-using.ts"
+import type {
+	ApplyJoinUsing,
+	JoinKind,
+	MarkJoinNullable,
+	NaturalJoinColumns,
+	UsingReads,
+} from "./parse-select-join-using.ts"
+import type { ErrorLeadArgs } from "./error-message-args.ts"
+import type { ErrorAtListedName } from "./error-at-listed-name.ts"
 
 export type ParseJoinChain<
 	Tokens extends ParserMonad,
@@ -194,7 +203,9 @@ type ParseJoinAfterJoinKw<
 											NaturalJoinColumns<Scope, JoinScopeOnly<Third>>,
 											Params,
 											KeptNarrowed<Kind, Narrowed>,
-											Enclosing
+											Enclosing,
+											"",
+											false
 										>
 									: PeekToken<R0> extends TokenKey<"using">
 										? ParseUsingColumnList<SkipToken<R0>> extends [
@@ -213,7 +224,9 @@ type ParseJoinAfterJoinKw<
 															Cols[number],
 															Params,
 															KeptNarrowed<Kind, Narrowed>,
-															Enclosing
+															Enclosing,
+															PeekToken<R0, "after">,
+															true
 														>
 													: never
 											: never
@@ -279,12 +292,29 @@ type ParseJoinUsingChain<
 	Params extends ExpressionParamsShape,
 	Narrowed extends NarrowPair,
 	Enclosing extends ScopeMap,
+	ListAt extends string,
+	Using extends boolean,
 > =
 	ApplyJoinUsing<Kind, Old, Merged, Cols> extends infer Next
 		? Next extends DbtyperErrorShape
-			? [Tokens, Next, ParserRefErrorThirdSentinel]
+			? [
+					Tokens,
+					// ERR-14, #391: at the column of the USING list (`ListAt`: the text after `USING`)
+					ErrorLeadArgs<Next, Errors["JOIN_USING_COLUMN_NOT_FOUND"]> extends [infer C extends string, string]
+						? ErrorAtListedName<Next, ListAt, C>
+						: Next,
+					ParserRefErrorThirdSentinel,
+				]
 			: Next extends ScopeMap
-				? ParseJoinChain<Tokens, Db, Next, Params, Narrowed, Enclosing>
+				? ParseJoinChain<
+						Tokens,
+						Db,
+						// #428: a view names the USING columns (a NATURAL JOIN's are the ones shared at each read)
+						Using extends true ? WithJoinReads<Next, UsingReads<Db, Old, Merged, Cols>> : Next,
+						Params,
+						Narrowed,
+						Enclosing
+					>
 				: never
 		: never
 
@@ -309,19 +339,39 @@ type ParseJoinOn<
 	Enclosing extends ScopeMap,
 > =
 	SkipToken<Tokens> extends infer R1 extends ParserMonad
-		? ParseWhereExpression<R1, Db, Scope, Params, "JOIN ON", Kind extends "inner" ? true : false, "none"> extends [
-				infer R2 extends ParserMonad,
-				infer Err,
-			]
-			? Err extends DbtyperErrorShape
-				? [R2, Err, ParserRefErrorThirdSentinel]
-				: ParseJoinChain<
-						R2,
-						Db,
-						WithJoinReads<Scope, ReadsOf<Err>>, // #210: a view's types the ON reads
-						Params,
-						Narrowed | NarrowPairs<Scope, TargetsOf<Err>>,
-						Enclosing
-					>
-			: never
+		? // a concrete row in each branch, not one chosen by `Kind`: the checker settles a concrete row's choices once,
+			// a chosen row costs ~10 instantiations per query (#396, bench:query)
+			Kind extends "inner"
+			? ParseWhereExpression<R1, Db, Scope, Params, ConditionClauses["inner JOIN ON"]> extends [
+					infer R2 extends ParserMonad,
+					infer Err,
+				]
+				? AfterJoinOn<R2, Err, Db, Scope, Params, Narrowed, Enclosing>
+				: never
+			: ParseWhereExpression<R1, Db, Scope, Params, ConditionClauses["outer JOIN ON"]> extends [
+						infer R2 extends ParserMonad,
+						infer Err,
+				  ]
+				? AfterJoinOn<R2, Err, Db, Scope, Params, Narrowed, Enclosing>
+				: never
 		: never
+
+/** After the ON condition `Err` (its error, or its reads and targets): the chain goes on. */
+type AfterJoinOn<
+	Tokens extends ParserMonad,
+	Err,
+	Db extends JsqlDatabaseShape,
+	Scope extends ScopeMap,
+	Params extends ExpressionParamsShape,
+	Narrowed extends NarrowPair,
+	Enclosing extends ScopeMap,
+> = Err extends DbtyperErrorShape
+	? [Tokens, Err, ParserRefErrorThirdSentinel]
+	: ParseJoinChain<
+			Tokens,
+			Db,
+			WithJoinReads<Scope, ReadsOf<Err>, [SourceRank["on"], ""]>, // #210: a view's types the ON reads
+			Params,
+			Narrowed | NarrowPairs<Scope, TargetsOf<Err>>,
+			Enclosing
+		>

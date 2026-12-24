@@ -4,10 +4,10 @@
  */
 import type { ParserSyntax, ParserSyntaxOf } from "../../src/core/dialect.ts"
 import type { JsqlDatabaseShape } from "../../src/core/jsql-shapes.ts"
-import type { DerivedInOnePass, DeriveQueryParams } from "../../src/core/param-probe.ts"
+import type { DerivedInOnePass, DeriveQueryParams, ErrorParams } from "../../src/core/param-probe.ts"
 import type { DataBase } from "../../src/core/sql-database.ts"
 import type { ParamsDriverConfig } from "../../src/core/sql-driver.ts"
-import type { ExpressionParamsShape } from "../../src/parser/parse-expression.ts"
+import type { ExpressionParamsShape } from "../../src/parser/parse-expression-ast.ts"
 import type { ApplyStatements } from "../../src/parser/parse-sql-statement.ts"
 import type { QueryParamSqlTypes } from "../../src/core/sql-query-types.ts"
 import type { SqlTypeShape } from "../../src/core/sql-type-shape.ts"
@@ -40,12 +40,15 @@ type DerivationOutcome<
 	Syntax extends ParserSyntax,
 	P,
 > = P extends DbtyperErrorShape
-	? P
+	? WithoutErrorParams<P>
 	: P extends DerivedInOnePass<infer Parse, infer Types>
 		? ParseOutcome<Types, ApplyStatements<Db, Stmt, Parse, Syntax>>
 		: P extends ExpressionParamsShape
 			? ParseOutcome<P, ApplyStatements<Db, Stmt, P, Syntax>>
 			: never
+
+/** #389: an error without the parameters it was found with (they differ between the two derivations by design). */
+type WithoutErrorParams<E> = { [K in keyof E as K extends keyof ErrorParams<never> ? never : K]: E[K] }
 
 type ParseOutcome<Types, Parsed> = Parsed extends [unknown, infer Error, infer Result, ...unknown[]]
 	? { types: Types; error: Error; result: Result }

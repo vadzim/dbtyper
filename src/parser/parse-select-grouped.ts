@@ -1,5 +1,6 @@
+import type { WithoutPlaces } from "./ast-children.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
-import type { ScalarExprAst, ScalarIdentParts } from "./parse-expression.ts"
+import type { ScalarExprAst, ScalarIdentParts } from "./parse-expression-ast.ts"
 import type { DialectFact } from "../core/dialect.ts"
 import type { RawSelectItem } from "./parse-select.ts"
 import type { SelectGroupClauseMeta } from "./parse-select-group-by.ts"
@@ -9,6 +10,7 @@ import type { HasGroupingCall, ItemsWindowGroupingError, UngroupedGroupingError 
 import type { ScopeMap } from "./parser-scope.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { JsqlDbGetTable, JsqlTablePrimaryKey } from "../core/jsql-utils.ts"
+import type { ExpressionErrorAt } from "./expression-place.ts"
 
 /** The column parts of the `col` keys, as a union (built once per key list: the alias is cached by its arguments). */
 type GroupKeyColParts<Keys extends readonly ScalarExprAst[]> = Keys[number] extends infer K
@@ -60,7 +62,7 @@ type GroupKeyWithPositionResolved<K extends ScalarExprAst, Items extends readonl
 	: K
 
 /** SEL-28: replace every integer-literal GROUP BY key by the select item at that position (index walk, #208). */
-type GroupKeysWithPositionsResolved<
+export type GroupKeysWithPositionsResolved<
 	Keys extends readonly ScalarExprAst[],
 	Items extends readonly RawSelectItem[],
 	Before extends readonly 1[] = [],
@@ -77,9 +79,12 @@ type GroupKeysWithPositionsResolved<
 /**
  * Is `Ast` one of the keys: a membership test in the union of the keys, not a walk over them per select item
  * (quadratic, #208). The keys are parsed trees, so a tree assignable to a key is that key; only the SEL-27 key (its
- * column parts a union) is wider, and a column of it is valid either way (`GroupKeySetContainsColParts`).
+ * column parts a union) is wider, and a column of it is valid either way (`GroupKeySetContainsColParts`). The keys
+ * are compared without the places of their names (#384: the key and the item are written at two places).
  */
-export type AstEqualsGroupKey<Ast, Keys extends readonly ScalarExprAst[]> = [Ast] extends [Keys[number]] ? true : false
+export type AstEqualsGroupKey<Ast, Keys extends readonly ScalarExprAst[]> = [Ast] extends [WithoutPlaces<Keys[number]>]
+	? true
+	: false
 
 /** `true` when the item is allowed next to the group keys, the error otherwise. */
 type GroupedSelectItemOutcome<
@@ -96,10 +101,13 @@ type GroupedSelectItemOutcome<
 		: ExprValidInsideGroupedSelection<Db, Ast, GroupKeys, false> extends true
 			? true
 			: HasGroupingCall<Ast> extends true
-				? FormatError<Errors["GROUPING_ARGUMENT_NOT_GROUP_KEY"], []> // PGT-52
-				: FormatError<
-						Errors["GROUPED_SELECT_REQUIRES_COLUMN_TO_APPEAR_IN_GROUP_BY_OR_INSIDE_AN_AGGREGATE"],
-						[""]
+				? ExpressionErrorAt<FormatError<Errors["GROUPING_ARGUMENT_NOT_GROUP_KEY"], []>, Ast> // PGT-52, SEL-50
+				: ExpressionErrorAt<
+						FormatError<
+							Errors["GROUPED_SELECT_REQUIRES_COLUMN_TO_APPEAR_IN_GROUP_BY_OR_INSIDE_AN_AGGREGATE"],
+							[""]
+						>,
+						Ast
 					>
 	: Item extends { kind: "star" }
 		? StarGroupedOutcome<StarColumnParts<Scope, Item>, GroupKeys> // SEL-46, SEL-27
@@ -161,16 +169,37 @@ type ValidateGroupedSelectItemsAgainstKeys<
 				: R
 		: never
 
-/** The GROUP BY keys as the select-list rule reads them: positions resolved, a covered primary key added. */
+/**
+ * The GROUP BY keys as the select-list rule reads them: positions resolved, a covered primary key added. `PkKeys`:
+ * the keys a primary key may be covered by (SEL-50, #410: only those in every grouping set, as PostgreSQL's
+ * functional-dependency check reads them; under `rollup (u.id)` the rows of `()` hold NULL for `u.name` too).
+ */
 export type GroupKeysForCheck<
 	Db,
 	Items extends readonly RawSelectItem[],
 	Scope extends ScopeMap,
 	Keys extends readonly ScalarExprAst[],
+	PkKeys extends readonly ScalarExprAst[] = Keys,
 > =
 	GroupKeysWithPositionsResolved<Keys, Items> extends infer K extends readonly ScalarExprAst[]
-		? WithPkGroupedColumns<Db, Scope, K>
+		? WithPkGroupedColumns<Db, Scope, K, GroupKeysWithPositionsResolved<PkKeys, Items>>
 		: never
+
+/** SEL-50: the keys of a GROUP BY that are in every grouping set (all of them without a grouping-set form). */
+type KeysInEverySet<Meta extends SelectGroupClauseMeta> = Meta extends {
+	grouping_sets: { nullable: infer N extends readonly ScalarExprAst[] }
+}
+	? KeysOutside<Meta["group_key_asts"], N[number]>
+	: Meta["group_key_asts"]
+
+/** The keys of `Keys` that are not one of `Drop`, in order (a tuple: the position walk reads its length). */
+type KeysOutside<
+	Keys extends readonly ScalarExprAst[],
+	Drop,
+	Acc extends readonly ScalarExprAst[] = [],
+> = Keys extends readonly [infer H extends ScalarExprAst, ...infer T extends readonly ScalarExprAst[]]
+	? KeysOutside<T, Drop, [H] extends [Drop] ? Acc : [...Acc, H]>
+	: Acc
 
 type GroupedProjRulesOutcome<
 	Db,
@@ -214,7 +243,7 @@ export type GroupedProjKeys<
 	DialectFact<Db, "groupByRule"> extends false
 		? null
 		: SelectItemsNeedGroupedProjRules<Db, Meta, Items> extends true
-			? GroupKeysForCheck<Db, Items, Scope, Meta["group_key_asts"]>
+			? GroupKeysForCheck<Db, Items, Scope, Meta["group_key_asts"], KeysInEverySet<Meta>>
 			: null
 
 /**
@@ -247,8 +276,13 @@ export type GroupedColumnsOnly<From extends ScopeMap, Keys extends readonly Scal
  * is grouped too (it depends on the key). `Keys` gets one more key whose parts are every such column, qualified by
  * the alias and bare (and the whole row `u` / `u.*`, JSON-6); a scope without such a table adds nothing.
  */
-type WithPkGroupedColumns<Db, Scope extends ScopeMap, Keys extends readonly ScalarExprAst[]> =
-	PkGroupedAliases<Db, Scope, Keys> extends infer A extends keyof Scope & string
+type WithPkGroupedColumns<
+	Db,
+	Scope extends ScopeMap,
+	Keys extends readonly ScalarExprAst[],
+	PkKeys extends readonly ScalarExprAst[],
+> =
+	PkGroupedAliases<Db, Scope, PkKeys> extends infer A extends keyof Scope & string
 		? [A] extends [never]
 			? Keys
 			: [

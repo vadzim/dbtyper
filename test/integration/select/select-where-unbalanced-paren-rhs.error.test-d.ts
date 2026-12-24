@@ -16,4 +16,4 @@ await db.query(query)
 
 type ReturnedError = GetQueryError<typeof db, typeof query>
 
-expectType<ReturnedError>(toBe<DbtyperError<5006, "Expected `)`">>())
+expectType<ReturnedError>(toBe<DbtyperError<1008, "Closing bracket not found: )">>())

@@ -2,7 +2,7 @@ import type { JsqlDatabaseShape, JsqlDataShape } from "../core/jsql-shapes.ts"
 import type { JsqlDbGetData, JsqlDbReplaceData } from "../core/jsql-utils.ts"
 import type { NonNull, SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { ReplaceProp } from "../core/type-utils.ts"
-import type { PeekToken, SkipToken, ParserMonad } from "../lexer/parser-monad.ts"
+import type { ErrorAt, ErrorUpTo, PeekToken, SkipToken, ParserMonad } from "../lexer/parser-monad.ts"
 import type { AsIdent, TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
 import type { DbDialectOnlyError } from "../core/dialect.ts"
@@ -256,33 +256,41 @@ export type ParseAlterPartitionMove<
 	Tab extends string,
 > =
 	DbDialectOnlyError<Db, "pg-attach-partition"> extends infer OnlyErr extends DbtyperErrorShape
-		? SkipFailedStatement<Tokens, Db, OnlyErr>
+		? SkipToken<Tokens> extends infer R0 extends ParserMonad // ERR-18 (#393): `▶attach partition◀`
+			? SkipFailedStatement<R0, Db, ErrorAt<OnlyErr, PeekToken<Tokens, "place">, PeekToken<R0, "place">>>
+			: never
 		: SkipToken<Tokens> extends infer R1 extends ParserMonad
 			? PeekToken<R1> extends TokenKey<"partition">
-				? ParseNameParts<SkipToken<R1>, Db, PartitionNameRow> extends [
-						infer R extends ParserMonad,
-						infer E,
-						infer CSch extends string,
-						infer CTab extends string,
-					]
-					? E extends DbtyperErrorShape
-						? [R, Db, E]
-						: JsqlDbGetData<Db, CSch, CTab> extends infer Child extends JsqlDataShape<"table">
-							? MoveRegistered<
-									R,
-									Db,
-									Sch,
-									Tab,
-									CSch,
-									CTab,
-									Child,
-									PeekToken<Tokens> extends TokenIdent<"attach"> ? true : false
-								>
-							: SkipFailedStatement<
-									R,
-									Db,
-									FormatError<Errors["UNKNOWN_TABLE"], [CTab, "ALTER TABLE PARTITION"]>
-								>
+				? SkipToken<R1> extends infer RName extends ParserMonad
+					? ParseNameParts<RName, Db, PartitionNameRow> extends [
+							infer R extends ParserMonad,
+							infer E,
+							infer CSch extends string,
+							infer CTab extends string,
+						]
+						? E extends DbtyperErrorShape
+							? [R, Db, E]
+							: JsqlDbGetData<Db, CSch, CTab> extends infer Child extends JsqlDataShape<"table">
+								? MoveRegistered<
+										R,
+										Db,
+										Sch,
+										Tab,
+										CSch,
+										CTab,
+										Child,
+										PeekToken<Tokens> extends TokenIdent<"attach"> ? true : false
+									>
+								: SkipFailedStatement<
+										R,
+										Db,
+										ErrorUpTo<
+											FormatError<Errors["UNKNOWN_TABLE"], [CTab, "ALTER TABLE PARTITION"]>,
+											PeekToken<RName, "place">,
+											PeekToken<R, "place">
+										>
+									>
+						: never
 					: never
 				: SkipFailedStatement<
 						R1,
@@ -350,7 +358,7 @@ export type ParseAlterStorageOptions<
 > =
 	PeekToken<Tokens> extends TokenKey<"("> | TokenIdent<"tablespace">
 		? DbDialectOnlyError<Db, "pg-alter-table-set-options"> extends infer OnlyErr extends DbtyperErrorShape
-			? SkipFailedStatement<Tokens, Db, OnlyErr>
+			? SkipFailedStatement<Tokens, Db, ErrorAt<OnlyErr, PeekToken<Tokens, "place">>> // ERR-18 (#393)
 			: PeekToken<Tokens> extends TokenKey<"(">
 				? SkipGroup<Tokens> extends [infer R extends ParserMonad, infer E]
 					? E extends DbtyperErrorShape

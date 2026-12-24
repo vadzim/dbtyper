@@ -1,11 +1,11 @@
 import type { JsqlDatabaseShape, JsqlDataShape } from "../core/jsql-shapes.ts"
 import type { JsqlDbGetTable, JsqlDbGetData } from "../core/jsql-utils.ts"
-import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAt, ErrorUpTo, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenEot } from "../lexer/sql-lexer.ts"
 import type { TokenIdent } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
-import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
+import type { FormatError, Errors, DbtyperErrorShape, TokenPlace } from "../dbtyper-error.ts"
 import type { ParseNameParts } from "./parse-qualified-name.ts"
 import type { SkipFailedStatement } from "./skip-statement.ts"
 import type { DbDialectOnlyError } from "../core/dialect.ts"
@@ -95,7 +95,7 @@ type ParseAlterOneAction<
 								? // PGT-21: row level security and ownership change no type; SQLite has neither
 									DbDialectOnlyError<Db, "pg-alter-table-owner"> extends infer OnlyErr extends
 										DbtyperErrorShape
-									? SkipFailedStatement<Tokens, Db, OnlyErr>
+									? SkipFailedStatement<Tokens, Db, ErrorAt<OnlyErr, PeekToken<Tokens, "place">>> // ERR-18 (#393)
 									: ParseAlterSkipAction<Tokens, Db, Sch, Tab>
 								: PeekToken<Tokens> extends TokenIdent<"attach" | "detach">
 									? ParseAlterPartitionMove<Tokens, Db, Sch, Tab>
@@ -110,15 +110,32 @@ type ParseAlterOneAction<
 												FormatError<Errors["UNSUPPORTED_ALTER_TABLE_ACTION"], []>
 											>
 		: JsqlDbGetData<Db, Sch, Tab> extends null
-			? [Tokens, Db, FormatError<Errors["TABLE_KEY_MISMATCH_IN_ALTER_TABLE"], []>]
-			: SkipFailedStatement<Tokens, Db, FormatError<Errors["ALTER_TABLE_APPLIES_ONLY_TO_BASE_TABLES"], []>>
+			? // ERR-14 (#390): 3504 and 3503 point at the action that cannot be applied
+				[
+					Tokens,
+					Db,
+					ErrorAt<FormatError<Errors["TABLE_KEY_MISMATCH_IN_ALTER_TABLE"], []>, PeekToken<Tokens, "place">>,
+				]
+			: SkipFailedStatement<
+					Tokens,
+					Db,
+					ErrorAt<
+						FormatError<Errors["ALTER_TABLE_APPLIES_ONLY_TO_BASE_TABLES"], []>,
+						PeekToken<Tokens, "place">
+					>
+				>
 
+/**
+ * `StartAt`: the text after the name's first token (or after `ONLY` before it), where an unknown table points (ERR-14,
+ * #391; read on the error path only).
+ */
 type ParseAlterAfterQualified<
 	R extends ParserMonad,
 	Db extends JsqlDatabaseShape,
 	Err,
 	Sch extends string,
 	Tab extends string,
+	StartAt extends string,
 > = Err extends null
 	? JsqlDbGetTable<Db, Sch, Tab> extends object
 		? Sch extends keyof Db["schemas"]
@@ -135,7 +152,15 @@ type ParseAlterAfterQualified<
 					: // PGT-49: the partitions of a partitioned table follow its change
 						ParseAlterFollowed<R, Db, Sch & string, Tab & string>
 			: never
-		: SkipFailedStatement<R, Db, FormatError<Errors["TABLE_DOES_NOT_EXIST"], []>>
+		: SkipFailedStatement<
+				R,
+				Db,
+				ErrorUpTo<
+					FormatError<Errors["TABLE_DOES_NOT_EXIST"], []>,
+					TokenPlace<StartAt, "token">,
+					PeekToken<R, "place">
+				>
+			>
 	: [R, Db, Err extends DbtyperErrorShape ? Err : FormatError<Errors["INVALID_ALTER_TABLE_NAME"], []>]
 
 /**
@@ -158,11 +183,11 @@ type ParseAlterIfExists<Tokens extends ParserMonad, Db extends JsqlDatabaseShape
 	]
 		? E extends null
 			? JsqlDbGetTable<Db, Sch, Tab> extends object
-				? ParseAlterAfterQualified<R, Db, E, Sch, Tab>
+				? ParseAlterAfterQualified<R, Db, E, Sch, Tab, PeekToken<Tokens, "after">>
 				: SkipBracketedUntil<R> extends [infer Rest extends ParserMonad, unknown]
 					? [SkipToken<Rest>, Db, null]
 					: never
-			: ParseAlterAfterQualified<R, Db, E, Sch, Tab>
+			: ParseAlterAfterQualified<R, Db, E, Sch, Tab, PeekToken<Tokens, "after">>
 		: never
 
 type ParseAlterAfterTableKeyword<Tokens extends ParserMonad, Db extends JsqlDatabaseShape> =
@@ -181,7 +206,7 @@ type ParseAlterNamed<Tokens extends ParserMonad, Db extends JsqlDatabaseShape> =
 		infer Sch extends string,
 		infer Tab extends string,
 	]
-		? ParseAlterAfterQualified<R, Db, E, Sch, Tab>
+		? ParseAlterAfterQualified<R, Db, E, Sch, Tab, PeekToken<Tokens, "after">>
 		: never
 
 /**

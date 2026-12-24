@@ -229,15 +229,16 @@ export default [
 	},
 	{
 		// No `any` (#347): type-aware rules over every linted TS file. Each file is read by the program of
-		// the tsconfig that owns it; the root files by tsconfig.eslint.json (src, test, scripts, .automation).
+		// the tsconfig that owns it; the root files by tsconfig.eslint.json (src, test, scripts).
 		files: ["**/*.ts"],
 		languageOptions: {
 			parser: tsparser,
 			parserOptions: {
 				project: [
 					"./tsconfig.eslint.json",
+					// Before the glob: a file in two programs is read by the first (#354, see that file).
+					"./examples/typed-sqlite-node/tsconfig.lint.json",
 					"./examples/*/tsconfig.json",
-					"./examples/typed-sqlite-node/tsconfig.declaration*.json",
 					"./packages/*/tsconfig.json",
 				],
 				tsconfigRootDir: import.meta.dirname,
@@ -272,6 +273,9 @@ export default [
 			"**/*.test-d.skip.ts",
 			"test/test-utils/query-param-types.ts",
 			"test/test-utils/sql-type-helpers.ts",
+			// #354: imports the declarations `npm run typecheck -w @dbtyper/example-sqlite-node` emits to .logs/, which a
+			// fresh checkout does not have; linting must not depend on generated output.
+			"examples/typed-sqlite-node/declaration/use/*.ts",
 		],
 		languageOptions: { parserOptions: { project: null, projectService: false } },
 		rules: {

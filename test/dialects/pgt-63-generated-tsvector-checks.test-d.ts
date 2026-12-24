@@ -1,9 +1,9 @@
-// Check lines PGT-63 of verification/postgres.md (spec 3eae3a3), written from the Checks (METHOD §6.5, test-first,
+// Check lines PGT-63 of verification/postgres.md, written from the Checks (METHOD §6.5, test-first,
 // #380). Un-skipped by #378.
 import { sqlMigrations, type GetApplyError, type GetQueryError } from "../../src/core/sql-database.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import { mockDriver } from "../test-utils/test-databases.ts"
-import { expectType, toBe } from "../test-utils/type-test-utils.ts"
+import { expectType, toBe, type Matches } from "../test-utils/type-test-utils.ts"
 
 type Code<E> = E extends DbtyperError<infer C, string> ? C : E
 type Msg<E> = E extends DbtyperError<number, infer M> ? M : never
@@ -35,7 +35,7 @@ type Unknown = GetApplyError<
 	`alter table items add column t2 tsvector generated always as (to_tsvector('english', ghost)) stored`
 >
 expectType<Code<Unknown>>(toBe<2300>())
-expectType<Msg<Unknown> extends `Unknown column ghost${string}` ? true : false>(toBe<true>())
+expectType<Matches<Msg<Unknown>, `Unknown column ghost${string}`>>(toBe<true>())
 
 // PGT-63: an expression that is not tsvector is 2507 (as CORE-16 for DEFAULT)
 expectType<

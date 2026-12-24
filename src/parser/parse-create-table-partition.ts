@@ -1,7 +1,8 @@
+import type { TokenText } from "./error-message-args.ts"
 import type { JsqlDatabaseShape, JsqlDataShape } from "../core/jsql-shapes.ts"
 import type { JsqlDbGetData, JsqlDbReplaceData } from "../core/jsql-utils.ts"
 import type { OmitProp, ReplaceProp } from "../core/type-utils.ts"
-import type { PeekToken, SkipToken, ParserMonad } from "../lexer/parser-monad.ts"
+import type { ErrorAt, ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { AsIdent, TokenEot, TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
 import type { SkipBracketedUntil, SkipFailedStatement } from "./skip-statement.ts"
@@ -17,8 +18,6 @@ import type { DialectConstruct } from "../core/dialect-constructs.ts"
 
 /** The token is the word `W`, whether the lexer made it a keyword or a name. */
 export type IsWord<Tok, W extends string> = Tok extends TokenIdent<W> | TokenKey<W> ? true : false
-
-type TokenText<Tok> = Tok extends { value: infer V extends string } ? V : "end of text"
 
 export type Unexpected<Tokens extends ParserMonad, Db extends JsqlDatabaseShape> = SkipFailedStatement<
 	Tokens,
@@ -70,7 +69,14 @@ export type ParseTableTail<
 						? IsWord<PeekToken<R1>, "oids"> extends true
 							? ParseTableTail<SkipToken<R1>, Db, Sch, Tab>
 							: IsWord<PeekToken<R1>, "rowid"> extends true
-								? SqliteTableOption<R1, Db, "sqlite-without-rowid">
+								? DbDialectOnlyError<Db, "sqlite-without-rowid"> extends infer E extends
+										DbtyperErrorShape
+									? SkipFailedStatement<
+											R1,
+											Db,
+											ErrorAt<E, PeekToken<Tokens, "place">, PeekToken<R1, "place">>
+										> // ERR-18 (#393)
+									: Unexpected<R1, Db>
 								: Unexpected<R1, Db>
 						: never
 					: IsWord<PeekToken<Tokens>, "tablespace"> extends true
@@ -84,13 +90,16 @@ export type ParseTableTail<
 							: SkipFailedStatement<
 									SkipToken<Tokens>,
 									Db,
-									FormatError<Errors["EXPECTED_SEMICOLON"], ["CREATE TABLE"]>
+									ErrorAt<
+										FormatError<Errors["EXPECTED_SEMICOLON"], ["CREATE TABLE"]>,
+										PeekToken<Tokens, "place">
+									>
 								>
 
 /** PGT-38: SQLite's table options `STRICT` and `WITHOUT ROWID` after the column list of another chain. */
 type SqliteTableOption<Tokens extends ParserMonad, Db extends JsqlDatabaseShape, Construct extends DialectConstruct> =
 	DbDialectOnlyError<Db, Construct> extends infer E extends DbtyperErrorShape
-		? SkipFailedStatement<Tokens, Db, E>
+		? SkipFailedStatement<Tokens, Db, ErrorAt<E, PeekToken<Tokens, "place">>> // ERR-18 (#393)
 		: Unexpected<Tokens, Db>
 
 /** After `PARTITION`: `BY {RANGE | LIST | HASH} (key, …)`. */
@@ -131,7 +140,14 @@ type PartitionKeyItems<
 					? SkipBracketedUntil<R1, TokenKey<"," | ")">> extends [infer R2 extends ParserMonad, infer E]
 						? AfterKeyItem<R2, E extends DbtyperErrorShape ? E : null, Db, Sch, Tab, Data, Cols | C>
 						: never
-					: SkipFailedStatement<R1, Db, FormatError<Errors["UNKNOWN_COLUMN"], [C, "PARTITION BY"]>>
+					: SkipFailedStatement<
+							R1,
+							Db,
+							ErrorAt<
+								FormatError<Errors["UNKNOWN_COLUMN"], [C, "PARTITION BY"]>,
+								PeekToken<Tokens, "place">
+							>
+						>
 			: never
 		: PartitionKeyExpression<Tokens, Db, Sch, Tab, Data, Cols>
 

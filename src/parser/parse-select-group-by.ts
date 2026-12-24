@@ -1,50 +1,25 @@
-import type { ExprEnvOf } from "./parse-expression-ast.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
-import type { ExpressionParamsShape, ParseExpressionAST, ScalarExprAst } from "./parse-expression.ts"
+import type { ExprEnvOf, ExpressionParamsShape, ScalarExprAst } from "./parse-expression-ast.ts"
+import type { ParseExpressionAST } from "./parse-expression.ts"
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { WithErrorClause } from "./resolve-column-ref.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
-import type { ParseWhereExpression } from "./parse-where-expression.ts"
+import type { ConditionClauses, ParseWhereExpression } from "./parse-where-expression.ts"
 import type { RawSelectItem } from "./parse-select.ts"
 import type { ReadsOf, TargetsOf } from "./narrow-not-null.ts"
-
-/** The expression of `Item` when it is an expression item with the alias `Name`, `never` otherwise. */
-type ItemAstWithAlias<Item, Name extends string> = Item extends {
-	kind: "expr"
-	ast: infer A extends ScalarExprAst
-	as: Name
-}
-	? A
-	: never
-
-/** The expression of the select item named `Name` by its alias, `never` when no item has that alias (index walk, #208). */
-type AliasItemAst<
-	Items extends readonly RawSelectItem[],
-	Name extends string,
-	Before extends readonly 1[] = [],
-> = Before["length"] extends Items["length"]
-	? never
-	: ItemAstWithAlias<Items[Before["length"]], Name> extends infer A extends ScalarExprAst
-		? [A] extends [never]
-			? AliasItemAst<Items, Name, [...Before, 1]>
-			: A
-		: never
-
-/**
- * SEL-28: a GROUP BY key that is a bare output alias stands for that item's expression, when no column of the FROM
- * items has the name (as in both engines). `never` for any other key.
- */
-type GroupKeyOutputAlias<Items extends readonly RawSelectItem[], Ast extends ScalarExprAst> = Ast extends {
-	kind: "col"
-	parts: readonly [infer N extends string]
-}
-	? AliasItemAst<Items, N>
-	: never
+import type {
+	GroupKeyOutputAlias,
+	GroupingSetForm,
+	GroupingSetInfo,
+	GroupingSetsMeta,
+	ParseGroupingSetForm,
+} from "./parse-select-grouping-sets.ts"
+import type { WithoutPlaces } from "./ast-children.ts"
 
 export type SelectGroupClauseMeta = {
 	readonly have_explicit_group_by: boolean
@@ -52,7 +27,27 @@ export type SelectGroupClauseMeta = {
 	readonly group_key_asts: readonly ScalarExprAst[]
 	/** CORE-24: the columns the HAVING after a GROUP BY proves non-null (`NarrowTargets`). */
 	readonly having_targets?: unknown
+	/** SEL-50: only when the GROUP BY has a grouping-set form (`GroupingSetsMeta`). */
+	readonly grouping_sets?: { readonly nullable: readonly ScalarExprAst[]; readonly qualifying: boolean }
 }
+
+/**
+ * SEL-50: what the grouping-set forms read so far tell (see `GroupingSetInfo`): the union of the keys every set
+ * holds and whether no set is empty; `null` while the GROUP BY has plain keys only (their meta carries nothing).
+ */
+type SetsSoFar = { always: unknown; qual: boolean } | null
+
+/**
+ * The {@link SetsSoFar} after one more item; the plain keys before the first form are always there. CORE-30: the
+ * sets of the whole are the cross product of the items' sets, so none is empty when one item has no empty set (a
+ * plain key, `Qual` true): `region, cube (city)` qualifies.
+ */
+type SetsWith<S extends SetsSoFar, Acc extends readonly ScalarExprAst[], Always, Qual extends boolean> = S extends {
+	always: infer A
+	qual: infer Q
+}
+	? { always: A | Always; qual: Q extends true ? true : Qual }
+	: { always: WithoutPlaces<Acc[number]> | Always; qual: Acc extends readonly [] ? Qual : true }
 
 /** The HAVING targets of a group clause (`never` when none). */
 export type HavingTargetsOf<Meta> = Meta extends { having_targets: infer T } ? T : never
@@ -65,29 +60,71 @@ type GroupByAstResolution<
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
 	Items extends readonly RawSelectItem[],
+	S extends SetsSoFar,
 > =
 	ResolveExpressionAST<Ast, Db, Scope, Params> extends infer Rv
 		? Rv extends DbtyperErrorShape
 			? [GroupKeyOutputAlias<Items, Ast>] extends [never]
 				? readonly [R1, { readonly error: WithErrorClause<Rv, "GROUP BY"> }]
-				: GroupByNextTerm<R1, GroupKeyOutputAlias<Items, Ast>, Acc, Db, Scope, Params, Items>
+				: GroupByNextTerm<R1, readonly [GroupKeyOutputAlias<Items, Ast>], Acc, Db, Scope, Params, Items, S>
 			: Rv extends SqlTypeShape
-				? GroupByNextTerm<R1, Ast, Acc, Db, Scope, Params, Items>
+				? GroupByNextTerm<R1, readonly [Ast], Acc, Db, Scope, Params, Items, S>
 				: readonly [R1, { readonly error: never }]
 		: never
 
+/** After one GROUP BY item (`Keys`: its keys; `S`: the sets so far, a plain key updated in them once a form came). */
 type GroupByNextTerm<
 	R1 extends ParserMonad,
-	Key extends ScalarExprAst,
+	Keys extends readonly ScalarExprAst[],
 	Acc extends readonly ScalarExprAst[],
 	Db extends JsqlDatabaseShape,
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
 	Items extends readonly RawSelectItem[],
+	S extends SetsSoFar,
+> = (S extends null ? null : SetsWith<S, Acc, WithoutPlaces<Keys[number]>, true>) extends infer S1 extends SetsSoFar
+	? PeekToken<R1> extends TokenKey<",">
+		? ParseGroupByTermsAcc<SkipToken<R1>, Db, Scope, Params, Items, readonly [...Acc, ...Keys], S1>
+		: readonly [R1, { readonly keys: readonly [...Acc, ...Keys]; readonly sets: S1 }]
+	: never
+
+/** SEL-50: a grouping-set form as a GROUP BY item. */
+type GroupBySetForm<
+	Tokens extends ParserMonad,
+	Form extends string,
+	Db extends JsqlDatabaseShape,
+	Scope extends ScopeMap,
+	Params extends ExpressionParamsShape,
+	Items extends readonly RawSelectItem[],
+	Acc extends readonly ScalarExprAst[],
+	S extends SetsSoFar,
 > =
-	PeekToken<R1> extends TokenKey<",">
-		? ParseGroupByTermsAcc<SkipToken<R1>, Db, Scope, Params, Items, readonly [...Acc, Key]>
-		: readonly [R1, { readonly keys: readonly [...Acc, Key] }]
+	ParseGroupingSetForm<Tokens, { db: Db; scope: Scope; params: Params; items: Items }, Form> extends readonly [
+		infer R1 extends ParserMonad,
+		infer E,
+	]
+		? E extends DbtyperErrorShape
+			? readonly [R1, { readonly error: E }]
+			: E extends GroupingSetInfo
+				? PeekToken<R1> extends TokenKey<",">
+					? ParseGroupByTermsAcc<
+							SkipToken<R1>,
+							Db,
+							Scope,
+							Params,
+							Items,
+							readonly [...Acc, ...E["keys"]],
+							SetsWith<S, Acc, E["always"], E["qual"]>
+						>
+					: readonly [
+							R1,
+							{
+								readonly keys: readonly [...Acc, ...E["keys"]]
+								readonly sets: SetsWith<S, Acc, E["always"], E["qual"]>
+							},
+						]
+				: never
+		: never
 
 type ParseGroupByTermsAcc<
 	Tokens extends ParserMonad,
@@ -96,17 +133,22 @@ type ParseGroupByTermsAcc<
 	Params extends ExpressionParamsShape,
 	Items extends readonly RawSelectItem[],
 	Acc extends readonly ScalarExprAst[] = readonly [],
+	S extends SetsSoFar = null,
 > =
-	ParseExpressionAST<Tokens, ExprEnvOf<Db, Params, Scope>> extends [
-		infer R1 extends ParserMonad,
-		infer Ast,
-		infer _UpdatedEnv,
-	]
-		? Ast extends DbtyperErrorShape
-			? readonly [R1, { readonly error: Ast }]
-			: Ast extends ScalarExprAst
-				? GroupByAstResolution<R1, Ast, Acc, Db, Scope, Params, Items>
-				: readonly [R1, { readonly error: never }]
+	GroupingSetForm<PeekToken<Tokens>, PeekToken<Tokens, "after">> extends infer Form extends string
+		? [Form] extends [never]
+			? ParseExpressionAST<Tokens, ExprEnvOf<Db, Params, Scope>> extends [
+					infer R1 extends ParserMonad,
+					infer Ast,
+					infer _UpdatedEnv,
+				]
+				? Ast extends DbtyperErrorShape
+					? readonly [R1, { readonly error: Ast }]
+					: Ast extends ScalarExprAst
+						? GroupByAstResolution<R1, Ast, Acc, Db, Scope, Params, Items, S>
+						: readonly [R1, { readonly error: never }]
+				: never
+			: GroupBySetForm<Tokens, Form, Db, Scope, Params, Items, Acc, S>
 		: never
 
 /** After `GROUP BY expr[, …]`; optionally parse `HAVING`. */
@@ -126,8 +168,7 @@ type ParseOptionalHavingClauseAfterGroupTerms<
 					Db,
 					Scope,
 					Params,
-					"HAVING",
-					true,
+					ConditionClauses["HAVING"],
 					G extends true ? readonly [Items, Gbs] : null
 				> extends [infer Rhw extends ParserMonad, infer He]
 				? He extends DbtyperErrorShape
@@ -177,8 +218,7 @@ type ParseOptionalHavingWithoutGroupClause<
 					Db,
 					Scope,
 					Params,
-					"HAVING",
-					false,
+					ConditionClauses["HAVING without GROUP BY"],
 					G extends true ? readonly [Items, readonly []] : null
 				> extends [infer Rhw extends ParserMonad, infer He]
 				? He extends DbtyperErrorShape
@@ -228,13 +268,15 @@ type ParseGroupTailAfterTerms<
 	Outcome,
 > = Outcome extends { readonly error: infer Ge extends DbtyperErrorShape }
 	? readonly [R2, Ge, EmptyGroupClauseMetaPlain]
-	: Outcome extends { readonly keys: infer Gbs extends readonly ScalarExprAst[] }
+	: Outcome extends { readonly keys: infer Gbs extends readonly ScalarExprAst[]; readonly sets: infer S }
 		? ParseOptionalHavingClauseAfterGroupTerms<R2, Db, Scope, Params, Gbs, Items, G> extends readonly [
 				infer R3 extends ParserMonad,
 				infer He,
 				infer Meta extends SelectGroupClauseMeta,
 			]
-			? readonly [R3, He, Meta]
+			? S extends { always: infer A; qual: infer Q extends boolean }
+				? readonly [R3, He, Meta & { grouping_sets: GroupingSetsMeta<Gbs, A, Q> }]
+				: readonly [R3, He, Meta]
 			: never
 		: never
 

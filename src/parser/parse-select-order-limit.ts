@@ -1,24 +1,28 @@
-import type { ExprEnvOf } from "./parse-expression-ast.ts"
 import type { ParamDisplay, ParamProbeFound, ProbeKeyOf } from "../core/param-probe.ts"
 import type { ProbesNamedOnce } from "../core/param-probe-once.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
-import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAt, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
-import type { ExpressionParamsShape, ParseExpressionAST } from "./parse-expression.ts"
+import type { ExprEnvOf, ExpressionParamsShape } from "./parse-expression-ast.ts"
+import type { ParseExpressionAST } from "./parse-expression.ts"
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { WithErrorClause } from "./resolve-column-ref.ts"
 import type { DbDialectOnlyError, DialectFact } from "../core/dialect.ts"
 import type { SkipFailedExpression } from "./skip-statement.ts"
-import type { ViewReads, MergeViewReads } from "./parse-select-resolve.ts"
+import type { ViewReads, MergeViewReads } from "./parse-select-user-types.ts"
 import type { SqlInteger, SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { WindowDefs, WindowUsesError } from "./parse-select-window.ts"
 import type { ParseOrderModifiers } from "./parse-order-modifiers.ts"
 import type { GroupingContext, GroupingPlacementError } from "./parse-select-grouping.ts"
 
-/** Scalar `ORDER BY` / `LIMIT` / `OFFSET` value: any resolved expression (unlike `WHERE`, not restricted to `boolean`). */
+/**
+ * Scalar `ORDER BY` / `LIMIT` / `OFFSET` value: any resolved expression (unlike `WHERE`, not restricted to `boolean`).
+ * Its value: the user types and marks a CREATE VIEW's expression reads (`ViewReads`, #428: SQLite rejects a DROP COLUMN
+ * of a column a view's LIMIT names), else `null`.
+ */
 type ParseOrderByScalarExpr<
 	Tokens extends ParserMonad,
 	Db extends JsqlDatabaseShape,
@@ -41,7 +45,7 @@ type ParseOrderByScalarExpr<
 							? Clause extends "LIMIT" | "OFFSET"
 								? LimitProbe<Rw, Params, ProbeKeyOf<R>>
 								: [Rw, null]
-							: [Rw, null]
+							: [Rw, ViewReads<Db, Ast, Scope>]
 						: SkipFailedExpression<Rw, never>
 				: never
 		: never
@@ -170,13 +174,9 @@ type ParseOrderByAfterOrderKw<
 	Wins extends WindowDefs,
 	Grp extends GroupingContext | null,
 > =
-	PeekToken<R1> extends infer TBy
-		? SkipToken<R1> extends infer R2 extends ParserMonad
-			? TBy extends TokenKey<"by">
-				? ParseOrderByTerms<R2, Db, Scope, Params, OutNames, Wins, Grp>
-				: SkipFailedExpression<R2, FormatError<Errors["EXPECTED_BY_AFTER_ORDER"], []>>
-			: never
-		: never
+	PeekToken<R1> extends TokenKey<"by">
+		? ParseOrderByTerms<SkipToken<R1>, Db, Scope, Params, OutNames, Wins, Grp>
+		: SkipFailedExpression<R1, FormatError<Errors["EXPECTED_BY_AFTER_ORDER"], []>> // ERR-14: at the word read for BY (#393)
 
 export type ParseOptionalOrderByTokens<
 	Tokens extends ParserMonad,
@@ -202,7 +202,7 @@ type LimitExprThenOptionalOffset<
 			? ParseOrderByScalarExpr<Ro0, Db, Scope, Params, "OFFSET"> extends [infer Ro1 extends ParserMonad, infer Oe]
 				? Oe extends DbtyperErrorShape
 					? SkipFailedExpression<Ro1, Oe>
-					: [Ro1, null]
+					: [Ro1, Oe]
 				: never
 			: never
 		: PeekToken<Rl1> extends TokenKey<",">
@@ -214,11 +214,11 @@ type LimitExprThenOptionalOffset<
 						]
 						? Ce extends DbtyperErrorShape
 							? SkipFailedExpression<Rc1, Ce>
-							: [Rc1, null]
+							: [Rc1, Ce]
 						: never
 					: never
 				: DbDialectOnlyError<Db, "sqlite-limit-comma"> extends infer E extends DbtyperErrorShape
-					? SkipFailedExpression<Rl1, E> // PGT-38
+					? SkipFailedExpression<Rl1, ErrorAt<E, PeekToken<Rl1, "place">>> // PGT-38; ERR-18 (#393): at the `,`
 					: [Rl1, null]
 			: [Rl1, null]
 
@@ -234,7 +234,7 @@ type OffsetExprThenOptionalLimit<
 			? ParseLimitValue<Rl0, Db, Scope, Params> extends [infer Rl1 extends ParserMonad, infer Le]
 				? Le extends DbtyperErrorShape
 					? SkipFailedExpression<Rl1, Le>
-					: [Rl1, null]
+					: [Rl1, Le]
 				: never
 			: never
 		: [Ro1, null]
@@ -265,7 +265,9 @@ type ParseFetchFirstAfterFetchKw<
 			? ParseOrderByScalarExpr<R2, Db, Scope, Params, "FETCH"> extends [infer R3 extends ParserMonad, infer E]
 				? E extends DbtyperErrorShape
 					? SkipFailedExpression<R3, E>
-					: ExpectRowOrRowsThenOnly<R3>
+					: ExpectRowOrRowsThenOnly<R3> extends [infer R4 extends ParserMonad, infer E4]
+						? [R4, E4 extends DbtyperErrorShape ? E4 : E]
+						: never
 				: never
 			: never
 		: PeekToken<R1> extends TokenKey<"next">
@@ -273,12 +275,20 @@ type ParseFetchFirstAfterFetchKw<
 				? ParseOrderByScalarExpr<R2, Db, Scope, Params, "FETCH"> extends [infer R3 extends ParserMonad, infer E]
 					? E extends DbtyperErrorShape
 						? SkipFailedExpression<R3, E>
-						: ExpectRowOrRowsThenOnly<R3>
+						: ExpectRowOrRowsThenOnly<R3> extends [infer R4 extends ParserMonad, infer E4]
+							? [R4, E4 extends DbtyperErrorShape ? E4 : E]
+							: never
 					: never
 				: never
 			: SkipFailedExpression<R1, FormatError<Errors["EXPECTED_FIRST_OR_NEXT_AFTER_FETCH"], []>>
 
-/** Optional `LIMIT …` / `OFFSET …` / `FETCH FIRST|NEXT … ROW(S) ONLY` (single paging block). */
+/** The reads `E` of a paging block's first expression and `E2` of the rest (its error, if any, wins; #428). */
+type PagingReads<E, E2> = E2 extends DbtyperErrorShape ? E2 : MergeViewReads<E, E2>
+
+/**
+ * Optional `LIMIT …` / `OFFSET …` / `FETCH FIRST|NEXT … ROW(S) ONLY` (single paging block): `[Tokens, reads]` (the
+ * `ViewReads` of its expressions, `null`: none) or `[Tokens, error]`.
+ */
 export type ParseOptionalPagingTokens<
 	Tokens extends ParserMonad,
 	Db extends JsqlDatabaseShape,
@@ -290,20 +300,32 @@ export type ParseOptionalPagingTokens<
 			? ParseLimitValue<Rl0, Db, Scope, Params> extends [infer Rl1 extends ParserMonad, infer Le]
 				? Le extends DbtyperErrorShape
 					? SkipFailedExpression<Rl1, Le>
-					: LimitExprThenOptionalOffset<Rl1, Db, Scope, Params>
+					: LimitExprThenOptionalOffset<Rl1, Db, Scope, Params> extends [
+								infer Rl2 extends ParserMonad,
+								infer E2,
+						  ]
+						? [Rl2, PagingReads<Le, E2>]
+						: never
 				: never
 			: never
 		: PeekToken<Tokens> extends TokenKey<"offset">
-			? SkipToken<Tokens> extends infer Ro0 extends ParserMonad
-				? ParseOrderByScalarExpr<Ro0, Db, Scope, Params, "OFFSET"> extends [
-						infer Ro1 extends ParserMonad,
-						infer Oe,
-					]
-					? Oe extends DbtyperErrorShape
-						? SkipFailedExpression<Ro1, Oe>
-						: OffsetExprThenOptionalLimit<Ro1, Db, Scope, Params>
+			? DbDialectOnlyError<Db, "pg-offset-without-limit"> extends infer E extends DbtyperErrorShape
+				? SkipFailedExpression<Tokens, ErrorAt<E, PeekToken<Tokens, "place">>> // SQLT-37 (#436): at the `OFFSET`
+				: SkipToken<Tokens> extends infer Ro0 extends ParserMonad
+					? ParseOrderByScalarExpr<Ro0, Db, Scope, Params, "OFFSET"> extends [
+							infer Ro1 extends ParserMonad,
+							infer Oe,
+						]
+						? Oe extends DbtyperErrorShape
+							? SkipFailedExpression<Ro1, Oe>
+							: OffsetExprThenOptionalLimit<Ro1, Db, Scope, Params> extends [
+										infer Ro2 extends ParserMonad,
+										infer E2,
+								  ]
+								? [Ro2, PagingReads<Oe, E2>]
+								: never
+						: never
 					: never
-				: never
 			: PeekToken<Tokens> extends TokenKey<"fetch">
 				? ParseFetchFirstAfterFetchKw<SkipToken<Tokens>, Db, Scope, Params>
 				: [Tokens, null]

@@ -7,13 +7,15 @@ import type { ParseSqlTypeNameWords } from "./parse-sql-type-words.ts"
 import type { ParseOrScalarUntyped } from "./parse-expression-bool.ts"
 
 /** True when `C` has exactly one own key (one projected column). */
-export type SingleProjectionColumn<C extends Record<string, unknown>> = keyof C extends infer A
-	? A extends keyof C
-		? { [B in keyof C]: B extends A ? 1 : 0 }[keyof C] extends 1
-			? true
+export type SingleProjectionColumn<C extends Record<string, unknown>> = [keyof C] extends [never]
+	? false // #393: no column (`select from t`) is not one column (it gave `never`)
+	: keyof C extends infer A
+		? A extends keyof C
+			? { [B in keyof C]: B extends A ? 1 : 0 }[keyof C] extends 1
+				? true
+				: false
 			: false
 		: false
-	: false
 
 export type ParseCastKeywordOperand<Tokens extends ParserMonad, Env extends ExprParseEnv> =
 	PeekToken<Tokens> extends TokenKey<"cast">

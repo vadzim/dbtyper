@@ -14,10 +14,10 @@ import type { WithListColumn } from "./resolve-expression-dynamic.ts"
 import type { InOrRowIn } from "./parse-expression-row.ts"
 import type { JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
-import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAt, ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { AsIdent, TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParseParenEnclosedSelect } from "./parse-select-subquery.ts"
-import type { SkipFailedExpressionWithEnv } from "./skip-statement.ts"
+import type { SkipFailedExpressionWithEnv, UnclosedOr } from "./skip-statement.ts"
 import type { ParseOrScalarUntyped } from "./parse-expression-bool.ts"
 import type { ParseScalarExprUntypedFromIdent, ParseScalarExprUntypedNonIdent } from "./parse-expression-primary.ts"
 import type { ParseOtherOpScalarUntyped } from "./parse-expression-other-op.ts"
@@ -70,7 +70,11 @@ type ParseInListUntypedAccum<
 
 type ParseInListUntypedTail<Tokens extends ParserMonad, Env extends ExprParseEnv> =
 	PeekToken<Tokens> extends TokenKey<")">
-		? SkipFailedExpressionWithEnv<Tokens, FormatError<Errors["IN_LIST_MUST_NOT_BE_EMPTY"], []>, Env>
+		? SkipFailedExpressionWithEnv<
+				Tokens,
+				ErrorAt<FormatError<Errors["IN_LIST_MUST_NOT_BE_EMPTY"], []>, PeekToken<Tokens, "place">>, // ERR-14: at `)`
+				Env
+			>
 		: PeekToken<Tokens> extends TokenKey<"select"> | TokenIdent<"with">
 			? ParseParenEnclosedSelect<Tokens, Env["db"], Env["params"], Env["outerScope"]> extends [
 					infer R9 extends ParserMonad,
@@ -94,7 +98,11 @@ export type ParseInListUntypedAfterInKw<Tokens extends ParserMonad, L extends Sc
 						infer Env9 extends ExprParseEnv,
 					]
 					? ListRes extends DbtyperErrorShape
-						? SkipFailedExpressionWithEnv<R9, WithListColumn<ListRes, L, Env9["params"]>, Env9> // PARAM-23
+						? SkipFailedExpressionWithEnv<
+								R9,
+								WithListColumn<UnclosedOr<PeekToken<R8, "stream">, ListRes>, L, Env9["params"]>, // PARAM-23, ERR-17
+								Env9
+							>
 						: ListRes extends JsqlSelectStatementResult | readonly ScalarExprAst[]
 							? InOrRowIn<R9, L, ListRes, Env9>
 							: never

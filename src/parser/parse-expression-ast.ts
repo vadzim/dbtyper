@@ -28,29 +28,43 @@ export type ExprParseEnv = {
  * alias (it "could contain type variables"); an interface instance with concrete arguments is known to be final, so a
  * finished AST costs nothing to hand on. The shapes are the same as the members of {@link ScalarExprAst}.
  */
-export interface AstCol<Parts, W> {
+export interface AstCol<Parts, W, At = string | null, Pos = null> {
 	kind: "col"
 	parts: Parts
 	written: W
+	/**
+	 * #384, ERR-Q10 A: where the name is written, for an error about it (`ErrorAtName`, src/lexer/parser-monad.ts):
+	 * the text after its first token, in a text parsed again for the place of an error only (else `null`).
+	 */
+	at: At
+	/**
+	 * SQLT-84, #426: in the SELECT of a SQLite CREATE VIEW, the text from the name's first token on (its leading
+	 * whitespace included), for the place of the name in the view's text (`NameMark`, src/core/jsql-view-text.ts);
+	 * else `null`.
+	 */
+	pos: Pos
 }
 export interface AstNumber<Raw> {
 	kind: "number"
 	raw: Raw
 }
-export interface AstParam<N> {
+/** `at`: where the parameter is written, as in {@link AstCol} (#389: 2400, 2404 point at it). */
+export interface AstParam<N, At = string | null> {
 	kind: "param"
 	name: N
+	at: At
 }
-interface AstPositionalParam<I> {
+interface AstPositionalParam<I, At> {
 	kind: "positional-param"
 	index: I
+	at: At
 }
 /**
  * The same node for an index that is computed at the place of use. An interface reference whose argument is an alias
  * call (`AstPositionalParam<Dec<…>>`) is a deferred reference to TypeScript and is instantiated again on every use;
  * through this alias the argument is resolved first.
  */
-export type AstPositionalParamAt<I> = AstPositionalParam<I>
+export type AstPositionalParamAt<I, At = string | null> = AstPositionalParam<I, At>
 export interface AstCmp<Op, L, R> {
 	kind: "cmp"
 	op: Op
@@ -62,11 +76,13 @@ export interface AstBinary<K, L, R> {
 	left: L
 	right: R
 }
-export interface AstCustomOp<Op, L, R> {
+/** `at`: where the right operand is written, as in {@link AstCol} (#389: an unknown JSON key, 2309, points at it). */
+export interface AstCustomOp<Op, L, R, At = null> {
 	kind: "custom_op"
 	op: Op
 	left: L
 	right: R
+	at: At
 }
 /** `true`, `false`, `sql_null`, and the `star` of `count(*)` and of a select list. */
 export interface AstLeaf<K> {
@@ -193,14 +209,18 @@ export interface AstWindowCall<Name, Args, Over> {
 	args: Args
 	over: Over
 }
-export interface AstAliasStar<Al> {
+/** `at`: where `alias.*` is written, as at {@link AstCol}. */
+export interface AstAliasStar<Al, At = string | null> {
 	kind: "alias_table_star"
 	alias: Al
+	at: At
 }
-export interface AstQualifiedStar<Sch, Tab> {
+/** `at`: where `schema.table.*` is written, as at {@link AstCol}. */
+export interface AstQualifiedStar<Sch, Tab, At = string | null> {
 	kind: "qualified_table_star"
 	schema: Sch
 	table: Tab
+	at: At
 }
 
 /** The plain {@link ExprParseEnv} a statement parser starts an expression with; an interface for the reason given at `AstCol`. */

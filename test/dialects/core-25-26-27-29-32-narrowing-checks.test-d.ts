@@ -1,5 +1,5 @@
 // CORE-25, CORE-26, CORE-27, CORE-29, CORE-32 narrowing Checks (verification/core-typing.md).
-import { expectType, toBe } from "../test-utils/type-test-utils.ts"
+import { expectType, toBe, type Matches } from "../test-utils/type-test-utils.ts"
 import type { GetQueryError } from "../../src/core/sql-database.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import { type Both, type PgRows, type LiteRows, pgDb, liteDb } from "../test-utils/narrowing-rows.ts"
@@ -110,12 +110,10 @@ const _core32p = `select email from users where email = :p` as const
 await pgDb.query(_core32p, { p: null })
 // @ts-expect-error
 await liteDb.query(_core32p, { p: null })
-expectType<GetQueryError<typeof pgDb, typeof _core32p, { p: null }> extends DbtyperError<2509, string> ? true : false>(
+expectType<Matches<GetQueryError<typeof pgDb, typeof _core32p, { p: null }>, DbtyperError<2509, string>>>(toBe<true>())
+expectType<Matches<GetQueryError<typeof liteDb, typeof _core32p, { p: null }>, DbtyperError<2509, string>>>(
 	toBe<true>(),
 )
-expectType<
-	GetQueryError<typeof liteDb, typeof _core32p, { p: null }> extends DbtyperError<2509, string> ? true : false
->(toBe<true>())
 
 // Formerly the .pending file: the Checks this implementation made pass.
 const _pgP = await pgDb.query("select email from users where email = :p", { p: "x" })

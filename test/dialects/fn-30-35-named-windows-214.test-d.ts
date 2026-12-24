@@ -138,10 +138,10 @@ expectType<BothCode<`select id from sales window w as (order by id) where id > 1
 expectType<BothCode<`select id from sales window w as (order by id) group by id`>>(toBe<[4609, 4609]>())
 expectType<Both<`select id from sales window w as (order by id) limit 1`>>(toBe<[null, null]>())
 expectType<BothCode<`select id from sales limit 1 window w as (order by id)`>>(toBe<[4609, 4609]>())
-expectType<BothCode<`select id from sales offset 1 window w as (order by id)`>>(toBe<[4609, 4609]>())
+expectType<BothCode<`select id from sales limit 1 offset 1 window w as (order by id)`>>(toBe<[4609, 4609]>())
 expectType<BothCode<`select 1 from sales window w (order by id)`>>(toBe<[4600, 4600]>())
 expectType<BothCode<`select 1 from sales window w as order by id`>>(toBe<[4600, 4600]>())
-expectType<BothCode<`select 1 from sales window w as (order by id`>>(toBe<[4601, 4601]>())
+expectType<BothCode<`select 1 from sales window w as (order by id x)`>>(toBe<[4601, 4601]>()) // closed later: ERR-17
 expectType<BothCode<`select 1 from sales window w as (limit 1)`>>(toBe<[4602, 4602]>())
 // Check FN-34 (#359): a window used before a misplaced WINDOW clause is 4604, as the use is read first
 expectType<BothCode<`select row_number() over w from sales order by id window w as (order by id)`>>(

@@ -1,10 +1,10 @@
 import type { JsqlDatabaseShape, JsqlSchemaShape, JsqlTypeShape } from "../core/jsql-shapes.ts"
-import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAtName, ErrorUpTo, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenEot } from "../lexer/sql-lexer.ts"
 import type { TokenString } from "../lexer/sql-lexer.ts"
 import type { TokenKey, TokenIdent, AsIdent } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
-import type { DbtyperError, DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
+import type { DbtyperError, DbtyperErrorShape, FormatError, Errors, TokenPlace } from "../dbtyper-error.ts"
 import type { ParseSqlType } from "./parse-sql-type-words.ts"
 import type { SkipBracketedUntil, SkipFailedExpression, SkipFailedStatement } from "./skip-statement.ts"
 import type { ParseQualifiedName } from "./parse-qualified-name.ts"
@@ -34,25 +34,36 @@ type ParseCreateTypeQualifiedWhenSchKnown<
 	IfNotExists extends boolean,
 	Sch extends keyof Db["schemas"] & string,
 	Typ extends string,
+	NameAt extends string,
 > =
 	JsqlDbGetType<Db, Sch, Typ> extends null
 		? ParseCreateTypeAsEnum<R, Db, Sch, Typ, IfNotExists>
 		: IfNotExists extends true
 			? ParseCreateTypeAsEnum<R, Db, Sch, Typ, true>
-			: SkipFailedStatement<R, Db, FormatError<Errors["TYPE_ALREADY_EXISTS_USE_IF_NOT_EXISTS"], []>>
+			: SkipFailedStatement<
+					R,
+					Db,
+					ErrorUpTo<
+						FormatError<Errors["TYPE_ALREADY_EXISTS_USE_IF_NOT_EXISTS"], []>,
+						TokenPlace<NameAt, "token">,
+						PeekToken<R, "place">
+					>
+				>
 
+/** `NameAt`: the text after the name's first token, where an unknown schema points (#384). */
 type ParseCreateTypeQualifiedWhenNameOk<
 	R extends ParserMonad,
 	Db extends JsqlDatabaseShape,
 	IfNotExists extends boolean,
 	Sch extends string,
 	Typ extends string,
+	NameAt extends string,
 > =
 	JsqlDbGetSchema<Db, Sch> extends JsqlSchemaShape
 		? Sch extends keyof Db["schemas"]
-			? ParseCreateTypeQualifiedWhenSchKnown<R, Db, IfNotExists, Sch & keyof Db["schemas"] & string, Typ>
+			? ParseCreateTypeQualifiedWhenSchKnown<R, Db, IfNotExists, Sch & keyof Db["schemas"] & string, Typ, NameAt>
 			: never
-		: SkipFailedStatement<R, Db, FormatError<Errors["UNKNOWN_SCHEMA"], [Sch, "CREATE TYPE"]>>
+		: SkipFailedStatement<R, Db, ErrorAtName<FormatError<Errors["UNKNOWN_SCHEMA"], [Sch, "CREATE TYPE"]>, NameAt>>
 
 type ParseCreateTypeQualified<Tokens extends ParserMonad, Db extends JsqlDatabaseShape, IfNotExists extends boolean> =
 	ParseQualifiedName<Tokens, Db> extends [
@@ -62,7 +73,7 @@ type ParseCreateTypeQualified<Tokens extends ParserMonad, Db extends JsqlDatabas
 		infer Typ extends string,
 	]
 		? E extends null
-			? ParseCreateTypeQualifiedWhenNameOk<R, Db, IfNotExists, Sch, Typ>
+			? ParseCreateTypeQualifiedWhenNameOk<R, Db, IfNotExists, Sch, Typ, PeekToken<Tokens, "after">>
 			: [R, Db, E extends DbtyperErrorShape ? E : FormatError<Errors["INVALID_CREATE_TYPE_NAME_PARSE"], []>]
 		: never
 

@@ -9,7 +9,7 @@ import { createDriver, sqlMigrations, type DataBase } from "../../src/core/sql-d
 import type { PostgresDriver } from "../../src/postgres/index.ts"
 import { betterSqlite3Driver, nodeSqliteDriver } from "../../src/sqlite/index.ts"
 import type { SqliteDriver } from "../../src/sqlite/index.ts"
-import { expectType, toBe } from "../test-utils/type-test-utils.ts"
+import { expectType, toBe, type Matches } from "../test-utils/type-test-utils.ts"
 
 const schema = "create table users (id integer primary key, name text not null)"
 const betterConn = new BetterSqlite3Database(":memory:")
@@ -97,7 +97,7 @@ describe("SQLT-83: a database whose driver is not synchronous has no such method
 		expectType<"streamSync" extends keyof typeof pgDb ? true : false>(toBe<false>())
 		assert.equal("querySync" in pgDb, false)
 		type _Pg = PostgresDriver
-		expectType<_Pg extends { synchronous: true } ? true : false>(toBe<false>())
+		expectType<Matches<_Pg, { synchronous: true }>>(toBe<false>())
 		expectType<SqliteDriver["synchronous"]>(toBe<true>())
 		// an untyped (`never`) driver config neither gets the sync methods nor turns the database into `never`
 		type Untyped = DataBase<{ defaultSchema: "public"; schemas: {} }, never>
