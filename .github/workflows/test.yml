@@ -93,6 +93,27 @@ jobs:
               run: npm run typecheck:oldest-ts
               shell: bash
 
+    # LIM-8: the stress type-check output has no compiler-internal error (TS2589, TS2590, TS2321). It runs the whole
+    # `typecheck:stress` again, minutes, so it is its own job and not part of test:ci.
+    stress-internal-errors:
+        runs-on: ubuntu-latest
+
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v4
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v4
+              with:
+                  node-version: "26"
+                  cache: "npm"
+
+            - name: Install dependencies
+              run: npm ci
+
+            - name: The stress type-check has no TS2589, TS2590 or TS2321
+              run: npm run test:lim-8
+
     # TEST-6/7: the tests that need a real PostgreSQL (test/runtime/pgt-35-checks-real-postgres.test.ts and the
     # integration tests of the two Postgres examples). scripts/test-real-postgres.ts creates a database per suite.
     # #141 (PGT-1): the runtime tests run against both `postgres` majors (the installed version is the matrix entry).

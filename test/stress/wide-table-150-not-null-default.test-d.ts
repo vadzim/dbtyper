@@ -1,6 +1,5 @@
-// #142, LIM-5 (dbtyper-spec#8): a 150-column table of `not null default 0` columns must typecheck (no TS2589). 140 columns
+// #142, LIM-5: a 150-column table of `not null default 0` columns must typecheck (no TS2589). 140 columns
 // in CREATE TABLE and 10 added by ALTER TABLE, as 150 of them in one statement are over 1,000 tokens (LIM-1).
-// Known gap: about 300 such columns still fail (5M instantiation cap, ~30k instantiations per column).
 import { sqlMigrations } from "../../src/core/sql-database.ts"
 import { mockDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"

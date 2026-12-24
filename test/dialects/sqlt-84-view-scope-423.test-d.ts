@@ -133,7 +133,7 @@ const _g2 = await o
 	)
 	.database()
 	.query(`select * from v`)
-// SQLT-86 (spec 0ffcb42, #431): the view reads the new table again, so its `a` is the new INTEGER column
+// SQLT-86 (#431): the view reads the new table again, so its `a` is the new INTEGER column
 expectType<typeof _g2>(toBe<{ a: number | null }[]>())
 const _g3 = o.apply(`create view v as select a from t; create view w as select * from v; drop view v;`)
 expectType<GetApplyError<typeof _g3, `alter table o rename to o2`>>(

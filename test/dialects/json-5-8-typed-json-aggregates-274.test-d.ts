@@ -1,4 +1,4 @@
-// JSON-5…JSON-8 (product/json.md, spec 884ea0c; #274): json_agg / json_object_agg, whole-row references, to_json /
+// JSON-5…JSON-8 (product/json.md; #274): json_agg / json_object_agg, whole-row references, to_json /
 // row_to_json / ROW(…), and the union of shapes where values combine (CASE, COALESCE, UNION [ALL]); PGT-31.
 import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
 import type { JsonValue } from "../../src/postgres/postgres-type-map.ts"

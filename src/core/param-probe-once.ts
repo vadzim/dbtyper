@@ -5,7 +5,7 @@
  * the type, records the pair on the token stream (`SkipToken<M, pairs>`, src/lexer/parser-monad.ts) and the parse goes on.
  * When every parameter is typed that way the first parse is also the last one, and its result is the result of the
  * query. This file holds the "named once" test and the helpers of the clauses that go on (WHERE / ON / HAVING, the
- * cells of INSERT VALUES, SET lists, LIMIT / OFFSET); DECISIONS.md, "One pass for parameters".
+ * cells of INSERT VALUES, SET lists, LIMIT / OFFSET).
  */
 import type { EmptyExpressionParams } from "../parser/parse-expression-ast.ts"
 import type { ParserSyntax } from "./dialect.ts"

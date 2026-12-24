@@ -46,6 +46,12 @@ const jobs: Job[] = [
 		run: sh => sh(["npx", "-y", "node@22", "--import", "tsx", "--test", "packages/dbtyper-nest/test/*.test.ts"]),
 	},
 	{ name: "skipped-checks", when: always, run: (_sh, log) => skippedChecks(log) },
+	// LIM-8: the stress type-check has no compiler-internal error; it type-checks the stress files again (minutes).
+	{
+		name: "stress-internal-errors",
+		when: any(/^(src\/|test\/stress\/|tsconfig)/),
+		run: npm("--silent", "test:lim-8"),
+	},
 	// The real-PostgreSQL job of test.yml: pgvector/pgvector:pg16, postgres 3 and 4 (#141).
 	{
 		name: "real-postgres",

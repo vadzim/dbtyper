@@ -1,4 +1,4 @@
-// JSON-12 (product/json.md, spec 884ea0c; #276): `->` / `->>` with a literal key on a typed JSON value.
+// JSON-12 (product/json.md; #276): `->` / `->>` with a literal key on a typed JSON value.
 import { sqlMigrations, jsonType, type GetQueryError } from "../../src/core/sql-database.ts"
 import type { JsonValue } from "../../src/postgres/postgres-type-map.ts"
 import { mockDriver } from "../test-utils/test-databases.ts"

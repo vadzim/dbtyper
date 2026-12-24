@@ -1,4 +1,4 @@
-// FN-56, PGT-26, PGT-30, PGT-52 (spec PR #42, #299): ARRAY(subquery) with one column (3104), a data-modifying CTE
+// FN-56, PGT-26, PGT-30, PGT-52: ARRAY(subquery) with one column (3104), a data-modifying CTE
 // without RETURNING (cannot be read: 2200), extract(field FROM source), and the further built-ins with grouping()
 // (3419). The Check lines of verification/functions.md and postgres.md.
 import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"

@@ -1,4 +1,4 @@
-// Integration Test: PGT-14 and STMT-19 Checks (verification/postgres.md, statements.md @ 2a941c8), both lines whole.
+// Integration Test: PGT-14 and STMT-19 Checks (verification/postgres.md, statements.md), both lines whole.
 import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import { mockDriver } from "../test-utils/test-databases.ts"

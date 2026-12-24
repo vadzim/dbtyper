@@ -1,4 +1,4 @@
-// Check SQLT-37 (verification/sqlite.md, spec 493bc57, #436): SQLite rejects OFFSET without LIMIT or before it, so it is
+// Check SQLT-37 (verification/sqlite.md, #436): SQLite rejects OFFSET without LIMIT or before it, so it is
 // dbtyper:1900 like other PostgreSQL-only forms; `limit 2 offset 1` is accepted.
 import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
 import { sqliteMockDriver } from "../test-utils/test-databases.ts"

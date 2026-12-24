@@ -1,4 +1,4 @@
-// JSON-15 (product/json.md, spec 884ea0c; #276): the runtime part of Check JSON-12 against a real PostgreSQL through
+// JSON-15 (product/json.md; #276): the runtime part of Check JSON-12 against a real PostgreSQL through
 // the `postgres` driver: `->` / `->>` with literal keys on declared and built JSON, rows deep-equal the typed values.
 // Opt-in like PGT-35: skipped unless DBTYPER_PG_URL is set (the real-postgres CI job, scripts/test-real-postgres.ts).
 import assert from "node:assert/strict"

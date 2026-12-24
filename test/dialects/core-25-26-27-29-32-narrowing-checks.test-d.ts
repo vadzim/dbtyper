@@ -1,4 +1,4 @@
-// CORE-25, CORE-26, CORE-27, CORE-29, CORE-32 narrowing Checks (verification/core-typing.md @ dbtyper-spec design/not-null-narrowing 406fdcc).
+// CORE-25, CORE-26, CORE-27, CORE-29, CORE-32 narrowing Checks (verification/core-typing.md).
 import { expectType, toBe, type Matches } from "../test-utils/type-test-utils.ts"
 import type { GetQueryError } from "../../src/core/sql-database.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"

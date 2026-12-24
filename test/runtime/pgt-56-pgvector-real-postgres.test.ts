@@ -1,4 +1,4 @@
-// Check PGT-56 (runtime) of verification/postgres.md (spec 3eae3a3), written from the Check (METHOD §6.5, #380):
+// Check PGT-56 (runtime) of verification/postgres.md, written from the Check (METHOD §6.5, #380):
 // against a real PostgreSQL with pgvector ≥ 0.7 and `postgres` 3.4.x with default parsers, after
 // `insert into items (id, body, embedding, bits) values (1, 'a', '[1,2,3]', '101')`, `select embedding from items`
 // returns `{ embedding: "[1,2,3]" }`. Opt-in: skipped unless DBTYPER_PG_URL is set. Un-skipped by #376 (rename to .test.ts; the name ends in .test-d.skip.ts so that lint ignores it while it cannot compile).

@@ -1,4 +1,4 @@
-// Check lines PGT-63 of verification/postgres.md (spec 3eae3a3), written from the Checks (METHOD §6.5, test-first,
+// Check lines PGT-63 of verification/postgres.md, written from the Checks (METHOD §6.5, test-first,
 // #380). Un-skipped by #378.
 import { sqlMigrations, type GetApplyError, type GetQueryError } from "../../src/core/sql-database.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"

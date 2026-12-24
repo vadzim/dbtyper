@@ -1,5 +1,5 @@
 {
-	// Half 1 of the stress type-check (#215): the heaviest files, listed by name. See DECISIONS.md "Stress type-check split".
+	// Half 1 of the stress type-check (#215): the heaviest files, listed by name.
 	"extends": "./tsconfig.json",
 	"include": [
 		"test/stress/params-150-parameters-postgres.test-d.ts",
