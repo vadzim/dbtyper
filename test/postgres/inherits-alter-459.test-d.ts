@@ -33,3 +33,11 @@ await _db.query(`select id from b`)
 // ✅ SUCCESS: PGT-73 a table without INHERITS children is unchanged by its own ALTER
 const _solo = await _chain.apply(`alter table c add column y int;`).database().query(`select * from c`)
 expectType<typeof _solo>(toBe<Array<{ id: number | null; n: string; x: number | null; y: number | null }>>())
+
+// ✅ SUCCESS: PGT-73 a column another parent still has stays in the child after one parent drops it
+const _two = sqlMigrations({ driver: mockDriver })
+	.apply(`create table p (a int, b int); create table q (a int); create table pq (z int) inherits (p, q);`)
+	.apply(`alter table p drop column a, drop column b;`)
+	.database()
+const _pq = await _two.query(`select * from pq`)
+expectType<typeof _pq>(toBe<Array<{ a: number | null; z: number | null }>>())

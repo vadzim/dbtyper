@@ -14,7 +14,8 @@ import type { ParseTableTail, Unexpected, WithProp } from "./parse-create-table-
  * from the child, else from the parents. Only NOT NULL and DEFAULT carry over: no identity, primary key, unique or
  * foreign key. A merged column of two types is 3219. Parsed only on INHERITS, so other tables pay nothing.
  * The state keeps what parent ALTERs need (#459, src/parser/parse-alter-table-inherits.ts): `children` on each parent
- * (a tuple of `schema.table`) and `inherited_columns` on the child (the names it did not declare itself, a union).
+ * (a tuple of `schema.table`), `parents` (the same) and `inherited_columns` (the names it did not declare, a union)
+ * on the child.
  */
 export type ParseInherits<
 	Tokens extends ParserMonad,
@@ -105,12 +106,16 @@ type InheritsChild<
 						Tab,
 						WithProp<
 							WithProp<
-								WithProp<WithProp<C, "columns", M["columns"]>, "column_facts", M["facts"]>,
-								"order",
-								M["order"]
+								WithProp<
+									WithProp<WithProp<C, "columns", M["columns"]>, "column_facts", M["facts"]>,
+									"order",
+									M["order"]
+								>,
+								"inherited_columns",
+								Exclude<keyof M["columns"], keyof C["columns"]>
 							>,
-							"inherited_columns",
-							Exclude<keyof M["columns"], keyof C["columns"]>
+							"parents",
+							Ps
 						>
 					> extends infer Db1 extends JsqlDatabaseShape
 					? AddChild<Db1, Ps, `${Sch}.${Tab}`> extends infer NewDb extends JsqlDatabaseShape
