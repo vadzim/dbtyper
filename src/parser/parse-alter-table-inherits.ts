@@ -92,34 +92,38 @@ type ScanActions<T extends ParserMonad, Only extends boolean, Dropped extends st
 		? PeekToken<T> extends TokenKey<"add">
 			? PeekToken<R1> extends ConstraintKw
 				? NextAction<T, Only, Dropped>
-				: Must<T, Only, Dropped, "ADD COLUMN">
+				: Must<T, Only, Dropped, `ADD COLUMN ${NameAt<NoColumnKw<R1>>}`>
 			: PeekToken<T> extends TokenKey<"rename">
 				? PeekToken<R1> extends TokenKey<"to"> | TokenKey<"constraint">
 					? NextAction<T, Only, Dropped>
-					: Must<T, Only, Dropped, "RENAME COLUMN">
+					: Must<T, Only, Dropped, `RENAME COLUMN ${NameAt<NoColumnKw<R1>>}`>
 				: PeekToken<T> extends TokenKey<"alter">
 					? Only extends true
 						? PeekToken<SkipToken<NoColumnKw<R1>>> extends TypeKw
 							? PeekToken<SkipToken<NoColumnKw<R1>>> extends TokenKey<"set">
 								? PeekToken<SkipToken<SkipToken<NoColumnKw<R1>>>> extends
 										TokenKey<"data"> | TokenIdent<"data">
-									? Must<T, Only, Dropped, "ALTER COLUMN TYPE">
+									? Must<T, Only, Dropped, `ALTER COLUMN ${NameAt<NoColumnKw<R1>>} TYPE`>
 									: NextAction<T, Only, Dropped>
-								: Must<T, Only, Dropped, "ALTER COLUMN TYPE">
+								: Must<T, Only, Dropped, `ALTER COLUMN ${NameAt<NoColumnKw<R1>>} TYPE`>
 							: NextAction<T, Only, Dropped>
 						: NextAction<T, Only, Dropped>
 					: PeekToken<T> extends TokenKey<"drop">
 						? NoColumnKw<R1> extends infer R2 extends ParserMonad
 							? PeekToken<R2> extends TokenKey<"constraint">
 								? NextAction<T, Only, Dropped>
-								: PeekToken<R2> extends TokenKey<"if">
-									? NextAction<T, Only, Dropped | DropName<SkipToken<SkipToken<R2>>>>
-									: NextAction<T, Only, Dropped | DropName<R2>>
+								: NextAction<T, Only, Dropped | NameAt<R2>>
 							: never
 						: NextAction<T, Only, Dropped>
 		: never
 
-type DropName<T extends ParserMonad> = AsIdent<PeekToken<T>> extends TokenIdent<infer N extends string> ? N : never
+/** The column name at `T`, after `IF [NOT] EXISTS`. */
+type NameAt<T extends ParserMonad> =
+	PeekToken<T> extends TokenKey<"if" | "not" | "exists">
+		? NameAt<SkipToken<T>>
+		: AsIdent<PeekToken<T>> extends TokenIdent<infer N extends string>
+			? N
+			: never
 
 type Must<T extends ParserMonad, Only extends boolean, Dropped extends string, Act extends string> = Only extends true
 	? SkipUntilCommaOrSemi<T> extends [infer R extends ParserMonad, unknown]
