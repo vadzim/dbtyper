@@ -1,4 +1,4 @@
-// CORE-11, SQLT-84 (#441, spec 44be23f): a view's column list names the columns, so it replaces repeated select-list
+// CORE-11, SQLT-84 (#441): a view's column list names the columns, so it replaces repeated select-list
 // names. `create view x (p, q) as select a, a from t` is applied in both dialects; a repeat in the list itself,
 // `y (p, p)`, is `p`, `p:1` on SQLite and SCHEMA-17's 3911 on PostgreSQL (#442). Skipped until the implementer turns it on
 // (rename the file to `.test-d.ts`).

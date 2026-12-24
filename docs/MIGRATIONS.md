@@ -72,7 +72,7 @@ A migration dbtyper cannot parse yet (a partitioned table, an R-Tree virtual tab
 - **`declare(effect)`**: a types-only step: the effect changes the schema, nothing is recorded or run. Use it to adopt dbtyper in a project with a long history: `sqlMigrations({ driver }).declare(currentSchemaDdl).apply(m301)…`, where `currentSchemaDdl` is the live schema as DDL (a trimmed `pg_dump --schema-only` or SQLite `.schema`). If fresh databases must still be created from the dump, use `.applyUntyped(dumpSql, { effect: currentSchemaDdl })` instead. `declare` may stand anywhere, for example for tables an extension creates.
 - **dbtyper trusts the effect.** It never compares it with `sql` or with the database: an effect that misstates the SQL gives types that do not match the database. Keep the effect next to its SQL, as `002.do.events.js` above does.
 
-More in [Untyped SQL](./UNTYPED.md). Complete examples: `examples/typed-sqlite-node/migrations/003.do.spots.js` (an R-Tree table) and `examples/typed-postgres/migrations/005.do.events.js` (a partitioned table).
+More in [Untyped SQL](./UNTYPED.md). Complete examples: [`examples/typed-sqlite-node/migrations/003.do.spots.js`](../examples/typed-sqlite-node/migrations/003.do.spots.js) (an R-Tree table) and [`examples/typed-postgres/migrations/005.do.events.js`](../examples/typed-postgres/migrations/005.do.events.js) (a partitioned table).
 
 ## Recipe: PostgreSQL with postgrator
 

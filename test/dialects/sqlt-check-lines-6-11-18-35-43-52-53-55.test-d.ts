@@ -1,4 +1,4 @@
-// Integration Test: SQLT-6, SQLT-11, SQLT-18, SQLT-35, SQLT-43, SQLT-52, SQLT-53, SQLT-55 Checks (verification/sqlite.md @ 2a941c8)
+// Integration Test: SQLT-6, SQLT-11, SQLT-18, SQLT-35, SQLT-43, SQLT-52, SQLT-53, SQLT-55 Checks (verification/sqlite.md)
 // SQLT-6 column d (decimal) and SQLT-18 part 2 (1912) are in the sibling *.skip.ts files.
 import { sqlMigrations, type GetApplyError, type GetQueryError } from "../../src/core/sql-database.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"

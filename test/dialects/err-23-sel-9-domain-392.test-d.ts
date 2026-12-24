@@ -1,6 +1,6 @@
 // ERR-23 over the rest of its domain (#392, by the implementer): an implicit alias or a misspelled clause keyword in
 // DELETE, UPDATE and INSERT … SELECT, inside a subquery or a CTE body, after a set operator, after FOR and NULLS, and
-// SQLite's DML target alias. SEL-9: of several tables one edit away, the first declared is suggested (spec b281976).
+// SQLite's DML target alias. SEL-9: of several tables one edit away, the first declared is suggested.
 import { sqlMigrations, type CheckedSql, type GetQueryError } from "../../src/index.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import { mockDriver, sqliteDriver } from "../test-utils/test-databases.ts"

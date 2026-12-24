@@ -1,4 +1,4 @@
-// PGT-51, FN-Q13 A, EXPR-12, CORE-2, SEL-47, SQLT-53 (spec PR #42, #298): WITHIN GROUP,
+// PGT-51, FN-Q13 A, EXPR-12, CORE-2, SEL-47, SQLT-53: WITHIN GROUP,
 // IS [NOT] TRUE|FALSE|UNKNOWN and CTE MATERIALIZED hints. The Check lines of verification/postgres.md, expressions.md,
 // select.md and sqlite.md.
 import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
@@ -52,7 +52,7 @@ expectType<typeof _p>(toBe<Array<{ p: number | null }>>())
 expectType<LiteErr<`select mode() within group (order by name) from users`>>(toBe<1900>())
 expectType<LiteErr<`select percentile_cont(0.5) within group (order by id) from users`>>(toBe<1900>())
 
-// EXPR-12 (spec 89e5e7c: IS [NOT] TRUE|FALSE|UNKNOWN, EXPR-Q11 A), CORE-2
+// EXPR-12 (IS [NOT] TRUE|FALSE|UNKNOWN, EXPR-Q11 A), CORE-2
 const _t = await pg.query(`select b is true as x, b is not unknown as y from f`)
 expectType<typeof _t>(toBe<Array<{ x: boolean; y: boolean }>>())
 const _t2 = await pg.query(

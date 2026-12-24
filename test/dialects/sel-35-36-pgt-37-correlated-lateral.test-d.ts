@@ -1,5 +1,5 @@
-// Integration Test: SEL-19, SEL-23, SEL-35, SEL-36, PGT-37 Checks (verification/select.md, verification/postgres.md
-// @ dbtyper-spec 25f8801, design/correlated-subqueries): correlated select-list subqueries, LATERAL
+// Integration Test: SEL-19, SEL-23, SEL-35, SEL-36, PGT-37 Checks (verification/select.md, verification/postgres.md):
+// correlated select-list subqueries, LATERAL
 import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
 import { mockDriver, sqliteMockDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"

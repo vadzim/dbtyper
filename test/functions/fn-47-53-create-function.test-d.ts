@@ -1,5 +1,4 @@
-// FN-47…FN-53: functions declared by CREATE FUNCTION in PostgreSQL migrations (verification/functions.md, spec
-// branch design/user-functions ab9a0c3).
+// FN-47…FN-53: functions declared by CREATE FUNCTION in PostgreSQL migrations (verification/functions.md).
 import { sqlMigrations, type GetApplyError, type GetQueryError } from "../../src/core/sql-database.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import { mockDriver, sqliteDriver } from "../test-utils/test-databases.ts"

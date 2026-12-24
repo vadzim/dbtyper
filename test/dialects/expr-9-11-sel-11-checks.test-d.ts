@@ -1,4 +1,4 @@
-// Check lines EXPR-9, EXPR-11 (verification/expressions.md) and SEL-11 (verification/select.md), spec 89e5e7c.
+// Check lines EXPR-9, EXPR-11 (verification/expressions.md) and SEL-11 (verification/select.md).
 import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import { mockDriver } from "../test-utils/test-databases.ts"

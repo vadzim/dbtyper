@@ -1,4 +1,4 @@
-// Integration Test: PARAM-5, PARAM-13, PARAM-17, PARAM-18, PARAM-19 Checks (verification/parameters.md @ 2a941c8)
+// Integration Test: PARAM-5, PARAM-13, PARAM-17, PARAM-18, PARAM-19 Checks (verification/parameters.md)
 // The runtime half of PARAM-17 ("Missing SQL parameter :nope") is in test/runtime/check-lines-param-17-stmt-17.test.ts.
 import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
 import { postgresSqlDriver } from "../../src/postgres/index.ts"

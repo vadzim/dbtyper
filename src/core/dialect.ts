@@ -2,7 +2,7 @@
  * Dialect seam: which SQL engine a migration chain speaks, and which syntax belongs to one engine only.
  * Spec DSEL-1, DSEL-3, DSEL-5, DSEL-6, DSEL-7, DSEL-11; #51 (track A).
  *
- * Decision (#51, also in DECISIONS.md):
+ * Decision (#51):
  * - The dialect is a field of the driver's type-level config (`DriverConfig["dialect"]`), never a separate setting
  *   (DSEL-1, DSEL-8). It reaches the type-level parser as one extra flag in the lexer's `Syntax` string union
  *   (`dialect:postgres` / `dialect:sqlite`, see {@link ParserSyntaxOf}), so no parser signature changes: every parser
@@ -98,7 +98,7 @@ export type DialectName = keyof Dialects
  * without CASCADE, which drops the constraint, PostgreSQL, #207; "keep" = nothing, SQLite); `viewsFollowTables`: a view's
  * column names and `*` follow later RENAME / ADD / DROP COLUMN of its tables (SQLT-84, src/core/jsql-view-follow.ts); `shortViewColumnList`: a view's column list shorter than its select renames the
  * first columns and the rest keep their names (PostgreSQL, SCHEMA-17, #442; SQLite: 3910).
- * Corpus facts (spec PR #37): `checkedReferences`: a REFERENCES target must exist (CORE-17; SQLite: never checked, SQLT-76);
+ * Corpus facts: `checkedReferences`: a REFERENCES target must exist (CORE-17; SQLite: never checked, SQLT-76);
  * `textDefaultTypes`: column types whose DEFAULT may be TEXT though an INSERT value may not (SQLite, SQLT-77);
  * `commaJoinScope`: the ON of a JOIN after a `,` item sees its own join chain ("group", PostgreSQL) or every item to
  * its left ("all", SQLite; SEL-43); `unaliasedDerived`: a derived table may have no alias, its columns then reachable only unqualified (SQLite; SEL-19, #417; PostgreSQL: 1113, PGT-1 supports PG 14 and 15, which reject it); `returningFromItems`: RETURNING of `UPDATE … FROM` reads the FROM items (DML-22).
