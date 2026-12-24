@@ -153,7 +153,7 @@ describe("IMP-13 dump format", () => {
 		assert.deepEqual(rest, [], "one module")
 		const chain = await readFile(join(out, "index.ts"), "utf8")
 		assert.equal(chain.split("\n").filter(l => l.includes(".applyUntyped(")).length, 1)
-		const m = await import(join(out, mod!))
+		const m = (await import(join(out, mod!))) as { effect(): { sql?: string } }
 		const effect: string = String(m.effect().sql ?? m.effect())
 		assert.match(effect, /CREATE TABLE/i)
 		assert.match(effect, /CREATE TYPE/i)
@@ -250,7 +250,9 @@ describe("IMP-19 typeorm format", () => {
 		assert.equal(r.code, 0, all(r))
 		const files = await moduleFiles(out)
 		assert.equal(files.length, 2)
-		const sql = await Promise.all(files.map(async f => (await import(join(out, f))).generateSql() as unknown))
+		const sql = await Promise.all(
+			files.map(async f => ((await import(join(out, f))) as { generateSql(): unknown }).generateSql()),
+		)
 		const text = sql.map(s => JSON.stringify(s)).join("\n")
 		assert.ok(text.indexOf("CREATE TABLE a") < text.indexOf("CREATE TABLE b"))
 		assert.ok(text.indexOf("CREATE TABLE b") < text.indexOf("CREATE TABLE d"))
