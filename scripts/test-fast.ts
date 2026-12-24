@@ -1,5 +1,5 @@
 // The fast test tier (#418): `npm run test:fast`, about 50 s, run on every change; the full suite runs once, in the gate.
-// It type-checks src (tsconfig.json) and runs the runtime tests (real-PostgreSQL tests skip without DBTYPER_PG_URL).
+// It builds src (type-checks it, emits dist/ for the packed-package tests) and runs the runtime tests (real-PostgreSQL tests skip without DBTYPER_PG_URL).
 // With file arguments (`npm run test:fast -- test/x.test-d.ts`) it also type-checks just those files with the test
 // config's options. Output is quiet: a log per step in `.logs/fast/`; only a failing step prints its tail.
 import { spawn } from "node:child_process"
@@ -23,7 +23,8 @@ const run = async (name: string, cmd: string[]): Promise<boolean> => {
 
 await mkdir(logDir, { recursive: true })
 const steps: [string, string[]][] = [
-	["typecheck", ["npx", "tsc", "--noEmit", "-p", "tsconfig.json"]],
+	// The build type-checks src and emits dist/, which the packed-package tests (test/import) need.
+	["build", ["npx", "tsc", "-p", "tsconfig.build.json"]],
 	["runtime", ["node", "--test", "test/**/*.test.ts"]],
 ]
 if (files.length > 0) {
