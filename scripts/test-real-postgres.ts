@@ -41,7 +41,7 @@ const suites = [
 	{ database: "dbtyper_run2641", args: ["--test", "test/runtime/run-26-41-transactions-pg-351.test.ts"] },
 	{ database: "dbtyper_run39", args: ["--test", "test/runtime/run-39-stmt-q5-pg-runtime-356-323.test.ts"] },
 	{ database: "dbtyper_run5260", args: ["--test", "test/runtime/run-52-60-runtime-schema-350.test.ts"] },
-	{ database: "dbtyper_imp17", args: ["--test", "test/import/imp-17-round-trip-real-postgres.test.ts"] },
+	{ database: "dbtyper_imp17", args: ["--test", "test/import/imp-17-round-trip-real-postgres.pack.test.ts"] },
 	{ database: "dbtyper_example_postgres", args: ["--test", "examples/typed-postgres/test/integration.test.ts"] },
 	{ database: "dbtyper_example_nest", args: ["--test", "examples/nest-postgres/test/integration.test.ts"] },
 ]

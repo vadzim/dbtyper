@@ -47,8 +47,15 @@ export async function scratchProject(): Promise<{ dir: string; dispose: () => Pr
 	)
 	const install = await sh(
 		dir,
-		`npm i ${tarball} postgres@^3.4 better-sqlite3 && npm i -D typescript @types/node && git init -q && git add -A && git -c user.email=a@b -c user.name=n commit -qm init`,
+		`npm i ${tarball} postgres@^3.4 better-sqlite3 && npm i -D typescript @types/node && git init -q`,
 	)
+	// a scratch repo of the test, not ours: ignore node_modules and skip the host's global commit hooks
+	await writeFile(join(dir, ".gitignore"), "node_modules\n")
+	const commit = await sh(
+		dir,
+		"git add -A && git -c core.hooksPath=/dev/null -c user.email=a@b -c user.name=n commit -qm init",
+	)
+	if (commit.code !== 0) throw new Error(commit.stdout + commit.stderr)
 	if (install.code !== 0) throw new Error(install.stdout + install.stderr)
 	return {
 		dir,
