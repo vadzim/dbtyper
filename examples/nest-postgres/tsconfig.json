@@ -9,9 +9,14 @@
 			"dbtyper": ["../../src/index.ts"],
 			"dbtyper/postgres": ["../../src/postgres/index.ts"],
 			"dbtyper-nest": ["../../packages/dbtyper-nest/src/index.ts"]
-		},
-		"ignoreDeprecations": "6.0"
+		}
 	},
-	"include": ["src/**/*.ts", "migrations/**/*.js", "scripts/**/*.ts", "test/**/*.ts"],
+	"include": [
+		"src/**/*.ts",
+		"migrations/**/*.js",
+		"scripts/**/*.ts",
+		"test/**/*.ts",
+		"../../scripts/typescript-6-tool.ts"
+	],
 	"exclude": []
 }

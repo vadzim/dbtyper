@@ -171,11 +171,33 @@ export type ParsedSql<Stmt extends string> = true extends HasSqlHole<Stmt> ? str
 
 /** RUN-51: SQL typed as `string` or as a template with a `string`/`number` hole is never accepted; a literal passes through. */
 export type RequireLiteralSql<Stmt extends string> =
-	true extends HasSqlHole<Stmt>
-		? FormatError<Errors["SQL_NOT_STRING_LITERAL"], []> extends DbtyperError<infer Code, infer Msg>
-			? FormatErrorText<Code, Msg>
-			: never
-		: Stmt
+	// PKG-1: on TypeScript 6 every query and migration is refused with the message, not left to fail in the parser
+	// as TS2589.
+	OldTypeScript extends true
+		? "dbtyper needs TypeScript 7.0 or newer"
+		: true extends HasSqlHole<Stmt>
+			? FormatError<Errors["SQL_NOT_STRING_LITERAL"], []> extends DbtyperError<infer Code, infer Msg>
+				? FormatErrorText<Code, Msg>
+				: never
+			: Stmt
+
+/**
+ * PKG-1: TypeScript 6 splits a string type by UTF-16 unit (the emoji leaves a rest), TypeScript 7 by code point.
+ * typescript-eslint runs on TypeScript 6 (TypeScript 7 has no JavaScript API) and must read the queries of our own
+ * tests: scripts/typescript-6-tool.ts, part of its programs only, adds `typescript6Tool` to {@link TypeScript6Tool}.
+ */
+type OldTypeScript = "typescript6Tool" extends keyof TypeScript6Tool
+	? false
+	: "\u{1F600}" extends `${infer _}${infer R}`
+		? R extends ""
+			? false
+			: true
+		: false
+
+/** Empty here; see {@link OldTypeScript}. */
+export interface TypeScript6Tool {
+	readonly none?: never
+}
 
 /**
  * The error of `.stream()` (requires SELECT or RETURNING) as code and message, or `null` when it is valid, for

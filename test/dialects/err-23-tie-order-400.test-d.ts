@@ -1,5 +1,5 @@
 // #400 (a bug fix, by the implementer): ERR-23 suggests one word when two clause keywords are one edit from the
-// misspelling, and that word does not depend on the order TypeScript lists a union in (tsc 6 and tsc 7 may differ):
+// misspelling, and that word does not depend on the order TypeScript lists a union in:
 // the alphabetically first, a fixed rule as SEL-9 and ERR-24 take the first declared.
 import type { AlphabeticallyFirst, ClosestName } from "../../src/parser/name-suggest.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
