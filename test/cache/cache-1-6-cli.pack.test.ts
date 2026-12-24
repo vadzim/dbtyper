@@ -1,8 +1,7 @@
 // Checks CACHE-1, CACHE-2, CACHE-3 (cli), CACHE-5, CACHE-6 (cli), ERR-32 and the `dbtyper cache` part of RUN-20 of #457
-// (spec verification/schema-cache.md, errors.md, runtime.md at b5ea784). Slow tier: each test installs the packed `dbtyper`
+// (spec verification/schema-cache.md, errors.md, runtime.md); CACHE-3 (throwing chain module) and CACHE-7 of #461 (spec 31c2f13). Slow tier: each test installs the packed `dbtyper`
 // into a scratch project (needs `npm run build` and the network, as scratchProject).
-// Skipped until #457 is implemented: rename to cache-1-6-cli.pack.test.ts. The costs (CACHE-1 include variants, CACHE-4,
-// LIM-20, LIM-21, TEST-22) are in test/bench/cache-budget.pack.test.skip.ts.
+// The costs (CACHE-1 include variants, CACHE-4, LIM-20, LIM-21, TEST-22) are in test/bench/cache-budget.pack.test.ts.
 import assert from "node:assert/strict"
 import { createHash } from "node:crypto"
 import { access, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
@@ -250,5 +249,67 @@ describe("CACHE-6 (cli) npm ci and prepare", () => {
 		assert.equal(ci.code, 0, ci.stdout + ci.stderr)
 		assert.equal(keysHeld(await readFile(cacheFile(p.dir), "utf8"), p.sql), p.sql.length)
 		await access(join(p.dir, "package.json"))
+	})
+})
+
+describe("CACHE-3 and CACHE-7 small projects", () => {
+	let p: Awaited<ReturnType<typeof scratchProject>>
+	let shipped = ""
+	before(async () => {
+		p = await scratchProject()
+		shipped = await cached()
+		await writeFile(
+			join(p.dir, "tsconfig.json"),
+			JSON.stringify({
+				compilerOptions: {
+					strict: true,
+					module: "nodenext",
+					noEmit: true,
+					allowImportingTsExtensions: true,
+					types: ["node"],
+				},
+				include: ["*.ts"],
+			}),
+		)
+	})
+	after(async () => {
+		await p.dispose()
+	})
+	const cached = async () => readFile(cacheFile(p.dir), "utf8")
+	const header =
+		`import { jsonType, sqlMigrations } from "dbtyper"\nimport { postgresSqlDriver } from "dbtyper/postgres"\n` +
+		`declare const sql: Parameters<typeof postgresSqlDriver>[0]\n`
+
+	it("Check CACHE-3: `dbtyper cache` on a project whose chain module throws at import time (a top-level throw) still writes the cache and exits 0", async () => {
+		const create = "create table thrown (id integer not null)"
+		await writeFile(
+			join(p.dir, "index.ts"),
+			`${header}export const db = sqlMigrations({ driver: postgresSqlDriver(sql) }).apply("${create}").database()\n` +
+				`throw new Error("the chain module must never be run")\n`,
+		)
+		const r = await runCache(p.dir)
+		assert.equal(r.code, 0, r.stdout + r.stderr)
+		assert.equal(keysHeld(await cached(), [create]), 1, "the chain is cached")
+		await rm(join(p.dir, "index.ts"))
+	})
+
+	it("Check CACHE-7: a chain with jsonTypes gets no entry from `dbtyper cache` and types as without a cache; a plain chain in the same project is cached", async () => {
+		const withJson = "create table docs (id integer not null, body jsonb not null)"
+		const plain = "create table plain (id integer not null)"
+		await writeFile(
+			join(p.dir, "index.ts"),
+			`${header}export const json = sqlMigrations({ driver: postgresSqlDriver(sql), jsonTypes: { "docs.body": jsonType<{ title: string }>() } })\n` +
+				`\t.apply("${withJson}").database()\nexport const rows: never = await json.query("select body from docs")\n` +
+				`export const plain = sqlMigrations({ driver: postgresSqlDriver(sql) }).apply("${plain}").database()\n`,
+		)
+		await writeFile(cacheFile(p.dir), shipped)
+		const none = (await tsc(p.dir)).stdout
+		assert.match(none, /title: string/, "the query types from jsonTypes")
+		const r = await runCache(p.dir)
+		assert.equal(r.code, 0, r.stdout + r.stderr)
+		const cache = await cached()
+		assert.equal(keysHeld(cache, [plain]), 1, "the plain chain is cached")
+		assert.equal(keysHeld(cache, [withJson]), 0, "the jsonTypes chain has no entry")
+		assert.equal((await tsc(p.dir)).stdout, none)
 	})
 })

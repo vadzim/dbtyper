@@ -8,18 +8,19 @@ import { exists } from "./read-common.ts"
 import { buildReport, type ImportReport } from "./report.ts"
 import { planHistory, probeStatements } from "./probe.ts"
 import { DEFAULT_OPTIONS, OPTIONS_FILE } from "./render.ts"
+import { editedModules, syncOutput } from "./rerun.ts"
 import { verifyChain } from "./verify.ts"
 
 export type ImportOptions = {
-	/** The history's format (IMP-5); `dump` and `typeorm` are named by the spec and come with #449. */
+	/** The history's format (IMP-5, IMP-13, IMP-19). */
 	format: "prisma" | "drizzle" | "flyway" | "liquibase-sql" | "sql" | "dump" | "typeorm"
-	/** The directory of the history (IMP-1). */
+	/** The directory of the history, or the file of a `dump` or of one Liquibase changelog (IMP-1). */
 	source: string
 	/** Default `db/dbtyper` (IMP-1). */
 	out?: string
 	/** `postgres` or `sqlite`; needed by the formats whose layout names none (IMP-5). */
 	dialect?: "postgres" | "sqlite"
-	/** IMP-10: only for the re-run, #449. */
+	/** IMP-10: write nothing; throw naming each file that would change, or the type errors of the chain. */
 	check?: boolean
 }
 
@@ -29,7 +30,6 @@ export type ImportOptions = {
  * ever changed and nothing outside `out` written (IMP-3); no database is touched (IMP-2).
  */
 export async function importMigrations(options: ImportOptions): Promise<ImportReport> {
-	if (options.check === true) throw new ImportError("--check is not available yet (IMP-10, #449)")
 	const out = resolve(options.out ?? "db/dbtyper")
 	const history = await readHistory(options.format, options.source)
 	const given = options.dialect === undefined ? undefined : dialectOf(options.dialect, "--dialect")
@@ -43,6 +43,7 @@ export async function importMigrations(options: ImportOptions): Promise<ImportRe
 
 	const planned = planHistory(history, dialect)
 
+	const check = options.check === true
 	const outExisted = await exists(out)
 	let succeeded = false
 	const probeDir = join(out, ".dbtyper-import-probe")
@@ -52,15 +53,21 @@ export async function importMigrations(options: ImportOptions): Promise<ImportRe
 		// IMP-Q8: an `options.ts` the user already has is checked with the chain and never rewritten.
 		const optionsPath = join(out, OPTIONS_FILE)
 		const kept = (await exists(optionsPath)) ? await readFile(optionsPath, "utf-8") : undefined
-		const { files, texts } = await verifyChain(probeDir, dialect, planned, kept ?? DEFAULT_OPTIONS)
-
-		await mkdir(out, { recursive: true })
-		for (const [name, text] of texts) await writeFile(join(out, name), text)
-		if (kept === undefined) await writeFile(optionsPath, DEFAULT_OPTIONS)
-		succeeded = true
-		return buildReport(history, planned, files)
+		const edited = await editedModules(out)
+		const { files, texts } = await verifyChain(probeDir, dialect, planned, kept ?? DEFAULT_OPTIONS, edited)
+		const sources = new Map(files.map((file, i) => [file, planned[i]!.source.sql]))
+		await syncOutput(out, texts, edited, sources, check)
+		if (kept === undefined && !check) await writeFile(optionsPath, DEFAULT_OPTIONS)
+		succeeded = !check
+		return buildReport(
+			history,
+			planned,
+			files,
+			[...edited.keys()].filter(name => texts.has(name)),
+		)
 	} finally {
 		await rm(probeDir, { recursive: true, force: true })
+		// Nothing is left when the import fails or only checks (IMP-4, IMP-10).
 		if (!outExisted && !succeeded) await rm(out, { recursive: true, force: true }).catch(() => undefined)
 	}
 }

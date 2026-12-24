@@ -5,7 +5,12 @@
 import { spawn } from "node:child_process"
 import { glob, mkdir, open, readFile, writeFile } from "node:fs/promises"
 
-const files = process.argv.slice(2)
+import { skippedChecks } from "./skipped-checks.ts"
+
+const named = process.argv.slice(2)
+// A `*.skip.ts` file named after `--` is type-checked like the gate's skipped-checks job does (#460); the glob never is.
+const skipped = named.filter(file => file.endsWith(".skip.ts"))
+const files = named.filter(file => !skipped.includes(file))
 const logDir = ".logs/fast"
 
 const run = async (name: string, cmd: string[]): Promise<boolean> => {
@@ -38,10 +43,14 @@ if (files.length > 0) {
 	)
 	steps.push(["files", ["npx", "tsc", "--noEmit", "-p", config]])
 }
+if (skipped.length > 0 && !(await skippedChecks(skipped, `${logDir}/skipped.log`))) {
+	console.log(`fast: FAIL skipped (${logDir}/skipped.log)`)
+	process.exit(1)
+}
 for (const [name, cmd] of steps) {
 	if (!(await run(name, cmd))) {
 		console.log(`fast: FAIL ${name}`)
 		process.exit(1)
 	}
 }
-console.log(`fast: ok ${steps.map(([name]) => name).join(" ")}`)
+console.log(`fast: ok ${[...(skipped.length > 0 ? ["skipped"] : []), ...steps.map(([name]) => name)].join(" ")}`)

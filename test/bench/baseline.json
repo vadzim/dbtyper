@@ -1,0 +1,7 @@
+{
+	"typical query (per query of 100)": 4042,
+	"large schema chain (200 tables, 50 steps)": 3025157,
+	"typical query on the large schema (per query of 10)": 5578,
+	"1,000-token statement": 282930,
+	"file with a 1,001-token query and a typical one": 297887
+}

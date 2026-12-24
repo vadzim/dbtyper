@@ -21,15 +21,16 @@ export const BUDGET = {
 	/** LIM-21: a step checked after the cached ones costs at most this times a step of the chain with no cache. */
 	uncachedStepFactor: 2,
 	/**
-	 * TEST-22's ratchet: the recorded median hover after an edit of each variant, in reference-machine ms (the measured
-	 * median divided by the calibration scale); the median may be at most 20% above it. Lowered after each improvement,
-	 * raised only by a commit that changes nothing else and says what costs the time.
+	 * TEST-22's ratchet (#462): the hover path's instantiations of each variant, recorded. They are exact and do not
+	 * depend on machine load, unlike wall time (a reference-program scale swung x1.43 to x4.67); the count may be at
+	 * most 20% above. Lowered after each improvement, raised only by a commit that changes nothing else and says what
+	 * costs the extra work. Wall time stays a coarse ceiling (the limits above).
 	 */
-	recordedHoverMs: {
-		"postgres, no cache": 1069,
-		"postgres, full cache": 223,
-		"sqlite, no cache": 1217,
-		"sqlite, full cache": 184,
+	recordedHoverInstantiations: {
+		"postgres, no cache": 1_433_775,
+		"postgres, full cache": 212_973,
+		"sqlite, no cache": 1_672_913,
+		"sqlite, full cache": 194_167,
 	} as Record<string, number>,
 	peakRssMb: 1500,
 	/**
@@ -112,11 +113,6 @@ export function budgetFailures(rows: TableRow[], columns: string[], scale: numbe
 			const max = limit * scale
 			if (!(value <= max))
 				failures.push(`${column}: ${label} hover after an edit ${value} ms > ${Math.round(max)} ms`)
-			const recorded = BUDGET.recordedHoverMs[column]
-			if (recorded !== undefined && !(value <= recorded * 1.2 * scale))
-				failures.push(
-					`${column}: ${label} hover after an edit ${value} ms > 120% of the recorded ${Math.round(recorded * scale)} ms (TEST-22)`,
-				)
 			const rss = num(rows.find(r => r.what === `${label} peak RSS, MB`)?.values[column])
 			if (!(rss <= BUDGET.peakRssMb))
 				failures.push(`${column}: ${label} peak RSS ${rss} MB > ${BUDGET.peakRssMb} MB`)
@@ -142,6 +138,15 @@ export function cacheCostFailures(
 	c: { chain: number; none: number; full: number; tail: number; steps: number },
 ): string[] {
 	const failures: string[] = []
+	const dialect = column.replace(", full cache", "")
+	for (const [variant, count] of [
+		[`${dialect}, no cache`, c.none],
+		[column, c.full],
+	] as const) {
+		const recorded = BUDGET.recordedHoverInstantiations[variant]
+		if (recorded !== undefined && !(count <= recorded * 1.2))
+			failures.push(`${variant}: hover path ${count} instantiations > 120% of the recorded ${recorded} (TEST-22)`)
+	}
 	if (!(c.full <= c.none * BUDGET.fullCacheCostShare))
 		failures.push(
 			`${column}: hover path ${c.full} instantiations > ${BUDGET.fullCacheCostShare} x ${c.none} with no cache`,

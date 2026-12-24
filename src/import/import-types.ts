@@ -19,6 +19,8 @@ export type MigrationHistory = {
 	skipped: Record<string, number>
 	/** Report lines about the history itself: repeatable migrations, placeholders, files the source does not name (IMP-5, IMP-12). */
 	notes: string[]
+	/** IMP-13: a schema dump: one step, always untyped, its effect only the dump's schema statements. */
+	dump?: boolean
 }
 
 /** IMP-4: the one error the tool prints for a problem with the source, the format or the dialect. */
