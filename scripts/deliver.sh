@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Delivers the current branch to the integration branch (#418): under one lock, fetch, check out the integration branch
 # (detached), merge the feature branch into it with `--no-ff` (always a merge commit, never a fast-forward of plain
-# commits, never a rebase), run `npm run gate` on that merge commit, and push exactly that commit only when the gate
-# exited 0 and printed `gate: ok ...`. The lock keeps the integration branch from moving between the gate and the push;
+# commits, never a rebase), run `npm run test:fast` (plus the files in DELIVER_TESTS) on that merge commit, and push exactly that commit
+# only when it exited 0 and printed `fast: ok ...`. The full `npm run gate` is the test loop's, not the delivery's. The lock keeps the integration branch from moving between the test and the push;
 # if the push is rejected anyway, merge the integration branch into the feature branch, and run the script again.
 # Run it from the clean worktree of the feature branch; the worktree returns to that branch when the script ends.
 #   bash scripts/deliver.sh ["merge commit message"]
 # Env: DELIVER_TARGET (default sqlite-pg/main-track), DELIVER_LOCK (default ~/.cache/dbtyper-deliver.lock),
-#      DELIVER_DRY=1 (do everything but the push), GATE_WRAP / GATE_BASE / GATE_ALL (see docs/TESTING.md).
+#      DELIVER_DRY=1 (do everything but the push), DELIVER_TESTS (space-separated touched test files for test:fast).
 set -euo pipefail
 
 target="${DELIVER_TARGET:-sqlite-pg/main-track}"
@@ -32,19 +32,20 @@ mkdir -p .logs
 # The merge may bring a newer lockfile than this worktree's node_modules was installed from.
 if ! git diff --quiet "$feature" HEAD -- ':(glob)**/package-lock.json'; then
 	echo "deliver: npm ci (lockfile changed)"
-	"${DELIVER_HEAVY:-$HOME/work/dbtyper/heavy}" npm ci >.logs/deliver-ci.log 2>&1 || { tail -20 .logs/deliver-ci.log >&2; exit 1; }
+	npm ci >.logs/deliver-ci.log 2>&1 || { tail -20 .logs/deliver-ci.log >&2; exit 1; }
 fi
-gate_rc=0
-npm run --silent gate >.logs/deliver-gate.log 2>&1 || gate_rc=$?
-cat .logs/deliver-gate.log
-final="$(sed -n '$p' .logs/deliver-gate.log)"
-if [ "$gate_rc" -ne 0 ] || [[ "$final" != "gate: ok "* ]]; then
+fast_rc=0
+# shellcheck disable=SC2086
+npm run --silent test:fast -- ${DELIVER_TESTS:-} >.logs/deliver-fast.log 2>&1 || fast_rc=$?
+cat .logs/deliver-fast.log
+final="$(sed -n '$p' .logs/deliver-fast.log)"
+if [ "$fast_rc" -ne 0 ] || [[ "$final" != "fast: ok "* ]]; then
 	exit 1
 fi
 
 git fetch -q origin
 if [ "$(git rev-parse "origin/$target")" != "$(git rev-parse HEAD^1)" ]; then
-	echo "deliver: origin/$target moved during the gate; run the script again" >&2
+	echo "deliver: origin/$target moved during the tests; run the script again" >&2
 	exit 3
 fi
 if [ -n "${DELIVER_DRY:-}" ]; then

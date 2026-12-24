@@ -263,3 +263,4 @@ Not production ready yet. It is still alpha. The types shown in the PostgreSQL e
 ## Contributing
 
 To develop dbtyper itself (Node 26), see [SETUP.md](./SETUP.md).
+Run `npm run test:fast` on every change (about 50 s: type check of `src` plus the runtime tests; `-- test/x.test-d.ts` adds a type check of that file); `npm run gate` runs the full suite once before delivery ([docs/TESTING.md](./docs/TESTING.md)).
