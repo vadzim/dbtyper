@@ -80,7 +80,14 @@ describe("IMP-10 re-run and --check", () => {
 		assert.equal(ok.code, 0, all(ok))
 		const [first] = await moduleFiles(out)
 		const file = join(source, "20240101000000_init.sql")
-		await writeFile(file, `${await readFile(file, "utf8")}\n-- changed\n`)
+		// the UP part changes (a comment may be dropped by the import, and the down part is never read)
+		await writeFile(
+			file,
+			(await readFile(file, "utf8")).replace(
+				'"email" TEXT NOT NULL,',
+				'"email" TEXT NOT NULL,\n    "nick" TEXT,',
+			),
+		)
 		const bad = await imp("sql", source, out, "--check")
 		assert.equal(bad.code, 1)
 		assert.ok(all(bad).includes(first!), "names the module")
@@ -191,8 +198,8 @@ describe("IMP-14 the report groups by first cause", () => {
 			"1_base.sql": dbmate("t", "create temp table t (id int, r int4range, exclude using gist (r with &&));"),
 			"2_a.sql": dbmate("t", "alter table t add column a int;"),
 			"3_b.sql": dbmate("t", "alter table t add column b int;"),
-			"4_c.sql": dbmate("t", "create index t_c on t (id);"),
-			"5_other.sql": dbmate("z", "create table z (id nosuchtype);"),
+			"4_c.sql": dbmate("t", "alter table t add column c int;"),
+			"5_other.sql": dbmate("z", "create temp table z (id int);"),
 		})
 		const out = join(project.dir, "out-14")
 		const r = await imp("sql", source, out)
