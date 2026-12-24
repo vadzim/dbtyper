@@ -18,7 +18,7 @@
  */
 import type { CreateParserMonad, ErrorAt, ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenEot, TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
-import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
+import type { DbtyperErrorShape, Errors, FormatError, TokenPlace } from "../dbtyper-error.ts"
 import type { Inc } from "../core/type-utils.ts"
 import type { LongerThan1000 } from "../core/text-measure.ts"
 
@@ -139,10 +139,10 @@ type StatementError<
 	Rounds extends readonly unknown[],
 > = (
 	LongerThan1000<Stmt> extends true
-		? WalkStatement<CreateParserMonad<Text, Syntax>>
+		? WalkStatementOf<Text, Syntax>
 		: Selects extends true
 			? SixSelects<Stmt> extends true
-				? WalkStatement<CreateParserMonad<Text, Syntax>>
+				? WalkStatementOf<Text, Syntax>
 				: null
 			: null
 ) extends infer E extends DbtyperErrorShape
@@ -178,10 +178,16 @@ type SkipBlank<S extends string> = S extends `${Blank}${infer R}`
 			? SkipBlank<R>
 			: S
 
-/** The walk of one statement from its first token `M`: 8 batches, then 5500 if it goes on. */
+/** The limit error of the statement that starts `Text`, from its tokens, or `null`. */
+type WalkStatementOf<Text extends string, Syntax extends string> =
+	WalkStatement<CreateParserMonad<Text, Syntax>> extends [infer _Rest extends ParserMonad, infer Status]
+		? Status
+		: never
+
+/** The walk of one statement from its first token `M`: 8 batches, then 5500 if it goes on: `[rest, null | error]`. */
 type WalkStatement<
 	M extends ParserMonad,
-	Start extends ParserMonad = M,
+	Start extends TokenPlace | null = null, // the place of the statement's first token, read at the first batch
 	Batches extends readonly unknown[] = [],
 	Brackets extends readonly Bracket[] = [],
 	Queries extends readonly unknown[] = [],
@@ -199,10 +205,18 @@ type WalkStatement<
 		? Status extends "more"
 			? Batches["length"] extends BatchesBeforeLast
 				? PeekToken<Rest> extends TokenEot | TokenKey<";">
-					? null
-					: ErrorAt<TooManyTokens, PeekToken<Start, "place">>
-				: WalkStatement<Rest, Start, [...Batches, 0], B, Q, Sc, L>
-			: Status
+					? [Rest, null]
+					: [Rest, Start extends TokenPlace ? ErrorAt<TooManyTokens, Start> : never]
+				: WalkStatement<
+						Rest,
+						Start extends TokenPlace ? Start : PeekToken<M, "place">,
+						[...Batches, 0],
+						B,
+						Q,
+						Sc,
+						L
+					>
+			: [Rest, Status]
 		: never
 
 /** The batches read before the last of the 8. */
@@ -225,36 +239,41 @@ type WalkBatch<
 		? K extends ";"
 			? [M, Brackets, Queries, Scalars, InList, null]
 			: K extends "(" | ")" | "select" | "from"
-				? KeyToken<M, Brackets, Queries, Scalars, InList, K> extends [
-						infer B extends readonly Bracket[],
-						infer Q extends readonly unknown[],
-						infer Sc extends readonly unknown[],
-						infer L extends boolean,
-					]
-					? WalkBatch<SkipToken<M>, B, Q, Sc, L, Inc<Steps>>
-					: [M, Brackets, Queries, Scalars, InList, KeyToken<M, Brackets, Queries, Scalars, InList, K>]
+				? SkipToken<M> extends infer R extends ParserMonad
+					? KeyToken<PeekToken<R>, Brackets, Queries, Scalars, InList, K> extends [
+							infer B extends readonly Bracket[],
+							infer Q extends readonly unknown[],
+							infer Sc extends readonly unknown[],
+							infer L extends boolean,
+						]
+						? WalkBatch<R, B, Q, Sc, L, Inc<Steps>>
+						: [R, Brackets, Queries, Scalars, InList, ErrorAt<NestedTooDeep, PeekToken<M, "place">>]
+					: never
 				: WalkBatch<SkipToken<M>, Brackets, Queries, Scalars, InList, Inc<Steps>>
 		: PeekToken<M> extends
 					TokenEot | DbtyperErrorShape // a lexer error is the parser's to report
 			? [M, Brackets, Queries, Scalars, InList, null]
 			: WalkBatch<SkipToken<M>, Brackets, Queries, Scalars, InList, Inc<Steps>>
 
-/** `[brackets, queries, scalars, inList]` after `(`, `)`, SELECT or FROM at `M`, or 5502 placed at its `(`. */
+/**
+ * `[brackets, queries, scalars, inList]` after `(`, `)`, SELECT or FROM followed by the token `Next`, or `null` for a
+ * `(` past LIM-4 (5502).
+ */
 type KeyToken<
-	M extends ParserMonad,
+	Next,
 	Brackets extends readonly Bracket[],
 	Queries extends readonly unknown[],
 	Scalars extends readonly unknown[],
 	InList extends boolean,
 	K extends string,
 > = K extends "("
-	? PeekToken<SkipToken<M>> extends
+	? Next extends
 			TokenKey<"select" | "values" | "with"> | TokenIdent<"with"> // WITH reads as a name
 		? Queries["length"] extends InnerQueryLevels
-			? ErrorAt<NestedTooDeep, PeekToken<M, "place">>
+			? null
 			: InList extends true
 				? Scalars["length"] extends MaxScalarLevels
-					? ErrorAt<NestedTooDeep, PeekToken<M, "place">>
+					? null
 					: [[...Brackets, "s"], [...Queries, 0], [...Scalars, 0], false]
 				: [[...Brackets, "q"], [...Queries, 0], Scalars, false]
 		: [[...Brackets, "o"], Queries, Scalars, InList]
