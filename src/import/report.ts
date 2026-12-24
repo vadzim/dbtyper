@@ -88,7 +88,10 @@ function causes(planned: PlannedMigration[], moduleFiles: string[], dump: boolea
 			}
 			const cause = createdBy.get(unknownObject(l.error, l.statement) ?? "")
 			if (cause !== undefined) {
-				if (cause.step !== step && !cause.later.includes(step)) cause.later.push(step)
+				// In the cause's own step (a dump is one step) the statement is listed on its own, not hidden.
+				if (cause.step === step)
+					entries.push({ kind: "left-out", step, statement: l.statement, error: l.reason })
+				else if (!cause.later.includes(step)) cause.later.push(step)
 				continue
 			}
 			const entry = { kind: "first-cause" as const, step, statement: l.statement, error: l.reason, later: [] }

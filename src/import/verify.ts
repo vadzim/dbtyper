@@ -7,11 +7,19 @@ import { moduleName, OPTIONS_FILE, renderChain, renderModule, type PlannedMigrat
 import { describe, typecheckDir } from "./typecheck.ts"
 
 /** The module file names and the text of every output file (the modules and `index.ts`), in chain order. */
-function renderOutput(dialect: ImportDialect, planned: PlannedMigration[]) {
+function renderOutput(dialect: ImportDialect, planned: PlannedMigration[], edited: Map<string, string>) {
 	const files = planned.map((m, i) => moduleName(i, m.source.name))
 	const texts = new Map([
 		...planned.map((m, i) => [files[i]!, renderModule(m)] as const),
-		["index.ts", renderChain(dialect, planned, files)],
+		[
+			"index.ts",
+			renderChain(
+				dialect,
+				planned,
+				files,
+				new Set([...edited].filter(([, text]) => !/^export const effect\b/m.test(text)).map(([name]) => name)),
+			),
+		],
 	])
 	return { files, texts }
 }
@@ -40,7 +48,7 @@ export async function verifyChain(
 ) {
 	await writeFile(join(dir, OPTIONS_FILE), options)
 	for (let round = 0; ; round++) {
-		const output = renderOutput(dialect, planned)
+		const output = renderOutput(dialect, planned, edited)
 		// IMP-10: the chain is checked with the modules the user edited as they are.
 		for (const [name, text] of output.texts) await writeFile(join(dir, name), edited.get(name) ?? text)
 		const errors = await typecheckDir(dir)

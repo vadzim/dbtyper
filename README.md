@@ -251,14 +251,14 @@ const id = await db.transaction(async tx => {
 
 The import does not read code-DSL histories. Turn them into what it reads first:
 
-| Tool                    | Command                                                                                                                       | Then                                                          |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| Django                  | `python manage.py sqlmigrate <app> <migration> > sql/<NNNN>_<migration>.sql`, for each migration                              | `npx dbtyper import sql sql --dialect postgres`               |
-| Alembic                 | `alembic upgrade head --sql > sql/0001_alembic.sql` (offline mode)                                                            | `npx dbtyper import sql sql --dialect postgres`               |
-| Liquibase XML/YAML      | `liquibase update-sql --changelog-file=changelog.xml > sql/0001_liquibase.sql`                                                | `npx dbtyper import sql sql --dialect postgres`               |
-| node-pg-migrate         | `npx node-pg-migrate up --dry-run > sql/0001_node_pg_migrate.sql`                                                             | `npx dbtyper import sql sql --dialect postgres`               |
-| Rails                   | `bin/rails db:schema:dump` with `config.active_record.schema_format = :sql` (writes `db/structure.sql`)                       | `npx dbtyper import dump db/structure.sql --dialect postgres` |
-| Knex, Sequelize, Kysely | migrate a database, then `pg_dump --schema-only "$DATABASE_URL" > schema.sql` (SQLite: `sqlite3 app.db .schema > schema.sql`) | `npx dbtyper import dump schema.sql --dialect postgres`       |
+| Tool                    | Command                                                                                                                                                              | Then                                                          |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Django                  | `python manage.py sqlmigrate <app> <migration> > sql/<NNNN>_<migration>.sql`, for each migration, `NNNN` one sequence over all apps in `showmigrations --plan` order | `npx dbtyper import sql sql --dialect postgres`               |
+| Alembic                 | `alembic upgrade head --sql > sql/0001_alembic.sql` (offline mode)                                                                                                   | `npx dbtyper import sql sql --dialect postgres`               |
+| Liquibase XML/YAML      | `liquibase update-sql --changelog-file=changelog.xml > sql/0001_liquibase.sql`                                                                                       | `npx dbtyper import sql sql --dialect postgres`               |
+| node-pg-migrate         | `npx node-pg-migrate up --dry-run > sql/0001_node_pg_migrate.sql`                                                                                                    | `npx dbtyper import sql sql --dialect postgres`               |
+| Rails                   | `bin/rails db:schema:dump` with `config.active_record.schema_format = :sql` (writes `db/structure.sql`)                                                              | `npx dbtyper import dump db/structure.sql --dialect postgres` |
+| Knex, Sequelize, Kysely | migrate a database, then `pg_dump --schema-only "$DATABASE_URL" > schema.sql` (SQLite: `sqlite3 app.db .schema > schema.sql`)                                        | `npx dbtyper import dump schema.sql --dialect postgres`       |
 
 ## Editor speed
 
