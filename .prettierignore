@@ -3,3 +3,5 @@
 .worktree/
 session-*.md
 folder_context.md
+# LIM-3 (#237): a 500-step call chain overflows the prettier parser stack; the files are generated already formatted.
+test/stress/chain-500-steps-*.test-d.ts

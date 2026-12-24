@@ -237,6 +237,12 @@ const id = await db.transaction(async tx => {
 
 On a project with 40 tables, 200 migration files, a 30-line report query and 20 CRUD queries, hovering a query after editing it takes at most 2 s with TypeScript 7 (about 1.2-1.3 s measured) and at most 5 s with TypeScript 6 (about 2.8-3.1 s), and the editor server stays under 1.5 GB (0.9-1.4 GB). These are the figures of a laptop. The CI job `editor-budget` (`npm run bench:editor:check`) runs the same check on a slower shared runner, so it scales the time limits by a factor measured in the job (`--calibrate`) and allows the TypeScript 6 server 2.5 GB (`--ts6-rss-mb 2500`); it fails a change over those scaled limits, not over the figures above.
 
+## Limits of a long migration chain
+
+<!-- LIM-3 -->
+
+A chain of up to 500 `apply` steps types correctly, and so do queries against its final schema, in both dialects (LIM-3). Past that dbtyper reports no error: the check only gets slower, faster than the chain grows (TypeScript 7 still types about 9,000 steps on PostgreSQL and 11,000 on SQLite). The remedy is to squash older migrations into one, or split the chain.
+
 ## Documentation
 
 - [Why dbtyper](./docs/WHY.md): the problem and the approach.
