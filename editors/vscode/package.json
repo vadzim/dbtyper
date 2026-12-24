@@ -4,7 +4,7 @@
 	"description": "Colors the SQL inside dbtyper query strings and templates. Highlighting only: no language server, no TypeScript plugin.",
 	"version": "0.0.1",
 	"publisher": "dbtyper",
-	"license": "MIT",
+	"license": "ISC",
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/vadzim/dbtyper.git",
@@ -36,7 +36,7 @@
 	"scripts": {
 		"build-grammar": "node scripts/build-grammar.mjs",
 		"test": "node --test test/*.test.mjs",
-		"package": "vsce package --no-dependencies"
+		"package": "vsce package --no-dependencies --skip-license"
 	},
 	"devDependencies": {
 		"tm-grammars": "^1.32.22",

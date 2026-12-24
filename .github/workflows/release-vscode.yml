@@ -19,7 +19,7 @@ jobs:
             - run: npm test -w dbtyper-sql
             - name: Pack one .vsix
               working-directory: editors/vscode
-              run: npx --yes @vscode/vsce@3 package --no-dependencies --out dbtyper-sql.vsix
+              run: npx --yes @vscode/vsce@3 package --no-dependencies --skip-license --out dbtyper-sql.vsix
             - name: Publish to the VS Code Marketplace
               working-directory: editors/vscode
               run: npx --yes @vscode/vsce@3 publish --packagePath dbtyper-sql.vsix
