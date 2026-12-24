@@ -241,6 +241,25 @@ const id = await db.transaction(async tx => {
 - better-sqlite3 runs one statement at a time per connection: calling `db.query(…)` while a `stream` is still being read (inside `for await (… of await db.stream(…))`) throws "This database connection is busy executing a query". Read the stream to its end first, or use `node:sqlite`, which allows it.
 - `node:sqlite` without big-integer mode throws `RangeError: Value is too large to be represented as a JavaScript number` for `random()` and for an integer literal over 2^53, although both are typed `number`; create the driver with `{ bigint: true }` when a query can return such a value.
 
+## Adopting dbtyper in an existing project
+
+### Import a migration history
+
+<!-- IMP-1, IMP-10, IMP-16 -->
+
+`npx dbtyper import <format> <source> [--out <dir>] [--dialect postgres|sqlite] [--check]` turns the migration history of another tool into dbtyper migration modules and a chain file, `db/dbtyper/index.ts` by default; it needs no database. The formats: `prisma`, `drizzle`, `flyway`, `liquibase-sql`, `sql` (numbered `.sql` files, golang-migrate, dbmate, goose, Atlas), `dump` (one `pg_dump --schema-only` or SQLite `.schema` file) and `typeorm` (literal `queryRunner.query(…)` SQL only). A migration dbtyper does not type becomes an untyped step, and the report printed at the end says which statement to fix first. Running the import again on the same source changes no file; new migrations add modules, and a module you edited by hand is left alone. `--check` writes nothing and exits 1 when the output is out of date: run it in CI while the old tool still runs the migrations.
+
+The import does not read code-DSL histories. Turn them into what it reads first:
+
+| Tool                    | Command                                                                                                                       | Then                                                          |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Django                  | `python manage.py sqlmigrate <app> <migration> > sql/<NNNN>_<migration>.sql`, for each migration                              | `npx dbtyper import sql sql --dialect postgres`               |
+| Alembic                 | `alembic upgrade head --sql > sql/0001_alembic.sql` (offline mode)                                                            | `npx dbtyper import sql sql --dialect postgres`               |
+| Liquibase XML/YAML      | `liquibase update-sql --changelog-file=changelog.xml > sql/0001_liquibase.sql`                                                | `npx dbtyper import sql sql --dialect postgres`               |
+| node-pg-migrate         | `npx node-pg-migrate up --dry-run > sql/0001_node_pg_migrate.sql`                                                             | `npx dbtyper import sql sql --dialect postgres`               |
+| Rails                   | `bin/rails db:schema:dump` with `config.active_record.schema_format = :sql` (writes `db/structure.sql`)                       | `npx dbtyper import dump db/structure.sql --dialect postgres` |
+| Knex, Sequelize, Kysely | migrate a database, then `pg_dump --schema-only "$DATABASE_URL" > schema.sql` (SQLite: `sqlite3 app.db .schema > schema.sql`) | `npx dbtyper import dump schema.sql --dialect postgres`       |
+
 ## Editor speed
 
 <!-- LIM-20 -->

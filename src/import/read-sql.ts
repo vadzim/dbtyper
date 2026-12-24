@@ -29,7 +29,7 @@ export async function readSqlFiles(source: string): Promise<MigrationHistory> {
 	const skipped: Record<string, number> = {}
 	const count = (kind: string) => (skipped[kind] = (skipped[kind] ?? 0) + 1)
 	const ups = all
-		.filter(f => !f.endsWith(".down.sql") || (count("golang-migrate .down.sql"), false))
+		.filter(f => !f.endsWith(".down.sql") || (count("down migrations"), false))
 		.map(file => ({ file, version: /^\d+/.exec(file)?.[0], name: file.replace(/(\.up)?\.sql$/, "") }))
 		.sort(
 			(a, b) =>
@@ -42,7 +42,7 @@ export async function readSqlFiles(source: string): Promise<MigrationHistory> {
 	const notes: string[] = []
 	for (const { file, name } of ups) {
 		const part = upPart(await readSql(join(source, file)))
-		if (part.hadDown) count("dbmate/goose down part")
+		if (part.hadDown) count("down parts (dbmate, goose)")
 		migrations.push({ name, file, sql: part.sql })
 		notes.push(...placeholderNote(name, part.sql))
 	}
