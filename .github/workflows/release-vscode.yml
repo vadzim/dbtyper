@@ -1,0 +1,32 @@
+name: Release dbtyper SQL (VS Code extension)
+
+# EDIT-2: one .vsix, published with the same version to the VS Code Marketplace and to Open VSX.
+# Manual only: the maintainer starts it. The tokens VSCE_PAT and OVSX_PAT are repository secrets that the owner adds
+# (EDIT-Q4); nothing here runs on a push or a pull request.
+on:
+    workflow_dispatch:
+
+jobs:
+    publish:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: "26"
+                  cache: "npm"
+            - run: npm ci
+            - run: npm test -w dbtyper-sql
+            - name: Pack one .vsix
+              working-directory: editors/vscode
+              run: npx --yes @vscode/vsce@3 package --no-dependencies --skip-license --out dbtyper-sql.vsix
+            - name: Publish to the VS Code Marketplace
+              working-directory: editors/vscode
+              run: npx --yes @vscode/vsce@3 publish --packagePath dbtyper-sql.vsix
+              env:
+                  VSCE_PAT: ${{ secrets.VSCE_PAT }}
+            - name: Publish to Open VSX
+              working-directory: editors/vscode
+              run: npx --yes ovsx@0 publish dbtyper-sql.vsix
+              env:
+                  OVSX_PAT: ${{ secrets.OVSX_PAT }}
