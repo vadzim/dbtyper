@@ -92,3 +92,11 @@ export type PostgresParamTypeMap<Bigint extends boolean = false> = Omit<
 	"timestamp without time zone": Date | string
 	"timestamp with time zone": Date | string
 }
+
+declare global {
+	// The schema cache keys a chain by its exact map (src/core/schema-cache.ts, #457).
+	interface DbtyperTypeMaps {
+		"postgres-number": PostgresTypeMap<false>
+		"postgres-bigint": PostgresTypeMap<true>
+	}
+}
