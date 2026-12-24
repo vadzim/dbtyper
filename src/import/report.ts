@@ -2,7 +2,7 @@ import type { MigrationHistory } from "./import-types.ts"
 import { leftOut, type PlannedMigration } from "./render.ts"
 
 /** IMP-14: one entry of the report, in report order; #449 adds the kinds of the re-run and of the other formats. */
-export type ReportStep =
+type ReportStep =
 	/** A statement left out of an untyped step's effect, with the dbtyper error or the data-statement reason (IMP-8, IMP-18). */
 	| { kind: "left-out"; step: string; statement: string; error: string }
 	/** Down, undo or rollback migrations that were not converted, by kind (IMP-11). */

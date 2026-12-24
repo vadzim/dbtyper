@@ -2,7 +2,7 @@
 import type { ImportDialect, SourceMigration } from "./import-types.ts"
 
 /** One statement of a migration and what dbtyper made of it. */
-export type PlannedStatement = {
+type PlannedStatement = {
 	text: string
 	/** IMP-8: INSERT, UPDATE, DELETE and the other row statements are never part of an `effect`. */
 	data: boolean
@@ -21,7 +21,7 @@ export type PlannedMigration = {
  * A template literal whose value is `sql` byte for byte (IMP-6): `\`, a backtick and `${` are escaped, and a carriage
  * return is written as `\r`, since a template literal reads a raw CR LF as LF.
  */
-export function sqlTemplateLiteral(sql: string): string {
+function sqlTemplateLiteral(sql: string): string {
 	return "`" + sql.replace(/\\/g, "\\\\").replace(/`/g, "\\`").replace(/\$\{/g, "\\${").replace(/\r/g, "\\r") + "`"
 }
 
@@ -48,7 +48,7 @@ function firstLine(statement: string): string {
 	return line.length > 80 ? `${line.slice(0, 79)}…` : line
 }
 
-export const DATA_REASON = "data statement, runs from the migration's SQL"
+const DATA_REASON = "data statement, runs from the migration's SQL"
 
 /** IMP-8: the statements of an untyped migration that do not go into its effect, with the reason of each. */
 export function leftOut(m: PlannedMigration): { statement: string; reason: string }[] {
@@ -66,7 +66,7 @@ function effectOf(m: PlannedMigration): string[] {
 }
 
 /** IMP-8 `hasEffect`: an untyped migration whose statements dbtyper types in place has an `effect`. */
-export const hasEffect = (m: PlannedMigration): boolean => m.untyped && effectOf(m).length > 0
+const hasEffect = (m: PlannedMigration): boolean => m.untyped && effectOf(m).length > 0
 
 export function renderModule(m: PlannedMigration): string {
 	const lines = [

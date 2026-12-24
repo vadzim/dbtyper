@@ -9,7 +9,7 @@ import { exists } from "./read-common.ts"
 
 const run = promisify(execFile)
 
-export type Diagnostic = {
+type Diagnostic = {
 	file: string
 	line: number
 	/** `dbtyper:<code> <message>` for a dbtyper error, else `tsc TS<code>: <message>`. */

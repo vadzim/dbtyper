@@ -7,7 +7,7 @@ import { moduleName, OPTIONS_FILE, renderChain, renderModule, type PlannedMigrat
 import { describe, typecheckDir } from "./typecheck.ts"
 
 /** The module file names and the text of every output file (the modules and `index.ts`), in chain order. */
-export function renderOutput(dialect: ImportDialect, planned: PlannedMigration[]) {
+function renderOutput(dialect: ImportDialect, planned: PlannedMigration[]) {
 	const files = planned.map((m, i) => moduleName(i, m.source.name))
 	const texts = new Map([
 		...planned.map((m, i) => [files[i]!, renderModule(m)] as const),
