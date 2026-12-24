@@ -91,7 +91,7 @@ import { importedMigrations } from "${join(out, "index.ts")}"
 declare const d: PostgresSqlDriver
 export const rows = await importedMigrations(d).database().query("select * from ${table_name};")
 `
-			const types = compileSnippets({ cols: snippet })["cols"]!.types["rows"]!
+			const types = (await compileSnippets({ cols: snippet }))["cols"]!.types["rows"]!
 			for (const [i, c] of real.entries()) {
 				const order = types.indexOf(`${c.column_name}:`)
 				assert.ok(order >= 0, `table ${table_name}, column ${c.column_name}: missing in the typed row`)
