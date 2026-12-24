@@ -295,6 +295,13 @@ export default [
 	{
 		// .logs/: generated output (the declaration files the typed-sqlite-node typecheck emits, #312).
 		// *.skip.ts: Check tests written before the feature exists (METHOD 6.5); tsconfig.test.json excludes them too.
-		ignores: ["dist/", "node_modules/", "**/.logs/", "**/*.js", "**/*.skip.ts"],
+		ignores: [
+			"dist/",
+			"node_modules/",
+			"**/.logs/",
+			"**/*.js",
+			"**/*.skip.ts",
+			"test/stress/chain-500-steps-*.test-d.ts",
+		],
 	},
 ]

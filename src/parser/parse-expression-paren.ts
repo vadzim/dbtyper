@@ -13,7 +13,7 @@ import type {
 	ScalarExprAst,
 } from "./parse-expression-ast.ts"
 import type { JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
-import type { Dec, MaxPositionalParams, OverParamLimit, ParseNumber } from "../core/type-utils.ts"
+import type { Dec, Inc, MaxPositionalParams, OverParamLimit, ParseNumber } from "../core/type-utils.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { DbDialectOnlyError } from "../core/dialect.ts"
 import type { ErrorAt, ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
@@ -52,19 +52,16 @@ type ExpectedCloseParen = FormatError<Errors["EXPECTED_CLOSE_PAREN"], []>
 export type NestedTooDeepError = FormatError<Errors["EXPRESSION_NESTED_TOO_DEEP"], [`${NestingLimit}`]>
 
 /** `Env` one nesting level deeper (see {@link NestingLimit}); a condition stays one (SQLT-59: `where (t match ?)`). */
-export type NestedEnv<Env extends ExprParseEnv> = Env extends { noPostfixNot: true }
-	? { db: Env["db"]; params: Env["params"]; outerScope: Env["outerScope"]; noPostfixNot: true; depth: NextDepth<Env> }
-	: Env extends { condition: true }
-		? {
-				db: Env["db"]
-				params: Env["params"]
-				outerScope: Env["outerScope"]
-				condition: true
-				depth: NextDepth<Env>
-			}
-		: { db: Env["db"]; params: Env["params"]; outerScope: Env["outerScope"]; depth: NextDepth<Env> }
+export type NestedEnv<Env extends ExprParseEnv> = EnvAtDepth<Env, [...DepthOf<Env>, 0]>
 
-type NextDepth<Env extends ExprParseEnv> = Env extends { depth: infer D extends readonly unknown[] } ? [...D, 0] : [0]
+/** `Env` at the nesting depth `Depth`. */
+type EnvAtDepth<Env extends ExprParseEnv, Depth extends readonly unknown[]> = Env extends { noPostfixNot: true }
+	? { db: Env["db"]; params: Env["params"]; outerScope: Env["outerScope"]; noPostfixNot: true; depth: Depth }
+	: Env extends { condition: true }
+		? { db: Env["db"]; params: Env["params"]; outerScope: Env["outerScope"]; condition: true; depth: Depth }
+		: { db: Env["db"]; params: Env["params"]; outerScope: Env["outerScope"]; depth: Depth }
+
+type DepthOf<Env extends ExprParseEnv> = Env extends { depth: infer D extends readonly unknown[] } ? D : []
 
 /** `true` when `Env` is {@link NestingLimit} levels deep. */
 export type EnvDepthIsAtLimit<Env extends ExprParseEnv> = Env extends { depth: infer D extends readonly unknown[] }
@@ -144,11 +141,22 @@ type CloseCollapsedParens<
 
 /**
  * `((( expr )))`: the opening parentheses are counted in a loop and the expression is parsed once, so redundant
- * parentheses do not nest (nesting costs about 10 instantiation levels each; 9 gave TS2589, #174). Closing them is a
- * loop too ({@link CloseCollapsedParens}), which also reads what follows a group inside another (`((a) + b)`).
- * The monad is not copied, so there is no way back: every case is handled in the one pass.
+ * parentheses do not nest in the parser (nesting costs about 10 instantiation levels each; 9 gave TS2589, #174). They
+ * still count toward {@link NestingLimit} (LIM-17: `(((((((((a)))))))))` is 5020), and the expression inside is parsed
+ * that much deeper. Closing them is a loop too ({@link CloseCollapsedParens}), which also reads what follows a group
+ * inside another (`((a) + b)`). The monad is not copied, so there is no way back: every case is handled in the one pass.
  */
 type ParseParenCollapsed<
+	Tokens extends ParserMonad,
+	Opened extends readonly unknown[],
+	Env extends ExprParseEnv,
+	Open,
+> =
+	[...DepthOf<Env>, ...Opened]["length"] extends Inc<NestingLimit>
+		? SkipFailedExpressionWithEnv<Tokens, NestedTooDeepError, Env>
+		: ParseParenCollapsedAt<Tokens, Opened, Env, Open>
+
+type ParseParenCollapsedAt<
 	Tokens extends ParserMonad,
 	Opened extends readonly unknown[],
 	Env extends ExprParseEnv,
@@ -179,7 +187,7 @@ type ParseParenCollapsed<
 							: never
 						: never
 				: never
-			: ParseOrScalarUntyped<Tokens, Env> extends [
+			: ParseOrScalarUntyped<Tokens, EnvAtDepth<Env, [...DepthOf<Env>, ...Opened]>> extends [
 						infer Rj extends ParserMonad,
 						infer Ej,
 						infer EnvJ extends ExprParseEnv,

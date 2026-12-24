@@ -3,7 +3,7 @@
 // With file arguments (`npm run test:fast -- test/x.test-d.ts`) it also type-checks just those files with the test
 // config's options. Output is quiet: a log per step in `.logs/fast/`; only a failing step prints its tail.
 import { spawn } from "node:child_process"
-import { mkdir, open, readFile, writeFile } from "node:fs/promises"
+import { glob, mkdir, open, readFile, writeFile } from "node:fs/promises"
 
 const files = process.argv.slice(2)
 const logDir = ".logs/fast"
@@ -22,9 +22,13 @@ const run = async (name: string, cmd: string[]): Promise<boolean> => {
 }
 
 await mkdir(logDir, { recursive: true })
+// `*.pack.test.ts` need npm pack and a network install (scratchProject): the slow tier, run by test:ci and the gate.
+const runtimeTests: string[] = []
+for await (const file of glob("test/**/*.test.ts", { exclude: name => name.endsWith(".pack.test.ts") }))
+	runtimeTests.push(file)
 const steps: [string, string[]][] = [
 	["typecheck", ["npx", "tsc", "--noEmit", "-p", "tsconfig.json"]],
-	["runtime", ["node", "--test", "test/**/*.test.ts"]],
+	["runtime", ["node", "--test", ...runtimeTests]],
 ]
 if (files.length > 0) {
 	const config = `${logDir}/tsconfig.files.json`

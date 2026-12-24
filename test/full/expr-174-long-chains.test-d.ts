@@ -49,12 +49,11 @@ type BadChain = GetQueryError<
 >
 expectType<BadChain extends null ? "no error" : "error">(toBe<"error">())
 
-// 20 nested parentheses (redundant ones are read in one step), in a WHERE and in a select list
-const _paren = await lite.query(
-	`select ((((((((((((((((((((c1 + 1)))))))))))))))))))) as x from t where ((((((((((((((((((((c1 > 0))))))))))))))))))))`,
-)
+// 8 nested parentheses, the most (LIM-17; redundant ones are read in one step but still count), in a WHERE and in a
+// select list
+const _paren = await lite.query(`select ((((((((c1 + 1)))))))) as x from t where ((((((((c1 > 0))))))))`)
 expectType<typeof _paren>(toBe<{ x: number }[]>())
-const _parenPg = await pg.query(`select ((((((((((((((((((((c1)))))))))))))))))))) as x from t`)
+const _parenPg = await pg.query(`select ((((((((c1)))))))) as x from t`)
 expectType<typeof _parenPg>(toBe<{ x: number }[]>())
 const _parenMixed = await lite.query(`select (((c1 + 1) * 2) + 3) as x from t`)
 expectType<typeof _parenMixed>(toBe<{ x: number }[]>())

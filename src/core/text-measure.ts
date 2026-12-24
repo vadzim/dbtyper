@@ -55,6 +55,18 @@ type DropMany<S extends string, Count extends number, Done extends unknown[] = [
 		? never
 		: DropMany<D256<S>, Count, [...Done, 0]>
 
+/**
+ * LIM-1 (src/parser/statement-limits.ts): `true` when `S` has more than 1,000 characters, sixteen a step; a text shorter
+ * than 16 characters takes one step.
+ */
+export type LongerThan1000<S extends string, Steps extends readonly unknown[] = []> = Steps["length"] extends 62
+	? [D1<D8<S>>] extends [never] // 62 * 16 + 9 = 1001
+		? false
+		: true
+	: [D16<S>] extends [never]
+		? false
+		: LongerThan1000<D16<S>, [...Steps, 0]>
+
 /** `true` when `S` has at least `N` characters. */
 export type AtLeast<S extends string, N extends Size> = [DropFirst<S, N>] extends [never] ? false : true
 

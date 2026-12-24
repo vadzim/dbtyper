@@ -27,6 +27,9 @@
 	],
 	"main": "./dist/src/index.js",
 	"types": "./dist/src/index.d.ts",
+	"bin": {
+		"dbtyper": "./dist/src/import/cli.js"
+	},
 	"exports": {
 		".": {
 			"types": "./dist/src/index.d.ts",
@@ -39,6 +42,10 @@
 		"./sqlite": {
 			"types": "./dist/src/sqlite/index.d.ts",
 			"default": "./dist/src/sqlite/index.js"
+		},
+		"./import": {
+			"types": "./dist/src/import/index.d.ts",
+			"default": "./dist/src/import/index.js"
 		},
 		"./package.json": "./package.json"
 	},
@@ -97,6 +104,7 @@
 		"test:ci": "npm run --silent typecheck:full && npm run --silent typecheck -w @dbtyper/example-postgres && npm run --silent typecheck -w @dbtyper/example-nest-postgres && npm run --silent test -w @dbtyper/example-sqlite-node && npm run --silent test -w @dbtyper/example-sqlite-better && npm run --silent test -w dbtyper-nest && npm run --silent test:grammar && TSX_TSCONFIG_PATH=packages/dbtyper-nest/tsconfig.json node --import tsx --test packages/dbtyper-nest/test/*.test.ts && node --test \"test/**/*.test.ts\" && npm run --silent lint && npm run --silent find-unused && npm run --silent check:packaging && npm run --silent docs:check && npm run --silent format:check",
 		"test:grammar": "npm run --silent test -w dbtyper-sql",
 		"test:postgres": "node scripts/test-real-postgres.ts",
+		"test:lim-8": "node --test test/limits/lim-8-typecheck-stress.check.ts",
 		"bench:editor": "node scripts/bench-editor.ts",
 		"bench:editor:check": "node scripts/bench-editor.ts --check --calibrate",
 		"bench:query": "node scripts/bench-per-query.ts",
@@ -111,6 +119,9 @@
 	},
 	"engines": {
 		"node": ">=22.13"
+	},
+	"dependencies": {
+		"zod": "^4.6.7"
 	},
 	"peerDependencies": {
 		"better-sqlite3": ">=11.0.0",
@@ -139,7 +150,6 @@
 		"prettier": "^3.10.1",
 		"smee-client": "^5.0.0",
 		"ts-unused-exports": "^11.0.1",
-		"typescript": "npm:@typescript/typescript6@^6.0.2",
-		"zod": "^4.6.7"
+		"typescript": "npm:@typescript/typescript6@^6.0.2"
 	}
 }
