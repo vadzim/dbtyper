@@ -14,10 +14,12 @@ Last update: 2026-12-24.
 5. `git -C ~/work/dbtyper/code fetch -q`, then check the SHAs below against origin.
 
 ## State (2026-12-24 evening)
-- Integration branch `sqlite-pg/main-track` 9e2821b9, CI green (run 51642858406). main frozen at f2821e4; no promote. SPEC_SYNC planned 1f9443a (sqlite-pg/base).
+- Integration branch `sqlite-pg/main-track` 51d5fc20, CI green. main frozen at f2821e4; no promote. SPEC_SYNC planned 5b2e38b (sqlite-pg/base).
 - Delivery: `scripts/deliver.sh` runs only `npm run test:fast` (~50 s) plus the touched tests it finds itself; the full suite (`npm run gate`) runs only in testloop (`testloop status dbtyper`, reports in ~/work/dbtyper/reports/testloop.md, rerun via scripts/gate-only.sh) and in GitHub CI. Every heavy command through ~/work/dbtyper/heavy (inside heavy.slice).
 - Done 2026-12-24: TS 7 only (#452), test:fast, deliver.sh fast + touched tests, limits #446 (remainder #456), migration import #448 (dump/typeorm/--check left for #449), #444 chain cost steps 1-4 (-3%), schema cache #457 (full cache: project -55%, hover path 12-15% of no cache; `"prepare": "dbtyper cache"`), PG INHERITS #458 (rest #459), CI fixes (PGT-36 env, IMP-17 prisma@7, IMP-8 fixture EXCLUDE, importer reads TS2769 chains, TS2883 exports).
 - Cache design and numbers: #444 comments (study, spike parts 1-3). Key = exact scalarTypes map; jsonTypes/functions chains uncached (CACHE-7).
+
+- Done 2026-12-24 evening: #449 import rest (re-run, --check, dump, TypeORM, report), #447 typecheck:bench (LIM-13 3.5M per spec), #462/#460 hover ratchet on instantiations, #461 cache tests, #456 limits on the token stream, #459/#463 INHERITS ALTERs, ONLY (3221), DROP parent (3220), #464 FROM-less 1,000 tokens. test:fast now runs monadcheck. Check tests by a separate test agent caught 6 wrong test assumptions before code built on them.
 
 ## Waiting on the owner (Vadzim) — noted, do not re-ask in a loop
 1. Version bump (0.1.0 recommended; npm has 0.0.4) and the LICENSE holder name (ISC per spec, provisional), before any publish.
@@ -25,7 +27,7 @@ Last update: 2026-12-24.
 3. Close #348 and remove the node22 worktrees.
 
 ## Next (queued issues)
-#461 cache tests (+CACHE-3/7), #462 flaky hover ratchet (use instantiations), #460 test:fast skip files, #459 INHERITS ALTERs, #456 limits remainder, #445 error shape, #450 packaging (+jsql-* rename), #447, #449, #451, #455. Small: importer error regex (src/import/typecheck.ts:31), src/index.ts export list for declaration emit.
+#445 error message shape and #450 packaging (+jsql-* rename): each touches most files, run alone. Then #451, #455. Small: importer error regex (src/import/typecheck.ts:31), IMP-14 report regexes (src/import/report.ts:30-65), src/index.ts export list for declaration emit, SkipBracketedUntil mode flag (src/parser/skip-statement.ts:152).
 
 ## Owner rules (dated; quotes are his words, relayed by xata where marked)
 - Goal: "давесці dbtyper да прадакшэна як мага бліжэй".
