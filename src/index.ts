@@ -31,11 +31,12 @@ export type { NonNull, SqlTypeOf } from "./core/sql-type-shape.ts"
 export type { NotNullType } from "./parser/parse-create-table.ts"
 export type { FromEntries, MergeRecords, ObjectOf } from "./core/type-utils.ts"
 export type { SchemaOf, TypedSchemaOf } from "./core/jsql-sets.ts"
+export type { FlattenedJsqlDatabase } from "./core/flattened-database.ts"
 // The type-level schema cache (CACHE-2): the file `dbtyper cache` writes names these, and the generator reads a chain's
 // record through `CacheRecordsOf`; the shipped file is empty.
 export type { CacheRecordsOf } from "./core/schema-cache.ts"
 export type { JsqlConstraints } from "./core/jsql-constraints.ts"
-export type { JsqlDomainType } from "./core/jsql-utils.ts"
+export type { JsqlCreateRowidTable, JsqlCreateView, JsqlDomainType } from "./core/jsql-utils.ts"
 export type { JsqlColumnFactsOf } from "./core/jsql-add-column.ts"
 export type { ViewColumn, ViewColumnOf } from "./core/jsql-view-lineage.ts" // a view column's reads, follow and base (#419)
 export type {
