@@ -22,7 +22,9 @@ export type JsqlTableRenameColumn<
 > =
 	Table extends JsqlDataShape<"table">
 		? Old extends keyof Table["columns"]
-			? RenamedTable<Table, Old, New, Spelling> extends infer T extends JsqlDataShape<"table">
+			? // the pairs read once more (`OmitProp` of nothing): the object `RenamedTable` builds, kept as the state,
+				// made each later step deeper (TS2589 in test/stress/view-lineage-long-chain after 40 renames)
+				OmitProp<RenamedTable<Table, Old, New, Spelling>, never> extends infer T extends JsqlDataShape<"table">
 				? T
 				: never
 			: null
