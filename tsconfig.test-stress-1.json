@@ -3,9 +3,9 @@
 	"extends": "./tsconfig.json",
 	"include": [
 		"test/stress/params-150-parameters-postgres.test-d.ts",
-		"test/stress/grouped-select-320-items.test-d.ts",
+		"test/stress/grouped-select-240-items.test-d.ts",
 		"test/stress/chain-repeated-ddl-postgres.test-d.ts",
-		"test/stress/select-list-320-items.test-d.ts"
+		"test/stress/select-list-240-items.test-d.ts"
 	],
 	"exclude": []
 }

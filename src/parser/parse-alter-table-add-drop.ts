@@ -21,6 +21,7 @@ import type { PartitionGuard } from "./parse-alter-table-partition.ts"
 import type { JsqlDbViewsDropColumn } from "../core/jsql-view-walk.ts"
 import type { JsqlViewBlocking } from "../core/jsql-view-breaks.ts"
 import type { ParseAlterAddConstraint } from "./parse-alter-table-add-constraint.ts"
+import type { MaxTableColumns, TooManyColumns } from "./statement-limits.ts"
 
 export type ParseAlterAddColumn<
 	Tokens extends ParserMonad,
@@ -65,14 +66,16 @@ type ParseAlterAddColumnNamed<
 		? JsqlDbGetColumnType<Db, Sch, Tab, Col> extends null
 			? PartitionGuard<Db, Sch, Tab, Col, "add"> extends infer PartErr extends DbtyperErrorShape
 				? SkipFailedStatement<R1, Db, ErrorAt<PartErr, PeekToken<R1, "place">>>
-				: ParseAlterAddColumnDefinition<
-						SkipToken<R1>,
-						WithColumnSpelling<Db, Col, ColumnNameToken<PeekToken<R1>, Db>>,
-						Db,
-						Sch,
-						Tab,
-						Col
-					>
+				: JsqlDbGetTable<Db, Sch, Tab> extends { order: { length: MaxTableColumns } } // LIM-5
+					? SkipFailedStatement<R1, Db, ErrorAt<TooManyColumns, PeekToken<R1, "place">>>
+					: ParseAlterAddColumnDefinition<
+							SkipToken<R1>,
+							WithColumnSpelling<Db, Col, ColumnNameToken<PeekToken<R1>, Db>>,
+							Db,
+							Sch,
+							Tab,
+							Col
+						>
 			: IfNotExists extends true
 				? ParseAlterSkipAction<R1, Db, Sch, Tab>
 				: SkipFailedStatement<
