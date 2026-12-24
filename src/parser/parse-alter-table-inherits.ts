@@ -1,0 +1,161 @@
+import type { JsqlDatabaseShape, JsqlDataShape } from "../core/jsql-shapes.ts"
+import type { JsqlDbGetData, JsqlDbReplaceData } from "../core/jsql-utils.ts"
+import type { JsqlDbRenameColumn } from "../core/jsql-columns-db.ts"
+import type { SqlTypeOf, SqlTypeShape } from "../core/sql-type-shape.ts"
+import type { DbtyperErrorShape } from "../dbtyper-error.ts"
+import type { Acc, AddColumns, ChildrenOf, Inherited } from "./parse-create-table-inherits.ts"
+import type { WithProp } from "./parse-create-table-partition.ts"
+
+/**
+ * PGT-73 (#459): an ALTER TABLE of a table with INHERITS `children` reaches each child and its children. RENAME
+ * COLUMN follows at once (`RenameInChildren`); ADD, DROP and ALTER TYPE follow at the end of the statement, from the
+ * parent's columns before and after it (`FollowChildren`): an added column merges into the child's column of that
+ * name (3219 when the types differ), a dropped one leaves the child unless the child declared it itself (it is not in
+ * the child's `inherited_columns`), a retyped one takes the new type and keeps the child's NOT NULL.
+ * Tables without `children` pay one property check.
+ */
+export type FollowChildren<Db extends JsqlDatabaseShape, Before, After, PTab extends string> = Before extends {
+	children: infer L extends readonly string[]
+}
+	? Before extends JsqlDataShape<"table">
+		? After extends JsqlDataShape<"table">
+			? Walk<Db, Before, After, L, PTab>
+			: Db
+		: Db
+	: Db
+
+/** `Db` with each child of `L` following the parent's change from `B` to `A`, or the first error. */
+type Walk<
+	Db extends JsqlDatabaseShape,
+	B extends JsqlDataShape<"table">,
+	A extends JsqlDataShape<"table">,
+	L extends readonly string[],
+	PTab extends string,
+> = L extends readonly [`${infer S}.${infer N}`, ...infer T extends readonly string[]]
+	? JsqlDbGetData<Db, S, N> extends infer C extends JsqlDataShape<"table">
+		? ChildFollows<C, B, A, N, PTab> extends infer NewC
+			? NewC extends JsqlDataShape<"table">
+				? JsqlDbReplaceData<Db, S, N, NewC> extends infer Db2 extends JsqlDatabaseShape
+					? FollowChildren<Db2, C, NewC, N> extends infer Db3
+						? Db3 extends JsqlDatabaseShape
+							? Walk<Db3, B, A, T, PTab>
+							: Db3
+						: never
+					: never
+				: NewC
+			: never
+		: Walk<Db, B, A, T, PTab>
+	: Db
+
+type InheritedOf<C> = C extends { inherited_columns: infer I } ? I : never
+type FactsOf<T extends JsqlDataShape> = T["column_facts"] extends infer F extends Record<string, unknown> ? F : {}
+type OrderOf<T extends JsqlDataShape> = T["order"] extends infer O extends readonly string[] ? O : []
+type Keep<O extends readonly string[], U, R extends readonly string[] = []> = O extends readonly [
+	infer H extends string,
+	...infer T extends readonly string[],
+]
+	? Keep<T, U, H extends U ? [...R, H] : R>
+	: R
+
+/** The child `C` (named `CTab`) after its parent went from `B` to `A`, or 3219. */
+type ChildFollows<
+	C extends JsqlDataShape<"table">,
+	B extends JsqlDataShape<"table">,
+	A extends JsqlDataShape<"table">,
+	CTab extends string,
+	PTab extends string,
+> = AddFrom<
+	Exclude<keyof C["columns"], Exclude<keyof B["columns"], keyof A["columns"]> & InheritedOf<C>> extends infer Kept
+		? {
+				columns: {
+					[K in keyof C["columns"] as K extends Kept ? K : never]: Retyped<C["columns"][K], K, B, A>
+				}
+				facts: { [K in keyof FactsOf<C> as K extends Kept ? K : never]: FactsOf<C>[K] }
+				order: Keep<OrderOf<C>, Kept>
+				from: { [K in keyof C["columns"]]: CTab }
+			}
+		: never,
+	C,
+	A,
+	Exclude<keyof A["columns"], keyof B["columns"]>,
+	CTab,
+	PTab
+>
+
+/** A column of the child: the parent's new type when the parent retyped it, with the child's nullability. */
+type Retyped<T, K, B extends JsqlDataShape<"table">, A extends JsqlDataShape<"table">> = T extends SqlTypeShape
+	? K extends keyof B["columns"] & keyof A["columns"]
+		? [B["columns"][K]["type"], B["columns"][K]["arg"]] extends [A["columns"][K]["type"], A["columns"][K]["arg"]]
+			? T
+			: SqlTypeOf<A["columns"][K]["type"], A["columns"][K]["arg"], T["nullable"]>
+		: T
+	: never
+
+/** The columns `Added` of the parent `A` added to the child, merged with its own (AddColumns), or 3219. */
+type AddFrom<
+	M extends Acc,
+	C extends JsqlDataShape<"table">,
+	A extends JsqlDataShape<"table">,
+	Added,
+	CTab extends string,
+	PTab extends string,
+> =
+	AddColumns<
+		M,
+		{
+			columns: { [K in keyof A["columns"] as K extends Added ? K : never]: A["columns"][K] }
+			facts: {
+				[K in keyof Inherited<A>["facts"] as K extends Added ? K : never]: Inherited<A>["facts"][K]
+			}
+			order: Keep<OrderOf<A>, Added>
+		},
+		CTab,
+		PTab
+	> extends infer R
+		? R extends Acc
+			? WithProp<
+					WithProp<
+						WithProp<WithProp<C, "columns", R["columns"]>, "column_facts", R["facts"]>,
+						"order",
+						R["order"]
+					>,
+					"inherited_columns",
+					(InheritedOf<C> & keyof R["columns"]) | Exclude<Added, keyof M["columns"]>
+				>
+			: R & DbtyperErrorShape
+		: never
+
+/** `Db` after column `Old` of `Sch.Tab` was renamed to `New`: each child (and its children) renames it too. */
+export type RenameInChildren<
+	Db extends JsqlDatabaseShape,
+	Sch extends string,
+	Tab extends string,
+	Old extends string,
+	New extends string,
+> = RenameEach<Db, ChildrenOf<JsqlDbGetData<Db, Sch, Tab>>, Old, New>
+
+type RenameEach<
+	Db extends JsqlDatabaseShape,
+	L extends readonly string[],
+	Old extends string,
+	New extends string,
+> = L extends readonly [`${infer S}.${infer N}`, ...infer T extends readonly string[]]
+	? JsqlDbGetData<Db, S, N> extends infer C extends JsqlDataShape<"table">
+		? Old extends keyof C["columns"]
+			? JsqlDbRenameColumn<Db, S, N, Old, New> extends infer Db1 extends JsqlDatabaseShape
+				? JsqlDbGetData<Db1, S, N> extends infer C1 extends JsqlDataShape<"table">
+					? JsqlDbReplaceData<
+							Db1,
+							S,
+							N,
+							Old extends InheritedOf<C>
+								? WithProp<C1, "inherited_columns", Exclude<InheritedOf<C>, Old> | New>
+								: C1
+						> extends infer Db2 extends JsqlDatabaseShape
+						? RenameEach<RenameEach<Db2, ChildrenOf<C>, Old, New>, T, Old, New>
+						: never
+					: never
+				: never
+			: RenameEach<Db, T, Old, New>
+		: RenameEach<Db, T, Old, New>
+	: Db

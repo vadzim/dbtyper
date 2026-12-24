@@ -19,6 +19,7 @@ import type { JsqlDbRenameConstraintName } from "../core/jsql-constraints.ts"
 import type { UndeclareRenamedColumn, UndeclareRenamedTable } from "../core/json-types.ts"
 import type { SkipFailedExpression, SkipFailedStatement } from "./skip-statement.ts"
 import type { PartitionGuard, RenamePartitionKeyColumn } from "./parse-alter-table-partition.ts"
+import type { RenameInChildren } from "./parse-alter-table-inherits.ts"
 import type { FinishAlterStatement, ParseAlterActions, ParseAlterAfterOptionalColumnKw } from "./parse-alter-table.ts"
 
 type ParseAlterRenameAfterToKw<
@@ -61,7 +62,14 @@ type ParseAlterRenameAfterToKw<
 											// (#424: lineage and follow in one walk)
 											JsqlDbViewsRenameColumn<
 												JsqlDbRenameRefs<
-													RenamePartitionKeyColumn<NewDb, Sch, Tab, Old, New>,
+													// PGT-73: and the INHERITS children's columns
+													RenameInChildren<
+														RenamePartitionKeyColumn<NewDb, Sch, Tab, Old, New>,
+														Sch,
+														Tab,
+														Old,
+														New
+													>,
 													`${Sch}.${Tab}.${Old}`,
 													`${Sch}.${Tab}.${New}`
 												>,
