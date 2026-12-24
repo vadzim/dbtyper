@@ -1,4 +1,4 @@
-// Check PGT-73, parent-ALTER part (verification/postgres.md, spec 3e08471). Skipped until #459 is implemented.
+// Check PGT-73, parent-ALTER part (verification/postgres.md, spec 3e08471).
 // ALTER TABLE on the parent reaches the children: ADD, RENAME, ALTER TYPE; DROP COLUMN spares a column the child declared itself.
 import { sqlMigrations, type GetApplyError } from "../../src/core/sql-database.ts"
 import { mockDriver } from "../test-utils/test-databases.ts"
@@ -28,9 +28,7 @@ expectType<typeof _at>(toBe<Array<{ at: Date }>>())
 const _merge = sqlMigrations({ driver: mockDriver })
 	.apply(`create table base (id bigint primary key);`)
 	.apply(`create table ev (kind text) inherits (base);`)
-	.apply(`alter table base add column kind text;`)
-	.database()
-const _kind = await _merge.query(`select kind from ev`)
+const _kind = await _merge.apply(`alter table base add column kind text;`).database().query(`select kind from ev`)
 expectType<typeof _kind>(toBe<Array<{ kind: string | null }>>())
 
 // ❌ ERROR: PGT-73 ADD COLUMN of another type than the child's column → 3219

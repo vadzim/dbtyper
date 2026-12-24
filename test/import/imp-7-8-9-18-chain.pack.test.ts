@@ -146,7 +146,10 @@ export { check, back }
 	})
 
 	it("Check IMP-7: a step made to fail reports its tsc error on its own line", async () => {
-		const { out } = await importFixture("prisma-postgres")
+		// own copy: a hand-edited module is kept by a re-import (IMP-10), so the shared out dir must stay intact
+		const shared = (await importFixture("prisma-postgres")).out
+		const out = join(project.dir, "out-imp7-fail")
+		await cp(shared, out, { recursive: true })
 		const chain = await readFile(join(out, "index.ts"), "utf8")
 		const lines = chain.split("\n")
 		const at = lines.findIndex(l => /^\s*const s2 = /.test(l))

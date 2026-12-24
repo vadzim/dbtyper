@@ -192,6 +192,37 @@ jobs:
               run: cat editor-budget.txt >> "$GITHUB_STEP_SUMMARY"
               shell: bash
 
+    # LIM-12…LIM-15, TEST-10 (#447): the type-check cost budget in instantiations (`tsc --singleThreaded`), against
+    # test/bench/baseline.json; check times are printed, never a failure. LIM-19: README.md states the same figures.
+    typecheck-bench:
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v4
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v4
+              with:
+                  node-version: "26"
+                  cache: "npm"
+
+            - name: Install dependencies
+              run: npm ci
+
+            - name: Compare the published figures with the budget (LIM-19)
+              run: npm run docs:check-budget
+
+            - name: Check the type-check cost budget
+              run: npm run typecheck:bench | tee typecheck-bench.txt
+              shell: bash
+
+            - name: Publish the numbers in the job summary
+              if: always()
+              run: cat typecheck-bench.txt >> "$GITHUB_STEP_SUMMARY"
+              shell: bash
+
     # TEST-12 / PKG-1: the shipped example type-checks with TypeScript 7.0 and with the latest 7.x.
     typescript-versions:
         name: typescript ${{ matrix.typescript }}

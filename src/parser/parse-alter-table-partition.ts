@@ -10,6 +10,7 @@ import type { ParseNameParts } from "./parse-qualified-name.ts"
 import type { SkipFailedStatement } from "./skip-statement.ts"
 import type { ParseAlterActions, ParseAlterSkipAction, SkipUntilCommaOrSemi } from "./parse-alter-table.ts"
 import type { PartitionsOf, SkipGroup, WithProp, WithoutProp } from "./parse-create-table-partition.ts"
+import type { FollowChildren } from "./parse-alter-table-inherits.ts"
 
 /**
  * ALTER TABLE on partitioned tables and storage options (PGT-49, PGT-50): the checks 3217 / 3218 on the column actions
@@ -105,7 +106,7 @@ type ParentColumnNotNull<
 /**
  * The actions of `ALTER TABLE Sch.Tab`, then (when the table has partitions, PGT-49) what they did to the table
  * carried to each partition and its partitions, as PostgreSQL does: the partition takes the parent's columns, keeping
- * its own NOT NULL and DEFAULT.
+ * its own NOT NULL and DEFAULT. A table with INHERITS children (PGT-73) has no partitions: `FollowChildren`.
  */
 export type ParseAlterFollowed<
 	Tokens extends ParserMonad,
@@ -120,7 +121,13 @@ export type ParseAlterFollowed<
 				infer Err,
 			]
 			? Err extends null
-				? [Rest, FollowPartitions<Db1, Before, JsqlDbGetData<Db1, Sch, Tab>>, null]
+				? Before extends { children: readonly string[] }
+					? FollowChildren<Db1, Before, JsqlDbGetData<Db1, Sch, Tab>, Tab> extends infer Db2
+						? Db2 extends JsqlDatabaseShape
+							? [Rest, Db2, null]
+							: [Rest, Db, Db2]
+						: never
+					: [Rest, FollowPartitions<Db1, Before, JsqlDbGetData<Db1, Sch, Tab>>, null]
 				: [Rest, Db1, Err]
 			: never
 		: never

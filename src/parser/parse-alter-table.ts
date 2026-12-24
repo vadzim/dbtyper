@@ -164,8 +164,8 @@ type ParseAlterAfterQualified<
 	: [R, Db, Err extends DbtyperErrorShape ? Err : FormatError<Errors["INVALID_ALTER_TABLE_NAME"], []>]
 
 /**
- * The table name of ALTER TABLE, after an optional `ONLY` (#241): it only stops recursion to inheritance children,
- * which are not modelled, so the table is altered as without it. SQLite has no ONLY: the phrase `alter table only` is
+ * The table name of ALTER TABLE, after an optional `ONLY` (#241): it is read as without it, so the change still reaches
+ * INHERITS children (PGT-73 names no ONLY case; #459). SQLite has no ONLY: the phrase `alter table only` is
  * the other-dialect error (DSEL-5). One step for both forms, with and without IF EXISTS (#281).
  */
 type ParseAlterTableNameAfterOnly<Tokens extends ParserMonad, Db extends JsqlDatabaseShape> =

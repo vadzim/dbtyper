@@ -3,6 +3,7 @@ import { writeFile, rm } from "node:fs/promises"
 import { join } from "node:path"
 
 import { splitStatements } from "./import-split.ts"
+import { dumpLeftOutKind } from "./read-dump.ts"
 import { ImportError, type ImportDialect, type MigrationHistory } from "./import-types.ts"
 import { renderProbe, type PlannedMigration } from "./render.ts"
 import { describe, typecheckDir } from "./typecheck.ts"
@@ -13,12 +14,11 @@ const DATA_STATEMENT = /^(?:insert|update|delete|select|with|values|replace)\b/i
 export function planHistory(history: MigrationHistory, dialect: ImportDialect): PlannedMigration[] {
 	return history.migrations.map(source => ({
 		source,
-		untyped: false,
-		statements: splitStatements(source.sql, dialect).map(text => ({
-			text,
-			data: DATA_STATEMENT.test(text),
-			error: undefined,
-		})),
+		untyped: history.dump === true,
+		statements: splitStatements(source.sql, dialect).map(text => {
+			const dumpKind = history.dump === true ? dumpLeftOutKind(text) : undefined
+			return { text, data: dumpKind === undefined && DATA_STATEMENT.test(text), error: undefined, dumpKind }
+		}),
 	}))
 }
 

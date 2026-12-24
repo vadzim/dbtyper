@@ -2,7 +2,7 @@
 
 ## `npm run test:fast`
 
-The fast tier, run on every change (about 50 s: 22 s type check of `src`, 27 s of runtime unit tests; real-PostgreSQL tests skip without `DBTYPER_PG_URL`). `npm run test:fast -- test/x.test-d.ts` also type-checks just those files with the test config's options. Logs go to `.logs/fast/`; the last line is `fast: ok <steps>` or `fast: FAIL <step>`. Feature delivery (`scripts/deliver.sh`) is `test:fast` plus the touched tests (`DELIVER_TESTS="test/a.test-d.ts"`); the full gate below runs only in the integration-branch test loop.
+The fast tier, run on every change (about 50 s: 22 s type check of `src`, 27 s of runtime unit tests; real-PostgreSQL tests skip without `DBTYPER_PG_URL`). `npm run test:fast -- test/x.test-d.ts` also type-checks just those files with the test config's options; a named `*.skip.ts` file is checked as the gate's skipped-checks job does (its errors are expected, #460). Logs go to `.logs/fast/`; the last line is `fast: ok <steps>` or `fast: FAIL <step>`. Feature delivery (`scripts/deliver.sh`) is `test:fast` plus the touched tests (`DELIVER_TESTS="test/a.test-d.ts"`); the full gate below runs only in the integration-branch test loop.
 
 ## `npm run gate`
 
@@ -19,6 +19,7 @@ One command runs what CI runs, so a change is not delivered green locally and re
 | `real-postgres`       | a `pgvector/pgvector:pg16` container (removed afterwards), `npm run test:postgres` with `postgres` 3 and 4 (installed in a temp prefix, never in node_modules: #420) | `src/postgres/`, `test/runtime/` or `scripts/test-real-postgres.ts` changed (needs Docker)                           |
 | `quick-starts`        | `npm run docs:quick-start` (the quick starts against the packed packages)                                                                                            | any `package.json`, `package-lock.json`, `tsconfig.build.json` or the packaging scripts changed                      |
 | `packed-entry-points` | `npm run test:packed-entry-points` (RUN-20: the three entry points of the packed package, a project without `postgres`)                                              | any `package.json`, `package-lock.json`, `tsconfig.build.json`, the packaging scripts or an entry `index.ts` changed |
+| `typecheck-bench`     | `npm run typecheck:bench`                                                                                                                                            | `src/`, `test/bench/` budget files or `scripts/typecheck-bench.ts` changed                                           |
 | `editor-budget`       | `npm run bench:editor:check`                                                                                                                                         | `src/core/` or a migration, view or DDL parser file changed                                                          |
 
 Output is quiet: every job writes `.logs/gate/<job>.log`. A `*.test-d.skip.ts` file holds Checks written before their feature; the gate prints `skipped Checks: N errors` for them and does not fail on those errors (a crash or a config error still fails). The last line is always exactly one of

@@ -58,7 +58,7 @@ export async function readLiquibase(source: string): Promise<MigrationHistory> {
 	return {
 		dialect: undefined,
 		migrations,
-		skipped: rollbacks > 0 ? { "Liquibase --rollback": rollbacks } : {},
+		skipped: rollbacks > 0 ? { "rollbacks (Liquibase --rollback)": rollbacks } : {},
 		notes,
 	}
 }

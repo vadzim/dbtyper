@@ -241,11 +241,42 @@ const id = await db.transaction(async tx => {
 - better-sqlite3 runs one statement at a time per connection: calling `db.query(…)` while a `stream` is still being read (inside `for await (… of await db.stream(…))`) throws "This database connection is busy executing a query". Read the stream to its end first, or use `node:sqlite`, which allows it.
 - `node:sqlite` without big-integer mode throws `RangeError: Value is too large to be represented as a JavaScript number` for `random()` and for an integer literal over 2^53, although both are typed `number`; create the driver with `{ bigint: true }` when a query can return such a value.
 
+## Adopting dbtyper in an existing project
+
+### Import a migration history
+
+<!-- IMP-1, IMP-10, IMP-16 -->
+
+`npx dbtyper import <format> <source> [--out <dir>] [--dialect postgres|sqlite] [--check]` turns the migration history of another tool into dbtyper migration modules and a chain file, `db/dbtyper/index.ts` by default; it needs no database. The formats: `prisma`, `drizzle`, `flyway`, `liquibase-sql`, `sql` (numbered `.sql` files, golang-migrate, dbmate, goose, Atlas), `dump` (one `pg_dump --schema-only` or SQLite `.schema` file) and `typeorm` (literal `queryRunner.query(…)` SQL only). A migration dbtyper does not type becomes an untyped step, and the report printed at the end says which statement to fix first. Running the import again on the same source changes no file; new migrations add modules, and a module you edited by hand is left alone. `--check` writes nothing and exits 1 when the output is out of date: run it in CI while the old tool still runs the migrations.
+
+The import does not read code-DSL histories. Turn them into what it reads first:
+
+| Tool                    | Command                                                                                                                                                              | Then                                                          |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Django                  | `python manage.py sqlmigrate <app> <migration> > sql/<NNNN>_<migration>.sql`, for each migration, `NNNN` one sequence over all apps in `showmigrations --plan` order | `npx dbtyper import sql sql --dialect postgres`               |
+| Alembic                 | `alembic upgrade head --sql > sql/0001_alembic.sql` (offline mode)                                                                                                   | `npx dbtyper import sql sql --dialect postgres`               |
+| Liquibase XML/YAML      | `liquibase update-sql --changelog-file=changelog.xml > sql/0001_liquibase.sql`                                                                                       | `npx dbtyper import sql sql --dialect postgres`               |
+| node-pg-migrate         | `npx node-pg-migrate up --dry-run > sql/0001_node_pg_migrate.sql`                                                                                                    | `npx dbtyper import sql sql --dialect postgres`               |
+| Rails                   | `bin/rails db:schema:dump` with `config.active_record.schema_format = :sql` (writes `db/structure.sql`)                                                              | `npx dbtyper import dump db/structure.sql --dialect postgres` |
+| Knex, Sequelize, Kysely | migrate a database, then `pg_dump --schema-only "$DATABASE_URL" > schema.sql` (SQLite: `sqlite3 app.db .schema > schema.sql`)                                        | `npx dbtyper import dump schema.sql --dialect postgres`       |
+
 ## Editor speed
 
 <!-- LIM-20 -->
 
 On a project with 40 tables, 200 migration files, a 30-line report query and 20 CRUD queries, hovering a query after editing it takes at most 2 s (about 1.2-1.3 s measured), and the editor server stays under 1.5 GB (0.9-1.0 GB). These are the figures of a laptop. The CI job `editor-budget` (`npm run bench:editor:check`) runs the same check on a slower shared runner, so it scales the time limits by a factor measured in the job (`--calibrate`); it fails a change over those scaled limits, not over the figures above.
+
+## Type-check cost
+
+<!-- LIM-19 -->
+
+Type-checking is budgeted in instantiations of `tsgo` (a check run on one thread); the time of the same check is printed beside them. CI fails a change that goes over a figure, or raises one by more than 5% over the committed baseline.
+
+| Case                                                                                                     | Instantiations | Check time |
+| -------------------------------------------------------------------------------------------------------- | -------------: | ---------: |
+| One typical query (up to 60 tokens: a join, three conditions, two parameters) on 20 tables of 10 columns |         20,000 |      50 ms |
+| A large schema: 200 tables of 10 columns in 50 `apply` steps, once per file                              |      3,500,000 |   4,000 ms |
+| One 1,000-token statement                                                                                |      3,000,000 |   2,000 ms |
 
 ## Limits of a long migration chain
 
