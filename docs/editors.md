@@ -250,6 +250,7 @@ error TS2345: Argument of type '"select id, nme from users"' is not assignable t
 
 - The whole SQL argument is underlined, and the place of the problem is in the text of the error.
 - A long SQL argument is shortened in the first quoted text. Set `"noErrorTruncation": true` in the `compilerOptions` of `tsconfig.json` to see it in full. The dbtyper error text itself is never cut.
+- On a migration's `.apply(…)` line the same error comes as TS2769, "No overload matches this call", with the dbtyper error in its last part ("The last overload gave the following error"): `apply` has a second signature, for a step the schema cache holds ([Install](../README.md#install)). The code and message are the same as in TS2345.
 - TS2589, "Type instantiation is excessively deep and possibly infinite", on a dbtyper call means the statement or the migration chain is past the compiler's limits. Split it, or use `queryUntyped`.
 
 The codes and messages are listed in [ERROR_CODES.md](ERROR_CODES.md); this page does not repeat them.
