@@ -2,6 +2,7 @@ import type {
 	AstBinary,
 	AstCast,
 	AstCol,
+	AstCustomOp,
 	AstString,
 	AstUnary,
 	ExprParseEnv,
@@ -11,17 +12,14 @@ import type {
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenKey, TokenString } from "../lexer/sql-lexer.ts"
-import type { MaximalIdentChain } from "./resolve-expression.ts"
+import type { MaximalIdentChain, NamePos } from "./parse-ident-chain.ts"
 import type { SkipFailedExpressionWithEnv } from "./skip-statement.ts"
 import type { ParsePgCastSuffixTail } from "./parse-expression-cast.ts"
 import type { FinishChain, PushChainOperand } from "./parse-expression-chain.ts"
-import type {
-	ScalarAstNonNumericForMulHead,
-	ParseCallAfterName,
-	ParsePostfixArrayIndexTail,
-	PostfixWordToken,
-} from "./parse-expression-primary.ts"
+import type { ScalarAstNonNumericForMulHead, ParseCallAfterName } from "./parse-expression-primary.ts"
+import type { ParsePostfixArrayIndexTail, PostfixWordToken } from "./parse-expression-postfix.ts"
 import type { TryOperandScalarUntyped } from "./parse-expression-paren.ts"
+import type { NodeAt } from "./expression-place.ts"
 import type { DivisionNode, IsZeroNullDivisor, ZeroNullBinary } from "./zero-divisor.ts"
 
 /** PGT-30: type names that start a typed literal (`interval '1 day'`, `date '2020-01-01'`). */
@@ -55,23 +53,36 @@ export type TypedLiteralTail<
 			: [Tokens, TypedLiteralCast<TypeName, Lit>, Env]
 
 /** EXPR-2, EXPR-5, EXPR-6: a column reference or a function call as a right operand or unary-minus operand. */
-export type TryColumnOperandScalarUntyped<Tokens extends ParserMonad, Env extends ExprParseEnv> =
-	MaximalIdentChain<Tokens> extends [infer Rm extends ParserMonad, infer Parts, infer W extends string]
+export type TryColumnOperandScalarUntyped<Tokens extends ParserMonad, Env extends ExprParseEnv> = Env["db"] extends {
+	viewFrom: string
+}
+	? ColumnOperandAt<Tokens, Env, NamePos<Env["db"], PeekToken<Tokens>>>
+	: ColumnOperandAt<Tokens, Env, null>
+
+/** `Pos`: the name's place in a SQLite view's text (`NamePos`), else `null`: the same node as before #426. */
+type ColumnOperandAt<Tokens extends ParserMonad, Env extends ExprParseEnv, Pos> =
+	MaximalIdentChain<Tokens> extends [infer Rm extends ParserMonad, infer Parts, infer W extends string, infer NameAt]
 		? Parts extends ScalarIdentParts
 			? PeekToken<Rm> extends TokenKey<"(">
-				? ParseCallAfterName<Rm, Parts, Env, false>
+				? ParseCallAfterName<Rm, Parts, Env, false, NameAt>
 				: PeekToken<Rm> extends TokenString<infer Lit extends string>
 					? Parts extends readonly [infer TypeName extends TypedLiteralName]
 						? [SkipToken<Rm>, TypedLiteralCast<TypeName, Lit>, Env]
-						: [Rm, AstCol<Parts, W>, Env]
-					: [Rm, AstCol<Parts, W>, Env]
+						: [Rm, AstCol<Parts, W, NameAt, Pos>, Env]
+					: [Rm, AstCol<Parts, W, NameAt, Pos>, Env]
 			: SkipFailedExpressionWithEnv<Rm, FormatError<Errors["UNEXPECTED_TOKEN"], ["*"]>, Env>
 		: never
 
+/**
+ * #385, ERR-14: a unary operand keeps the place of its first token, `At`, in a text parsed again for an error
+ * (expression-place.ts). #393 (ERR-21): read where the operand is built (`PeekToken` reads are cached), not by an
+ * alias around the operand parser: that layer cost a valid query an instantiation per operand.
+ */
 type ParseUnaryScalarUntyped<Tokens extends ParserMonad, Env extends ExprParseEnv> =
-	PeekToken<Tokens> extends TokenKey<"-">
+	PeekToken<Tokens> extends TokenKey<infer Prefix extends "!!" | "~">
 		? SkipToken<Tokens> extends infer Rn extends ParserMonad
-			? ParseUnaryScalarUntyped<Rn, Env> extends [
+			? // PGT-61: prefix `!! tsquery`, SQLT-85: prefix `~ x`, a custom operator over a TRUE left side (operand rules)
+				ParseUnaryScalarUntyped<Rn, Env> extends [
 					infer Ru extends ParserMonad,
 					infer U,
 					infer EnvU extends ExprParseEnv,
@@ -79,26 +90,44 @@ type ParseUnaryScalarUntyped<Tokens extends ParserMonad, Env extends ExprParseEn
 				? U extends DbtyperErrorShape
 					? SkipFailedExpressionWithEnv<Ru, U, EnvU>
 					: U extends ScalarExprAst
-						? [Ru, AstUnary<"neg", U>, EnvU]
+						? [Ru, NodeAt<AstCustomOp<Prefix, { kind: "true" }, U>, PeekToken<Tokens, "name">>, EnvU]
 						: never
 				: never
 			: never
-		: TryOperandScalarUntyped<Tokens, Env> extends [
-					infer Tu extends ParserMonad,
-					infer Bu,
-					infer EnvB extends ExprParseEnv,
-			  ]
-			? Bu extends DbtyperErrorShape
-				? SkipFailedExpressionWithEnv<Tu, Bu, EnvB>
-				: Bu extends ScalarExprAst
-					? ParsePgCastSuffixTail<Tu, Bu, EnvB["db"]> extends [
-							infer Tp extends ParserMonad,
-							infer Bp extends ScalarExprAst,
-						]
-						? ParsePostfixArrayIndexTail<Tp, Bp, EnvB>
-						: never
+		: PeekToken<Tokens> extends TokenKey<"-">
+			? SkipToken<Tokens> extends infer Rn extends ParserMonad
+				? ParseUnaryScalarUntyped<Rn, Env> extends [
+						infer Ru extends ParserMonad,
+						infer U,
+						infer EnvU extends ExprParseEnv,
+					]
+					? U extends DbtyperErrorShape
+						? SkipFailedExpressionWithEnv<Ru, U, EnvU>
+						: U extends ScalarExprAst
+							? [Ru, NodeAt<AstUnary<"neg", U>, PeekToken<Tokens, "name">>, EnvU]
+							: never
 					: never
-			: never
+				: never
+			: TryOperandScalarUntyped<Tokens, Env> extends [
+						infer Tu extends ParserMonad,
+						infer Bu,
+						infer EnvB extends ExprParseEnv,
+				  ]
+				? Bu extends DbtyperErrorShape
+					? SkipFailedExpressionWithEnv<Tu, Bu, EnvB>
+					: Bu extends ScalarExprAst
+						? ParsePgCastSuffixTail<Tu, NodeAt<Bu, PeekToken<Tokens, "name">>, EnvB["db"]> extends [
+								infer Tp extends ParserMonad,
+								infer Bp,
+							]
+							? Bp extends ScalarExprAst
+								? ParsePostfixArrayIndexTail<Tp, Bp, EnvB>
+								: Bp extends DbtyperErrorShape // #393: a cast tail's error goes on as the operand's
+									? [Tp, Bp, EnvB]
+									: never
+							: never
+						: never
+				: never
 
 type ParseMulLoopAfterFirstScalarUntyped<
 	Tokens extends ParserMonad,

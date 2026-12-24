@@ -23,8 +23,8 @@ const _a2 = await db.query(`select array(select b from u) as bs, array(select id
 expectType<typeof _a2>(toBe<{ bs: readonly (string | null)[]; ids: readonly number[] }[]>())
 const _a3 = await db.query(`select id from t where roles = array(select b from u where b is not null)`)
 expectType<typeof _a3>(toBe<{ id: number }[]>())
-// one column only, as a scalar subquery; ARRAY( needs a subquery
-expectType<Code<GetQueryError<typeof db, `select array(select id, b from u) as x`>>>(toBe<3100>())
+// one column only (FN-56: 3104, the scalar subquery's 3100 is its own); ARRAY( needs a subquery
+expectType<Code<GetQueryError<typeof db, `select array(select id, b from u) as x`>>>(toBe<3104>())
 expectType<Code<GetQueryError<typeof db, `select array(1) as x`>>>(toBe<1101>())
 
 // --- PGT-26 (#284): a data-modifying CTE without RETURNING -------------------------------------------------------------

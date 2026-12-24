@@ -11,10 +11,14 @@ export type ScopeEntry = {
 	columns: JsqlDataShape["columns"]
 	/** CORE-9: columns merged away by `JOIN … USING` / `NATURAL JOIN`: hidden from unqualified lookup and `alias.*`. */
 	hidden?: string
+	/** JSON-6: the optional side of an outer join: the item as it was before its columns were made nullable; a whole-row reference to it is `| null`. */
+	optional?: ScopeEntry
 	/** A CTE or subquery: its output names where they differ from the keys (SQLite, {@link OutputRelation}). */
 	spelled?: unknown
 	/** A CTE or subquery: its output order (DML-20), which `*` follows. */
 	order?: unknown
+	/** SQLT-84, #430: a FROM table of a SQLite view that has an alias (parse-select-from.ts `ViewAliased`). */
+	aliased?: true
 	/** PGT-26: a data-modifying CTE without RETURNING: it has no columns and cannot be read (2200). */
 	noReturning?: true
 	/**
@@ -49,26 +53,57 @@ type RowidColumnShape<Key extends string> = { type: "integer"; arg: null; nullab
  * table with a rowid, unless a real column has that name (SQLT-15).
  */
 export type TableScopeColumns<Tbl extends JsqlDataShape> = Tbl extends { rowid_table: true }
-	? Tbl["columns"] & {
-			[N in SqliteRowidNames as N extends keyof Tbl["columns"] ? never : N]: RowidColumnShape<
-				Tbl extends { rowid_alias: infer A extends string } ? A : N
-			>
-		}
+	? Tbl extends { fts5: infer Name extends string }
+		? Tbl["columns"] & { [N in SqliteRowidNames]: RowidColumnShape<N> } & Fts5HiddenColumns<Name>
+		: Tbl["columns"] & {
+				[N in SqliteRowidNames as N extends keyof Tbl["columns"] ? never : N]: RowidColumnShape<
+					Tbl extends { rowid_alias: infer A extends string } ? A : N
+				>
+			}
 	: Tbl["columns"]
 
+/**
+ * SQLT-58, SQLT-60: the hidden columns of an FTS5 table: `rank` (NULL without a MATCH) and the table-name column, which
+ * is TEXT only where it may stand (an INSERT column list, src/parser/parse-insert-table.ts); MATCH and the auxiliary
+ * functions read it by its `fts5Table` mark, every other reference is 1926 (src/parser/resolve-expression-ident.ts).
+ * Neither is in `*` ({@link VisibleColumnsOf}). An FTS5 column cannot be named like them (1921), nor like a rowid.
+ */
+type Fts5HiddenColumns<Name extends string> = {
+	[N in Name | "rank"]: N extends "rank"
+		? { type: "real"; arg: null; nullable: true; pseudo: true }
+		: { type: "text"; arg: null; nullable: true; pseudo: true; fts5Table: Name }
+}
+
+/**
+ * SQLT-62: the columns an INSERT column list may name: the scope's, where for an FTS5 table the table-name column and
+ * `rank` each take a string, so FTS5 commands (`insert into t(t) values ('rebuild')`) are accepted.
+ */
+export type InsertTargetColumns<Tbl extends JsqlDataShape> = Tbl extends { fts5: infer Name extends string }
+	? Tbl["columns"] & { [N in SqliteRowidNames]: RowidColumnShape<N> } & {
+			[N in Name | "rank"]: { type: "text"; arg: null; nullable: true; pseudo: true }
+		}
+	: TableScopeColumns<Tbl>
+
 /** Columns of an entry as `alias.*` and a bare `*` expand them (CORE-9: merged join columns appear once). */
-export type VisibleColumnsOf<E extends ScopeEntry> = [HiddenColumnsOf<E> | RowidNamesIn<E["columns"]>] extends [never]
+export type VisibleColumnsOf<E extends ScopeEntry> = [
+	HiddenColumnsOf<E> | PseudoNamesIn<E["columns"], E["table"]>,
+] extends [never]
 	? E["columns"]
 	: {
 			[
-				C in keyof E["columns"] as C extends HiddenColumnsOf<E> | RowidNamesIn<E["columns"]> ? never : C
+				C in keyof E["columns"] as C extends HiddenColumnsOf<E> | PseudoNamesIn<E["columns"], E["table"]>
+					? never
+					: C
 			]: E["columns"][C]
 		}
 
-/** The rowid pseudo-column names among `Cols` (`never` for any table without them: a cheap key test). */
-type RowidNamesIn<Cols> = {
-	[N in Extract<keyof Cols, SqliteRowidNames>]: Cols[N] extends { pseudo: true } ? N : never
-}[Extract<keyof Cols, SqliteRowidNames>]
+/**
+ * The pseudo-column names among `Cols`: the rowid names (SQLT-15) and an FTS5 table's `rank` and table-name column
+ * `Table` (SQLT-58); `never` for any table without them: a cheap key test.
+ */
+type PseudoNamesIn<Cols, Table extends string> = {
+	[N in Extract<keyof Cols, SqliteRowidNames | "rank" | Table>]: Cols[N] extends { pseudo: true } ? N : never
+}[Extract<keyof Cols, SqliteRowidNames | "rank" | Table>]
 
 /**
  * Map alias → scope entry (one lexical layer: merge scopes as parsing descends).
@@ -92,6 +127,18 @@ export type MergeScope<Inner extends ScopeMap, Outer extends ScopeMap> = [keyof 
 				: Outer[K & keyof Outer]
 		}
 
+/**
+ * DML-21: the scope of `UPDATE … FROM` / `DELETE … USING` with its FROM items: a FROM item named like a CTE replaces
+ * that CTE's definition (the definition is visible by name only, so `c.id` reads the FROM item `c`); the target and
+ * the other entries keep precedence over the FROM items, as {@link MergeScope}.
+ */
+export type MergeFromItems<Scope extends ScopeMap, From extends ScopeMap> = MergeScope<
+	{
+		[K in keyof Scope as Scope[K]["schema"] extends "__cte__" ? (K extends keyof From ? never : K) : K]: Scope[K]
+	},
+	From
+>
+
 /** `MergeScope<Record<Alias, Entry>, Scope>` without the `Record` layer (#341): one FROM item added to a scope. */
 export type WithScopeEntry<Alias extends string, Entry extends ScopeEntry, Scope extends ScopeMap> = [
 	keyof Scope,
@@ -107,15 +154,17 @@ type ScopeEntryOuterDepth<E> = E extends { outerDepth: infer D extends readonly 
  * lookup prefers the innermost level that has the column. Qualified lookups are unaffected.
  */
 export type MarkOuterScope<Outer extends ScopeMap> = {
-	[K in keyof Outer]: {
-		schema: Outer[K]["schema"]
-		table: Outer[K]["table"]
-		columns: Outer[K]["columns"]
-		outerDepth: readonly [...ScopeEntryOuterDepth<Outer[K]>, 1]
-		hidden: HiddenColumnsOf<Outer[K]>
-		using: UsingColumnsOf<Outer[K]>
-	}
+	[K in keyof Outer]: Outer[K] extends infer E extends ScopeEntry
+		? EntryWith<E, { outerDepth: readonly [...ScopeEntryOuterDepth<E>, 1] }>
+		: never
 }
+
+/**
+ * The scope entry `E` with the fields of `F` set; every other field is kept as it is. #398: a rebuild that lists the
+ * fields it knows drops the marks it does not (`optional`, JSON-6; `spelled`, SQLT-67; `order`, DML-20; `using`), so
+ * every rebuild of an entry goes through this.
+ */
+export type EntryWith<E, F> = { [P in keyof E as P extends keyof F ? never : P]: E[P] } & F
 
 /** Only the scope entries that are CTE definitions (DML-21: what the SELECT of `WITH … INSERT … SELECT` sees). */
 export type CteDefsOnly<Scope extends ScopeMap> = {
@@ -182,3 +231,8 @@ export type FoldedNames<Names extends readonly string[], Acc extends readonly st
 ]
 	? FoldedNames<R, [...Acc, FoldAsciiCase<H>]>
 	: Acc
+
+/** First scope entry whose bound table matches `schema.table` (`never`: none). */
+export type ScopeEntryForQualifiedName<Scope extends ScopeMap, Sch extends string, Tab extends string> = {
+	[K in keyof Scope]: Scope[K]["schema"] extends Sch ? (Scope[K]["table"] extends Tab ? Scope[K] : never) : never
+}[keyof Scope]

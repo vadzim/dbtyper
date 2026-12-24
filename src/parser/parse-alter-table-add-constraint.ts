@@ -1,5 +1,6 @@
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type {
+	DefaultPrimaryKeyName,
 	JsqlDbGetTable,
 	JsqlDbReplaceColumnNullability,
 	JsqlDbAddConstraintName,
@@ -17,6 +18,7 @@ import type { JoinColumnNames, SingleName } from "../core/jsql-constraint-names.
 import type { SkipFailedStatement } from "./skip-statement.ts"
 import type { MultiplePrimaryKeys } from "./parse-create-table.ts"
 import type { ParseNameList } from "./parse-table-constraints.ts"
+import type { ErrorAtListedName } from "./error-at-listed-name.ts"
 import type { ParenGroupNames } from "./parse-column-constraints.ts"
 import type { ParseReferences } from "./parse-column-references.ts"
 import type { ParseAlterSkipAction } from "./parse-alter-table.ts"
@@ -143,7 +145,9 @@ type ParseAlterConstraintColumns<
 													Tab,
 													{
 														columns: Names[number]
-														name: [CName] extends [never] ? `${Tab}_pkey` : CName
+														name: [CName] extends [never]
+															? DefaultPrimaryKeyName<Db, Sch, Tab>
+															: CName
 													}
 												>,
 												Sch,
@@ -157,7 +161,15 @@ type ParseAlterConstraintColumns<
 										? ParseAlterForeignKeyTarget<R2, Db1, Sch, Tab, CName, Names>
 										: ParseAlterSkipAction<R2, Db1, Sch, Tab>
 								: never
-							: SkipFailedStatement<R2, Db, FormatError<Errors["UNKNOWN_COLUMN"], [Missing, Kind]>>
+							: SkipFailedStatement<
+									R2,
+									Db,
+									ErrorAtListedName<
+										FormatError<Errors["UNKNOWN_COLUMN"], [Missing, Kind]>,
+										PeekToken<R1, "after">,
+										Missing
+									>
+								>
 						: never
 					: never
 			: never

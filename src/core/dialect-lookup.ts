@@ -3,6 +3,21 @@ import type { LexerFeatures } from "../lexer/sql-lexer.ts"
 import type { DialectConstruct, DialectOnlyConstructs } from "./dialect-constructs.ts"
 import type { DialectName, Dialects } from "./dialect.ts"
 
+/**
+ * The readers of the dialect facts of {@link Dialects} (src/core/dialect.ts re-exports them), #51:
+ * - The check runs in the token stream, not in the parsers: the lexer tags one-token constructs (`$1`, `$$…$$`,
+ *   backticks), the parser monad matches keyword phrases of {@link DialectPhrases} (`::`, `INSERT OR …`) when it
+ *   reads their first word. The first other-dialect error is recorded in the monad, the token is still read
+ *   normally (parsing goes on, so the error is not lost in parser recovery, STMT-Q3), and the end-of-text token
+ *   carries the error to `ApplyStatements`, which reports it before any parser error: it is the root cause.
+ *   No parser file needs a dialect condition for this, and later rows cost nothing to the parsers.
+ *   A construct that only context can recognise (a type name, `DISTINCT ON`) is checked by its parser with
+ *   {@link DialectOnlyError} on `Syntax` and returns the error directly.
+ * - Without a dialect flag (low-level parser tests that call `CreateParserMonad`/`ApplyStatements` directly), or with
+ *   both flags, nothing is gated: that is dialect-neutral parsing, never reachable through `sqlMigrations`, which
+ *   requires a driver with exactly one declared dialect.
+ */
+
 /** The dialect a chain without a dialect flag or a state without one is read as: what the parser did before dialects. */
 type DefaultDialect = "postgres"
 
@@ -10,6 +25,9 @@ type DefaultDialect = "postgres"
 type DialectFlag<D extends DialectName> = `dialect:${D}`
 
 type DialectFlags = DialectFlag<DialectName>
+
+/** The lexer `Syntax` flag of a database state's dialect: to read a text (a declared type name, FN-37; a DO body, PGT-42) as the chain does. */
+export type DbDialectSyntax<Db> = DialectFlag<DialectOf<Db>>
 
 /** The dialect a lexer `Syntax` names; without a dialect flag (low-level tests) the lexer reads PostgreSQL. */
 type LexerDialectOf<Syntax extends string> = [Extract<Syntax, DialectFlags>] extends [never]
@@ -30,11 +48,20 @@ export type SyntaxWithoutLexerFact<Syntax extends string, K extends keyof Dialec
 	DialectFlag<{ [D in DialectName]: Dialects[D]["lexer"][K] extends true ? D : never }[DialectName]>
 >
 
-/** Everything the lexer/parser `Syntax` union may hold: driver lexer features plus the dialect flag. */
 /** `single-statement`: the driver runs only the first statement of a text, so a second statement is an error (STMT-Q5, #156). */
 export type SingleStatementFlag = "single-statement"
 
-export type ParserSyntax = LexerFeatures | DialectFlags | SingleStatementFlag
+/** `effect-only`: the text is the declared effect of an untyped migration step, so a row or data statement is an error (SCHEMA-35). */
+export type EffectOnlyFlag = "effect-only"
+/**
+ * `place-names`: the text is parsed again for the place of an error found after parsing (#384, ERR-Q10 A): only then
+ * does a name node of the parsed statement keep where it is written (`AstCol`, src/parser/parse-expression-ast.ts).
+ * A node with its place is a node of that one text, so a valid query never carries it: equal names of other queries
+ * share their parse and their resolution (ERR-21; with the place kept always, +9% per query, bench:query).
+ */
+export type PlaceNamesFlag = "place-names"
+/** Everything the lexer/parser `Syntax` union may hold: driver lexer features plus the dialect flag. */
+export type ParserSyntax = LexerFeatures | DialectFlags | SingleStatementFlag | EffectOnlyFlag | PlaceNamesFlag
 
 /**
  * The parser syntax of a driver config: its lexer features plus its dialect flag (DSEL-1, DSEL-3).
@@ -75,6 +102,17 @@ export type SyntaxDialectFact<Syntax extends string, Fact extends keyof Dialects
  */
 export type ComparisonClassesOf<Db> = [Db] extends [never] ? {} : DialectFact<Db, "comparisonClasses">
 
+/** A dialect's `numericOrder` and `numericChoices` facts: what the common-type rule reads (CORE-21). */
+export type NumberFacts = { numericOrder: readonly string[]; numericChoices: object }
+
+/** No dialect's number facts: no numeric order, no choices (a caller without a database). */
+export type NoNumberFacts = { numericOrder: readonly []; numericChoices: {} }
+
+/** The number facts of a database state's dialect (CORE-21); {@link NoNumberFacts} for no state, as {@link ComparisonClassesOf}. */
+export type NumberFactsOf<Db> = [Db] extends [never]
+	? NoNumberFacts
+	: { numericOrder: DialectFact<Db, "numericOrder">; numericChoices: DialectFact<Db, "numericChoices"> }
+
 /** The dialect of a database state; the default dialect when the state names none (see {@link DialectFact}). */
 type DialectOf<Db> = Db extends { dialect: infer D extends DialectName } ? D : DefaultDialect
 
@@ -92,7 +130,13 @@ export type DialectFact<Db, Fact extends keyof Dialects[DialectName]> = Dialects
  */
 export type OtherDialectFormError<Db, Phrase extends string> = FormatErrorOf<
 	Dialects[DialectFact<Db, "otherDialectForms">["owner"]]["onlyError"],
-	[Phrase, DialectFact<Db, "title">, ""]
+	[
+		Phrase,
+		DialectFact<Db, "title">,
+		Phrase extends keyof DialectFact<Db, "otherDialectForms">["hints"]
+			? FormatHint<DialectFact<Db, "otherDialectForms">["hints"][Phrase] & string, "">
+			: "",
+	]
 >
 
 /** `true` for exactly one member, `false` for `never` or a union. */
@@ -106,7 +150,7 @@ export type IsSingle<U, All = U> = [U] extends [never]
 
 /**
  * `null` when `Construct` may be used under `Syntax`, otherwise the other-dialect error (DSEL-5, DSEL-6, DSEL-7).
- * `NextWord` fills `<next>` in the hint.
+ * `NextWord` fills `<next>` in the name and the hint.
  */
 export type DialectOnlyError<Syntax extends string, Construct extends DialectConstruct, NextWord extends string = ""> =
 	SyntaxDialect<Syntax> extends infer Current extends DialectName
@@ -119,7 +163,10 @@ export type DialectOnlyError<Syntax extends string, Construct extends DialectCon
 				? Owner extends Current
 					? null
 					: Dialects[Owner]["onlyError"] extends infer OnlyError extends OtherDialectErrors
-						? FormatErrorOf<OnlyError, [Name, Dialects[Current]["title"], FormatHint<Hint, NextWord>]>
+						? FormatErrorOf<
+								OnlyError,
+								[FormatName<Name, NextWord>, Dialects[Current]["title"], FormatHint<Hint, NextWord>]
+							>
 						: null
 				: null
 			: null
@@ -137,6 +184,11 @@ export type DbDialectOnlyError<Db, Construct extends DialectConstruct, NextWord 
 
 /** All other-dialect error descriptions; they share one message shape: construct, this chain's dialect, hint. */
 type OtherDialectErrors = Dialects[DialectName]["onlyError"]
+
+/** `<next>` in a construct's name is the word as written, upper-cased (SQLT-17: `BIGSERIAL is PostgreSQL-only`). */
+type FormatName<Name extends string, NextWord extends string> = Name extends `${infer Before}<next>${infer After}`
+	? `${Before}${Uppercase<NextWord>}${After}`
+	: Name
 
 type FormatHint<Hint extends string, NextWord extends string> = Hint extends ""
 	? ""

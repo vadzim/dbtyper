@@ -5,16 +5,16 @@
  * 3409 "… in VALUES for column …"). A cell is an expression without FROM. A parameter cell takes its column's type from
  * the other cells (CORE-6); a column of parameters and NULL only is CORE-7.
  */
-import type { ExprEnvOf } from "./parse-expression-ast.ts"
 import type { ComparisonClassesOf } from "../core/dialect.ts"
+import type { NumberFacts, NumberFactsOf } from "../core/dialect-lookup.ts"
 import type { JsqlDatabaseShape, JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
 import type { CollectParamProbes, ParamProbeFound, ParamUnresolved, ProbeKeyOf } from "../core/param-probe.ts"
 import type { NonNull, SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { Inc } from "../core/type-utils.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
-import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAt, ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
-import type { ExpressionParamsShape, ScalarExprAst } from "./parse-expression.ts"
+import type { ExprEnvOf, ExpressionParamsShape, ScalarExprAst } from "./parse-expression-ast.ts"
 import type { ParseExpressionAST } from "./parse-expression.ts"
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
 import type { WithErrorClause } from "./resolve-column-ref.ts"
@@ -53,12 +53,31 @@ type ParseValuesRows<
 			? Cells extends DbtyperErrorShape
 				? [R, Cells]
 				: Cells extends Row
-					? PeekToken<R> extends TokenKey<",">
-						? ParseValuesRows<SkipToken<R>, Db, Params, [...Acc, Cells]>
-						: [R, [...Acc, Cells]]
+					? SameLength<Acc, Cells> extends true
+						? PeekToken<R> extends TokenKey<",">
+							? ParseValuesRows<SkipToken<R>, Db, Params, [...Acc, Cells]>
+							: [R, [...Acc, Cells]]
+						: // ERR-14 (#390): a row of another length than the first (3417) points at its `(`
+							SkipFailedExpression<
+								R,
+								ErrorAt<
+									FormatError<Errors["VALUES_ROW_LENGTH_MISMATCH"], []>,
+									PeekToken<Tokens, "place">
+								>
+							>
 					: never
 			: never
 		: SkipFailedExpression<Tokens, FormatError<Errors["EXPECTED_OPEN_PAREN_IN_VALUES"], []>>
+
+/** Whether the row `Cells` has as many cells as the first row of `Rows` (no first row: `true`). */
+type SameLength<Rows extends readonly Row[], Cells extends Row> = Rows extends readonly [
+	infer First extends Row,
+	...Row[],
+]
+	? First["length"] extends Cells["length"]
+		? true
+		: false
+	: true
 
 /** The cells of one row up to its `)`, each resolved without FROM: `[rest after ")", cells | error]`. */
 type ParseValuesCells<
@@ -100,30 +119,29 @@ type RowResult<Cells extends Row, Names extends readonly string[]> = {
 	order: Names
 }
 
-/** Every row has the first row's length (3417); parameter cells first (CORE-6, CORE-7); then the common types. */
-type ValuesResult<
-	First extends Row,
-	Rest extends readonly Row[],
-	Db extends JsqlDatabaseShape,
-> = Rest[number]["length"] extends First["length"]
-	? ColumnNames<First["length"]> extends infer Names extends readonly string[]
+/**
+ * The rows (each of the first row's length: 3417 is found while they are read, {@link SameLength}): parameter cells
+ * first (CORE-6, CORE-7); then the common types.
+ */
+type ValuesResult<First extends Row, Rest extends readonly Row[], Db extends JsqlDatabaseShape> =
+	ColumnNames<First["length"]> extends infer Names extends readonly string[]
 		? ValuesProbes<[First, ...Rest], 0, First["length"], null> extends infer Found
 			? Found extends DbtyperErrorShape
 				? Found
-				: MergeRows<RowResult<First, Names>, Rest, Names, ComparisonClassesOf<Db>>
+				: MergeRows<RowResult<First, Names>, Rest, Names, ComparisonClassesOf<Db>, NumberFactsOf<Db>>
 			: never
 		: never
-	: FormatError<Errors["VALUES_ROW_LENGTH_MISMATCH"], []>
 
 type MergeRows<
 	Acc extends JsqlSelectStatementResult,
 	Rest extends readonly Row[],
 	Names extends readonly string[],
 	Classes,
+	Numbers extends NumberFacts,
 > = Rest extends readonly [infer H extends Row, ...infer T extends readonly Row[]]
-	? MergeSetOperation<Acc, RowResult<H, Names>, "VALUES", Classes> extends infer M
+	? MergeSetOperation<Acc, RowResult<H, Names>, "VALUES", Classes, true, Numbers> extends infer M
 		? M extends JsqlSelectStatementResult
-			? MergeRows<M, T, Names, Classes>
+			? MergeRows<M, T, Names, Classes, Numbers>
 			: M
 		: never
 	: Acc

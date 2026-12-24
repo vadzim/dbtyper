@@ -1,3 +1,4 @@
+import type { FunctionCatalogOf } from "./declared-functions.ts"
 import type { DialectFact } from "../core/dialect.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type {
@@ -11,8 +12,10 @@ import type {
 import type { Nullable, SqlText, SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { Inc } from "../core/type-utils.ts"
 import type { DbtyperErrorShape } from "../dbtyper-error.ts"
+import type { ExpressionErrorAt } from "./expression-place.ts"
 import type { CatalogRow, IsPeerTypedRow, RowArgType } from "./function-catalog.ts"
-import type { ExpressionParamsShape, ScalarExprAst } from "./parse-expression.ts"
+import type { RowWithPickedOverload } from "./function-catalog-overloads.ts"
+import type { ExpressionParamsShape, ScalarExprAst } from "./parse-expression-ast.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { CastTargetShape, SqlCastTypeNorm } from "./resolve-cast.ts"
 import type { IsSqlNumericType } from "./resolve-operators.ts"
@@ -180,7 +183,13 @@ type ProbeInFunctionArgs<
 		? [K] extends [never]
 			? ProbeInFunctionArgs<Name, T, AllArgs, Db, Scope, Params, Inc<Index>>
 			: K extends string | number
-				? CatalogRow<DialectFact<Db, "functionCatalog">, Name, AllArgs["length"]> extends infer Row
+				? RowWithPickedOverload<
+						CatalogRow<FunctionCatalogOf<Db>, Name, AllArgs["length"]>,
+						AllArgs,
+						Db,
+						Scope,
+						Params
+					> extends infer Row
 					? IsPeerTypedRow<Row> extends true
 						? ProbeFromPeers<K, AllArgs, Db, Scope, Params, false>
 						: [RowArgType<Row, Index>] extends [never]
@@ -340,7 +349,7 @@ export type ApplyOperandNullability<
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
 > = Res extends DbtyperErrorShape
-	? Res
+	? ExpressionErrorAt<Res, Ast> // ERR-14, #385: the error of this node at its first token
 	: Res extends SqlTypeShape
 		? Res["nullable"] extends true
 			? DialectResult<Db, Res>

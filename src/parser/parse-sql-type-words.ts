@@ -1,13 +1,11 @@
-import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
-import type { TokenNumber, TokenType } from "../lexer/sql-lexer.ts"
-import type { TokenIdent } from "../lexer/sql-lexer.ts"
-import type { TokenKey } from "../lexer/sql-lexer.ts"
-import type { ParserMonad } from "../lexer/parser-monad.ts"
+import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { TokenIdent, TokenKey, TokenNumber, TokenType } from "../lexer/sql-lexer.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
 import type { SkipFailedExpression, SkipBracketedUntil } from "./skip-statement.ts"
 import type { SqlTypeShape, SqlType, NonNull } from "../core/sql-type-shape.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { JsqlDbFindUserType } from "../core/jsql-utils.ts"
+import type { ExtensionNameError, SkipFailedExtensionName } from "../core/dialect-extensions.ts"
 import type { DialectFact } from "../core/dialect.ts"
 import type { DialectColumnTypeName, NormalizeSqlTypeName } from "../core/dialect-types.ts"
 
@@ -34,7 +32,7 @@ type CollectSqlTypeWords<Tokens extends ParserMonad, Acc extends readonly string
 						: [Tokens, Acc]
 		: [Tokens, Acc]
 
-type ContinuationOf<Words, Prefix extends string> = Prefix extends keyof Words ? Words[Prefix] : never
+export type ContinuationOf<Words, Prefix extends string> = Prefix extends keyof Words ? Words[Prefix] : never
 
 /** PGT-8: the fields of an interval (`interval day to second`) do not change its type. */
 type WithoutIntervalFields<Name extends string> = Name extends `interval ${string}` ? "interval" : Name
@@ -195,10 +193,20 @@ export type ParseSqlType<
 					? PeekToken<R1> extends TokenKey<".">
 						? // PGT-13: `schema.type` (`app.status`): the schema says where a named type is looked up
 							ParseSqlType<SkipToken<R1>, Db, KeepDeclared, Q>
-						: ParseUnqualifiedSqlType<R1, Db, KeepDeclared, Schema, [Q], Q>
+						: ParseUnqualifiedSqlType<R1, Db, KeepDeclared, Schema, [Q], Q, PeekToken<Tokens, "after">>
 					: never
 			: ParseUnqualifiedSqlType<Tokens, Db, KeepDeclared, Schema>
 		: ParseUnqualifiedSqlType<Tokens, Db, KeepDeclared, Schema>
+
+/** {@link ParseSqlType} after its first word `Q` was read (`Tokens` is after it; FN-48 reads a parameter list). */
+export type ParseSqlTypeAfterFirstWord<Tokens extends ParserMonad, Db, Q extends string> = ParseUnqualifiedSqlType<
+	Tokens,
+	Db,
+	false,
+	Db extends { defaultSchema: infer D extends string } ? D : "",
+	[Q],
+	Lowercase<Q>
+>
 
 /**
  * The type words (the first ones may be read already, `Words0`) and what follows them. #227: the steps are separate
@@ -212,6 +220,7 @@ type ParseUnqualifiedSqlType<
 	Schema extends string,
 	Words0 extends readonly string[] = [],
 	Prefix0 extends string = "",
+	FirstAt extends string | null = null, // the text after the first word (ERR-14, #393: 3660's place)
 > =
 	CollectSqlTypeWords<Tokens, Words0, DialectFact<Db, "typeNameWords">, Prefix0> extends [
 		infer AfterWords extends ParserMonad,
@@ -221,7 +230,9 @@ type ParseUnqualifiedSqlType<
 			? SkipFailedExpression<AfterWords, FormatError<Errors["EXPECTED_TYPE_NAME"], [""]>>
 			: WithoutIntervalFields<TypeWordsToString<Words>> extends infer TypeName extends string
 				? DialectColumnTypeName<Db, TypeName> extends infer NormalizedName extends string
-					? SqlTypeAfterName<AfterWords, Db, KeepDeclared, Schema, TypeName, NormalizedName>
+					? ExtensionNameError<Db, NormalizedName> extends infer ExtErr extends DbtyperErrorShape
+						? SkipFailedExtensionName<AfterWords, ExtErr, FirstAt> // PGT-55: needs CREATE EXTENSION
+						: SqlTypeAfterName<AfterWords, Db, KeepDeclared, Schema, TypeName, NormalizedName>
 					: DialectColumnTypeName<Db, TypeName> extends infer TypeErr extends DbtyperErrorShape
 						? SkipFailedExpression<AfterWords, TypeErr>
 						: never

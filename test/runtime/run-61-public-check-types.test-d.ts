@@ -2,6 +2,7 @@
 // that another API runs (better-sqlite3 `prepare(sql).get()`), without calling `query`.
 import {
 	sqlMigrations,
+	type GetApplyError,
 	type CheckedSql,
 	type DbtyperError,
 	type GetQueryError,
@@ -39,3 +40,10 @@ expectType<Err["__sql_parser_error_code__"]>(toBe<2300>())
 
 // CheckedSql of valid SQL is the SQL itself
 expectType<CheckedSql<typeof db, "select id from users">>(toBe<"select id from users">())
+
+// Check RUN-61: a non-database D, and a non-migrations D for GetApplyError, are compile errors where the type is written
+// @ts-expect-error: D must be a database type
+type NotDb = GetQueryError<{}, "select 1">
+// @ts-expect-error: D must be a migrations type
+type NotMigrations = GetApplyError<string, "x">
+export type { NotDb, NotMigrations }

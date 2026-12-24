@@ -4,7 +4,7 @@
 	"description": "NestJS integration for dbtyper: registers a compiled database by id and exposes an injection decorator for it.",
 	"type": "module",
 	"license": "ISC",
-	"author": "vadzimzienka@gmail.com",
+	"author": "vadzim (https://github.com/vadzim)",
 	"keywords": [
 		"dbtyper",
 		"nestjs",
@@ -30,13 +30,12 @@
 	},
 	"files": [
 		"dist",
-		"README.md",
-		"DESIGN.md"
+		"README.md"
 	],
 	"peerDependencies": {
 		"@nestjs/common": "^10.0.0 || ^11.0.0 || ^12.0.0",
 		"@nestjs/core": "^10.0.0 || ^11.0.0 || ^12.0.0",
-		"dbtyper": "*"
+		"dbtyper": ">=0.0.4"
 	},
 	"devDependencies": {
 		"@nestjs/common": "^12.5.1",
@@ -51,5 +50,8 @@
 		"typecheck": "tsc --noEmit -p tsconfig.json",
 		"format:check": "prettier --check .",
 		"test": "npm run typecheck && npm run format:check"
+	},
+	"engines": {
+		"node": ">=22.13"
 	}
 }

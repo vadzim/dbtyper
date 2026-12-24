@@ -14,7 +14,7 @@
  * (`DerivedInOnePass`). Every other parameter is typed by the rounds described above, as before.
  */
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
-import type { EmptyExpressionParams, ExpressionParamsShape } from "../parser/parse-expression.ts"
+import type { EmptyExpressionParams, ExpressionParamsShape } from "../parser/parse-expression-ast.ts"
 import type { ApplyStatements } from "../parser/parse-sql-statement.ts"
 import type { ParserSyntax, SyntaxDialectFact } from "./dialect.ts"
 import type { JsqlDatabaseShape } from "./jsql-shapes.ts"
@@ -204,6 +204,7 @@ type Derive<
 		infer Err,
 		unknown,
 		infer Rec extends readonly unknown[],
+		...unknown[],
 	]
 		? IsParamProbeFound<Err> extends true
 			? BindProbes<Params, ProbeBindingsOf<Err>> extends infer Next extends ExpressionParamsShape
@@ -212,7 +213,7 @@ type Derive<
 			: Err extends { __param_unresolved__: infer U extends string | number }
 				? CannotInfer<U, Syntax>
 				: Err extends DbtyperErrorShape
-					? Err
+					? Err & ErrorParams<Params>
 					: Rec extends readonly []
 						? DeriveLeftovers<Db, Stmt, Syntax, Params>
 						: BindProbes<Params, Rec> extends infer Bound extends ExpressionParamsShape
@@ -221,6 +222,20 @@ type Derive<
 								: DeriveLeftovers<Db, Stmt, Syntax, Bound>
 							: never
 		: never
+
+/**
+ * #389 (ERR-14): an error of the parser run with these parameters, so the error path can run the parser again with
+ * them for the error's place (src/core/error-statement.ts); the values of a query are not at hand there. Dropped with
+ * the place (`WithoutPlace`).
+ */
+export type ErrorParams<Params extends ExpressionParamsShape> = { __sql_error_params__: Params }
+
+/**
+ * #393 (ERR-13): an error whose place is that of the error of code `Code` in the run again with its parameters: CORE-7
+ * (2405) is the read of a parameter the usage probe marked (2406, PARAM-14), placed at the parameter
+ * (src/core/error-statement.ts). Error path only.
+ */
+export type ReadAgainAs<Code extends number> = { __sql_error_read_again_as__: Code }
 
 /**
  * #234: the result of a run that typed parameters where they stand and went on. `parse` is what the run was given (the
@@ -259,7 +274,7 @@ type DeriveMarked<
 				{ __param_read__: infer Read extends string | number },
 				...unknown[],
 			]
-			? CannotInfer<Read, Syntax>
+			? CannotInfer<Read, Syntax> & ErrorParams<Marked> & ReadAgainAs<Errors["PARAMETER_PROBE_READ"]["code"]>
 			: MarkLeftovers<Params, "unused">
 		: never
 

@@ -2,8 +2,8 @@ import type { JsqlDatabaseShape, JsqlDataShape } from "../core/jsql-shapes.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { FormatError, Errors } from "../dbtyper-error.ts"
-import type { MergeScope, ScopeMap, TableScopeColumns, VisibleColumnsOf } from "./parser-scope.ts"
-import type { ExpressionParamsShape } from "./parse-expression.ts"
+import type { InsertTargetColumns, MergeScope, ScopeMap, TableScopeColumns, VisibleColumnsOf } from "./parser-scope.ts"
+import type { ExpressionParamsShape } from "./parse-expression-ast.ts"
 import type { ParseAlias } from "./parse-alias.ts"
 import type { ParseTableRef, TableRefTarget } from "./parse-table-ref.ts"
 
@@ -14,9 +14,12 @@ export type InsertTableContext = {
 	table: string
 }
 
-/** SQLT-15: an INSERT into a SQLite table with a rowid may name `rowid`, `oid`, `_rowid_` (columns of the target, never of `*`). */
+/**
+ * SQLT-15: an INSERT into a SQLite table with a rowid may name `rowid`, `oid`, `_rowid_` (columns of the target, never
+ * of `*`); SQLT-62: into an FTS5 table also its table-name column and `rank`.
+ */
 type InsertTable<Tbl extends JsqlDataShape> = Tbl extends { rowid_table: true }
-	? Tbl & { columns: TableScopeColumns<Tbl> }
+	? Tbl & { columns: InsertTargetColumns<Tbl> }
 	: Tbl
 
 /** The real columns of an INSERT target, in declaration order: what an INSERT without a column list fills. */

@@ -7,7 +7,7 @@ import type { DbtyperError } from "../../../src/dbtyper-error.ts"
 const db = sqlMigrations({ driver: mockDriver }).apply(`create table users (id integer not null);`).database()
 
 // ❌ ERROR: Expected `)` after CAST type
-const query = `select cast('text' as integer as x from users;` as const
+const query = `select cast('text' as integer as x) from users;` as const // ERR-17: a bracket never closed is 1008 (#393)
 
 // @ts-expect-error
 await db.query(query)

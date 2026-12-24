@@ -1,9 +1,7 @@
 import type { JsqlDatabaseShape, JsqlDataShape } from "./jsql-shapes.ts"
-import type { FromEntries, ObjectOf, ReplaceProp } from "./type-utils.ts"
+import type { FromEntries, ObjectOf, PropertyPair as Pair, ReplaceProp } from "./type-utils.ts"
 import type { SqlTypeShape } from "./sql-type-shape.ts"
 import type { JsqlDbGetTable, JsqlDbOmitProps, JsqlDbReplaceData } from "./jsql-utils.ts"
-
-type Pair = readonly [PropertyKey, unknown]
 
 /** The fields of a table that a new column changes. */
 type AddColumnFields = "columns" | "column_facts" | "order" | "spelled"

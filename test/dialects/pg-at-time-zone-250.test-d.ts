@@ -3,6 +3,7 @@
 import { sqlMigrations, type GetApplyError, type GetQueryError } from "../../src/core/sql-database.ts"
 import { mockDriver, sqliteMockDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
+import type { ErrorCode } from "../test-utils/error-test-utils.ts"
 
 const db = sqlMigrations({ driver: mockDriver })
 	.apply(
@@ -57,7 +58,7 @@ expectType<GetQueryError<typeof _sqliteDb, `select ts at time zone 'utc' as x fr
 	toBe<1900>(),
 )
 const _lite = sqlMigrations({ driver: sqliteMockDriver }).apply(`create table u (id integer primary key, ts text);`)
-type Code<S extends string> = GetApplyError<typeof _lite, S> extends { __sql_parser_error_code__: infer C } ? C : null
+type Code<S extends string> = ErrorCode<GetApplyError<typeof _lite, S>>
 expectType<Code<`update u set ts = ts at time zone 'utc';`>>(toBe<1900>())
 
 // #281 (DSEL-5): SQLite has no `at local` token, so a column `at` with the bare alias `local` is read as written

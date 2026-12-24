@@ -1,15 +1,18 @@
+import type { ParamItemNames } from "./parse-select-names.ts"
 import type { JsqlDatabaseShape, JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
-import type { ExpressionParamsShape, ScalarExprAst, ScalarIdentParts } from "./parse-expression.ts"
+import type { ExpressionParamsShape, ScalarExprAst, ScalarIdentParts } from "./parse-expression-ast.ts"
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
-import type { ReadParam } from "./resolve-expression-ident.ts"
-import type { ScopeEntry, ScopeMap, RowidResultKey } from "./parser-scope.ts"
+import type { NameErrorAt, ReadParam, UnknownQualifiedStar } from "./resolve-expression-ident.ts"
+import type { ScopeEntry, ScopeEntryForQualifiedName, ScopeMap, RowidResultKey } from "./parser-scope.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { FirstDuplicateName } from "./set-operation-types.ts"
 import type { ItemAs, RawSelectItem } from "./parse-select.ts"
 import type { OutNameFromParts, ScopeEntryOfSingle, SingleAliasScope } from "./parse-select-returning.ts"
-import type { ItemUserTypes, AllUserTypes, AstUserTypes } from "./parse-select-user-types.ts"
+import type { ItemUserTypes, FromItemReads, ReadsFields } from "./parse-select-user-types.ts"
 import type { SelectLineage } from "./parse-select-lineage.ts"
+import type { ViewItemTypes } from "./parse-select-view-types.ts"
+import type { DuplicateOutputColumnError, ScalarItemNeedsAliasError } from "./expression-place.ts"
 import type {
 	KeyDb,
 	NamesDb,
@@ -22,6 +25,12 @@ import type {
 	UniqueOutName,
 	SelectItemNames,
 } from "./parse-select-names.ts"
+
+/** SEL-6: 3401, with the hint to name each item's columns when the FROM has more than one item (not for `select *` with no FROM). */
+type StarNeedsSingleFrom<FromScope extends ScopeMap> = FormatError<
+	Errors["SELECT_STAR_REQUIRES_A_SINGLE_FROM_TABLE"],
+	[[keyof FromScope] extends [never] ? "" : "; name the columns of each FROM item instead, e.g. `u.*, o.col`"]
+>
 
 /**
  * SEL-6: a bare `*` is resolved against the FROM items of this query level only (never the outer
@@ -47,9 +56,9 @@ export type ResolveSelectListFrom<
 					FromScope,
 					FromScope
 				>
-			: FormatError<Errors["SELECT_STAR_REQUIRES_A_SINGLE_FROM_TABLE"], []>
-		: FormatError<Errors["SELECT_STAR_REQUIRES_A_SINGLE_FROM_TABLE"], []>
-	: ResolveSelectList<Items, Db, Scope, Params> extends infer Res
+			: StarNeedsSingleFrom<FromScope>
+		: StarNeedsSingleFrom<FromScope>
+	: ResolveSelectList<Items, Db, Scope, Params, FromScope> extends infer Res
 		? Res extends DbtyperErrorShape
 			? Res
 			: Res extends JsqlSelectStatementResult
@@ -59,12 +68,14 @@ export type ResolveSelectListFrom<
 						IsSingleItem<Items>,
 						[],
 						IsPositionalSelect<Db>,
-						NamesDb<Db, Items>
+						NamesDb<Db, Items>,
+						[],
+						FromScope
 					> extends infer Names extends readonly string[]
 					? IsPositionalSelect<Db> extends true
 						? // #166, #248: matched by position (INSERT … SELECT, a later set-operation arm), a repeated name is fine
 							WithViewUserTypes<
-								Res & { order: Names } & LiteralItemAsts<Items, Names>,
+								Res & { order: Names } & LiteralItemAsts<Items, Names> & ParamItemNames<Items, Names>,
 								Items,
 								Db,
 								FromScope,
@@ -73,7 +84,23 @@ export type ResolveSelectListFrom<
 						: FirstDuplicateName<Names> extends infer Dup
 							? [Dup] extends [never]
 								? WithViewUserTypes<Res & { order: Names }, Items, Db, FromScope, Scope>
-								: FormatError<Errors["DUPLICATE_OUTPUT_COLUMN"], [`\`${Dup & string}\``]>
+								: Db extends { viewOwnNames: true }
+									? // SQLT-84, #437: a SQLite view's own select list may repeat a name
+										WithViewUserTypes<
+											Res & { order: Names } & ViewItemTypes<
+													Items,
+													Db,
+													Scope,
+													Params,
+													FromScope,
+													IsSingleItem<Items>
+												>,
+											Items,
+											Db,
+											FromScope,
+											Scope
+										>
+									: DuplicateOutputColumnError<Items, Names, Dup>
 							: never
 					: never
 				: never
@@ -101,7 +128,8 @@ type LiteralItemAsts<Items extends readonly RawSelectItem[], Names extends reado
 /**
  * #207 (item 1): in the SELECT of a CREATE VIEW (`pendingView`), the domain and composite types (`schema.name`) the
  * select list reads: a column of one (the table's `user_types`), any column of a view that has one, `*` and `alias.*`
- * over them, a subquery's. The view keeps them as its `user_types` (keyed by the type itself), so DROP DOMAIN | TYPE
+ * over them, a subquery's; in SQLite the marks of SQLT-86 instead (`view_marks`, #428). The view keeps the types as
+ * its `user_types` (keyed by the type itself), so DROP DOMAIN | TYPE
  * … CASCADE drops it as PostgreSQL does; and what each output column reads (`lineage`, SCHEMA-17, #315). Other queries
  * never compute this.
  */
@@ -112,57 +140,8 @@ type WithViewUserTypes<
 	FromScope extends ScopeMap,
 	Scope extends ScopeMap,
 > = Db extends { pendingView: true }
-	? ItemUserTypes<Items[number], Db, FromScope, Scope> extends infer U extends string
-		? [U] extends [never]
-			? Res & SelectLineage<Items, Db, FromScope, Scope>
-			: Res & { user_types: { [K in U]: K } } & SelectLineage<Items, Db, FromScope, Scope>
-		: Res
-	: Res
-
-/**
- * #210: the user types an expression of another clause (WHERE, HAVING, GROUP BY, JOIN ON) reads, in the SELECT of a
- * CREATE VIEW only: `null` (no `pendingView`, or none read) or `{ viewTypes }`. It travels in the slot where the clause
- * parser put its `null` (no error), and {@link AddViewReads} adds it to the select's `user_types`.
- */
-export type ViewReads<Db, Ast, Scope extends ScopeMap> = Db extends { pendingView: true }
-	? [AstUserTypes<Ast, Db, Scope>] extends [never]
-		? null
-		: { viewTypes: AstUserTypes<Ast, Db, Scope> }
-	: null
-
-/** `Res` with the user types a clause read (`ViewReads`) added to its `user_types`. */
-export type AddViewReads<Res, W> = W extends { viewTypes: infer U extends string }
-	? Res & { user_types: { [K in U]: K } }
-	: Res
-
-/** The union of two `ViewReads` results. */
-export type MergeViewReads<A, B> = A extends { viewTypes: infer U1 extends string }
-	? B extends { viewTypes: infer U2 extends string }
-		? { viewTypes: U1 | U2 }
-		: A
-	: B
-
-/** The reads of the JOIN … ON conditions, kept by {@link WithJoinReads} as a hidden scope entry. */
-type JoinReadsKey = "__view_reads__"
-
-/** `Scope` with the user types `W` (`ViewReads`) read by a JOIN … ON condition added to its hidden entry. */
-export type WithJoinReads<Scope extends ScopeMap, W> = W extends { viewTypes: infer U extends string }
-	? {
-			[K in keyof Scope | JoinReadsKey]: K extends JoinReadsKey
-				? {
-						schema: "__cte__"
-						table: "__subquery__"
-						columns: {}
-						user_types: { [T in U | AllUserTypes<Scope[JoinReadsKey & keyof Scope]>]: T }
-					}
-				: Scope[K & keyof Scope]
-		}
-	: Scope
-
-/** `Res` with the user types the JOIN … ON conditions of `Scope` read. */
-export type AddJoinReads<Res, Db, Scope extends ScopeMap> = Db extends { pendingView: true }
-	? JoinReadsKey extends keyof Scope
-		? AddViewReads<Res, { viewTypes: AllUserTypes<Scope[JoinReadsKey]> }>
+	? ItemUserTypes<Items[number], Db, FromScope, Scope> | FromItemReads<Db, FromScope> extends infer U
+		? Res & ReadsFields<U> & SelectLineage<Items, Db, FromScope, Scope>
 		: Res
 	: Res
 
@@ -185,7 +164,8 @@ export type ResolveSelectList<
 	Db extends JsqlDatabaseShape,
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
-> = ResolveSelectListAcc<Items, Db, Scope, Params, never>
+	FromScope extends ScopeMap = Scope,
+> = ResolveSelectListAcc<Items, Db, Scope, Params, never, [], FromScope>
 
 type LookupSelectParam<Params extends ExpressionParamsShape, Name extends string> = Name extends keyof Params
 	? ReadParam<Params[Name]> extends infer S
@@ -229,7 +209,7 @@ type FigureColname<Ast extends ScalarExprAst, Scope extends ScopeMap, Db> = Ast 
 	kind: "col"
 	parts: infer P extends ScalarIdentParts
 }
-	? // SQLT-28, #151: a column is keyed by its declared name, as the drivers return it
+	? // SQLT-67, #151: a column is keyed by its declared name, as the drivers return it
 		RowidResultKey<P, Scope, ColumnRefKey<Db, Scope, P, OutNameFromParts<P, undefined>>>
 	: Ast extends { kind: "function_call" | "window_function"; name: infer N extends string }
 		? Lowercase<N> // SEL-8: a function call (aggregate included) by the function name
@@ -257,11 +237,6 @@ type NamedExprKinds = {
 	row: "row"
 }
 
-/** First scope entry whose bound table matches `schema.table`. */
-export type ScopeEntryForQualifiedName<Scope extends ScopeMap, Sch extends string, Tab extends string> = {
-	[K in keyof Scope]: Scope[K]["schema"] extends Sch ? (Scope[K]["table"] extends Tab ? Scope[K] : never) : never
-}[keyof Scope]
-
 /**
  * What one item adds to the entries: `{ add: entries }`, or the error that ends the list. The loop below hands it each
  * item as a type argument, like {@link SelectItemNames} (an item is never inferred from inside the loop).
@@ -274,38 +249,45 @@ type ResolveItem<
 	Items extends readonly RawSelectItem[],
 	Sqls extends SelectEntry,
 	Before extends readonly 1[],
+	FromScope extends ScopeMap,
 > = H extends { kind: "star" }
-	? SingleAliasScope<Scope> extends true
-		? ScopeEntryOfSingle<Scope> extends infer E extends ScopeEntry
+	? // SEL-46: a bare `*` reads the FROM items of this level only, wherever it stands in the list
+		SingleAliasScope<FromScope> extends true
+		? ScopeEntryOfSingle<FromScope> extends infer E extends ScopeEntry
 			? ResolveSelectListAcc<
 					Items,
 					Db,
 					Scope,
 					Params,
 					Sqls | RecordEntries<StarColumns<KeyDb<Db>, E>>,
-					[...Before, 1]
+					[...Before, 1],
+					FromScope
 				>
-			: FormatError<Errors["SELECT_STAR_REQUIRES_A_SINGLE_FROM_TABLE"], []>
-		: FormatError<Errors["SELECT_STAR_REQUIRES_A_SINGLE_FROM_TABLE"], []>
+			: StarNeedsSingleFrom<FromScope>
+		: StarNeedsSingleFrom<FromScope>
 	: H extends { kind: "expr"; ast: infer Ast extends ScalarExprAst }
 		? Ast extends {
 				kind: "qualified_table_star"
 				schema: infer Sch extends string
 				table: infer Tab extends string
+				at: infer At
 			}
-			? ScopeEntryForQualifiedName<Scope, Sch, Tab> extends infer E
-				? E extends ScopeEntry
-					? ResolveSelectListAcc<
-							Items,
-							Db,
-							Scope,
-							Params,
-							Sqls | RecordEntries<StarColumns<KeyDb<Db>, E>>,
-							[...Before, 1]
-						>
-					: FormatError<Errors["UNKNOWN_TABLE"], [Sch, "SELECT ... *"]>
-				: FormatError<Errors["UNKNOWN_TABLE"], [Tab, "SELECT ... *"]>
-			: Ast extends { kind: "alias_table_star"; alias: infer Al extends string }
+			? ScopeEntryForQualifiedName<Scope, Sch, Tab> extends infer E // #389: `never` (none) would distribute away
+				? [E] extends [never]
+					? UnknownQualifiedStar<`${Sch}.${Tab}`, At>
+					: E extends ScopeEntry
+						? ResolveSelectListAcc<
+								Items,
+								Db,
+								Scope,
+								Params,
+								Sqls | RecordEntries<StarColumns<KeyDb<Db>, E>>,
+								[...Before, 1],
+								FromScope
+							>
+						: UnknownQualifiedStar<`${Sch}.${Tab}`, At>
+				: never
+			: Ast extends { kind: "alias_table_star"; alias: infer Al extends string; at: infer At }
 				? Al extends keyof Scope
 					? Scope[Al] extends infer E extends ScopeEntry
 						? ResolveSelectListAcc<
@@ -314,10 +296,11 @@ type ResolveItem<
 								Scope,
 								Params,
 								Sqls | RecordEntries<StarColumns<KeyDb<Db>, E>>,
-								[...Before, 1]
+								[...Before, 1],
+								FromScope
 							>
-						: FormatError<Errors["UNKNOWN_ALIAS_IN_SELECT_STAR"], []>
-					: FormatError<Errors["UNKNOWN_ALIAS_IN_SELECT_STAR"], []>
+						: NameErrorAt<FormatError<Errors["UNKNOWN_ALIAS_IN_SELECT_STAR"], []>, At, 3>
+					: NameErrorAt<FormatError<Errors["UNKNOWN_ALIAS_IN_SELECT_STAR"], []>, At, 3>
 				: ResolveExpressionAST<Ast, Db, Scope, Params> extends infer Ev
 					? Ev extends DbtyperErrorShape
 						? Ev
@@ -331,7 +314,7 @@ type ResolveItem<
 									KeyDb<Db>
 								> extends infer O extends string
 								? O extends "__invalid_select_expr_alias__"
-									? FormatError<Errors["SCALAR_EXPRESSION_IN_SELECT_REQUIRES_AS_ALIAS"], []>
+									? ScalarItemNeedsAliasError<Ast>
 									: IsPositionalSelect<Db> extends true
 										? ResolveSelectListAcc<
 												Items,
@@ -339,24 +322,33 @@ type ResolveItem<
 												Scope,
 												Params,
 												Sqls | [UniqueOutName<O, Sqls[0], true, Before>, Ev],
-												[...Before, 1]
+												[...Before, 1],
+												FromScope
 											>
-										: ResolveSelectListAcc<Items, Db, Scope, Params, Sqls | [O, Ev], [...Before, 1]>
+										: ResolveSelectListAcc<
+												Items,
+												Db,
+												Scope,
+												Params,
+												Sqls | [O, Ev],
+												[...Before, 1],
+												FromScope
+											>
 								: never
 							: never
 					: never
 		: H extends { kind: "param"; param: infer P extends string; as?: infer As }
-			? ResolveParamItem<P, As, Params> extends infer PR
+			? ResolveParamItem<P, As, Params, H extends { at: infer At } ? At : null> extends infer PR
 				? PR extends { add: infer Add extends SelectEntry }
-					? ResolveSelectListAcc<Items, Db, Scope, Params, Sqls | Add, [...Before, 1]>
+					? ResolveSelectListAcc<Items, Db, Scope, Params, Sqls | Add, [...Before, 1], FromScope>
 					: PR
 				: never
 			: never
 
-type ResolveParamItem<P extends string, As, Params extends ExpressionParamsShape> =
+type ResolveParamItem<P extends string, As, Params extends ExpressionParamsShape, At> =
 	LookupSelectParam<Params, P> extends infer PV
 		? PV extends DbtyperErrorShape
-			? PV
+			? NameErrorAt<PV, At, 1> // #389: 2400 at the parameter (the item's `at`, as `AstParam`'s)
 			: PV extends { sql: infer SqlP extends SqlTypeShape }
 				? ParamSelectOut<As, P, SqlP> extends {
 						out: infer O extends string
@@ -373,7 +365,8 @@ type ResolveSelectListAcc<
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
 	Sqls extends SelectEntry,
-	Before extends readonly 1[] = [],
+	Before extends readonly 1[],
+	FromScope extends ScopeMap,
 > = Before["length"] extends Items["length"]
 	? { kind: "select"; returning: EntriesToRecord<Sqls> }
-	: ResolveItem<Items[Before["length"]], Db, Scope, Params, Items, Sqls, Before>
+	: ResolveItem<Items[Before["length"]], Db, Scope, Params, Items, Sqls, Before, FromScope>

@@ -15,19 +15,31 @@ import type { JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
-import type { SkipFailedExpressionWithEnv } from "./skip-statement.ts"
+import type { SkipFailedExpressionWithEnv, UnclosedOr } from "./skip-statement.ts"
 import type { ParseOrScalarUntyped } from "./parse-expression-bool.ts"
 import type { NestedEnv } from "./parse-expression-paren.ts"
+
+/**
+ * {@link ParseRowItems} of the row whose `(` is at `Open` (`PeekToken<M, "stream">` at it): ERR-17, a `(` never
+ * closed is 1008 at it.
+ */
+export type ParseRowItemsFrom<
+	Tokens extends ParserMonad,
+	Items extends readonly ScalarExprAst[],
+	Env extends ExprParseEnv,
+	Open,
+> =
+	ParseRowItems<Tokens, Items, Env> extends [infer R extends ParserMonad, infer Row, infer EnvR]
+		? Row extends DbtyperErrorShape
+			? [R, UnclosedOr<Open, Row>, EnvR]
+			: [R, Row, EnvR]
+		: never
 
 /**
  * #252: a row value `(a, b, …)`: after `(a,` the other items up to `)`. The row is an AST node of its own that only the
  * row forms below read (a comparison, IN, IS [NOT] DISTINCT FROM, IS [NOT] NULL); anywhere else it resolves to 2607.
  */
-export type ParseRowItems<
-	Tokens extends ParserMonad,
-	Items extends readonly ScalarExprAst[],
-	Env extends ExprParseEnv,
-> =
+type ParseRowItems<Tokens extends ParserMonad, Items extends readonly ScalarExprAst[], Env extends ExprParseEnv> =
 	ParseOrScalarUntyped<Tokens, NestedEnv<Env>> extends [infer R1 extends ParserMonad, infer E, infer _Env1]
 		? E extends DbtyperErrorShape
 			? SkipFailedExpressionWithEnv<R1, E, Env>
@@ -39,6 +51,19 @@ export type ParseRowItems<
 						: SkipFailedExpressionWithEnv<R1, FormatError<Errors["EXPECTED_CLOSE_PAREN"], []>, Env>
 				: never
 		: never
+
+/**
+ * JSON-7: `ROW(a, b, …)` after `ROW`: the same node as `(a, b, …)`, also for one item and for none. Read only where an
+ * expression is expected and `row` is a keyword, so no other query pays for it.
+ */
+export type ParseRowCtor<Tokens extends ParserMonad, Env extends ExprParseEnv> =
+	PeekToken<Tokens> extends TokenKey<"(">
+		? SkipToken<Tokens> extends infer R1 extends ParserMonad
+			? PeekToken<R1> extends TokenKey<")">
+				? [SkipToken<R1>, AstRow<readonly []>, Env]
+				: ParseRowItemsFrom<R1, readonly [], Env, PeekToken<Tokens, "stream">>
+			: never
+		: SkipFailedExpressionWithEnv<Tokens, FormatError<Errors["UNEXPECTED_TOKEN"], ["ROW"]>, Env>
 
 /**
  * The row forms are written with the existing nodes, one node per item pair, so typing, parameters, nullability and

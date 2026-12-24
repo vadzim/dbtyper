@@ -1,14 +1,22 @@
+import type { ExtensionTypeName } from "./dialect-extensions.ts"
 import type { JsqlDatabaseShape } from "./jsql-shapes.ts"
-import type { DbtyperError, DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
+import type { DbtyperError, DbtyperErrorShape, Errors, FormatError, WithoutPlace } from "../dbtyper-error.ts"
 import type { SqlTypeShape } from "./sql-type-shape.ts"
 import type { SqlTypeShapeToTs } from "./sql-to-ts-conversion.ts"
-import type { ExpressionParamsShape } from "../parser/parse-expression.ts"
+import type { ExpressionParamsShape } from "../parser/parse-expression-ast.ts"
 import type { ApplyStatements } from "../parser/parse-sql-statement.ts"
 import type { SqlSelectResultTs, IsNoRowsResult } from "./sql-select-result-helper.ts"
-import type { DerivedInOnePass, DeriveParamColumn, DeriveQueryParams, ParamDisplay } from "./param-probe.ts"
+import type {
+	DerivedInOnePass,
+	DeriveParamColumn,
+	DeriveQueryParams,
+	ErrorParams,
+	ParamDisplay,
+} from "./param-probe.ts"
 import type { Dialects, ParserSyntax, ParserSyntaxOf } from "./dialect.ts"
 import type { DriverConfig, ParamsDriverConfig } from "./sql-driver.ts"
 import type { SqlMigrations } from "./sql-migrations.ts"
+import type { ParserErrorReadAgain, PlacedErrorText } from "./error-statement.ts"
 import type { DataBase } from "./sql-database.ts"
 
 export type SqlSelectRowObject<
@@ -75,6 +83,11 @@ type CheckParamValues<
  */
 type ParamKeys<Params> = Params extends readonly unknown[] ? keyof Params & `${number}` : keyof Params & string
 
+/** 2509: the hint for a `null` that was passed (the other wrong values need none). */
+type NullHint<Values, K extends string> = null extends (K extends keyof Values ? Values[K] : never)
+	? " (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
+	: ""
+
 /**
  * The error for a value of another type than its parameter's: PARAM-23 (2512) when an array is passed for one value,
  * with the dialect's list idiom over the column the parameter was compared with ({@link DeriveParamColumn}, run only
@@ -90,8 +103,9 @@ type ValueTypeError<
 > =
 	ParamDisplay<K, Dialects[Config["dialect"]]["positionalParamSign"]> extends infer P extends string
 		? [K extends keyof Values ? Values[K] : never] extends [readonly unknown[]]
-			? S["type"] extends "array"
-				? FormatError<Errors["INCOMPATIBLE_PARAMETER_VALUE_TYPE"], [P]>
+			? S["type"] extends
+					"array" | ExtensionTypeName // PGT-58: `number[]` for a pgvector parameter is 2509
+				? FormatError<Errors["INCOMPATIBLE_PARAMETER_VALUE_TYPE"], [P, NullHint<Values, K>]>
 				: Dialects[Config["dialect"]]["listParamHint"] extends readonly [
 							infer B extends string,
 							infer M extends string,
@@ -105,7 +119,7 @@ type ValueTypeError<
 							]
 						>
 					: never
-			: FormatError<Errors["INCOMPATIBLE_PARAMETER_VALUE_TYPE"], [P]>
+			: FormatError<Errors["INCOMPATIBLE_PARAMETER_VALUE_TYPE"], [P, NullHint<Values, K>]>
 		: never
 
 /**
@@ -162,7 +176,50 @@ export type RequireLiteralSql<Stmt extends string> =
 			: never
 		: Stmt
 
-/** Type check for .stream() - requires SELECT or RETURNING */
+/**
+ * The error of `.stream()` (requires SELECT or RETURNING) as code and message, or `null` when it is valid, for
+ * `GetStreamError`. {@link CheckSqlValidForStream} is the same test written as text; the two change together.
+ */
+type StreamSqlError<
+	Config extends DriverConfig,
+	Db extends JsqlDatabaseShape,
+	Stmt extends string,
+	Params extends ExpressionParamsShape | DbtyperErrorShape | null,
+> = Params extends DbtyperErrorShape
+	? WithoutPlace<Params>
+	: Params extends ExpressionParamsShape | null
+		? SqlSelectResultTs<Config, Db, Stmt, Params> extends infer E extends DbtyperErrorShape
+			? WithoutPlace<E>
+			: null
+		: never
+
+/**
+ * The error of a query or a migration as code and message, or `null` when it is valid, for `GetQueryError` /
+ * `GetApplyError` (ERR-13: without the place). {@link CheckSqlValid} is the same test written as text; the two change
+ * together.
+ */
+type SqlError<
+	Config extends DriverConfig,
+	Db extends JsqlDatabaseShape,
+	Stmt extends string,
+	Params extends ExpressionParamsShape | DbtyperErrorShape | null,
+> = Params extends DbtyperErrorShape
+	? WithoutPlace<Params>
+	: Params extends ExpressionParamsShape | null
+		? ApplyStatements<Db, Stmt, Params, ParserSyntaxOf<Config>>[1] extends infer E extends DbtyperErrorShape
+			? WithoutPlace<ParserErrorReadAgain<E, Config, Db, Stmt, Params>>
+			: // CORE-14: a result column with no TypeScript mapping is an error, never `unknown`
+				SqlSelectResultTs<Config, Db, Stmt, Params> extends infer E extends DbtyperErrorShape
+				? IsNoRowsResult<E> extends true
+					? null
+					: WithoutPlace<E>
+				: null
+		: never
+
+/**
+ * Type check for .stream() - requires SELECT or RETURNING. Written out, not built on {@link StreamSqlError}: this runs
+ * on every call, where one more alias costs every valid query (ERR-21).
+ */
 export type CheckSqlValidForStream<
 	Config extends DriverConfig,
 	Db extends JsqlDatabaseShape,
@@ -173,13 +230,30 @@ export type CheckSqlValidForStream<
 	string extends Stmt
 		? Stmt
 		: Params extends DbtyperError<infer PCode, infer PMsg>
-			? FormatErrorText<PCode, PMsg>
+			? ParamsErrorText<Params, Config, Db, Stmt, PCode, PMsg>
 			: Params extends ExpressionParamsShape | null
-				? SqlSelectResultTs<Config, Db, Stmt, Params> extends DbtyperError<infer Code, infer Msg>
-					? FormatErrorText<Code, Msg>
+				? SqlSelectResultTs<Config, Db, Stmt, Params> extends infer E extends DbtyperErrorShape
+					? PlacedErrorText<E, Config, Db, Stmt, Params, true>
 					: Stmt
 				: never
 
+/**
+ * The text of an error found while the parameters were typed: an error of the parser run with them (#389,
+ * `ErrorParams`) has its place in the SQL like any other; a parameter value of the wrong type has none (ERR-19).
+ */
+type ParamsErrorText<
+	E extends DbtyperErrorShape,
+	Config extends DriverConfig,
+	Db extends JsqlDatabaseShape,
+	Stmt extends string,
+	Code extends number,
+	Msg extends string,
+> =
+	E extends ErrorParams<infer P extends ExpressionParamsShape>
+		? PlacedErrorText<E, Config, Db, Stmt, P, false>
+		: FormatErrorText<Code, Msg>
+
+/** The check of a query or a migration: written out, not built on {@link SqlError}, as {@link CheckSqlValidForStream}. */
 export type CheckSqlValid<
 	Config extends DriverConfig,
 	Db extends JsqlDatabaseShape,
@@ -187,15 +261,15 @@ export type CheckSqlValid<
 	Params extends ExpressionParamsShape | DbtyperErrorShape | null,
 > =
 	Params extends DbtyperError<infer PCode, infer PMsg>
-		? FormatErrorText<PCode, PMsg>
+		? ParamsErrorText<Params, Config, Db, Stmt, PCode, PMsg>
 		: Params extends ExpressionParamsShape | null
-			? ApplyStatements<Db, Stmt, Params, ParserSyntaxOf<Config>>[1] extends DbtyperError<infer Code, infer Msg>
-				? FormatErrorText<Code, Msg>
+			? ApplyStatements<Db, Stmt, Params, ParserSyntaxOf<Config>>[1] extends infer E extends DbtyperErrorShape
+				? PlacedErrorText<E, Config, Db, Stmt, Params, false>
 				: // CORE-14: a result column with no TypeScript mapping is an error, never `unknown`
-					SqlSelectResultTs<Config, Db, Stmt, Params> extends DbtyperError<infer Code, infer Msg>
-					? IsNoRowsResult<DbtyperError<Code, Msg>> extends true
+					SqlSelectResultTs<Config, Db, Stmt, Params> extends infer E extends DbtyperErrorShape
+					? IsNoRowsResult<E> extends true
 						? Stmt
-						: FormatErrorText<Code, Msg>
+						: PlacedErrorText<E, Config, Db, Stmt, Params, true>
 					: Stmt
 			: never
 
@@ -228,54 +302,56 @@ export type QueryReturnType<
 type LiteralSqlError<Stmt extends string> =
 	true extends HasSqlHole<Stmt> ? FormatError<Errors["SQL_NOT_STRING_LITERAL"], []> : null
 
-export type GetApplyError<D, Stmt extends string> =
+/** RUN-61: `D` must be a `sqlMigrations(…)` value; anything else is a compile error here, not a `never` result. */
+/**
+ * RUN-61: the bounds of the `Get*Error` types, by members only a database / a migrations value has. A bound of
+ * `DataBaseAsync<any, any>` does not work: `Db` is invariant there, and `any` is banned by lint.
+ */
+export type DatabaseBound = { __db: unknown; __config: unknown }
+export type MigrationsBound = { database: unknown; applyUntyped: unknown }
+
+export type GetApplyError<D extends MigrationsBound, Stmt extends string> =
 	D extends SqlMigrations<infer Db, infer Config>
-		? CheckSqlValid<ParamsDriverConfig<Config, null, false>, Db, ParsedSql<Stmt>, null> extends infer Ret
-			? Stmt extends Ret
+		? Stmt extends unknown
+			? true extends HasSqlHole<Stmt>
 				? LiteralSqlError<Stmt>
-				: Ret extends FormatErrorText<infer Code, infer Msg>
-					? DbtyperError<Code, Msg>
-					: never
+				: SqlError<ParamsDriverConfig<Config, null, false>, Db, ParsedSql<Stmt>, null>
 			: never
 		: never
 
 export type GetQueryError<
-	D,
+	D extends DatabaseBound,
 	Stmt extends string,
 	ParamsValues extends Record<string, unknown> | readonly unknown[] | null = null,
 > =
 	D extends DataBase<infer Db, infer Config>
-		? CheckSqlValid<
-				ParamsDriverConfig<Config, ParamsValues>,
-				Db,
-				ParsedSql<Stmt>,
-				QueryParams<Config, Db, ParsedSql<Stmt>, ParamsValues>
-			> extends infer Ret
-			? Stmt extends Ret
+		? Stmt extends unknown
+			? true extends HasSqlHole<Stmt>
 				? LiteralSqlError<Stmt>
-				: Ret extends FormatErrorText<infer Code, infer Msg>
-					? DbtyperError<Code, Msg>
-					: never
+				: SqlError<
+						ParamsDriverConfig<Config, ParamsValues>,
+						Db,
+						ParsedSql<Stmt>,
+						QueryParams<Config, Db, ParsedSql<Stmt>, ParamsValues>
+					>
 			: never
 		: never
 
 export type GetStreamError<
-	D,
+	D extends DatabaseBound,
 	Stmt extends string,
 	ParamsValues extends Record<string, unknown> | readonly unknown[] | null = null,
 > =
 	D extends DataBase<infer Db, infer Config>
-		? CheckSqlValidForStream<
-				ParamsDriverConfig<Config, ParamsValues>,
-				Db,
-				ParsedSql<Stmt>,
-				QueryParams<Config, Db, ParsedSql<Stmt>, ParamsValues>
-			> extends infer Ret
-			? Stmt extends Ret
+		? Stmt extends unknown
+			? true extends HasSqlHole<Stmt>
 				? LiteralSqlError<Stmt>
-				: Ret extends FormatErrorText<infer Code, infer Msg>
-					? DbtyperError<Code, Msg>
-					: never
+				: StreamSqlError<
+						ParamsDriverConfig<Config, ParamsValues>,
+						Db,
+						ParsedSql<Stmt>,
+						QueryParams<Config, Db, ParsedSql<Stmt>, ParamsValues>
+					>
 			: never
 		: never
 

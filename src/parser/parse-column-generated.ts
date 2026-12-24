@@ -3,8 +3,10 @@ import type { TokenIdent } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
-import type { ColumnFail, ColumnStateWith } from "./parse-column-constraint-clauses.ts"
+import type { ColumnCtxWithDb, ColumnFail, ColumnStateWith } from "./parse-column-constraint-clauses.ts"
 import type { FullAddColumn } from "./parse-column-alter-end.ts"
+import type { JsqlDbSetProp } from "../core/jsql-utils.ts"
+import type { ParseGeneratedTsvector } from "./parse-column-generated-expr.ts"
 import type { SkipParenGroup } from "./parse-column-constraints.ts"
 import type { ColumnCtx, ColumnState, ParseColumnConstraints } from "./parse-column-constraints.ts"
 
@@ -61,17 +63,51 @@ type ColumnGeneratedOrIdentity<
 			? ColumnGeneratedBody<Tokens, C, S>
 			: ColumnFail<Tokens, C, FormatError<Errors["EXPECTED_AS_AFTER_GENERATED_ALWAYS"], []>>
 
-/** `(expr) [STORED | VIRTUAL]` after `AS`. */
-export type ColumnGeneratedBody<Tokens extends ParserMonad, C extends ColumnCtx, S extends ColumnState> =
-	SkipParenGroup<Tokens> extends [infer R2 extends ParserMonad, infer E]
-		? E extends DbtyperErrorShape
-			? [R2, C["db"], E]
-			: PeekToken<R2> extends TokenKey<"stored">
-				? // SQLite: "cannot add a STORED column" (#202)
-					[C["alter"], FullAddColumn<C>] extends [true, never]
-					? ColumnFail<R2, C, FormatError<Errors["SQLITE_ADD_COLUMN_RESTRICTED"], ["STORED"]>>
-					: ParseColumnConstraints<SkipToken<R2>, C, ColumnStateWith<S, { gen: true }>>
-				: PeekToken<R2> extends TokenKey<"virtual">
-					? ParseColumnConstraints<SkipToken<R2>, C, ColumnStateWith<S, { gen: true }>>
-					: ParseColumnConstraints<R2, C, ColumnStateWith<S, { gen: true }>>
+/** `(expr) [STORED | VIRTUAL]` after `AS`; PGT-63: the expression of a tsvector column is typed, the others are skipped. */
+export type ColumnGeneratedBody<
+	Tokens extends ParserMonad,
+	C extends ColumnCtx,
+	S extends ColumnState,
+> = C["type"]["type"] extends "tsvector"
+	? C["alter"] extends false
+		? // PGT-63: the columns declared later are visible too, so the expression is typed at the `)` of the table
+			SkipParenGroup<Tokens> extends [infer R2 extends ParserMonad, infer E]
+			? ColumnGeneratedEnd<R2, WithPendingGenerated<C, PeekToken<Tokens, "stream">>, S, E>
+			: never
+		: ParseGeneratedTsvector<Tokens, C["db"], C["schema"], C["table"], C["name"], C["type"]["type"]> extends [
+					infer R2 extends ParserMonad,
+					infer E,
+			  ]
+			? ColumnGeneratedEnd<R2, C, S, E>
+			: never
+	: SkipParenGroup<Tokens> extends [infer R2 extends ParserMonad, infer E]
+		? ColumnGeneratedEnd<R2, C, S, E>
 		: never
+
+type ColumnGeneratedEnd<
+	R2 extends ParserMonad,
+	C extends ColumnCtx,
+	S extends ColumnState,
+	E,
+> = E extends DbtyperErrorShape
+	? [R2, C["db"], E]
+	: PeekToken<R2> extends TokenKey<"stored">
+		? // SQLite: "cannot add a STORED column" (#202)
+			[C["alter"], FullAddColumn<C>] extends [true, never]
+			? ColumnFail<R2, C, FormatError<Errors["SQLITE_ADD_COLUMN_RESTRICTED"], ["STORED"]>>
+			: ParseColumnConstraints<SkipToken<R2>, C, ColumnStateWith<S, { gen: true }>>
+		: PeekToken<R2> extends TokenKey<"virtual">
+			? ParseColumnConstraints<SkipToken<R2>, C, ColumnStateWith<S, { gen: true }>>
+			: ParseColumnConstraints<R2, C, ColumnStateWith<S, { gen: true }>>
+
+/** The column context with this column's generated expression (at its `(`) added to the pending ones. */
+type WithPendingGenerated<C extends ColumnCtx, Stream> = ColumnCtxWithDb<
+	C,
+	JsqlDbSetProp<
+		C["db"],
+		"pendingGenerated",
+		C["db"] extends { pendingGenerated: infer P extends readonly unknown[] }
+			? readonly [...P, readonly [C["name"], Stream]]
+			: readonly [readonly [C["name"], Stream]]
+	>
+>

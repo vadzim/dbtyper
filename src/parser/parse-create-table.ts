@@ -1,15 +1,17 @@
+import type { JsqlDbViewsSourceCreated } from "../core/jsql-view-walk.ts"
 import type { JsqlDatabaseShape, JsqlSchemaShape, JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
-import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAtName, ErrorUpTo, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenEot } from "../lexer/sql-lexer.ts"
 import type { OutputRelation } from "./parser-scope.ts"
 import type { TokenIdent } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
-import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
+import type { DbtyperErrorShape, FormatError, Errors, TokenPlace } from "../dbtyper-error.ts"
 import type { ParseQualifiedTableName } from "./parse-qualified-table-name.ts"
 import type { DialectFact } from "../core/dialect.ts"
 import type { SkipFailedExpression, SkipFailedStatement } from "./skip-statement.ts"
 import type {
+	DefaultPrimaryKeyName,
 	JsqlCreateTable,
 	JsqlCreateRowidTable,
 	JsqlDbGetSchema,
@@ -17,11 +19,13 @@ import type {
 	JsqlDbReplaceData,
 } from "../core/jsql-utils.ts"
 import type { SqlTypeShape, NonNull } from "../core/sql-type-shape.ts"
-import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expression.ts"
+import type { EmptyExpressionParams, ExpressionParamsShape } from "./parse-expression-ast.ts"
 import type { ParseSelectExpression } from "./parse-select.ts"
 import type { ParseCreateTableBody } from "./parse-create-table-columns.ts"
-import type { UnionToStringTuple } from "./set-operation-types.ts"
+import type { SortedNames } from "./name-suggest.ts"
 import type { WithoutPending } from "./parse-create-table-pending.ts"
+import type { ParseTableTail } from "./parse-create-table-partition.ts"
+import type { ParseCreatePartitionOf } from "./parse-create-table-partition-of.ts"
 
 export type ParseCreateTable<
 	Tokens extends ParserMonad,
@@ -61,12 +65,15 @@ export type StackPrimaryKey<Stack extends readonly ColumnDef[], Acc extends stri
 	? StackPrimaryKey<R, H[5] extends false ? Acc : Acc | H[0]>
 	: Acc
 
-/** The PRIMARY KEY's constraint name: the one given with `CONSTRAINT n` (#207: inline too), else `<table>_pkey`. */
-export type PendingPkName<Db extends JsqlDatabaseShape, Table extends string> = Db extends {
+/**
+ * The PRIMARY KEY's constraint name: the one given with `CONSTRAINT n` (#207: inline too), else `<table>_pkey`, with
+ * PostgreSQL's numeric suffix when that name is taken (PGT-40).
+ */
+export type PendingPkName<Db extends JsqlDatabaseShape, Schema extends string, Table extends string> = Db extends {
 	pendingPkName: infer N extends string
 }
 	? N
-	: `${Table}_pkey`
+	: DefaultPrimaryKeyName<Db, Schema, Table>
 
 /** The error of a second PRIMARY KEY in one CREATE TABLE. */
 export type MultiplePrimaryKeys<
@@ -105,6 +112,7 @@ type ParseCreateTableQualifiedWhenSchKnown<
 	Sch extends keyof Db["schemas"] & string,
 	Tab extends string,
 	Params extends ExpressionParamsShape,
+	NameAt extends string,
 > =
 	JsqlDbGetData<Db, Sch, Tab> extends infer Entry
 		? Entry extends null
@@ -118,9 +126,18 @@ type ParseCreateTableQualifiedWhenSchKnown<
 					]
 					? [R2, Db, Err]
 					: never
-				: SkipFailedStatement<R, Db, FormatError<Errors["TABLE_ALREADY_EXISTS_USE_IF_NOT_EXISTS"], []>>
+				: SkipFailedStatement<
+						R,
+						Db,
+						ErrorUpTo<
+							FormatError<Errors["TABLE_ALREADY_EXISTS_USE_IF_NOT_EXISTS"], []>,
+							TokenPlace<NameAt, "token">,
+							PeekToken<R, "place">
+						>
+					>
 		: never
 
+/** `NameAt`: the text after the name's first token, where an unknown schema points (#384). */
 type ParseCreateTableQualifiedWhenNameOk<
 	R extends ParserMonad,
 	Db extends JsqlDatabaseShape,
@@ -128,12 +145,21 @@ type ParseCreateTableQualifiedWhenNameOk<
 	Sch extends string,
 	Tab extends string,
 	Params extends ExpressionParamsShape,
+	NameAt extends string,
 > =
 	JsqlDbGetSchema<Db, Sch> extends JsqlSchemaShape
 		? Sch extends keyof Db["schemas"]
-			? ParseCreateTableQualifiedWhenSchKnown<R, Db, IfNotExists, Sch & keyof Db["schemas"] & string, Tab, Params>
+			? ParseCreateTableQualifiedWhenSchKnown<
+					R,
+					Db,
+					IfNotExists,
+					Sch & keyof Db["schemas"] & string,
+					Tab,
+					Params,
+					NameAt
+				>
 			: never
-		: SkipFailedStatement<R, Db, FormatError<Errors["UNKNOWN_SCHEMA"], [Sch, "CREATE TABLE"]>>
+		: SkipFailedStatement<R, Db, ErrorAtName<FormatError<Errors["UNKNOWN_SCHEMA"], [Sch, "CREATE TABLE"]>, NameAt>>
 
 type ParseCreateTableQualified<
 	Tokens extends ParserMonad,
@@ -149,7 +175,15 @@ type ParseCreateTableQualified<
 		infer Tab extends string,
 	]
 		? E extends null
-			? ParseCreateTableQualifiedWhenNameOk<R, Db, IfNotExists, Temp extends true ? "temp" : Sch, Tab, Params>
+			? ParseCreateTableQualifiedWhenNameOk<
+					R,
+					Db,
+					IfNotExists,
+					Temp extends true ? "temp" : Sch,
+					Tab,
+					Params,
+					PeekToken<Tokens, "after">
+				>
 			: [R, Db, E extends DbtyperErrorShape ? E : FormatError<Errors["INVALID_CREATE_TABLE_NAME_PARSE"], []>]
 		: never
 
@@ -162,7 +196,9 @@ type ParseCreateTableOpenParenOrAs<
 > =
 	PeekToken<Tokens> extends TokenKey<"as">
 		? ParseCreateTableAsSelect<SkipToken<Tokens>, Db, Schema, Table, Params>
-		: ParseCreateTableOpenParen<Tokens, Db, Schema, Table>
+		: PeekToken<Tokens> extends TokenKey<"partition">
+			? ParseCreatePartitionOf<Tokens, Db, Schema, Table>
+			: ParseCreateTableOpenParen<Tokens, Db, Schema, Table>
 
 /** `CREATE TABLE name AS SELECT …` (CORE-19): the columns are the SELECT's output columns, all nullable. */
 type ParseCreateTableAsSelect<
@@ -196,7 +232,7 @@ type ParseCreateTableAsSelectRun<
 				? JsqlDbReplaceData<Db, Schema, Table, CreateTableAsShape<Db, Res>> extends infer NewDb extends
 						JsqlDatabaseShape
 					? PeekToken<R> extends TokenKey<";"> | TokenEot
-						? [SkipToken<R>, NewDb, null]
+						? [SkipToken<R>, JsqlDbViewsSourceCreated<NewDb, Schema, Table>, null] // SQLT-86, SCHEMA-Q6
 						: SkipFailedStatement<R, Db, FormatError<Errors["EXPECTED_SEMICOLON"], ["CREATE TABLE"]>>
 					: never
 				: never
@@ -211,9 +247,7 @@ type CreateTableAsShape<Db extends JsqlDatabaseShape, Res extends JsqlSelectStat
 	OutputRelation<
 		Db,
 		{ [K in keyof Res["returning"]]: NullableType<Res["returning"][K]> },
-		Res extends { order: infer O extends readonly string[] }
-			? O
-			: UnionToStringTuple<keyof Res["returning"] & string>
+		Res extends { order: infer O extends readonly string[] } ? O : SortedNames<keyof Res["returning"] & string>
 	> extends infer Rel extends { columns: Record<string, SqlTypeShape>; order: readonly string[] }
 		? DialectFact<Db, "lexer">["foldQuoted"] extends true
 			? JsqlCreateRowidTable<
@@ -249,18 +283,17 @@ type ParseCreateTableOpenParen<
 			: never
 		: never
 
-/** After `)`, read `;` or end. */
-export type ParseCreateTableCloseParenAndSemi<Tokens extends ParserMonad, NewDb extends JsqlDatabaseShape> =
+/** After `)`: the table tail (PGT-49, PGT-50: `PARTITION BY`, `WITH`, `TABLESPACE`), then `;` or the end. */
+export type ParseCreateTableCloseParenAndSemi<
+	Tokens extends ParserMonad,
+	NewDb extends JsqlDatabaseShape,
+	Schema extends string,
+	Table extends string,
+> =
 	PeekToken<Tokens> extends TokenKey<")">
-		? CreateTableSemicolon<SkipToken<Tokens>, NewDb>
+		? ParseTableTail<SkipToken<Tokens>, NewDb, Schema, Table>
 		: SkipFailedStatement<
 				SkipToken<Tokens>,
 				NewDb,
 				FormatError<Errors["EXPECTED_CLOSE_PAREN_BEFORE_END_OF_CREATE_TABLE"], []>
 			>
-
-/** After the `)` of a CREATE TABLE (#227: a step of its own, see `VarcharLengthClose` in parse-sql-type-words.ts). */
-type CreateTableSemicolon<R1 extends ParserMonad, NewDb extends JsqlDatabaseShape> =
-	PeekToken<R1> extends TokenKey<";"> | TokenEot
-		? [SkipToken<R1>, NewDb, null]
-		: SkipFailedStatement<SkipToken<R1>, NewDb, FormatError<Errors["EXPECTED_SEMICOLON"], ["CREATE TABLE"]>>

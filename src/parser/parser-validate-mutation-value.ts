@@ -8,7 +8,9 @@ import type { SameComparisonClass } from "./resolve-expression.ts"
 import type { IsSqlTextType } from "./resolve-operators.ts"
 import type { JsqlDataGetColumnType } from "../core/jsql-utils.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
+import type { JsonAssignmentCheck } from "../core/json-types.ts"
 import type { ShapeComparisonClass } from "../core/comparison-classes.ts"
+import type { ExpressionErrorAt } from "./expression-place.ts"
 
 /** The facts recorded for a column (`column_facts`): its entry, or `{}` when it has none. */
 export type ColumnFacts<Tbl extends JsqlDataShape, Col extends string> = Tbl extends {
@@ -48,11 +50,20 @@ type ValidateMutationValueBySql<
 		ParamProbeFound<ProbeKeyOf<Val>, ColSql>
 	: Val["type"] extends "null"
 		? InsertColNotNull<Tbl, Col> extends true
-			? FormatError<Errors["NULL_NOT_ALLOWED_NOT_NULL_COLUMN"], [Col]>
+			? ValueErrorAt<FormatError<Errors["NULL_NOT_ALLOWED_NOT_NULL_COLUMN"], [Col]>, ValAst>
 			: true
 		: AssignmentFits<Db, Val, ColSql, ValAst> extends true
-			? true
-			: ValueMismatchError<Db, Col, ColSql["type"]>
+			? ColSql extends { arg: { declared: true } } // JSON-11: a declared JSON type
+				? JsonAssignmentCheck<ColSql, Val, Col, false>
+				: true
+			: ValueErrorAt<ValueMismatchError<Db, Col, ColSql["type"]>, ValAst>
+
+/**
+ * ERR-14, ERR-Q10 A (#393): the error of a value that does not fit its column, at the value's first token (known in
+ * the text read again for the place of the error, src/core/error-statement.ts); without the value's tree it keeps
+ * none. Error path only.
+ */
+export type ValueErrorAt<E, ValAst> = [ValAst] extends [never] ? E : ExpressionErrorAt<E, ValAst>
 
 /**
  * A value assigned to a column of type `ColSql` (INSERT VALUES, INSERT … SELECT, UPDATE SET, DEFAULT): the `=` class

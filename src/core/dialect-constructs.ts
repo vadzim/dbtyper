@@ -22,9 +22,32 @@ export type DialectOnlyConstructs = {
 	"sqlite-insert-or-ignore": { only: "sqlite"; name: "INSERT OR IGNORE"; hint: "Use ON CONFLICT DO NOTHING" }
 	"sqlite-insert-or": { only: "sqlite"; name: "INSERT OR <conflict action>"; hint: "Use ON CONFLICT" }
 	"sqlite-replace-into": { only: "sqlite"; name: "REPLACE INTO"; hint: "Use INSERT … ON CONFLICT … DO UPDATE" }
+	// PGT-38 (#367): checked by their parsers, `@name` by the lexer
+	"sqlite-virtual-table": { only: "sqlite"; name: "CREATE VIRTUAL TABLE"; hint: "" }
+	"sqlite-view-if-not-exists": {
+		only: "sqlite"
+		name: "CREATE VIEW IF NOT EXISTS"
+		hint: "Use CREATE OR REPLACE VIEW"
+	}
+	"sqlite-bracket-ident": {
+		only: "sqlite"
+		name: "`[name]` quoted identifier"
+		hint: 'Use a double-quoted identifier ("name")'
+	}
+	"sqlite-at-param": { only: "sqlite"; name: "`@name` parameter"; hint: "Use :name or $n" }
+	"sqlite-glob": { only: "sqlite"; name: "GLOB"; hint: "Use LIKE or ~" }
+	"sqlite-autoincrement": { only: "sqlite"; name: "AUTOINCREMENT"; hint: "Use GENERATED … AS IDENTITY" }
+	"sqlite-strict": { only: "sqlite"; name: "STRICT"; hint: "" }
+	"sqlite-without-rowid": { only: "sqlite"; name: "WITHOUT ROWID"; hint: "" }
+	"sqlite-limit-comma": { only: "sqlite"; name: "LIMIT m, n"; hint: "Use LIMIT n OFFSET m" }
 	// SQLT-73: `INDEXED BY` / `NOT INDEXED` after a table in FROM, UPDATE and DELETE (parse-alias.ts)
 	"sqlite-indexed-by": { only: "sqlite"; name: "INDEXED BY"; hint: "Omit it" }
-	"pg-serial": { only: "postgres"; name: "SERIAL type"; hint: "Use INTEGER PRIMARY KEY" }
+	// SQLT-17: `<next>` is the serial type name as written
+	"pg-serial": {
+		only: "postgres"
+		name: "<next>"
+		hint: "SQLite has no serial types: use INTEGER PRIMARY KEY"
+	}
 	"pg-alter-column": {
 		only: "postgres"
 		name: "ALTER COLUMN"
@@ -44,8 +67,16 @@ export type DialectOnlyConstructs = {
 	"pg-array-contains": { only: "postgres"; name: "`@>` operator"; hint: "Use json_each(…)" }
 	"pg-array-contained": { only: "postgres"; name: "`<@` operator"; hint: "Use json_each(…)" }
 	"pg-array-overlap": { only: "postgres"; name: "`&&` operator"; hint: "Use json_each(…)" }
+	"pg-text-search": { only: "postgres"; name: "`@@` / `!!` operators"; hint: "Use an FTS5 table and MATCH" }
+	"pg-vector-distance": {
+		only: "postgres"
+		name: "pgvector distance operators"
+		hint: "Compute the distance in the application"
+	}
 	"pg-similar-to": { only: "postgres"; name: "SIMILAR TO"; hint: "Use LIKE or GLOB" }
 	"pg-json-path": { only: "postgres"; name: "`#>` / `#>>` operators"; hint: "Use json_extract(x, path)" }
+	// SQLT-37 (#436): SQLite takes OFFSET only after LIMIT; PostgreSQL keeps either order (SEL-32)
+	"pg-offset-without-limit": { only: "postgres"; name: "OFFSET without a LIMIT before it"; hint: "" }
 	"pg-limit-all": { only: "postgres"; name: "LIMIT ALL"; hint: "Omit LIMIT" }
 	"pg-lateral": { only: "postgres"; name: "LATERAL"; hint: "Use a correlated subquery" }
 	"pg-create-type": { only: "postgres"; name: "CREATE TYPE"; hint: "Use TEXT with a CHECK constraint" }
@@ -60,6 +91,8 @@ export type DialectOnlyConstructs = {
 	}
 	"pg-delete-using": { only: "postgres"; name: "DELETE … USING"; hint: "Use a subquery" }
 	"pg-fetch-first": { only: "postgres"; name: "FETCH FIRST"; hint: "Use LIMIT" }
+	// SEL-44: `<next>` is the lock strength
+	"pg-locking-clause": { only: "postgres"; name: "FOR <next>"; hint: "SQLite has no row locks: omit it" }
 	// #175: PostgreSQL DDL a SQLite chain accepted
 	"pg-drop-list": { only: "postgres"; name: "DROP of a name list"; hint: "Use one DROP statement per name" }
 	"pg-drop-cascade": { only: "postgres"; name: "CASCADE / RESTRICT"; hint: "" }
@@ -81,6 +114,10 @@ export type DialectOnlyConstructs = {
 	"pg-alter-table-only": { only: "postgres"; name: "ALTER TABLE ONLY"; hint: "Use ALTER TABLE" }
 	// #251: checked by the call parser (parse-function-call.ts)
 	"pg-named-arg": { only: "postgres"; name: "Named argument `name => value`"; hint: "Pass the argument by position" }
+	// PGT-51 (SQLT-53): checked by the call parser
+	"pg-within-group": { only: "postgres"; name: "WITHIN GROUP"; hint: "" }
+	// FN-56 (SQLT-53): `ARRAY(subquery)`
+	"pg-array-subquery": { only: "postgres"; name: "`ARRAY(subquery)`"; hint: "Use json_group_array in a subquery" }
 	// #250, #281: tagged by the lexer (`at time zone` where the lexer fact `atTimeZone` is false): `at` is no keyword
 	"pg-at-time-zone": {
 		only: "postgres"
@@ -89,6 +126,19 @@ export type DialectOnlyConstructs = {
 	}
 	"pg-alter-table-owner": { only: "postgres"; name: "OWNER TO / ROW LEVEL SECURITY"; hint: "" }
 	"pg-column-if-exists": { only: "postgres"; name: "IF [NOT] EXISTS on a column"; hint: "" }
+	// PGT-49, PGT-50 (SQLT-18, SQLT-53): partitioned tables and storage options
+	"pg-partition": { only: "postgres"; name: "PARTITION BY / PARTITION OF"; hint: "" }
+	"pg-attach-partition": { only: "postgres"; name: "ATTACH / DETACH PARTITION"; hint: "" }
+	"pg-table-storage": { only: "postgres"; name: "WITH (…) / WITHOUT OIDS / TABLESPACE"; hint: "" }
+	"pg-alter-table-set-options": {
+		only: "postgres"
+		name: "ALTER TABLE … SET (…) / RESET (…) / SET TABLESPACE"
+		hint: ""
+	}
+	// SEL-50 (#407): checked by the GROUP BY parser (parse-select-grouping-sets.ts) and, for the call, by its
+	// `SqlitePgOnlyFunctions` row (`rollup`, `cube`, `grouping` are no keywords, so no phrase of the monad sees them)
+	"pg-grouping-sets": { only: "postgres"; name: "ROLLUP / CUBE / GROUPING SETS"; hint: "" }
+	"pg-grouping-call": { only: "postgres"; name: "grouping()"; hint: "" }
 	"pg-default-expression": {
 		only: "postgres"
 		name: "DEFAULT expression without parentheses"
@@ -118,11 +168,20 @@ type DialectPhrases = {
 	"add check": "pg-add-constraint"
 	// SQLT-53 (#76). Constructs that need parser context (`ANY`, `DISTINCT ON`, `DELETE … USING`, type names) are checked by their parsers.
 	"array [": "pg-array-ctor"
+	"array (": "pg-array-subquery"
 	"[ ]": "pg-array-type"
 	ilike: "pg-ilike"
 	"@>": "pg-array-contains"
 	"<@": "pg-array-contained"
 	"&&": "pg-array-overlap"
+	"@@": "pg-text-search"
+	"!!": "pg-text-search"
+	"<->": "pg-vector-distance"
+	"<#>": "pg-vector-distance"
+	"<=>": "pg-vector-distance"
+	"<+>": "pg-vector-distance"
+	"<~>": "pg-vector-distance"
+	"<%>": "pg-vector-distance"
 	"similar to": "pg-similar-to"
 	"limit all": "pg-limit-all"
 	"#>": "pg-json-path"
@@ -163,3 +222,21 @@ export type ThreeWordPhraseStarts = ThreeWordStart<keyof DialectPhrases>
 
 /** The construct of the phrase `P`, or `never` when `P` is no phrase. */
 export type DialectPhraseConstruct<P extends string> = P extends keyof DialectPhrases ? DialectPhrases[P] : never
+
+/**
+ * SQLT-57: the option names of an FTS5 table (`name = value` in `USING fts5(…)`; the values are not checked).
+ * `tokendata` needs SQLite 3.45, `locale` and `contentless_unindexed` 3.47, above the SQLT-1 floor: they are accepted
+ * as on a current SQLite, and an older one rejects the CREATE when the migration runs (as for the JSONB functions,
+ * SQLT-82).
+ */
+export type Fts5Options =
+	| "content"
+	| "content_rowid"
+	| "tokenize"
+	| "prefix"
+	| "columnsize"
+	| "detail"
+	| "contentless_delete"
+	| "contentless_unindexed"
+	| "locale"
+	| "tokendata"

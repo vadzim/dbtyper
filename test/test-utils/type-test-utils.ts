@@ -39,8 +39,8 @@ export function toBe<X>(): HasNeverOrAnyDeep<X> extends true ? InvalidToBeType<X
 	return undefined as never
 }
 
-/** `unknown` must not count as `any` (`[0] extends [1 & unknown]` is wrongly true). */
-type IsAny<T> = 0 extends 1 & T ? true : false
+/** `unknown` must not count as `any` (`[0] extends [1 & unknown]` is wrongly true). Exported to check `any` rows (DRV-3). */
+export type IsAny<T> = 0 extends 1 & T ? true : false
 type IsNeverOrAny<T> = [T] extends [never] ? true : IsAny<T>
 
 type HasNeverOrAnyDeep<T> =
@@ -61,3 +61,25 @@ type HasNeverOrAnyDeep<T> =
 						  }[keyof T]
 						? true
 						: false
+
+declare const neverInput: unique symbol
+/**
+ * #438: what a never-safe helper gives for `never` input. A helper that maps `never` to `true`, `false`, `null` or a
+ * code lets an assertion pass vacuously (a query on the migrations instead of `.database()` makes `GetQueryError`
+ * `never`); this object matches no expected type, and tsc prints the message.
+ */
+export type NeverInput<Helper extends string> = {
+	[neverInput]: `${Helper} got never: the assertion would pass vacuously`
+}
+
+/** `never`, or a tuple with a `never` element (`[GetQueryError<pg, S>, GetQueryError<lite, S>]`). */
+type HasNeverTop<T> = [T] extends [never]
+	? true
+	: T extends readonly unknown[]
+		? true extends { [K in keyof T]: [T[K]] extends [never] ? true : false }[number]
+			? true
+			: false
+		: false
+
+/** `A extends B ? true : false` without distribution, but never-safe (#438): `never` input gives {@link NeverInput}. */
+export type Matches<A, B> = HasNeverTop<A> extends true ? NeverInput<"Matches"> : [A] extends [B] ? true : false

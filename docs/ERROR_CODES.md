@@ -2,7 +2,7 @@
 
 <!-- Generated from src/dbtyper-error.ts by scripts/gen-error-codes.ts (npm run gen-error-codes). Do not edit by hand. -->
 
-dbtyper has **359 active error codes** and 72 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
+dbtyper has **409 active error codes** and 74 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
 
 A code is never reused. A removed error stays in the registry as `OBSOLETE_<code>_<name>` (see the end of this page), because codes are used in online help.
 
@@ -11,7 +11,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | Range     | Category                      | Active codes |
 | --------- | ----------------------------- | -----------: |
 | 1000-1099 | Lexer/Tokenization            |           11 |
-| 1100-1199 | Parser/SELECT Statement       |           25 |
+| 1100-1199 | Parser/SELECT Statement       |           28 |
 | 1200-1299 | Parser/INSERT Statement       |           19 |
 | 1300-1399 | Parser/UPDATE Statement       |            4 |
 | 1400-1499 | Parser/DELETE Statement       |            2 |
@@ -19,26 +19,26 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 1600-1699 | Parser/ALTER TABLE            |            7 |
 | 1700-1799 | Parser/DROP TABLE             |            4 |
 | 1800-1899 | Parser/CREATE/ALTER/DROP TYPE |           12 |
-| 1900-1999 | Other-dialect syntax          |           21 |
+| 1900-1999 | Other-dialect syntax          |           28 |
 | 2100-2199 | Validation/Statement          |           11 |
-| 2200-2299 | Resolution/Table-Schema       |            6 |
-| 2300-2399 | Resolution/Column             |            4 |
-| 2400-2499 | Resolution/Other              |            6 |
-| 2500-2599 | Type/Compatibility            |           14 |
+| 2200-2299 | Resolution/Table-Schema       |            7 |
+| 2300-2399 | Resolution/Column             |            6 |
+| 2400-2499 | Resolution/Other              |            7 |
+| 2500-2599 | Type/Compatibility            |           16 |
 | 2600-2699 | Type/Boolean                  |            9 |
 | 2700-2799 | Type/NULL Handling            |            5 |
 | 2800-2899 | Type/Text Operations          |            5 |
 | 2900-2999 | Type/Numeric Operations       |            1 |
 | 3000-3099 | Type/Array Operations         |            2 |
-| 3100-3199 | Type/Subquery                 |            4 |
-| 3200-3299 | Semantic/Duplicate-Existence  |           17 |
+| 3100-3199 | Type/Subquery                 |            5 |
+| 3200-3299 | Semantic/Duplicate-Existence  |           19 |
 | 3300-3399 | Semantic/Constraint           |            9 |
-| 3400-3499 | Semantic/SELECT               |           18 |
+| 3400-3499 | Semantic/SELECT               |           19 |
 | 3500-3599 | Semantic/Statement            |           11 |
-| 3600-3699 | Semantic/Function             |           24 |
+| 3600-3699 | Semantic/Function             |           45 |
 | 3700-3799 | DDL/CREATE SCHEMA             |            3 |
 | 3800-3899 | DDL/DROP SCHEMA               |            2 |
-| 3900-3999 | DDL/CREATE VIEW               |            9 |
+| 3900-3999 | DDL/CREATE VIEW               |           13 |
 | 4000-4099 | DDL/ALTER TYPE                |            4 |
 | 4100-4199 | DDL/Misc                      |            7 |
 | 4200-4299 | DML/JOIN                      |            2 |
@@ -53,6 +53,8 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 5100-5199 | Type-Data/VARCHAR-NUMERIC     |            6 |
 | 5300-5399 | Type-Data/FETCH-LIMIT         |            4 |
 | 5400-5499 | Type-Data/Misc                |           11 |
+| 6000-6099 | Migration/Untyped step        |            3 |
+| 6100-6199 | Runtime/Database object       |            2 |
 
 ## 1000-1099: Lexer/Tokenization
 
@@ -99,6 +101,9 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 1122 | `EXPECTED_INDEX_NAME_AFTER_INDEXED_BY`            | Expected index name after INDEXED BY                                                                                                            |
 | 1123 | `EXPECTED_OPEN_PAREN_IN_VALUES`                   | Expected \`(\` before a VALUES row                                                                                                              |
 | 1124 | `EXPECTED_COMMA_OR_CLOSE_PAREN_IN_VALUES_ROW`     | Expected \`,\` or \`)\` in a VALUES row                                                                                                         |
+| 1125 | `LATERAL_JOIN_TYPE_MUST_BE_INNER_OR_LEFT`         | LATERAL join type must be INNER or LEFT, not …                                                                                                  |
+| 1126 | `EXPECTED_LOCK_STRENGTH_AFTER_FOR`                | Expected … after …                                                                                                                              |
+| 1127 | `EXPECTED_FIRST_OR_LAST_AFTER_NULLS`              | Expected FIRST or LAST after NULLS                                                                                                              |
 
 ## 1200-1299: Parser/INSERT Statement
 
@@ -203,29 +208,36 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 
 ## 1900-1999: Other-dialect syntax
 
-| Code | Name                                         | Message                                                                                                                                                |
-| ---- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1900 | `POSTGRES_ONLY_SYNTAX`                       | … is PostgreSQL-only; this database is ……                                                                                                              |
-| 1901 | `SQLITE_ONLY_SYNTAX`                         | … is SQLite-only; this database is ……                                                                                                                  |
-| 1910 | `STRICT_TABLE_TYPE_NOT_ALLOWED`              | STRICT tables allow only INT, INTEGER, REAL, TEXT, BLOB, ANY                                                                                           |
-| 1911 | `AUTOINCREMENT_NEEDS_INTEGER_PRIMARY_KEY`    | AUTOINCREMENT is allowed only on a column declared INTEGER PRIMARY KEY                                                                                 |
-| 1912 | `EXPECTED_TABLE_OPTION_IN_CREATE_TABLE`      | Expected STRICT or WITHOUT ROWID                                                                                                                       |
-| 1913 | `WITHOUT_ROWID_NEEDS_PRIMARY_KEY`            | WITHOUT ROWID tables need a PRIMARY KEY                                                                                                                |
-| 1914 | `SQLITE_ADD_COLUMN_RESTRICTED`               | SQLite cannot ADD COLUMN with …                                                                                                                        |
-| 1915 | `SQLITE_NO_SCHEMAS`                          | SQLite has no schemas; drop the schema qualifier, or use main or temp                                                                                  |
-| 1916 | `SQLITE_UNSUPPORTED_STATEMENT`               | … is not supported in migrations                                                                                                                       |
-| 1917 | `REGEXP_NEEDS_FUNCTION`                      | REGEXP needs a user function regexp(pattern, text); register one or use LIKE or GLOB                                                                   |
-| 1918 | `EXPECTED_CONFLICT_ACTION_AFTER_OR`          | Expected ABORT, FAIL, IGNORE, REPLACE or ROLLBACK after OR                                                                                             |
-| 1919 | `TOO_MANY_STATEMENTS`                        | A script may have at most … statements; split it into several migrations                                                                               |
-| 1920 | `UNKNOWN_CONFLICT_ACTION`                    | Expected ROLLBACK, ABORT, FAIL, IGNORE or REPLACE after ON CONFLICT                                                                                    |
-| 1930 | `UNKNOWN_STATEMENT`                          | Unknown statement keyword …. If this is SQL dbtyper does not know, run it with queryUntyped or streamUntyped                                           |
-| 1931 | `UNKNOWN_STATEMENT_DID_YOU_MEAN`             | Unknown statement keyword …; did you mean …? If this is SQL dbtyper does not know, run it with queryUntyped or streamUntyped                           |
-| 1932 | `MULTIPLE_STATEMENTS_IN_QUERY`               | This driver takes one statement per query or stream call (a text with several statements fails or runs only its first); send each statement separately |
-| 1933 | `UNKNOWN_STATEMENT_FORM_DID_YOU_MEAN`        | Unknown statement … …; did you mean … …? If this is SQL dbtyper does not know, run it with queryUntyped or streamUntyped                               |
-| 1934 | `EXPECTED_STATEMENT_FORM`                    | Expected what to … (TABLE, VIEW, INDEX, …)                                                                                                             |
-| 1935 | `UNTRACKED_SCHEMA_CHANGE`                    | … is not supported: dbtyper cannot follow the schema change it makes. …                                                                                |
-| 1936 | `UNKNOWN_STATEMENT_FORM`                     | Unknown statement … …. If this is SQL dbtyper does not know, run it with queryUntyped or streamUntyped                                                 |
-| 1937 | `JSON_TABLE_FUNCTION_TAKES_1_OR_2_ARGUMENTS` | … takes 1 or 2 arguments: json \[, path\]                                                                                                              |
+| Code | Name                                         | Message                                                                                                                                                             |
+| ---- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1900 | `POSTGRES_ONLY_SYNTAX`                       | … is PostgreSQL-only; this database is ……                                                                                                                           |
+| 1901 | `SQLITE_ONLY_SYNTAX`                         | … is SQLite-only; this database is ……                                                                                                                               |
+| 1910 | `STRICT_TABLE_TYPE_NOT_ALLOWED`              | STRICT tables allow only INT, INTEGER, REAL, TEXT, BLOB, ANY                                                                                                        |
+| 1911 | `AUTOINCREMENT_NEEDS_INTEGER_PRIMARY_KEY`    | AUTOINCREMENT is allowed only on a column declared INTEGER PRIMARY KEY                                                                                              |
+| 1912 | `EXPECTED_TABLE_OPTION_IN_CREATE_TABLE`      | Expected STRICT or WITHOUT ROWID                                                                                                                                    |
+| 1913 | `WITHOUT_ROWID_NEEDS_PRIMARY_KEY`            | WITHOUT ROWID tables need a PRIMARY KEY                                                                                                                             |
+| 1914 | `SQLITE_ADD_COLUMN_RESTRICTED`               | SQLite cannot ADD COLUMN with …                                                                                                                                     |
+| 1915 | `SQLITE_NO_SCHEMAS`                          | SQLite has no schemas; drop the schema qualifier, or use main or temp                                                                                               |
+| 1916 | `SQLITE_UNSUPPORTED_STATEMENT`               | … is not supported in migrations                                                                                                                                    |
+| 1917 | `REGEXP_NEEDS_FUNCTION`                      | REGEXP needs a user function regexp(pattern, text); register one or use LIKE or GLOB                                                                                |
+| 1918 | `EXPECTED_CONFLICT_ACTION_AFTER_OR`          | Expected ABORT, FAIL, IGNORE, REPLACE or ROLLBACK after OR                                                                                                          |
+| 1919 | `TOO_MANY_STATEMENTS`                        | A script may have at most … statements; split it into several migrations                                                                                            |
+| 1920 | `UNKNOWN_CONFLICT_ACTION`                    | Expected ROLLBACK, ABORT, FAIL, IGNORE or REPLACE after ON CONFLICT                                                                                                 |
+| 1921 | `FTS5_BAD_COLUMN`                            | FTS5 column …: a column is a bare name, optionally followed by UNINDEXED, and may not be rank or rowid                                                              |
+| 1922 | `FTS5_UNKNOWN_OPTION`                        | Unknown FTS5 option …                                                                                                                                               |
+| 1923 | `FTS5_MATCH_NEEDS_FTS5_TABLE`                | MATCH needs an FTS5 table or one of its columns on the left, in WHERE or ON                                                                                         |
+| 1924 | `FTS5_AUX_NEEDS_FTS5_TABLE`                  | … needs an FTS5 table of the FROM clause as its first argument                                                                                                      |
+| 1925 | `FTS5_AUX_ARGUMENT_COUNT`                    | … takes … arguments                                                                                                                                                 |
+| 1926 | `FTS5_TABLE_COLUMN_MISUSE`                   | FTS5 table-name column … is only allowed with MATCH, as the first argument of bm25, highlight or snippet, or in an INSERT column list                               |
+| 1930 | `UNKNOWN_STATEMENT`                          | Unknown statement keyword …. If this is SQL dbtyper does not know, run it with queryUntyped or streamUntyped                                                        |
+| 1931 | `UNKNOWN_STATEMENT_DID_YOU_MEAN`             | Unknown statement keyword …; did you mean …? If this is SQL dbtyper does not know, run it with queryUntyped or streamUntyped                                        |
+| 1932 | `MULTIPLE_STATEMENTS_IN_QUERY`               | This driver takes one statement per query or stream call (a text with several statements fails or runs only its first); send each statement separately              |
+| 1933 | `UNKNOWN_STATEMENT_FORM_DID_YOU_MEAN`        | Unknown statement … …; did you mean … …? If this is SQL dbtyper does not know, run it with queryUntyped or streamUntyped                                            |
+| 1934 | `EXPECTED_STATEMENT_FORM`                    | Expected what to … (TABLE, VIEW, INDEX, …)                                                                                                                          |
+| 1935 | `UNTRACKED_SCHEMA_CHANGE`                    | … is not supported: dbtyper cannot follow the schema change it makes. …                                                                                             |
+| 1936 | `UNKNOWN_STATEMENT_FORM`                     | Unknown statement … …. If this is SQL dbtyper does not know, run it with queryUntyped or streamUntyped                                                              |
+| 1937 | `JSON_TABLE_FUNCTION_TAKES_1_OR_2_ARGUMENTS` | … takes 1 or 2 arguments: json \[, path\]                                                                                                                           |
+| 1938 | `DO_BLOCK_CHANGES_SCHEMA`                    | DO block changes the schema (…); dbtyper cannot follow it. Run it with applyUntyped(sql, { effect }) and state its effect, or state the schema with declare(effect) |
 
 ## 2100-2199: Validation/Statement
 
@@ -245,23 +257,26 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 
 ## 2200-2299: Resolution/Table-Schema
 
-| Code | Name                                   | Message                               |
-| ---- | -------------------------------------- | ------------------------------------- |
-| 2200 | `UNKNOWN_TABLE`                        | Unknown table … in …                  |
-| 2207 | `UNKNOWN_SCHEMA_OR_TABLE`              | Unknown schema or table … in …        |
-| 2214 | `UNKNOWN_SCHEMA`                       | Unknown schema … for …                |
-| 2220 | `UNKNOWN_CONSTRAINT`                   | Unknown constraint … on table …       |
-| 2221 | `UNKNOWN_INDEX`                        | Unknown index … on table …            |
-| 2222 | `UNKNOWN_TABLE_IN_SCHEMA_DID_YOU_MEAN` | Unknown table … in …; did you mean …? |
+| Code | Name                                     | Message                                                        |
+| ---- | ---------------------------------------- | -------------------------------------------------------------- |
+| 2200 | `UNKNOWN_TABLE`                          | Unknown table … in …                                           |
+| 2207 | `UNKNOWN_SCHEMA_OR_TABLE`                | Unknown schema or table … in …                                 |
+| 2214 | `UNKNOWN_SCHEMA`                         | Unknown schema … for …                                         |
+| 2220 | `UNKNOWN_CONSTRAINT`                     | Unknown constraint … on table …                                |
+| 2221 | `UNKNOWN_INDEX`                          | Unknown index … on table …                                     |
+| 2222 | `UNKNOWN_TABLE_DID_YOU_MEAN`             | Unknown table … in …; did you mean …?                          |
+| 2223 | `SCHEMA_PLACEHOLDER_NAMES_ONLY_A_SCHEMA` | "$schema" is the schema placeholder and may only name a schema |
 
 ## 2300-2399: Resolution/Column
 
-| Code | Name                                 | Message                        |
-| ---- | ------------------------------------ | ------------------------------ |
-| 2300 | `UNKNOWN_COLUMN`                     | Unknown column … in …          |
-| 2306 | `UNKNOWN_COLUMN_SCHEMA_TABLE_COLUMN` | Unknown column ….….…           |
-| 2307 | `UNKNOWN_QUALIFIED_COLUMN`           | Unknown qualified column ….…   |
-| 2308 | `UNKNOWN_ALIAS_IN_SELECT_STAR`       | Unknown alias in SELECT ... \* |
+| Code | Name                                 | Message                                |
+| ---- | ------------------------------------ | -------------------------------------- |
+| 2300 | `UNKNOWN_COLUMN`                     | Unknown column … in …                  |
+| 2302 | `UNKNOWN_COLUMN_DID_YOU_MEAN`        | Unknown column … in …; did you mean …? |
+| 2306 | `UNKNOWN_COLUMN_SCHEMA_TABLE_COLUMN` | Unknown column ….….…                   |
+| 2307 | `UNKNOWN_QUALIFIED_COLUMN`           | Unknown qualified column ….……          |
+| 2308 | `UNKNOWN_ALIAS_IN_SELECT_STAR`       | Unknown alias in SELECT ... \*         |
+| 2309 | `UNKNOWN_JSON_KEY`                   | Unknown JSON key … in …                |
 
 ## 2400-2499: Resolution/Other
 
@@ -273,25 +288,28 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 2405 | `CANNOT_INFER_PARAMETER_TYPE`         | cannot infer the type of parameter …; use CAST(… AS …)                                                      |
 | 2406 | `PARAMETER_PROBE_READ`                | internal: a parameter was read                                                                              |
 | 2407 | `TOO_MANY_PARAMETERS`                 | A statement may have at most … positional parameters; pass fewer values or split it into several statements |
+| 2408 | `JSON_TYPES_KEY_NAMES_NO_JSON_COLUMN` | jsonTypes key … names no … column                                                                           |
 
 ## 2500-2599: Type/Compatibility
 
-| Code | Name                                     | Message                                                                                                                        |
-| ---- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| 2500 | `INCOMPATIBLE_TYPES_IN_COMPARISON`       | Incompatible types in comparison                                                                                               |
-| 2501 | `INCOMPATIBLE_TYPES_IN_ARITHMETIC`       | Incompatible types in arithmetic                                                                                               |
-| 2502 | `INCOMPATIBLE_TYPES_IN_CASE`             | Incompatible types in CASE                                                                                                     |
-| 2503 | `INCOMPATIBLE_TYPES_IN_BETWEEN`          | Incompatible types in BETWEEN                                                                                                  |
-| 2504 | `INCOMPATIBLE_TYPES_IN_IN_LIST`          | Incompatible types in IN list                                                                                                  |
-| 2505 | `INCOMPATIBLE_TYPES_IN_IN_SUBQUERY`      | Incompatible types in IN subquery                                                                                              |
-| 2507 | `INCOMPATIBLE_VALUE_TYPE_FOR_COLUMN`     | Incompatible value type for column …                                                                                           |
-| 2508 | `INSERT_SELECT_TYPE_MISMATCH_FOR_COLUMN` | INSERT...SELECT type mismatch for column …                                                                                     |
-| 2509 | `INCOMPATIBLE_PARAMETER_VALUE_TYPE`      | Incompatible value type for parameter … (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL) |
-| 2510 | `COLUMN_TYPE_MISMATCH`                   | column \`…\` is …                                                                                                              |
-| 2511 | `VALUE_NOT_IN_ENUM`                      | '…' is not a value of enum …                                                                                                   |
-| 2512 | `PARAMETER_TAKES_ONE_VALUE_NOT_ARRAY`    | Parameter … takes one value, not an array; for a list use …                                                                    |
-| 2513 | `INCOMPATIBLE_TYPES_IN_CASE_WHEN_VALUE`  | Incompatible types in CASE WHEN value                                                                                          |
-| 2514 | `PARAMETER_IN_ORDER_BY`                  | A parameter in ORDER BY sorts by a constant value; to choose a column use CASE … WHEN 'name' THEN name END                     |
+| Code | Name                                     | Message                                                                                                    |
+| ---- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| 2500 | `INCOMPATIBLE_TYPES_IN_COMPARISON`       | Incompatible types in comparison                                                                           |
+| 2501 | `INCOMPATIBLE_TYPES_IN_ARITHMETIC`       | Incompatible types in arithmetic                                                                           |
+| 2502 | `INCOMPATIBLE_TYPES_IN_CASE`             | Incompatible types in CASE                                                                                 |
+| 2503 | `INCOMPATIBLE_TYPES_IN_BETWEEN`          | Incompatible types in BETWEEN                                                                              |
+| 2504 | `INCOMPATIBLE_TYPES_IN_IN_LIST`          | Incompatible types in IN list                                                                              |
+| 2505 | `INCOMPATIBLE_TYPES_IN_IN_SUBQUERY`      | Incompatible types in IN subquery                                                                          |
+| 2507 | `INCOMPATIBLE_VALUE_TYPE_FOR_COLUMN`     | Incompatible value type for column …                                                                       |
+| 2508 | `INSERT_SELECT_TYPE_MISMATCH_FOR_COLUMN` | INSERT...SELECT type mismatch for column …                                                                 |
+| 2509 | `INCOMPATIBLE_PARAMETER_VALUE_TYPE`      | Incompatible value type for parameter ……                                                                   |
+| 2510 | `COLUMN_TYPE_MISMATCH`                   | column \`…\` is …                                                                                          |
+| 2511 | `VALUE_NOT_IN_ENUM`                      | '…' is not a value of enum …                                                                               |
+| 2512 | `PARAMETER_TAKES_ONE_VALUE_NOT_ARRAY`    | Parameter … takes one value, not an array; for a list use …                                                |
+| 2513 | `INCOMPATIBLE_TYPES_IN_CASE_WHEN_VALUE`  | Incompatible types in CASE WHEN value                                                                      |
+| 2514 | `PARAMETER_IN_ORDER_BY`                  | A parameter in ORDER BY sorts by a constant value; to choose a column use CASE … WHEN 'name' THEN name END |
+| 2515 | `BOOLEAN_LITERAL_INVALID`                | '…' is not a boolean value; use true or false                                                              |
+| 2516 | `JSON_BLOB_VALUE`                        | … cannot hold a BLOB value                                                                                 |
 
 ## 2600-2699: Type/Boolean
 
@@ -348,28 +366,31 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 3101 | `IN_SUBQUERY_MUST_PROJECT_EXACTLY_ONE_COLUMN`     | IN subquery must project exactly one column                                                                                |
 | 3102 | `SCALAR_SUBQUERY_COLUMN_INFERENCE_FAILED`         | Cannot infer the column of this scalar subquery; select exactly one column, or cast the result (internal inference failed) |
 | 3103 | `IN_SUBQUERY_COLUMN_INFERENCE_FAILED`             | Cannot infer the column of this IN subquery; select exactly one column, or cast the result (internal inference failed)     |
+| 3104 | `ARRAY_SUBQUERY_ONE_COLUMN`                       | ARRAY subquery must project exactly one column                                                                             |
 
 ## 3200-3299: Semantic/Duplicate-Existence
 
-| Code | Name                                                  | Message                                                                                          |
-| ---- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| 3200 | `SCHEMA_ALREADY_EXISTS_USE_IF_NOT_EXISTS`             | Schema already exists; use IF NOT EXISTS                                                         |
-| 3201 | `SCHEMA_DOES_NOT_EXIST_USE_IF_EXISTS`                 | Schema does not exist; use IF EXISTS                                                             |
-| 3202 | `TABLE_ALREADY_EXISTS_USE_IF_NOT_EXISTS`              | Table already exists; use IF NOT EXISTS                                                          |
-| 3203 | `TABLE_DOES_NOT_EXIST`                                | Table does not exist                                                                             |
-| 3204 | `TABLE_DOES_NOT_EXIST_USE_IF_EXISTS`                  | Table does not exist; use IF EXISTS                                                              |
-| 3205 | `TYPE_ALREADY_EXISTS_USE_IF_NOT_EXISTS`               | Type already exists; use IF NOT EXISTS                                                           |
-| 3206 | `TYPE_DOES_NOT_EXIST_USE_IF_EXISTS`                   | Type does not exist; use IF EXISTS                                                               |
-| 3207 | `TYPE_DOES_NOT_EXIST_OR_IS_NOT_AN_ENUM_USE_IF_EXISTS` | Type does not exist; use IF EXISTS                                                               |
-| 3208 | `COLUMN_ALREADY_EXISTS`                               | Column … already exists                                                                          |
-| 3209 | `COLUMN_DOES_NOT_EXIST`                               | Column … does not exist                                                                          |
-| 3210 | `DUPLICATE_WITH_CLAUSE_NAME`                          | Duplicate WITH clause name                                                                       |
-| 3211 | `VIEW_OR_TABLE_ALREADY_EXISTS_IN_SCHEMA`              | View or table already exists in schema                                                           |
-| 3212 | `TYPE_IS_IN_USE_BY_A_COLUMN`                          | Type is used by a column; drop the column first or use CASCADE (TYPE-18)                         |
-| 3213 | `COLUMN_IS_REFERENCED_BY_A_FOREIGN_KEY`               | Column … is referenced by the foreign key …; drop the constraint first or use CASCADE            |
-| 3214 | `TABLE_IS_REFERENCED_BY_A_FOREIGN_KEY`                | Table … is referenced by the foreign key …; drop the constraint first or use CASCADE (SCHEMA-32) |
-| 3215 | `TYPE_ALREADY_EXISTS`                                 | Type … already exists; pick another name or drop that type first                                 |
-| 3216 | `ALTER_TYPE_OF_A_TYPE_THAT_IS_NO_ENUM`                | Type … is not an enum; ALTER TYPE changes enums only here: drop the type and create it again     |
+| Code | Name                                                  | Message                                                                                      |
+| ---- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| 3200 | `SCHEMA_ALREADY_EXISTS_USE_IF_NOT_EXISTS`             | Schema already exists; use IF NOT EXISTS                                                     |
+| 3201 | `SCHEMA_DOES_NOT_EXIST_USE_IF_EXISTS`                 | Schema does not exist; use IF EXISTS                                                         |
+| 3202 | `TABLE_ALREADY_EXISTS_USE_IF_NOT_EXISTS`              | Table already exists; use IF NOT EXISTS                                                      |
+| 3203 | `TABLE_DOES_NOT_EXIST`                                | Table does not exist                                                                         |
+| 3204 | `TABLE_DOES_NOT_EXIST_USE_IF_EXISTS`                  | Table does not exist; use IF EXISTS                                                          |
+| 3205 | `TYPE_ALREADY_EXISTS_USE_IF_NOT_EXISTS`               | Type already exists; use IF NOT EXISTS                                                       |
+| 3206 | `TYPE_DOES_NOT_EXIST_USE_IF_EXISTS`                   | Type does not exist; use IF EXISTS                                                           |
+| 3207 | `TYPE_DOES_NOT_EXIST_OR_IS_NOT_AN_ENUM_USE_IF_EXISTS` | Type does not exist; use IF EXISTS                                                           |
+| 3208 | `COLUMN_ALREADY_EXISTS`                               | Column … already exists                                                                      |
+| 3209 | `COLUMN_DOES_NOT_EXIST`                               | Column … does not exist                                                                      |
+| 3210 | `DUPLICATE_WITH_CLAUSE_NAME`                          | Duplicate WITH clause name                                                                   |
+| 3211 | `VIEW_OR_TABLE_ALREADY_EXISTS_IN_SCHEMA`              | View or table already exists in schema                                                       |
+| 3212 | `TYPE_IS_IN_USE_BY_A_COLUMN`                          | Type is used by a column; drop the column first or use CASCADE                               |
+| 3213 | `COLUMN_IS_REFERENCED_BY_A_FOREIGN_KEY`               | Column … is referenced by the foreign key …; drop the constraint first or use CASCADE        |
+| 3214 | `TABLE_IS_REFERENCED_BY_A_FOREIGN_KEY`                | Table … is referenced by the foreign key …; drop the constraint first or use CASCADE         |
+| 3215 | `TYPE_ALREADY_EXISTS`                                 | Type … already exists; pick another name or drop that type first                             |
+| 3216 | `ALTER_TYPE_OF_A_TYPE_THAT_IS_NO_ENUM`                | Type … is not an enum; ALTER TYPE changes enums only here: drop the type and create it again |
+| 3217 | `PARTITION_INHERITED_COLUMN_CHANGE`                   | Cannot change inherited column … of partition …; change it on the parent table               |
+| 3218 | `PARTITION_KEY_COLUMN_CHANGE`                         | Column … is part of the partition key of …                                                   |
 
 ## 3300-3399: Semantic/Constraint
 
@@ -389,10 +410,9 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 
 | Code | Name                                                                          | Message                                                                                                                   |
 | ---- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| 3400 | `SELECT_STAR_MUST_BE_THE_ONLY_PROJECTION_IN_THE_LIST`                         | SELECT \* must be the only projection in the list                                                                         |
-| 3401 | `SELECT_STAR_REQUIRES_A_SINGLE_FROM_TABLE`                                    | SELECT \* requires a single FROM table                                                                                    |
+| 3401 | `SELECT_STAR_REQUIRES_A_SINGLE_FROM_TABLE`                                    | SELECT \* requires a single FROM table…                                                                                   |
 | 3402 | `SCALAR_EXPRESSION_IN_SELECT_REQUIRES_AS_ALIAS`                               | Scalar expression in SELECT requires AS alias                                                                             |
-| 3403 | `GROUPED_SELECT_REQUIRES_COLUMN_TO_APPEAR_IN_GROUP_BY_OR_INSIDE_AN_AGGREGATE` | Grouped SELECT requires column to appear in GROUP BY or inside an aggregate                                               |
+| 3403 | `GROUPED_SELECT_REQUIRES_COLUMN_TO_APPEAR_IN_GROUP_BY_OR_INSIDE_AN_AGGREGATE` | Grouped SELECT requires column to appear in GROUP BY or inside an aggregate…                                              |
 | 3404 | `AMBIGUOUS_UNQUALIFIED_COLUMN`                                                | Ambiguous unqualified column …                                                                                            |
 | 3405 | `QUALIFIED_TABLE_STAR_IS_ONLY_VALID_IN_SELECT_LISTS`                          | Qualified table .\* is only valid in SELECT lists                                                                         |
 | 3406 | `SELECT_RESULT_COLUMN_INDEX_OUT_OF_BOUNDS`                                    | SELECT result column index out of bounds                                                                                  |
@@ -406,6 +426,8 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 3414 | `COMPOUND_ORDER_BY_NOT_AN_OUTPUT_COLUMN`                                      | ORDER BY after UNION, INTERSECT or EXCEPT can only use the output columns of the result: name one by its name or position |
 | 3416 | `ORDER_OR_LIMIT_BEFORE_SET_OPERATOR`                                          | ORDER BY, LIMIT, OFFSET and FETCH go after the last SELECT of a UNION, INTERSECT or EXCEPT, not before it                 |
 | 3417 | `VALUES_ROW_LENGTH_MISMATCH`                                                  | All VALUES rows must have the same number of values                                                                       |
+| 3418 | `LOCKING_CLAUSE_NOT_ALLOWED`                                                  | … is not allowed with …                                                                                                   |
+| 3419 | `GROUPING_ARGUMENT_NOT_GROUP_KEY`                                             | Arguments of GROUPING must be GROUP BY keys                                                                               |
 | 3420 | `AGGREGATE_NOT_ALLOWED_IN_CLAUSE`                                             | Aggregate functions are not allowed in …                                                                                  |
 
 ## 3500-3599: Semantic/Statement
@@ -448,10 +470,31 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 3618 | `STAR_IS_ONLY_ALLOWED_AS_COUNT_STAR_ARGUMENT` | \`\*\` is only allowed as COUNT(\*) argument                                                           |
 | 3619 | `UNKNOWN_FUNCTION`                            | Unknown function: …                                                                                    |
 | 3620 | `WINDOW_FUNCTION_REQUIRES_OVER_CLAUSE`        | Window function \`…\` needs an OVER clause                                                             |
+| 3621 | `DECLARED_FUNCTION_ARGUMENT_COUNT`            | Function … takes …, got …                                                                              |
+| 3622 | `DECLARED_FUNCTION_ARGUMENT_TYPE`             | Argument … of … must be …, got …                                                                       |
+| 3623 | `TABLE_FUNCTION_OUTSIDE_FROM`                 | … returns a table; use it in FROM                                                                      |
+| 3624 | `DECLARED_FUNCTION_IS_BUILT_IN`               | … is a built-in … function; a declaration cannot replace it                                            |
+| 3625 | `UNKNOWN_TYPE_IN_FUNCTION_DECLARATION`        | Unknown type … in the declaration of …                                                                 |
+| 3626 | `DECLARED_OVERLOADS_DIFFER`                   | Overloads of … must have the same kind and result form                                                 |
+| 3627 | `SIGNATURE_IS_NOT_TYPED`                      | Signature of … is not typed (…); declare … in the functions map                                        |
+| 3628 | `FUNCTION_ALREADY_EXISTS`                     | Function … already exists                                                                              |
+| 3629 | `FUNCTION_DOES_NOT_EXIST`                     | Function …                                                                                             |
+| 3630 | `JSON_OBJECT_ODD_ARGUMENTS`                   | … takes key/value pairs; got …                                                                         |
+| 3631 | `JSON_OBJECT_NULL_KEY`                        | … key must not be NULL                                                                                 |
 | 3640 | `UNKNOWN_NAMED_ARGUMENT`                      | \`…\` is no parameter name dbtyper knows for …(); pass the argument by position                        |
+| 3641 | `WITHIN_GROUP_NOT_ORDERED_SET`                | WITHIN GROUP is only for percentile\_cont, percentile\_disc and mode                                   |
+| 3642 | `ORDERED_SET_AGGREGATE_NEEDS_WITHIN_GROUP`    | … needs WITHIN GROUP (ORDER BY \<one expression\>) and takes no OVER                                   |
+| 3643 | `NOT_AN_AGGREGATE_FUNCTION`                   | … is not an aggregate function                                                                         |
+| 3644 | `ORDERED_SET_AGGREGATE_ARGUMENT_TYPE`         | …: …                                                                                                   |
+| 3645 | `AGGREGATE_ORDER_BY_IN_WINDOW_CALL`           | Aggregate ORDER BY is not allowed with OVER; order inside the window                                   |
+| 3646 | `FUNCTION_ARGUMENT_TYPE`                      | …() argument … must be …, got …                                                                        |
 | 3647 | `FUNCTION_TAKES_2_OR_3_ARGUMENTS`             | … takes 2 or 3 arguments                                                                               |
+| 3648 | `TOO_MANY_COLUMN_ALIASES_FOR_FUNCTION`        | Too many column aliases for function …: it has … columns                                               |
+| 3649 | `BUILTIN_SCHEMA_READ_ONLY`                    | … is built in and read-only                                                                            |
 | 3650 | `ROUND_TRUNC_NEEDS_NUMERIC`                   | round(x, n) and trunc(x, n) exist only for numeric; cast the first argument, e.g. round(x::numeric, 2) |
 | 3651 | `FUNCTION_NEEDS_JSON_ARGUMENT`                | … needs a … argument, got …                                                                            |
+| 3660 | `EXTENSION_NEEDED_PGVECTOR`                   | … comes from the pgvector extension; add CREATE EXTENSION vector to an earlier migration               |
+| 3661 | `PGVECTOR_OPERATOR_OPERANDS`                  | Operator … does not take … and …                                                                       |
 
 ## 3700-3799: DDL/CREATE SCHEMA
 
@@ -470,17 +513,21 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 
 ## 3900-3999: DDL/CREATE VIEW
 
-| Code | Name                                          | Message                                                                          |
-| ---- | --------------------------------------------- | -------------------------------------------------------------------------------- |
-| 3900 | `EXPECTED_VIEW_NAME_IN_CREATE_VIEW`           | Expected view name in CREATE VIEW                                                |
-| 3901 | `EXPECTED_VIEW_NAME_AFTER_DOT_IN_CREATE_VIEW` | Expected view name after \`.\` in CREATE VIEW                                    |
-| 3902 | `EXPECTED_AS_IN_CREATE_VIEW`                  | Expected AS in CREATE VIEW                                                       |
-| 3903 | `EXPECTED_AS_OR_DOT_BEFORE_VIEW_NAME`         | Expected AS or \`.\` before view name                                            |
-| 3904 | `EXPECTED_AS_AFTER_QUALIFIED_VIEW_NAME`       | Expected AS after qualified view name                                            |
-| 3908 | `EXPECTED_NOT_AFTER_IF_IN_CREATE_VIEW`        | Expected \`not\` after \`IF\` in CREATE VIEW                                     |
-| 3909 | `EXPECTED_EXISTS_AFTER_IF_NOT_IN_CREATE_VIEW` | Expected \`exists\` after \`IF NOT\` in CREATE VIEW                              |
-| 3910 | `VIEW_COLUMN_LIST_MISMATCH`                   | CREATE VIEW …: the column list has a different number of columns than the SELECT |
-| 3911 | `DUPLICATE_VIEW_COLUMN`                       | CREATE VIEW …: column … is named more than once in the column list               |
+| Code | Name                                          | Message                                                                             |
+| ---- | --------------------------------------------- | ----------------------------------------------------------------------------------- |
+| 3900 | `EXPECTED_VIEW_NAME_IN_CREATE_VIEW`           | Expected view name in CREATE VIEW                                                   |
+| 3901 | `EXPECTED_VIEW_NAME_AFTER_DOT_IN_CREATE_VIEW` | Expected view name after \`.\` in CREATE VIEW                                       |
+| 3902 | `EXPECTED_AS_IN_CREATE_VIEW`                  | Expected AS in CREATE VIEW                                                          |
+| 3903 | `EXPECTED_AS_OR_DOT_BEFORE_VIEW_NAME`         | Expected AS or \`.\` before view name                                               |
+| 3904 | `EXPECTED_AS_AFTER_QUALIFIED_VIEW_NAME`       | Expected AS after qualified view name                                               |
+| 3908 | `EXPECTED_NOT_AFTER_IF_IN_CREATE_VIEW`        | Expected \`not\` after \`IF\` in CREATE VIEW                                        |
+| 3909 | `EXPECTED_EXISTS_AFTER_IF_NOT_IN_CREATE_VIEW` | Expected \`exists\` after \`IF NOT\` in CREATE VIEW                                 |
+| 3910 | `VIEW_COLUMN_LIST_MISMATCH`                   | CREATE VIEW …: the column list has a different number of columns than the SELECT    |
+| 3912 | `VIEW_BLOCKS_RENAME_COLUMN`                   | ALTER TABLE … RENAME COLUMN …: view … reads … through a view, CTE or subquery       |
+| 3913 | `VIEW_BLOCKS_DROP_COLUMN`                     | ALTER TABLE … DROP COLUMN …: view … uses …                                          |
+| 3914 | `VIEW_CANNOT_BE_READ`                         | View … can no longer be read: …                                                     |
+| 3915 | `VIEW_BLOCKS_ALTER`                           | ALTER TABLE …: view … can no longer be read: …                                      |
+| 3916 | `VIEW_BLOCKS_RENAME_USING_COLUMN`             | ALTER TABLE … RENAME COLUMN …: view … joins USING (…), which needs … in both tables |
 
 ## 4000-4099: DDL/ALTER TYPE
 
@@ -531,8 +578,8 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 4500 | `EXPECTED_OPEN_PAREN_AFTER_CAST`       | Expected \`(\` after CAST      |
 | 4501 | `EXPECTED_CLOSE_PAREN_AFTER_CAST_TYPE` | Expected \`)\` after CAST type |
 | 4502 | `EXPECTED_AS_IN_CAST`                  | Expected AS in CAST            |
-| 4503 | `CANNOT_CAST_BOOLEAN_TO_INTEGER`       | Cannot cast boolean to integer |
-| 4504 | `CANNOT_CAST_INTEGER_TO_BOOLEAN`       | Cannot cast integer to boolean |
+| 4503 | `CANNOT_CAST_BOOLEAN_TO_INTEGER`       | Cannot cast boolean to …       |
+| 4504 | `CANNOT_CAST_INTEGER_TO_BOOLEAN`       | Cannot cast … to boolean       |
 
 ## 4600-4699: DML/Window Function
 
@@ -628,6 +675,21 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 5409 | `EXPECTED_CONSTRAINT_NAME_IN_RENAME_CONSTRAINT`      | Expected constraint name … in RENAME CONSTRAINT                      |
 | 5410 | `EXPECTED_TO_IN_RENAME_CONSTRAINT`                   | Expected TO in RENAME CONSTRAINT                                     |
 
+## 6000-6099: Migration/Untyped step
+
+| Code | Name                            | Message                                                                                                              |
+| ---- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| 6000 | `UNTYPED_EFFECT_DATA_STATEMENT` | The effect of an untyped migration states schema changes only; … is not one. Put data changes in the migration's SQL |
+| 6001 | `UNTYPED_EFFECT_NOT_LITERAL`    | The effect of an untyped migration must be a string literal or migration(...), so that dbtyper can read it           |
+| 6002 | `UNTYPED_EFFECT_EMPTY`          | The effect of an untyped migration has no statements; leave it out if the migration changes no schema                |
+
+## 6100-6199: Runtime/Database object
+
+| Code | Name                                     | Message                                                                    |
+| ---- | ---------------------------------------- | -------------------------------------------------------------------------- |
+| 6100 | `INVALID_SCHEMA_NAME_FOR_WITH_SCHEMA`    | Invalid schema name for withSchema: …                                      |
+| 6101 | `SCHEMA_PLACEHOLDER_WITHOUT_WITH_SCHEMA` | The SQL uses the schema placeholder "$schema"; call withSchema(name) first |
+
 ## Internal error
 
 - 9999 `INTERNAL_ERROR`: it must never be reachable; if you see it, report a bug.
@@ -690,9 +752,11 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 2305 | `UNKNOWN_COLUMN_IN_ON_CONFLICT_DO_UPDATE_SET`                 |
 | 2402 | `UNKNOWN_WINDOW_FUNCTION`                                     |
 | 2506 | `INCOMPATIBLE_TYPES_IN_JOIN_ON`                               |
+| 2609 | `IS_TRUE_NEEDS_BOOLEAN`                                       |
 | 2804 | `CANNOT_CONCATENATE_TEXT_WITH_TYPE`                           |
 | 2805 | `CANNOT_CONCATENATE_TYPE_WITH_TEXT`                           |
 | 2807 | `FUNCTION_EXPECTS_TEXT_ARGUMENT`                              |
+| 3400 | `SELECT_STAR_MUST_BE_THE_ONLY_PROJECTION_IN_THE_LIST`         |
 | 3606 | `INVALID_LAG_LEAD_ARGUMENTS`                                  |
 | 3701 | `EXPECTED_SEMICOLON_AFTER_SCHEMA_NAME_IN_CREATE_SCHEMA`       |
 | 3801 | `EXPECTED_SEMICOLON_AFTER_DROP_SCHEMA`                        |

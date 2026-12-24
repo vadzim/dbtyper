@@ -5,12 +5,9 @@ import type { NonNull, Nullable, SqlArray, SqlBoolean, SqlTypeShape, SqlUnknown 
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { WiderNumeric } from "./common-numeric-type.ts"
 import type { EnumComparisonCheck, WithEnumCheck } from "./parse-enum-checks.ts"
-import type {
-	EmptyExpressionParams,
-	ExpressionParamsShape,
-	ScalarExprAst,
-	SingleProjectionColumn,
-} from "./parse-expression.ts"
+import type { EmptyExpressionParams, ExpressionParamsShape, ScalarExprAst } from "./parse-expression-ast.ts"
+import type { SingleProjectionColumn } from "./parse-expression-cast.ts"
+import type { ReturnsExactlyOneRow } from "./scalar-subquery-one-row.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { MergeComparison, SameComparisonClass } from "./resolve-expression-compare.ts"
 import type { ResolveExpressionAST } from "./resolve-expression.ts"
@@ -107,26 +104,31 @@ export type ResolveInListItemsAgainstLeft<
 		: never
 	: FormatError<Errors["IN_LIST_MUST_NOT_BE_EMPTY"], []>
 
-export type ResolveScalarSubquerySel<S extends JsqlSelectStatementResult> =
+export type ResolveScalarSubquerySel<S extends JsqlSelectStatementResult, Db = null> =
 	SingleProjectionColumn<S["returning"]> extends true
 		? keyof S["returning"] extends infer K extends keyof S["returning"]
 			? S["returning"][K] extends infer ColType extends SqlTypeShape
-				? Nullable<ColType> // CORE-4: a scalar subquery may return no row
+				? // CORE-4: a scalar subquery may return no row, unless it is an aggregate query (CORE-31): then it is nullable only through its item
+					ReturnsExactlyOneRow<S, Db> extends true
+					? ColType
+					: Nullable<ColType>
 				: FormatError<Errors["SCALAR_SUBQUERY_COLUMN_INFERENCE_FAILED"], []>
 			: FormatError<Errors["SCALAR_SUBQUERY_COLUMN_INFERENCE_FAILED"], []>
 		: FormatError<Errors["SCALAR_SUBQUERY_MUST_PROJECT_EXACTLY_ONE_COLUMN"], []>
 
 /** #284: `ARRAY(subquery)` is a non-null array of the column's type (an empty result is an empty array). */
 export type ResolveArraySubquerySel<S extends JsqlSelectStatementResult> =
-	ResolveScalarSubquerySel<S> extends infer Col
-		? Col extends DbtyperErrorShape
-			? Col
-			: keyof S["returning"] extends infer K extends keyof S["returning"]
-				? S["returning"][K] extends infer ColType extends SqlTypeShape
-					? SqlArray<ColType>
+	SingleProjectionColumn<S["returning"]> extends true
+		? ResolveScalarSubquerySel<S> extends infer Col
+			? Col extends DbtyperErrorShape
+				? Col
+				: keyof S["returning"] extends infer K extends keyof S["returning"]
+					? S["returning"][K] extends infer ColType extends SqlTypeShape
+						? SqlArray<ColType>
+						: never
 					: never
-				: never
-		: never
+			: never
+		: FormatError<Errors["ARRAY_SUBQUERY_ONE_COLUMN"], []> // FN-56
 
 type SubSelectColumnAtom<S extends JsqlSelectStatementResult> =
 	SingleProjectionColumn<S["returning"]> extends true

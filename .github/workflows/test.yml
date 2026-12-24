@@ -4,6 +4,7 @@ on:
     pull_request:
         branches:
             - main
+            - sqlite-pg/main-track
     push:
         branches:
             - main
@@ -22,7 +23,7 @@ jobs:
             - name: Setup Node.js
               uses: actions/setup-node@v4
               with:
-                  node-version: "24"
+                  node-version: "26"
                   cache: "npm"
 
             - name: Install dependencies
@@ -32,7 +33,45 @@ jobs:
               run: npm run build && npm run test:ci
               shell: bash
 
-    # The oldest supported compiler (the lowest version `typescript` in package.json allows, TypeScript 6.0.2).
+    # TEST-9 / SQLT-1 (#348): the shipped code (dist/) supports Node >= 22.13, so its build and its runtime tests run on
+    # Node 22 and 26. "22" is the latest 22.x (22.24 at the time of writing): the tests are `.ts` files that Node runs
+    # directly, and 22.x strips types without a flag from 22.18. Lint, type tests, benchmarks and the examples stay on
+    # Node 26 (the jobs above and below). Node 22 ships npm 10, which rejects this lockfile (written by npm 11), so npm 11
+    # is installed first.
+    shipped-runtime:
+        runs-on: ubuntu-latest
+        strategy:
+            fail-fast: false
+            matrix:
+                node: ["22", "26"]
+
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v4
+
+            - name: Setup Node.js ${{ matrix.node }}
+              uses: actions/setup-node@v4
+              with:
+                  node-version: ${{ matrix.node }}
+                  cache: "npm"
+
+            - name: Use npm 11
+              run: npm install -g npm@11
+
+            - name: Install dependencies
+              run: npm ci
+
+            - name: Build the package
+              run: npm run build
+
+            - name: Smoke test of dist/ (node:sqlite and better-sqlite3)
+              run: npm run smoke:dist
+
+            - name: Runtime tests (node:sqlite and better-sqlite3 included)
+              run: node --test "test/**/*.test.ts" && node --import tsx --test packages/dbtyper-nest/test/*.test.ts
+              shell: bash
+
+    # The oldest supported compiler (the lowest version the `typescript` peer range of package.json allows, TypeScript 6.0.2).
     # The main job above checks with the TypeScript 7 native compiler, so a 6.x-only regression shows up only here.
     oldest-typescript:
         runs-on: ubuntu-latest
@@ -44,7 +83,7 @@ jobs:
             - name: Setup Node.js
               uses: actions/setup-node@v4
               with:
-                  node-version: "24"
+                  node-version: "26"
                   cache: "npm"
 
             - name: Install dependencies
@@ -56,13 +95,19 @@ jobs:
 
     # TEST-6/7: the tests that need a real PostgreSQL (test/runtime/pgt-35-checks-real-postgres.test.ts and the
     # integration tests of the two Postgres examples). scripts/test-real-postgres.ts creates a database per suite.
+    # #141 (PGT-1): the runtime tests run against both `postgres` majors (the installed version is the matrix entry).
     real-postgres:
+        name: real-postgres (postgres ${{ matrix.postgres }})
         runs-on: ubuntu-latest
         timeout-minutes: 15
+        strategy:
+            fail-fast: false
+            matrix:
+                postgres: ["3", "4"]
 
         services:
             postgres:
-                image: postgres:16-alpine
+                image: pgvector/pgvector:pg16
                 env:
                     POSTGRES_USER: postgres
                     POSTGRES_PASSWORD: postgres
@@ -85,17 +130,36 @@ jobs:
             - name: Setup Node.js
               uses: actions/setup-node@v4
               with:
-                  node-version: "24"
+                  node-version: "26"
                   cache: "npm"
 
             - name: Install dependencies
               run: npm ci
+
+            # #420: into a folder outside the repository, never `npm install` in it (that re-resolves the tree and changes
+            # the locked packages the later steps use); scripts/pg-prefix-hook.ts resolves `postgres` from there.
+            - name: Install postgres ${{ matrix.postgres }}
+              run: |
+                  mkdir "$RUNNER_TEMP/pg" && echo '{"private":true}' > "$RUNNER_TEMP/pg/package.json"
+                  npm install --prefix "$RUNNER_TEMP/pg" --ignore-scripts postgres@${{ matrix.postgres }}
+                  echo "DBTYPER_PG_PREFIX=$RUNNER_TEMP/pg" >> "$GITHUB_ENV"
+                  echo "NODE_OPTIONS=--import $GITHUB_WORKSPACE/scripts/pg-prefix-hook.ts" >> "$GITHUB_ENV"
+              shell: bash
 
             - name: Build
               run: npm run build
 
             - name: Run the tests against the PostgreSQL service
               run: npm run test:postgres
+              shell: bash
+
+            - name: Type-check the code blocks and links of the user docs
+              run: npm run docs:check
+              shell: bash
+
+            # DOC-5: the packed packages, installed into an empty folder per quick start, run as the page says
+            - name: Run the quick starts against the packed packages
+              run: npm run docs:quick-start
               shell: bash
 
     # LIM-20: the editor-speed budget (hover after an edit on the #219 fixture: <= 2 s with TypeScript 7, <= 5 s with
@@ -112,7 +176,7 @@ jobs:
             - name: Setup Node.js
               uses: actions/setup-node@v4
               with:
-                  node-version: "24"
+                  node-version: "26"
                   cache: "npm"
 
             - name: Install dependencies

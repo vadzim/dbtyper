@@ -1,4 +1,3 @@
-import type { AstBinary, AstLeaf, AstUnary } from "./parse-expression-ast.ts"
 /**
  * The dynamic-query idioms (PARAM-20 … PARAM-25, EXPR-31, #221): parameter typing beyond the plain CORE-6 positions.
  *
@@ -13,9 +12,9 @@ import type { DialectFact } from "../core/dialect.ts"
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type { IsTrackedProbe, ParamProbeFound, ParamUnresolved, ProbeBinding, ProbeKeyOf } from "../core/param-probe.ts"
 import type { SqlBoolean, SqlTypeShape } from "../core/sql-type-shape.ts"
-import type { DbtyperErrorShape } from "../dbtyper-error.ts"
+import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { CatalogRow, IsPeerTypedRow } from "./function-catalog.ts"
-import type { ExpressionParamsShape, ScalarExprAst } from "./parse-expression.ts"
+import type { AstBinary, AstLeaf, AstUnary, ExpressionParamsShape, ScalarExprAst } from "./parse-expression-ast.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { LookupParam, LookupPositionalParam, ResolveExpressionAST } from "./resolve-expression.ts"
 
@@ -86,6 +85,18 @@ export type ResolveNullTest<
 				? NullTestedParam<E, V, Params>
 				: never
 		: never
+
+/** The operand types `IS [NOT] TRUE|FALSE|UNKNOWN` takes (CORE-27): boolean, NULL, and a parameter (typed elsewhere). */
+type TruthOperand = "boolean" | "null" | "unknown" | "param-probe" | "param-read-probe" | "param-unused"
+
+/** CORE-27, EXPR-12: PostgreSQL `IS [NOT] TRUE|FALSE|UNKNOWN` (`Ri` has `truth`) of a non-boolean is 5002 / 5003; else `null`. */
+export type TruthTestError<Ri, T> = Ri extends { truth: infer W }
+	? T extends TruthOperand
+		? null
+		: W extends "is"
+			? FormatError<Errors["EXPECTED_NULL_AFTER_IS"], []>
+			: FormatError<Errors["EXPECTED_NULL_AFTER_IS_NOT"], []>
+	: null
 
 type NullableParam<Key extends string | number, V extends SqlTypeShape> = V["nullable"] extends true
 	? SqlBoolean

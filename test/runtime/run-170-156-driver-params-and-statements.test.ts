@@ -1,7 +1,7 @@
 // #170 (PARAM-14): the drivers leave out values the SQL does not read; #156 / RUN-12: stream of a statement without rows
 // rejects on every driver; RUN-3: the default schema of a SQLite chain is `main`; the binder edge cases of #175.
 import assert from "node:assert/strict"
-import { createRequire } from "node:module"
+import BetterSqlite3Value from "better-sqlite3"
 import { DatabaseSync } from "node:sqlite"
 import { describe, test } from "node:test"
 import type postgres from "postgres"
@@ -11,8 +11,7 @@ import { bindColonNamedParamsForPg } from "../../src/postgres/bind-colon-named-p
 import { postgresSqlDriver } from "../../src/postgres/index.ts"
 import { betterSqlite3Driver, nodeSqliteDriver } from "../../src/sqlite/index.ts"
 
-const require = createRequire(import.meta.url)
-const BetterSqlite3 = require("better-sqlite3") as new (path: string) => { prepare(sql: string): unknown }
+const BetterSqlite3 = BetterSqlite3Value as unknown as new (path: string) => { prepare(sql: string): unknown }
 
 /** node:sqlite rows have a null prototype. */
 const plain = (rows: unknown[]) => rows.map(row => ({ ...(row as object) }))

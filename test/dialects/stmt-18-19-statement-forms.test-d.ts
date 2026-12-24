@@ -25,13 +25,21 @@ expectType<PgM<`alter tabel users add column z int;`>>(
 	toBe<DbtyperError<1933, `Unknown statement ALTER tabel; did you mean ALTER TABLE${DidYouMean}`>>(),
 )
 expectType<PgM<`drop vew v;`>>(toBe<DbtyperError<1936, `Unknown statement DROP vew${Untyped}`>>())
-expectType<PgM<`create;`>>(toBe<DbtyperError<1934, "Expected what to CREATE (TABLE, VIEW, INDEX, …)">>())
-expectType<PgM<`drop;`>>(toBe<DbtyperError<1934, "Expected what to DROP (TABLE, VIEW, INDEX, …)">>())
+expectType<PgM<`create;`>>(toBe<DbtyperError<1934, "Expected what to create (TABLE, VIEW, INDEX, …)">>())
+expectType<PgM<`drop;`>>(toBe<DbtyperError<1934, "Expected what to drop (TABLE, VIEW, INDEX, …)">>())
 // DSEL-7: a form only the other engine has is the other-dialect error, not a typo
 type PgOnlyForm<Form extends string> = DbtyperError<1900, `${Form} is PostgreSQL-only; this database is SQLite`>
 type SqliteOnlyForm<Form extends string> = DbtyperError<1901, `${Form} is SQLite-only; this database is PostgreSQL`>
 expectType<LiteM<`create sequence s;`>>(toBe<PgOnlyForm<"CREATE SEQUENCE">>())
-expectType<LiteM<`create function f() returns int as 'select 1' language sql;`>>(toBe<PgOnlyForm<"CREATE FUNCTION">>())
+// FN-53: SQLite has no CREATE FUNCTION; the other-dialect error says where to declare one
+expectType<LiteM<`create function f() returns int as 'select 1' language sql;`>>(
+	toBe<
+		DbtyperError<
+			1900,
+			"CREATE FUNCTION is PostgreSQL-only; this database is SQLite. Declare it in the functions map"
+		>
+	>(),
+)
 expectType<LiteM<`alter view v owner to bob;`>>(toBe<PgOnlyForm<"ALTER VIEW">>())
 expectType<LiteM<`drop sequence s;`>>(toBe<PgOnlyForm<"DROP SEQUENCE">>())
 expectType<LiteM<`comment on table users is 'x';`>>(toBe<PgOnlyForm<"COMMENT">>())
@@ -42,7 +50,7 @@ expectType<LiteM<`create sequense s;`>>(toBe<DbtyperError<1936, `Unknown stateme
 expectType<PgM<`drop vew v;`>>(toBe<DbtyperError<1936, `Unknown statement DROP vew${Untyped}`>>())
 expectType<LiteM<`drop vew v;`>>(toBe<DbtyperError<1936, `Unknown statement DROP vew${Untyped}`>>())
 
-// the skipped forms stay skipped (PGT-21, SQLT-23)
+// the skipped forms stay skipped (PGT-21, SQLT-23; `create or replace function` is FN-47, not a PGT-21 skip)
 expectType<
 	PgM<`create index i on users (id); create unique index j on users (name);
 	create or replace function f() returns int as $$ select 1 $$ language sql;

@@ -1,4 +1,4 @@
-// Review #175 batch 1: declaration order (#150), declared result keys (SQLT-28, #151), CREATE TABLE IF NOT EXISTS reads
+// Review #175 batch 1: declaration order (#150), declared result keys (SQLT-67, #151), CREATE TABLE IF NOT EXISTS reads
 // the statement (#172), a trailing comma and a second PRIMARY KEY in CREATE TABLE, duplicate view column names, and the
 // lexer: non-ASCII and `$` in identifiers, an unclosed block comment, form feed as whitespace.
 import { sqlMigrations, type GetApplyError, type GetQueryError } from "../../src/core/sql-database.ts"
@@ -43,7 +43,7 @@ await pgViews.query(`insert into c select * from v`)
 // @ts-expect-error 2508: `select *` from the view is (title, id)
 await pgViews.query(`insert into y (id, title) select * from v`)
 
-// SQLT-28, #151: SQLite returns the declared name of a column, whatever case the query uses
+// SQLT-67, #151: SQLite returns the declared name of a column, whatever case the query uses
 const mixed = sqlMigrations({ driver: sqliteDriver })
 	.apply(`create table users (id integer primary key, name text not null, Mixed text, "Quoted" integer);`)
 	.apply(`alter table users add column LateAdd text; alter table users rename column name to FullName;`)
@@ -101,15 +101,16 @@ const inlineAndTablePk = `create table x (a int primary key, b int, primary key 
 pg.apply(inlineAndTablePk)
 pg.apply(`create table x (a int, b int, primary key (a, b));`)
 
-// duplicate names in a view's column list (both engines reject them)
+// duplicate names in a view's column list: PostgreSQL rejects them (SCHEMA-17, 3911; #441 made it 3410, #442 back), SQLite names
+// the repeat `a:1` (SQLT-84)
 const dupView = `create view dv (a, a) as select id, title from y;` as const
 // @ts-expect-error 3911
 pg.apply(dupView)
 expectType<GetApplyError<typeof pg, typeof dupView>>(
 	toBe<DbtyperError<3911, "CREATE VIEW dv: column a is named more than once in the column list">>(),
 )
-// @ts-expect-error 3911
-lite.apply(dupView)
+const _dupLite = await lite.apply(dupView).database().query(`select * from dv`)
+expectType<keyof (typeof _dupLite)[number]>(toBe<"a" | "a:1">())
 
 // lexer: a non-ASCII letter or `$` in an unquoted name, form feed as whitespace, an unclosed block comment
 const names = pg.apply(`create table імя (назва text, col$1 int);`).database()
@@ -124,7 +125,6 @@ expectType<Code<GetQueryError<typeof pgDb, typeof unclosed>>>(toBe<1011>())
 expectType<Code<GetApplyError<typeof lite, typeof trailingAfterConstraint>>>(toBe<1520>())
 expectType<Code<GetApplyError<typeof lite, typeof twoTablePks>>>(toBe<1519>())
 expectType<Code<GetApplyError<typeof pg, typeof inlineAndTablePk>>>(toBe<1519>())
-expectType<Code<GetApplyError<typeof lite, typeof dupView>>>(toBe<3911>())
 const _wrongOrder = `insert into y values (1, 't', 2)` as const
 expectType<Code<GetQueryError<typeof pgDb, typeof _wrongOrder>>>(toBe<2507>())
 expectType<Code<GetQueryError<typeof liteDb, typeof _wrongOrder>>>(toBe<2510>())

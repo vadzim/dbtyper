@@ -35,9 +35,9 @@ expectType<GetQueryError<typeof db, typeof p13pg, ["a"]>>(
 	toBe<DbtyperError<2404, "Positional parameter index 1 is out of bounds">>(),
 )
 
-// PARAM-17: queryUntyped takes any SQL and a named-parameter object, resolves to any[]
+// PARAM-17: queryUntyped takes any SQL and a named-parameter object, resolves to Record<string, unknown>[]
 const _u1 = await db.queryUntyped("select * from users where id = :id", { id: "a" })
-expectType<typeof _u1>(toBe<any[]>())
+expectType<typeof _u1>(toBe<Record<string, unknown>[]>())
 // the SQL is not checked: an unknown name compiles
 const _u2 = db.queryUntyped("select * from users where id = :nope", { id: "a" })
 _u2.catch(() => {})
@@ -52,12 +52,7 @@ const p18 = `select * from users where age > :a` as const
 // @ts-expect-error
 await db.query(p18, { a: "x" })
 expectType<GetQueryError<typeof db, typeof p18, { a: "x" }>>(
-	toBe<
-		DbtyperError<
-			2509,
-			"Incompatible value type for parameter :a (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
-		>
-	>(),
+	toBe<DbtyperError<2509, "Incompatible value type for parameter :a">>(),
 )
 
 // ❌ ERROR: PARAM-19 a column problem and a missing parameter value; never any / unknown / never

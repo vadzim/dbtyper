@@ -12,12 +12,13 @@ import type {
 	JsqlDbReplaceType,
 	UnqualifiedSchema,
 } from "../core/jsql-utils.ts"
-import type { ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAt, ErrorAtName, ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenEot, TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { LastOf } from "../core/type-utils.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { DbDialectOnlyError, DialectFact } from "../core/dialect.ts"
 import type { ParseNameParts } from "./parse-qualified-name.ts"
+import type { JsqlDbViewsSourceDropped } from "../core/jsql-view-walk.ts"
 import type { SkipFailedStatement } from "./skip-statement.ts"
 
 /**
@@ -91,8 +92,11 @@ type ParseDrop<Tokens extends ParserMonad, Db extends JsqlDatabaseShape, K exten
 			: never
 		: ParseDropName<Tokens, Db, K, false, readonly []>
 
-/** One `[schema, name]` of the name list. */
-type DropName = readonly [string, string]
+/**
+ * One `[schema, name, at, tokens]` of the name list: `at` is the text after the name's first token and `tokens` its
+ * token count, where an error about the name points (ERR-14, #391; read on the error path only).
+ */
+type DropName = readonly [string, string, string, number]
 
 type DropNameRow<K extends DropKind> = {
 	name: DropKinds[K]["name"]
@@ -102,6 +106,7 @@ type DropNameRow<K extends DropKind> = {
 	qualified: null
 	skip: false
 	home: "none"
+	changes: true
 }
 
 type ParseDropName<
@@ -116,7 +121,14 @@ type ParseDropName<
 			? SkipFailedStatement<R, Db, E>
 			: Name extends string
 				? Sch extends string
-					? DropAfterName<R, Db, K, IfExists, readonly [...Acc, readonly [Sch, Name]], "qualifiedTail">
+					? DropAfterName<
+							R,
+							Db,
+							K,
+							IfExists,
+							readonly [...Acc, readonly [Sch, Name, PeekToken<Tokens, "after">, 3]],
+							"qualifiedTail"
+						>
 					: DropAfterName<
 							R,
 							Db,
@@ -127,6 +139,8 @@ type ParseDropName<
 								readonly [
 									K extends "type" | "domain" ? Db["defaultSchema"] : UnqualifiedSchema<Db, Name>,
 									Name,
+									PeekToken<Tokens, "after">,
+									1,
 								],
 							],
 							"plainTail"
@@ -148,11 +162,11 @@ type DropAfterName<
 > =
 	PeekToken<Tokens> extends TokenKey<",">
 		? DbDialectOnlyError<Db, "pg-drop-list"> extends infer OnlyErr extends DbtyperErrorShape
-			? SkipFailedStatement<Tokens, Db, OnlyErr>
+			? SkipFailedStatement<Tokens, Db, ErrorAt<OnlyErr, PeekToken<Tokens, "place">>> // ERR-18 (#393)
 			: ParseDropName<SkipToken<Tokens>, Db, K, IfExists, Names>
 		: PeekToken<Tokens> extends TokenIdent<"cascade" | "restrict">
 			? DbDialectOnlyError<Db, "pg-drop-cascade"> extends infer OnlyErr extends DbtyperErrorShape
-				? SkipFailedStatement<Tokens, Db, OnlyErr>
+				? SkipFailedStatement<Tokens, Db, ErrorAt<OnlyErr, PeekToken<Tokens, "place">>> // ERR-18 (#393)
 				: SkipToken<Tokens> extends infer R extends ParserMonad
 					? PeekToken<R> extends TokenKey<";"> | TokenEot
 						? DropTargets<
@@ -179,21 +193,21 @@ type DropTargets<
 	Cascade extends boolean = false,
 	Listed extends string = ListedConstraints<Db, Names>,
 > = Names extends readonly [
-	readonly [infer Sch extends string, infer Name extends string],
+	readonly [infer Sch extends string, infer Name extends string, infer At extends string, infer N extends number],
 	...infer Rest extends readonly DropName[],
 ]
 	? DropTarget<Db, K, IfExists, Sch, Name, Cascade, Listed> extends infer Res
 		? Res extends JsqlDatabaseShape
 			? DropTargets<Tokens, Res, K, IfExists, Rest, Cascade, Listed>
 			: Res extends DbtyperErrorShape
-				? SkipFailedStatement<Tokens, Db, Res>
+				? SkipFailedStatement<Tokens, Db, ErrorAtName<Res, At, N>>
 				: never
 		: never
 	: [SkipToken<Tokens>, Db, null]
 
 /** SCHEMA-32: the constraints (`table.constraint`) of the tables in a DROP TABLE list; they go with it. */
 type ListedConstraints<Db extends JsqlDatabaseShape, Names extends readonly DropName[]> = Names[number] extends infer E
-	? E extends readonly [infer S extends string, infer N extends string]
+	? E extends readonly [infer S extends string, infer N extends string, string, number]
 		? `${N}.${JsqlConstraintNames<JsqlDbGetData<Db, S, N>>}`
 		: never
 	: never
@@ -260,9 +274,15 @@ type DropTarget<
 			: DropKinds[K]["missing"]
 	: JsqlDbGetData<Db, Sch, Name> extends infer D
 		? D extends JsqlDataShape<Exclude<K, "type" | "domain">>
-			? K extends "table"
-				? DropTable<Db, Sch, Name, Cascade, Listed>
-				: JsqlDbReplaceData<Db, Sch, Name, null>
+			? (
+					K extends "table"
+						? DropTable<Db, Sch, Name, Cascade, Listed>
+						: JsqlDbReplaceData<Db, Sch, Name, null>
+				) extends infer Res
+				? Res extends JsqlDatabaseShape
+					? JsqlDbViewsSourceDropped<Res, Sch, Name> // SQLT-86 (#423): the views that read it break
+					: Res
+				: never
 			: [D] extends [null]
 				? IfExists extends true
 					? Db

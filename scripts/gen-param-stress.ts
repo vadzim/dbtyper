@@ -3,10 +3,10 @@
 // ON CONFLICT DO UPDATE SET, UPDATE SET and IN lists, for both
 // dialects, named and positional. Each pins the result type and rejects a wrong value for the last parameter
 // (the file has success and error cases, so its name says neither; the error code of each rejection is pinned through GetQueryError).
-import fs from "node:fs"
+import fs from "node:fs/promises"
 import path from "node:path"
 
-const root = path.join(path.dirname(new URL(import.meta.url).pathname), "..")
+const root = path.join(import.meta.dirname, "..")
 
 function gen(N: number, dialect: string): string {
 	const range = (f: (i: number) => string) => Array.from({ length: N }, (_, i: number) => f(i))
@@ -83,7 +83,7 @@ expectType<typeof _where>(toBe<Array<{ id: number }>>())
 
 // ❌ ERROR: CORE-6 a wrong value for the last parameter of the AND chain
 expectType<GetQueryError<typeof _db, typeof whereSql, ${namedT(true)}>>(
-	toBe<DbtyperError<2509, "Incompatible value type for parameter ${lastNamed} (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)">>(),
+	toBe<DbtyperError<2509, "Incompatible value type for parameter ${lastNamed}">>(),
 )
 // @ts-expect-error
 await _db.query(whereSql, ${named(true)})
@@ -94,7 +94,7 @@ expectType<typeof _whereOr>(toBe<Array<{ id: number }>>())
 
 // ❌ ERROR: CORE-6 a wrong value for the last parameter of the OR chain
 expectType<GetQueryError<typeof _db, typeof whereOrSql, ${posT(true)}>>(
-	toBe<DbtyperError<2509, "Incompatible value type for parameter ${lastPos} (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)">>(),
+	toBe<DbtyperError<2509, "Incompatible value type for parameter ${lastPos}">>(),
 )
 // @ts-expect-error
 await _db.query(whereOrSql, ${pos(true)})
@@ -105,7 +105,7 @@ expectType<typeof _ins>(toBe<[]>())
 
 // ❌ ERROR: CORE-6 a wrong value for the last cell
 expectType<GetQueryError<typeof _db, typeof insSql, ${posT(true)}>>(
-	toBe<DbtyperError<2509, "Incompatible value type for parameter ${lastPos} (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)">>(),
+	toBe<DbtyperError<2509, "Incompatible value type for parameter ${lastPos}">>(),
 )
 // @ts-expect-error
 await _db.query(insSql, ${pos(true)})
@@ -115,7 +115,7 @@ await _db.query(multiSql, ${rowValues(false)})
 
 // ❌ ERROR: CORE-6 a wrong value in the last row
 expectType<GetQueryError<typeof _db, typeof multiSql, ${rowT(true)}>>(
-	toBe<DbtyperError<2509, "Incompatible value type for parameter ${lastPos} (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)">>(),
+	toBe<DbtyperError<2509, "Incompatible value type for parameter ${lastPos}">>(),
 )
 // @ts-expect-error
 await _db.query(multiSql, ${rowValues(true)})
@@ -125,7 +125,7 @@ await _db.query(upsertSql, [${Array.from({ length: upsertN }, (_, i: number) => 
 
 // ❌ ERROR: CORE-6 a wrong value for the last DO UPDATE SET assignment
 expectType<GetQueryError<typeof _db, typeof upsertSql, ${upsertT}>>(
-	toBe<DbtyperError<2509, "Incompatible value type for parameter ${lastPos} (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)">>(),
+	toBe<DbtyperError<2509, "Incompatible value type for parameter ${lastPos}">>(),
 )
 // @ts-expect-error
 await _db.query(upsertSql, [${Array.from({ length: upsertN }, (_, i: number) => (i === upsertN - 1 ? '"x"' : i)).join(", ")}])
@@ -136,7 +136,7 @@ expectType<typeof _upd>(toBe<[]>())
 
 // ❌ ERROR: CORE-6 a wrong value for the last assignment
 expectType<GetQueryError<typeof _db, typeof updSql, ${namedT(true)}>>(
-	toBe<DbtyperError<2509, "Incompatible value type for parameter ${lastNamed} (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)">>(),
+	toBe<DbtyperError<2509, "Incompatible value type for parameter ${lastNamed}">>(),
 )
 // @ts-expect-error
 await _db.query(updSql, ${named(true)})
@@ -147,7 +147,7 @@ expectType<typeof _in>(toBe<Array<{ id: number }>>())
 
 // ❌ ERROR: CORE-6 a wrong value for the last list item
 expectType<GetQueryError<typeof _db, typeof inlSql, ${posT(true)}>>(
-	toBe<DbtyperError<2509, "Incompatible value type for parameter ${lastPos} (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)">>(),
+	toBe<DbtyperError<2509, "Incompatible value type for parameter ${lastPos}">>(),
 )
 // @ts-expect-error
 await _db.query(inlSql, ${pos(true)})
@@ -158,5 +158,5 @@ await _db.query(inlSql, ${pos(true)})
 for (const N of [150])
 	for (const d of ["pg", "sqlite"]) {
 		const name = `params-${N}-parameters-${d === "pg" ? "postgres" : "sqlite"}.test-d.ts`
-		fs.writeFileSync(path.join(root, "test/stress", name), gen(N, d))
+		await fs.writeFile(path.join(root, "test/stress", name), gen(N, d))
 	}

@@ -4,11 +4,19 @@ export {
 	createDriver,
 	sqlMigrations,
 	migration,
+	jsonType,
+	parseJsonText,
 	type DataBase,
 	type SqlDriver,
 	type CheckedSql,
 	type QueryRow,
 	type GetQueryError,
+	type GetStreamError,
+	type GetApplyError,
+	type JsonText,
+	type JsonValue,
+	type Queryable,
+	type Transaction,
 } from "./core/sql-database.ts"
 
 // Types an inferred public type can reach (#312): with `declaration: true`, a consumer's `export const db = …` emits a
@@ -16,12 +24,25 @@ export {
 // a stable API, only their reachability is.
 export type { SqlMigrations } from "./core/sql-migrations.ts"
 export type { DataBaseAsync } from "./core/sql-database.ts" // a database without sync methods prints as this (SQLT-83)
+export type { TransactionOf } from "./core/sql-database.ts" // the `tx` of a transaction prints as this (RUN-27)
+export type { PostgresTransactionOptions, SqliteTransactionOptions } from "./core/transaction-options.ts"
 export type { NonNull, SqlTypeOf } from "./core/sql-type-shape.ts"
 export type { NotNullType } from "./parser/parse-create-table.ts"
 export type { FromEntries, MergeRecords, ObjectOf } from "./core/type-utils.ts"
 export type { JsqlConstraints } from "./core/jsql-constraints.ts"
 export type { JsqlDomainType } from "./core/jsql-utils.ts"
 export type { JsqlColumnFactsOf } from "./core/jsql-add-column.ts"
+export type { ViewColumn, ViewColumnOf } from "./core/jsql-view-lineage.ts" // a view column's reads, follow and base (#419)
+export type {
+	ColumnMark,
+	TableMark,
+	ThroughMark,
+	UsingAnyMark,
+	UsingMark,
+	ViewReadMark,
+} from "./core/jsql-view-reads.ts" // a SQLite view's `uses` (#432)
 
 // RUN-61, ERR-Q5: the error type `GetQueryError` yields, to read a code and message.
 export type { DbtyperError } from "./dbtyper-error.ts"
+
+export type { SqlFunctionDeclarations } from "./core/sql-functions.ts"

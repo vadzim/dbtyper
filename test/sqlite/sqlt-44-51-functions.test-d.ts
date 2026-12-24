@@ -1,5 +1,5 @@
-// SQLT-44 … SQLT-51: result types of SQLite functions; SQLT-52: other functions are unknown (FN-1).
-import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
+// SQLT-44 … SQLT-51, SQLT-81: result types of SQLite functions; SQLT-52: other functions are unknown (FN-1).
+import { sqlMigrations, type GetQueryError, type JsonText } from "../../src/core/sql-database.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import { sqliteDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
@@ -35,7 +35,7 @@ expectType<typeof _nulls>(
 	toBe<
 		Array<{
 			a: string
-			b: string | number | Uint8Array | null
+			b: string | number | null
 			c: number
 			d: string | null
 			e: string
@@ -65,7 +65,7 @@ expectType<typeof _num>(
 	>(),
 )
 
-// SQLT-47
+// SQLT-81
 const _agg = await db.query(
 	`select count(*) as a, count(nick) as b, sum(age) as c, sum(score) as d, total(age) as e, avg(age) as f, min(age) as g, max(name) as h, group_concat(name) as i from t`,
 )
@@ -84,11 +84,18 @@ expectType<typeof _agg>(
 		}>
 	>(),
 )
-// SQLT-47: aggregates with FILTER
+// SQLT-81: aggregates with FILTER
 const _aggFilter = await db.query(
 	`select sum(age) filter (where age > 1) as j, count(*) filter (where name = 'a') as k from t`,
 )
 expectType<typeof _aggFilter>(toBe<Array<{ j: number | null; k: number }>>())
+// SQLT-81: under GROUP BY, non-null over non-null arguments (CORE-30)
+const _aggGrouped = await db.query(
+	`select name, sum(age) as c, sum(score) as d, avg(score) as f, min(score) as g, max(name) as h, group_concat(name) as i from t group by name`,
+)
+expectType<typeof _aggGrouped>(
+	toBe<Array<{ name: string; c: number | null; d: number; f: number; g: number; h: string; i: string }>>(),
+)
 
 // SQLT-48
 const _date = await db.query(`select datetime('now') as d, current_timestamp as c`)
@@ -110,15 +117,23 @@ expectType<typeof _date2>(
 	>(),
 )
 
-// SQLT-49
+// SQLT-49 (JSON-13: json_array / json_object are JsonText<S>, assignable to string)
 const _json = await db.query(
 	`select json_array(1, 2) as a, json_object('a', name) as b, json_array_length(nick) as c, json_valid(name) as d, json_extract(nick, '$.a') as e, json_type(name) as f from t`,
 )
 expectType<typeof _json>(
 	toBe<
-		Array<{ a: string; b: string; c: number | null; d: number; e: string | number | Uint8Array | null; f: string }>
+		Array<{
+			a: JsonText<readonly [number, number]>
+			b: JsonText<{ a: string }>
+			c: number | null
+			d: number
+			e: string | number | Uint8Array | null
+			f: string
+		}>
 	>(),
 )
+const _jsonStr: string = _json[0]!.a + _json[0]!.b
 
 // SQLT-50
 const _other = await db.query(

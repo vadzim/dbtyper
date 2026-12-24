@@ -89,6 +89,7 @@ JSON
 # Starter files: edit them (add migrations, queries); typecheck, then run.
 cat >"$scratch/src/sqlite.ts" <<'TS'
 // SQLite: a migration chain plus a query. Typecheck: tsc --noEmit -p <scratch>; run: node <scratch>/src/sqlite.ts
+import { join } from "node:path"
 import { DatabaseSync } from "node:sqlite"
 import { migration, sqlMigrations } from "dbtyper"
 import { nodeSqliteDriver } from "dbtyper/sqlite"
@@ -97,7 +98,7 @@ const m1 = migration(`create table items (id integer primary key, name text not 
 const m2 = migration(`alter table items add column qty integer not null default 0;`)
 
 // Same SQL runs against the real file (app.db next to this folder); user_version counts the applied migrations.
-const file = new URL("../app.db", import.meta.url).pathname
+const file = join(import.meta.dirname, "..", "app.db")
 const sqlite = new DatabaseSync(file)
 const chain = [m1, m2]
 const done = (sqlite.prepare("pragma user_version").get() as { user_version: number }).user_version
@@ -117,6 +118,7 @@ cat >"$scratch/src/postgres.ts" <<'TS'
 // PostgreSQL: a migration chain plus a query; needs the URL in <scratch>/pg-url (written when Docker is available).
 // Typecheck: tsc --noEmit -p <scratch>; run: node <scratch>/src/postgres.ts
 import { readFileSync } from "node:fs"
+import { join } from "node:path"
 import postgres from "postgres"
 import { migration, sqlMigrations } from "dbtyper"
 import { postgresSqlDriver } from "dbtyper/postgres"
@@ -124,7 +126,7 @@ import { postgresSqlDriver } from "dbtyper/postgres"
 const m1 = migration(`create table items (id serial primary key, name text not null, note text);`)
 const m2 = migration(`alter table items add column qty integer not null default 0;`)
 
-const url = process.env["PG_URL"] ?? readFileSync(new URL("../pg-url", import.meta.url), "utf8").trim()
+const url = process.env["PG_URL"] ?? readFileSync(join(import.meta.dirname, "..", "pg-url"), "utf8").trim()
 const sql = postgres(url, { max: 1, onnotice: () => {} })
 try {
 	await sql.unsafe("drop table if exists items")

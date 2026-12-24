@@ -1,5 +1,6 @@
 // SQLT-75: a parameter that is an argument of a JSON function takes its type from the argument's role.
-import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
+import { sqlMigrations, type GetQueryError, type JsonText } from "../../src/core/sql-database.ts"
+import type { JsonValue } from "../../src/core/json-value.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import { sqliteDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
@@ -14,12 +15,7 @@ expectType<typeof _patch>(toBe<Array<{ j: string | null }>>())
 // @ts-expect-error a JSON text is a string
 await db.query(`select json_patch(email, :patch) as j from users`, { patch: 1 })
 expectType<GetQueryError<typeof db, `select json_patch(email, :patch) as j from users`, { patch: number }>>(
-	toBe<
-		DbtyperError<
-			2509,
-			"Incompatible value type for parameter :patch (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
-		>
-	>(),
+	toBe<DbtyperError<2509, "Incompatible value type for parameter :patch">>(),
 )
 const _extract = await db.query(`select json_extract(:doc, :path) as v`, { doc: "[1]", path: "$[0]" })
 expectType<typeof _extract>(toBe<Array<{ v: number | string | Uint8Array | null }>>())
@@ -55,26 +51,12 @@ await db.query(`update users set email = json_set(email, '$.a', :v, :p, :w) wher
 await db.query(`update users set email = json_set(email, '$.a', :v) where id = 1`, { v: new Uint8Array(1) })
 expectType<
 	GetQueryError<typeof db, `update users set email = json_set(email, '$.a', :v) where id = 1`, { v: Uint8Array }>
->(
-	toBe<
-		DbtyperError<
-			2509,
-			"Incompatible value type for parameter :v (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
-		>
-	>(),
-)
+>(toBe<DbtyperError<2509, "Incompatible value type for parameter :v">>())
 // @ts-expect-error a boolean is no JSON value
 await db.query(`update users set email = json_insert(email, '$.a', :v) where id = 1`, { v: true })
 expectType<
 	GetQueryError<typeof db, `update users set email = json_insert(email, '$.a', :v) where id = 1`, { v: boolean }>
->(
-	toBe<
-		DbtyperError<
-			2509,
-			"Incompatible value type for parameter :v (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
-		>
-	>(),
-)
+>(toBe<DbtyperError<2509, "Incompatible value type for parameter :v">>())
 // @ts-expect-error
 await db.query(`update users set email = json_replace(email, '$.a', :v) where id = 1`, { v: new Uint8Array(1) })
 
@@ -85,7 +67,16 @@ const _obj = await db.query(`select json_object(:k, :v, 'b', 2) as o, json_array
 	a: "x",
 	q: null,
 })
-expectType<typeof _obj>(toBe<Array<{ o: string; a: string; q: string }>>())
+// JSON-13: a value parameter is any SQLite value but a blob inside the JSON text; a parameter label gives an index signature
+expectType<typeof _obj>(
+	toBe<
+		Array<{
+			o: JsonText<{ [key: string]: JsonValue }>
+			a: JsonText<readonly [string | number | null, number]>
+			q: string
+		}>
+	>(),
+)
 await db.query(`select json_object(:k, :v, :k2, :v2) as o`, { k: "a", v: 1, k2: "b", v2: 2n })
 // @ts-expect-error a label is a string
 await db.query(`select json_object(:k, :v) as o`, { k: 1, v: 1 })
@@ -95,7 +86,14 @@ const _grp = await db.query(`select json_group_object(name, :g) as go, json_grou
 	g: 1,
 	h: "x",
 })
-expectType<typeof _grp>(toBe<Array<{ go: string; ga: string }>>())
+expectType<typeof _grp>(
+	toBe<
+		Array<{
+			go: JsonText<{ [key: string]: string | number | null }>
+			ga: JsonText<readonly (string | number | null)[]>
+		}>
+	>(),
+)
 // @ts-expect-error
 await db.query(`select json_group_array(:h) as ga from users`, { h: true })
 // @ts-expect-error a label is a string

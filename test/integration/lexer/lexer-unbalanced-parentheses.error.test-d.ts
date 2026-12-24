@@ -6,7 +6,7 @@ import type { DbtyperError } from "../../../src/dbtyper-error.ts"
 
 const db = sqlMigrations({ driver: mockDriver }).database()
 
-// ❌ ERROR: unbalanced parentheses (a parser error, not a lexer one)
+// ❌ ERROR: unbalanced parentheses: ERR-17, an unclosed bracket is 1008 at its opening `(`
 const query = `SELECT (1` as const
 
 // @ts-expect-error
@@ -14,4 +14,4 @@ await db.query(query)
 
 type ReturnedError = GetQueryError<typeof db, typeof query>
 
-expectType<ReturnedError>(toBe<DbtyperError<5006, "Expected `)`">>())
+expectType<ReturnedError>(toBe<DbtyperError<1008, "Closing bracket not found: )">>())

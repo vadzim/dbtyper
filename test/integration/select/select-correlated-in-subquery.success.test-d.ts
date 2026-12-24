@@ -16,7 +16,7 @@ const _result = await _db.query(
 expectType<typeof _result>(
 	toBe<
 		{
-			id: string | null
+			id: string // CORE-32
 			name: string | null
 			created_at: string | null
 		}[]

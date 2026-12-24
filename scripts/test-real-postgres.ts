@@ -1,27 +1,60 @@
-// Runs the tests that need a real PostgreSQL (TEST-6/7): test/runtime/pgt-35-checks-real-postgres.test.ts and the
+// Runs the tests that need a real PostgreSQL (TEST-6/7, JSON-15): test/runtime/pgt-35-checks-real-postgres.test.ts,
+// test/runtime/json-15-typed-json-real-postgres.test.ts, test/runtime/json-15-typed-json-aggregates-real-postgres.test.ts,
+// test/runtime/json-15-declared-json-types-real-postgres.test.ts, test/runtime/json-15-json-lookup-real-postgres.test.ts, test/runtime/pgt-56-pgvector-real-postgres.test.ts, test/runtime/core-30-grouped-aggregates-real-postgres.test.ts, test/runtime/pgt-12-array-params-real-postgres.test.ts and the
 // integration tests of the two Postgres examples. Needs DBTYPER_PG_URL (a PostgreSQL server, e.g. the CI service
 // container); every suite gets a database of its own on that server so that they cannot see each other's tables.
 // Run: DBTYPER_PG_URL=postgres://postgres:postgres@127.0.0.1:5432/postgres npm run test:postgres
 import { spawnSync } from "node:child_process"
+import { readFile } from "node:fs/promises"
 import postgres from "postgres"
+import * as z from "zod"
 
-const serverUrl = process.env.DBTYPER_PG_URL
-if (serverUrl === undefined || serverUrl === "") {
+const env = z.object({ DBTYPER_PG_URL: z.string().min(1) }).safeParse(process.env)
+if (!env.success) {
 	console.error("Set DBTYPER_PG_URL, e.g. postgres://postgres:postgres@127.0.0.1:5432/postgres")
 	process.exit(1)
 }
+const serverUrl = env.data.DBTYPER_PG_URL
 
 const suites = [
 	{ database: "dbtyper_pgt35", args: ["--test", "test/runtime/pgt-35-checks-real-postgres.test.ts"] },
 	{ database: "dbtyper_run23", args: ["--test", "test/runtime/run-23-driver-value-kinds.test.ts"] },
+	{ database: "dbtyper_json15", args: ["--test", "test/runtime/json-15-typed-json-real-postgres.test.ts"] },
+	{
+		database: "dbtyper_json15b",
+		args: ["--test", "test/runtime/json-15-typed-json-aggregates-real-postgres.test.ts"],
+	},
+	{
+		database: "dbtyper_json15c",
+		args: ["--test", "test/runtime/json-15-declared-json-types-real-postgres.test.ts"],
+	},
+	{ database: "dbtyper_json15d", args: ["--test", "test/runtime/json-15-json-lookup-real-postgres.test.ts"] },
+	// PGT-56 needs the pgvector extension: CI's service image is pgvector/pgvector:pg16 (#403).
+	{ database: "dbtyper_pgt56", args: ["--test", "test/runtime/pgt-56-pgvector-real-postgres.test.ts"] },
+	{ database: "dbtyper_core30", args: ["--test", "test/runtime/core-30-grouped-aggregates-real-postgres.test.ts"] },
+	{ database: "dbtyper_pgt12", args: ["--test", "test/runtime/pgt-12-array-params-real-postgres.test.ts"] },
+	{ database: "dbtyper_core4", args: ["--test", "test/runtime/core-4-13-32-run-time-real-postgres.test.ts"] },
+	{ database: "dbtyper_fn12", args: ["--test", "test/runtime/fn-12-27-30-31-57-58-windows-real-postgres.test.ts"] },
+	{ database: "dbtyper_expr33", args: ["--test", "test/runtime/expr-33-row-comparison-real-postgres.test.ts"] },
+	{ database: "dbtyper_fn47", args: ["--test", "test/runtime/fn-36-47-functions-real-postgres.test.ts"] },
 	{ database: "dbtyper_example_postgres", args: ["--test", "examples/typed-postgres/test/integration.test.ts"] },
 	{ database: "dbtyper_example_nest", args: ["--test", "examples/nest-postgres/test/integration.test.ts"] },
 ]
 
+// #141: the examples pin `postgres` ^3.4.5 in their own package.json (and create clients without `infer`), so they run
+// only when the installed `postgres` is 3; the runtime suites run against every installed major.
+// The gate (#420) installs the driver outside the repository: DBTYPER_PG_PREFIX (see scripts/pg-prefix-hook.ts).
+const driverFolder = `${process.env["DBTYPER_PG_PREFIX"] ?? "."}/node_modules/postgres`
+const installedMajor = z
+	.object({ version: z.string() })
+	.parse(JSON.parse(await readFile(`${driverFolder}/package.json`, "utf8")))
+	.version.split(".")[0]
+const suitesToRun = installedMajor === "3" ? suites : suites.filter(({ args }) => !args[1]?.startsWith("examples/"))
+
 const admin = postgres(serverUrl, { max: 1, onnotice: () => {} })
 let failed = false
 try {
-	for (const { database, args } of suites) {
+	for (const { database, args } of suitesToRun) {
 		await admin.unsafe(`drop database if exists ${database}`)
 		await admin.unsafe(`create database ${database}`)
 		const url = new URL(serverUrl)

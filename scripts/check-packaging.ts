@@ -2,14 +2,17 @@
 // shipped), no screenshots, only the docs README links, `default` (not `import`) conditions, and every file the `exports` map names is in the tarball.
 // Run: npm run check:packaging
 import { execFileSync } from "node:child_process"
-import { readFileSync } from "node:fs"
+import { readFile } from "node:fs/promises"
+import * as z from "zod"
 
-const [pack] = JSON.parse(
-	execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], {
-		encoding: "utf8",
-		stdio: ["ignore", "pipe", "ignore"],
-	}),
-) as [{ files: { path: string }[] }]
+const [pack] = z.tuple([z.object({ files: z.array(z.object({ path: z.string() })) })]).parse(
+	JSON.parse(
+		execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], {
+			encoding: "utf8",
+			stdio: ["ignore", "pipe", "ignore"],
+		}),
+	),
+)
 const shipped = new Set(pack.files.map(f => f.path))
 
 const problems: string[] = []
@@ -18,14 +21,25 @@ for (const path of shipped) {
 	if (/\.(png|jpe?g|gif)$/i.test(path)) problems.push(`image shipped: ${path}`)
 }
 
-const manifest = JSON.parse(readFileSync("package.json", "utf-8")) as {
-	exports: Record<string, string | Record<string, string>>
-}
+const manifest = z
+	.object({ exports: z.record(z.string(), z.union([z.string(), z.record(z.string(), z.string())])) })
+	.parse(JSON.parse(await readFile("package.json", "utf-8")))
 const docsShipped = [...shipped].filter(path => path.startsWith("docs/")).sort()
-const docsExpected = ["docs/DYNAMIC-QUERIES.md", "docs/ERROR_CODES.md", "docs/MIGRATIONS.md", "docs/SUPPORTED-SQL.md"]
+const docsExpected = [
+	"docs/DIALECTS.md",
+	"docs/DYNAMIC-QUERIES.md",
+	"docs/ERRORS.md",
+	"docs/ERROR_CODES.md",
+	"docs/MIGRATIONS.md",
+	"docs/QUICK-START.md",
+	"docs/SUPPORTED-SQL.md",
+	"docs/TYPING.md",
+	"docs/UNTYPED.md",
+	"docs/WHY.md",
+]
 if (docsShipped.join() !== docsExpected.join())
 	problems.push(
-		`docs shipped: ${docsShipped.join(", ")}; expected only the docs README links: ${docsExpected.join(", ")}`,
+		`docs shipped: ${docsShipped.join(", ")}; expected only the pages of the user documentation: ${docsExpected.join(", ")}`,
 	)
 if (manifest.exports["./package.json"] !== "./package.json") problems.push(`exports["./package.json"] is missing`)
 for (const [subpath, conditions] of Object.entries(manifest.exports)) {

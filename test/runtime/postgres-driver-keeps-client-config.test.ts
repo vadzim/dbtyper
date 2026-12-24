@@ -1,16 +1,30 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
-import type postgres from "postgres"
+import postgres from "postgres"
 
 import { postgresSqlDriver } from "../../src/postgres/index.ts"
+import { pgInferOptions } from "../test-utils/pg-client-options.ts"
 
 describe("postgresSqlDriver", () => {
-	it("PGT-3: never changes the parsers of the user's postgres client", () => {
+	it("PGT-39: never changes the parsers of the user's postgres client", () => {
 		const parsers: Record<number, unknown> = {}
 		const sql = Object.assign(() => undefined, { options: { parsers } }) as unknown as ReturnType<typeof postgres>
 		postgresSqlDriver({ sql })
 		postgresSqlDriver({ sql, bigint: true })
 		assert.deepEqual(parsers, {})
+	})
+})
+
+describe("PGT-39 (#359)", () => {
+	it("PGT-39: a real postgres client keeps its options.parsers and options.types after the driver is built", () => {
+		// `postgres()` connects lazily: no server is needed.
+		const sql = postgres("postgres://skipped@127.0.0.1:1/skipped", { max: 1, ...pgInferOptions })
+		const parsers = { ...sql.options.parsers }
+		const types = Object.keys(sql.options.types)
+		postgresSqlDriver({ sql })
+		postgresSqlDriver({ sql, bigint: true, pageSize: 10 })
+		assert.deepEqual({ ...sql.options.parsers }, parsers)
+		assert.deepEqual(Object.keys(sql.options.types), types)
 	})
 })
 

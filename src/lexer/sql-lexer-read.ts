@@ -1,4 +1,4 @@
-import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts"
+import type { DbtyperErrorShape, ErrorPlaceFrom, FormatError, Errors } from "../dbtyper-error.ts"
 import type { DialectOnlyError, LexerFact, NameMarkWords } from "../core/dialect.ts"
 import type { DialectConstruct } from "../core/dialect-constructs.ts"
 import type {
@@ -86,13 +86,56 @@ type IdentCharsStep<
 
 /**
  * A token that is a one-dialect construct (src/core/dialect.ts). The parser monad turns the tag into the
- * other-dialect error when the chain's dialect lacks the construct; the token itself is read normally.
+ * other-dialect error when the chain's dialect lacks the construct; the token itself is read normally. `End`: the
+ * text after the whole construct when it is more than the token (`at time zone`), where the error's marker ends
+ * (ERR-18).
  */
-export type Tagged<R, Construct extends DialectConstruct> = R extends [infer Token, infer Rest]
+export type Tagged<R, Construct extends DialectConstruct, End extends string = never> = R extends [
+	infer Token,
+	infer Rest,
+]
 	? Token extends DbtyperErrorShape
 		? R
-		: [Token, Rest, Construct]
+		: [End] extends [never]
+			? [Token, Rest, Construct]
+			: [Token, Rest, Construct, End]
 	: R
+
+/**
+ * ERR-17: lexer error `E` placed at the start of the broken construct, the text `S` the token was read from: the
+ * marker spans its opening, the quote (`'`, `"`, `` ` ``, `[`), `E'`, the tag of a tagged string (`$$`, `$tag$`) or
+ * `/*`, else its first character (a malformed tag: its `$`). Built on the error path only.
+ */
+export type LexerErrorAt<E extends DbtyperErrorShape, S extends string, Nested extends boolean> =
+	SkipSpaces<S, Nested> extends infer From extends string
+		? E & ErrorPlaceFrom<From, AfterNamed<E, From> extends infer R extends string ? R : AfterOpening<From>>
+		: never
+
+/** #393, ERR-14: an unexpected token (1007) is marked as the text its message names (`▶$1◀`), else `null`. */
+type AfterNamed<E, From extends string> = E extends {
+	__sql_parser_error_code__: Errors["UNEXPECTED_TOKEN"]["code"]
+	__sql_parser_error__: `${string}: ${infer Named}`
+}
+	? Named extends ""
+		? null
+		: From extends `${Named}${infer R}`
+			? R
+			: null
+	: null
+
+type AfterOpening<S extends string> = S extends `${"e" | "E"}'${infer R}`
+	? R
+	: S extends `/*${infer R}`
+		? R
+		: S extends `$${infer R}`
+			? R extends `${infer Tag}$${infer R2}`
+				? ReadTokenChars<Tag> extends { rest: "" }
+					? R2
+					: R
+				: R
+			: S extends `${string}${infer R}`
+				? R
+				: S
 
 export type IsDialectForbidden<Syntax extends string, Construct extends DialectConstruct> =
 	DialectOnlyError<Syntax, Construct> extends null ? false : true
@@ -135,7 +178,25 @@ export type ReadSqliteParamOrOperator<
 						: ReadOperatorIn<S, Syntax>
 					: ReadOperatorIn<S, Syntax>
 			: ReadOperatorIn<S, Syntax>
+		: Head extends "@"
+			? AtNameElsewhere<S, Rest, Syntax>
+			: ReadOperatorIn<S, Syntax>
+
+/**
+ * PGT-38: `@name` in a chain without SQLite's `@` parameters is SQLite-only: read as the parameter, tagged, so the
+ * other-dialect error wins. `@` before anything but a name stays the operator.
+ */
+type AtNameElsewhere<
+	S extends string,
+	Rest extends string,
+	Syntax extends string,
+> = Rest extends `${infer Next extends StartTokenChar}${infer Rest2}`
+	? IsDialectForbidden<Syntax, "sqlite-at-param"> extends true
+		? ReadTokenChars<Rest2> extends { token: infer Token extends string; rest: infer Rest3 extends string }
+			? Tagged<[TokenParam<`${Next}${Token}`>, Rest3], "sqlite-at-param">
+			: never
 		: ReadOperatorIn<S, Syntax>
+	: ReadOperatorIn<S, Syntax>
 
 export type ReadIndexedParam<Head extends string, Rest extends string> =
 	GetIndexingNumber<Head, Rest> extends Return<infer Index extends TokenInteger<string>, infer Rest2 extends string>
@@ -178,7 +239,7 @@ export type ReadDollarString<S extends string> = S extends `${infer Head}${infer
 	: [FormatError<Errors["WRONG_STRING_TAG"], []>, S]
 
 /**
- * A word as written (`Word`): identifier or keyword, lower-cased. In a SQLite chain (SQLT-27, SQLT-28) an identifier
+ * A word as written (`Word`): identifier or keyword, lower-cased. In a SQLite chain (SQLT-27, SQLT-67) an identifier
  * also remembers how it was written (`written`), because a result key is named as written in the query; `X'…'` is a
  * blob literal (SQLT-29).
  */
@@ -215,7 +276,7 @@ type ReadAtWord<Word extends string, Tail extends string, Syntax extends string,
 				? NextLowerWord<R1, Syntax> extends ["zone", infer R2 extends string]
 					? Token extends true
 						? [TokenKey<"at time zone">, R2]
-						: Tagged<ReadPlainWord<Word, Tail, Syntax, "at">, "pg-at-time-zone">
+						: Tagged<ReadPlainWord<Word, Tail, Syntax, "at">, "pg-at-time-zone", R2>
 					: ReadPlainWord<Word, Tail, Syntax, "at">
 				: ReadPlainWord<Word, Tail, Syntax, "at">
 		: ReadPlainWord<Word, Tail, Syntax, "at">
@@ -285,6 +346,16 @@ type ReadSqliteWord<Word extends string, Tail extends string, L extends string, 
 		: never
 
 /** A quoted identifier (`"x"`, and in SQLite `` `x` `` and `[x]`): its case is kept, except in SQLite, where names match case-insensitively (SQLT-27). */
+/**
+ * A quoted name after its opening `"`: `[name, rest]`, `null` when it is never closed. A doubled `""` inside is one `"`
+ * (`"b""c"` is the name `b"c`, #415), as in both engines.
+ */
+export type ReadQuotedName<S extends string, Acc extends string = ""> = S extends `${infer P}"${infer R}`
+	? R extends `"${infer R2}`
+		? ReadQuotedName<R2, `${Acc}${P}"`>
+		: [`${Acc}${P}`, R]
+	: null
+
 export type QuotedIdent<Name extends string, Rest extends string, Syntax extends string> =
 	LexerFact<Syntax, "foldQuoted"> extends true
 		? FoldAsciiCase<Name> extends infer L extends string

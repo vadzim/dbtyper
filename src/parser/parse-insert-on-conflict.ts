@@ -1,12 +1,13 @@
+import type { WithTableColumnSuggestion } from "./name-suggest.ts"
 import type { JsqlDatabaseShape, JsqlSelectStatementResult, JsqlDataShape } from "../core/jsql-shapes.ts"
-import type { PeekToken, SkipToken } from "../lexer/parser-monad.ts"
+import type { ErrorAt, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
 import type { TokenIdent, AsIdent } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
 import type { MergeScope, ScopeMap } from "./parser-scope.ts"
-import type { ExpressionParamsShape } from "./parse-expression.ts"
-import type { ParseWhereExpression } from "./parse-where-expression.ts"
+import type { ExpressionParamsShape } from "./parse-expression-ast.ts"
+import type { ConditionClauses, ParseWhereExpression } from "./parse-where-expression.ts"
 import type { JsqlConstraintNames, JsqlDataGetColumnType } from "../core/jsql-utils.ts"
 import type { SkipFailedExpression, SkipFailedStatement } from "./skip-statement.ts"
 import type { ParseSetAssignments, ResolveSetAssignmentsOnePass, PendingAssignments } from "./parse-set-assignments.ts"
@@ -87,7 +88,11 @@ type ParseInsertOnConstraint<
 									FormatError<Errors["EXPECTED_DO_AFTER_ON_CONFLICT_COLUMNS_IN_INSERT"], []>
 								>
 						: never
-					: SkipFailedStatement<R1, Db, FormatError<Errors["UNKNOWN_CONSTRAINT"], [CName, Tab]>>
+					: SkipFailedStatement<
+							R1,
+							Db,
+							ErrorAt<FormatError<Errors["UNKNOWN_CONSTRAINT"], [CName, Tab]>, PeekToken<R1, "place">>
+						>
 				: SkipFailedStatement<R1, Db, FormatError<Errors["EXPECTED_CONSTRAINT_NAME_IN_CREATE_TABLE"], []>>
 			: never
 		: SkipFailedStatement<R0, Db, FormatError<Errors["EXPECTED_OPEN_PAREN_AFTER_ON_CONFLICT_IN_INSERT"], []>>
@@ -129,7 +134,10 @@ type ParseInsertOnConflictAfterConflictCloseParen<
 > = [AfterWhere, PeekToken<R2>] extends [false, TokenKey<"where">]
 	? // SQLT-40: a partial-index conflict target `(cols) WHERE predicate`
 		SkipToken<R2> extends infer Rw0 extends ParserMonad
-		? ParseWhereExpression<Rw0, Db, Scope, Params> extends [infer Rw extends ParserMonad, infer We]
+		? ParseWhereExpression<Rw0, Db, Scope, Params, ConditionClauses["ON CONFLICT WHERE"]> extends [
+				infer Rw extends ParserMonad,
+				infer We,
+			]
 			? We extends DbtyperErrorShape
 				? [Rw, Db, We]
 				: ParseInsertOnConflictAfterConflictCloseParen<Rw, Db, Scope, Params, Tbl, Sch, Tab, Cols, true>
@@ -258,7 +266,17 @@ type ParseInsertConflictColList<Tokens extends ParserMonad, Tbl extends JsqlData
 			? SkipToken<Tokens> extends infer R1 extends ParserMonad
 				? AsIdent<Tok> extends TokenIdent<infer C extends string>
 					? JsqlDataGetColumnType<Tbl, C> extends null
-						? SkipFailedExpression<R1, FormatError<Errors["UNKNOWN_COLUMN"], [C, "ON CONFLICT"]>>
+						? SkipFailedExpression<
+								R1,
+								ErrorAt<
+									WithTableColumnSuggestion<
+										FormatError<Errors["UNKNOWN_COLUMN"], [C, "ON CONFLICT"]>,
+										Tbl,
+										C
+									>,
+									PeekToken<Tokens, "place">
+								>
+							>
 						: PeekToken<R1> extends TokenKey<")">
 							? SkipToken<R1> extends infer R2 extends ParserMonad
 								? [R2, readonly [...Acc, C]]
@@ -290,7 +308,10 @@ type ParseInsertAfterUpsertSet<
 > =
 	PeekToken<Tokens> extends TokenKey<"where">
 		? SkipToken<Tokens> extends infer Rw0 extends ParserMonad
-			? ParseWhereExpression<Rw0, Db, UpsertScope, Params> extends [infer Rw extends ParserMonad, infer We]
+			? ParseWhereExpression<Rw0, Db, UpsertScope, Params, ConditionClauses["ON CONFLICT WHERE"]> extends [
+					infer Rw extends ParserMonad,
+					infer We,
+				]
 				? We extends DbtyperErrorShape
 					? [Rw, Db, We]
 					: ParseInsertOptionalTail<Rw, Db, BaseScope, Params, Tbl, Sch, Tab, Cols, SetCols, undefined>

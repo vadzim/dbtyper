@@ -17,4 +17,11 @@ await db.query(query)
 
 type ReturnedError = GetQueryError<typeof db, typeof query>
 
-expectType<ReturnedError>(toBe<DbtyperError<3401, "SELECT * requires a single FROM table">>())
+expectType<ReturnedError>(
+	toBe<
+		DbtyperError<
+			3401,
+			"SELECT * requires a single FROM table; name the columns of each FROM item instead, e.g. `u.*, o.col`"
+		>
+	>(),
+)

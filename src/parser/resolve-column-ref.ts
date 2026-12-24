@@ -1,5 +1,5 @@
 import type { JsqlDatabaseShape, JsqlDataShape } from "../core/jsql-shapes.ts"
-import type { DbtyperError, FormatError, Errors } from "../dbtyper-error.ts"
+import type { DbtyperError, FormatError, Errors, WithPlaceOf } from "../dbtyper-error.ts"
 import type { ScopeMap, UnqualifiedColumn } from "./parser-scope.ts"
 import type { JsqlDbGetData, JsqlDbGetColumnType } from "../core/jsql-utils.ts"
 import type { HasAmbiguousUnqualifiedColumn, NearestScopeKeysWithColumn } from "./scope-unqualified-helpers.ts"
@@ -42,12 +42,15 @@ type ValidateColumnPartsShared<
 		: ScopeColumn3<Scope, S, T, C>
 	: Parts extends readonly [infer A extends string, infer C extends string]
 		? A extends keyof Scope
-			? C extends keyof Scope[A]["columns"]
-				? {
-						sql: Scope[A]["columns"][C]
-					}
-				: FormatError<Errors["UNKNOWN_QUALIFIED_COLUMN"], [A, C]>
-			: FormatError<Errors["UNKNOWN_QUALIFIED_COLUMN"], [A, C]>
+			? Scope[A] extends { schema: "__cte__" }
+				? // DML-21: a CTE is visible by name as a FROM item only; `c.id` without `c` in FROM is no column
+					UnknownColumnNoClause<`${A}.${C}`>
+				: C extends keyof Scope[A]["columns"]
+					? {
+							sql: Scope[A]["columns"][C]
+						}
+					: FormatError<Errors["UNKNOWN_QUALIFIED_COLUMN"], [A, C, ""]>
+			: FormatError<Errors["UNKNOWN_QUALIFIED_COLUMN"], [A, C, ""]>
 		: Parts extends readonly [infer C0 extends string]
 			? true extends HasAmbiguousUnqualifiedColumn<Scope, C0>
 				? FormatError<Errors["AMBIGUOUS_UNQUALIFIED_COLUMN"], [C0]>
@@ -88,6 +91,6 @@ export type WithErrorClause<E, Clause extends string> =
 		? M extends `Unknown column ${infer C}`
 			? C extends `${string} in ${string}`
 				? E
-				: FormatError<Errors["UNKNOWN_COLUMN"], [C, Clause]>
+				: WithPlaceOf<E, FormatError<Errors["UNKNOWN_COLUMN"], [C, Clause]>>
 			: E
 		: E

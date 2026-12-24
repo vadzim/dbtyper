@@ -187,8 +187,9 @@ expectType<
 		{ a: 1; b: 2; c: "t" }
 	>
 >(toBe<"in place">())
+// CORE-7 (#300): the bare `:t` of an INSERT … SELECT takes the column's type (it was an error)
 expectType<Pg<`insert into posts (id, user_id, title) select id, id, :t from users where age > :a`, { t: "x"; a: 1 }>>(
-	toBe<"error">(),
+	toBe<"in place">(),
 )
 expectType<Pg<`update users set name = :n where id = :id`, { n: "a"; id: 1 }>>(toBe<"in place">())
 expectType<Pg<`update users set name = :n, age = :a where id = :id returning id, name`, { n: "a"; a: 2; id: 1 }>>(

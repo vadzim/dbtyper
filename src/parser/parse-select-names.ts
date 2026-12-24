@@ -1,12 +1,13 @@
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
-import type { ScalarExprAst, ScalarIdentParts } from "./parse-expression.ts"
-import type { ScopeEntry, ScopeMap, VisibleColumnsOf } from "./parser-scope.ts"
+import type { ScalarExprAst, ScalarIdentParts } from "./parse-expression-ast.ts"
+import type { ScopeEntry, ScopeEntryForQualifiedName, ScopeMap, VisibleColumnsOf } from "./parser-scope.ts"
 import type { SqlTypeShape } from "../core/sql-type-shape.ts"
 import type { UnionToStringTuple } from "./set-operation-types.ts"
 import type { JsqlColumnResultKey, JsqlDbGetData } from "../core/jsql-utils.ts"
 import type { DialectFact } from "../core/dialect.ts"
 import type { ItemAs, RawSelectItem } from "./parse-select.ts"
-import type { OutNameFromExprAst, ScopeEntryForQualifiedName } from "./parse-select-resolve.ts"
+import type { ScopeEntryOfSingle } from "./parse-select-returning.ts"
+import type { OutNameFromExprAst } from "./parse-select-resolve.ts"
 
 /**
  * The database the result keys are looked up in: only where names match case-insensitively (SQLite, fact `foldQuoted`)
@@ -17,7 +18,8 @@ export type KeyDb<Db extends JsqlDatabaseShape> = DialectFact<Db, "lexer">["fold
 
 /** {@link KeyDb}, or the database when the list has an `alias.*`, whose names come in the table's order (#150). */
 export type NamesDb<Db extends JsqlDatabaseShape, Items extends readonly RawSelectItem[]> = [
-	Extract<Items[number], { kind: "expr"; ast: { kind: "qualified_table_star" | "alias_table_star" } }>,
+	| Extract<Items[number], { kind: "expr"; ast: { kind: "qualified_table_star" | "alias_table_star" } }>
+	| Extract<Items[number], { kind: "star" }>,
 ] extends [never]
 	? KeyDb<Db>
 	: Db
@@ -34,19 +36,21 @@ export type EntryData<Db, E> = E extends { schema: "__subquery__" | "__cte__" }
 			: null
 		: null
 
-/** `Names` that are keys of `Keys`, in order. */
-export type NamesIn<Names extends readonly string[], Keys> = Names extends readonly [
-	infer H extends string,
-	...infer R extends readonly string[],
-]
-	? H extends Keys
-		? [H, ...NamesIn<R, Keys>]
-		: NamesIn<R, Keys>
-	: []
+/**
+ * `Names` that are keys of `Keys`, in order. Tail-recursive (#408: the nested form made `create view v as select *
+ * from t` TS2589 from about 40 columns of `t`, its depth added to the statement parser's).
+ */
+export type NamesIn<
+	Names extends readonly string[],
+	Keys,
+	Acc extends readonly string[] = [],
+> = Names extends readonly [infer H extends string, ...infer R extends readonly string[]]
+	? NamesIn<R, Keys, H extends Keys ? [...Acc, H] : Acc>
+	: Acc
 
 /**
  * The columns `*` / `alias.*` give: the visible columns, keyed by their declared spelling where the table has one
- * (SQLite, SQLT-28, #151: the drivers return the declared name).
+ * (SQLite, SQLT-67, #151: the drivers return the declared name).
  */
 export type StarColumns<Db, E extends ScopeEntry> =
 	EntryData<Db, E> extends { spelled: infer Sp }
@@ -82,7 +86,7 @@ type ResultKeysOf<Data, Names extends readonly string[], Acc extends readonly st
 	: Acc
 
 /**
- * SQLT-28, #151: the result key of a plain column reference where names match case-insensitively (SQLite, fact
+ * SQLT-67, #151: the result key of a plain column reference where names match case-insensitively (SQLite, fact
  * `foldQuoted`): the declared spelling of the column it reads, else its (lower-case) key. Other dialects: `Key`.
  */
 export type ColumnRefKey<
@@ -156,9 +160,10 @@ export type SelectItemNames<
 	Positional extends boolean = false,
 	Db = null,
 	Before extends readonly 1[] = [],
+	FromScope extends ScopeMap = Scope,
 > = Before["length"] extends Items["length"]
 	? Acc
-	: ItemNames<Items[Before["length"]], Items, Scope, Single, Acc, Positional, Db, Before>
+	: ItemNames<Items[Before["length"]], Items, Scope, Single, Acc, Positional, Db, Before, FromScope>
 
 /** The names of the item `H` after `Acc`, then the rest of the list; the names end at an item that gives no name. */
 type ItemNames<
@@ -170,43 +175,110 @@ type ItemNames<
 	Positional extends boolean,
 	Db,
 	Before extends readonly 1[],
+	FromScope extends ScopeMap,
 > = H extends { kind: "param"; param: infer P extends string; as?: infer As }
-	? SelectItemNames<Items, Scope, Single, [...Acc, As extends string ? As : P], Positional, Db, [...Before, 1]>
-	: H extends { kind: "expr"; ast: infer Ast extends ScalarExprAst }
-		? Ast extends {
-				kind: "qualified_table_star"
-				schema: infer Sch extends string
-				table: infer Tab extends string
-			}
-			? ScopeEntryForQualifiedName<Scope, Sch, Tab> extends infer E extends ScopeEntry
-				? StarNames<Db, E> extends infer T extends readonly string[]
-					? SelectItemNames<Items, Scope, Single, [...Acc, ...T], Positional, Db, [...Before, 1]>
-					: Acc
+	? SelectItemNames<
+			Items,
+			Scope,
+			Single,
+			[...Acc, As extends string ? As : P],
+			Positional,
+			Db,
+			[...Before, 1],
+			FromScope
+		>
+	: H extends { kind: "star" }
+		? // SEL-46: a bare `*` adds the names of the single FROM item at its place
+			ScopeEntryOfSingle<FromScope> extends infer E extends ScopeEntry
+			? StarNames<Db, E> extends infer T extends readonly string[]
+				? SelectItemNames<Items, Scope, Single, [...Acc, ...T], Positional, Db, [...Before, 1], FromScope>
 				: Acc
-			: Ast extends { kind: "alias_table_star"; alias: infer Al extends string }
-				? Al extends keyof Scope
-					? StarNames<Db, Scope[Al]> extends infer T extends readonly string[]
-						? SelectItemNames<Items, Scope, Single, [...Acc, ...T], Positional, Db, [...Before, 1]>
-						: Acc
-					: Acc
-				: OutNameFromExprAst<
-							Ast,
-							ItemAs<H>,
-							Single,
-							Scope,
-							PositionalName<Positional, Before>,
-							Db
-					  > extends infer O extends string
-					? Positional extends true
+			: Acc
+		: H extends { kind: "expr"; ast: infer Ast extends ScalarExprAst }
+			? Ast extends {
+					kind: "qualified_table_star"
+					schema: infer Sch extends string
+					table: infer Tab extends string
+				}
+				? ScopeEntryForQualifiedName<Scope, Sch, Tab> extends infer E extends ScopeEntry
+					? StarNames<Db, E> extends infer T extends readonly string[]
 						? SelectItemNames<
 								Items,
 								Scope,
 								Single,
-								[...Acc, UniqueOutName<O, Acc[number], true, Before>],
+								[...Acc, ...T],
 								Positional,
 								Db,
-								[...Before, 1]
+								[...Before, 1],
+								FromScope
 							>
-						: SelectItemNames<Items, Scope, Single, [...Acc, O], Positional, Db, [...Before, 1]>
+						: Acc
 					: Acc
-		: Acc
+				: Ast extends { kind: "alias_table_star"; alias: infer Al extends string }
+					? Al extends keyof Scope
+						? StarNames<Db, Scope[Al]> extends infer T extends readonly string[]
+							? SelectItemNames<
+									Items,
+									Scope,
+									Single,
+									[...Acc, ...T],
+									Positional,
+									Db,
+									[...Before, 1],
+									FromScope
+								>
+							: Acc
+						: Acc
+					: OutNameFromExprAst<
+								Ast,
+								ItemAs<H>,
+								Single,
+								Scope,
+								PositionalName<Positional, Before>,
+								Db
+						  > extends infer O extends string
+						? Positional extends true
+							? SelectItemNames<
+									Items,
+									Scope,
+									Single,
+									[...Acc, UniqueOutName<O, Acc[number], true, Before>],
+									Positional,
+									Db,
+									[...Before, 1],
+									FromScope
+								>
+							: SelectItemNames<
+									Items,
+									Scope,
+									Single,
+									[...Acc, O],
+									Positional,
+									Db,
+									[...Before, 1],
+									FromScope
+								>
+						: Acc
+			: Acc
+
+/**
+ * CORE-7: in a positional SELECT, the output names of the bare parameter items, named (`:a`) or positional (`$1`, `?`) (`param_items`), so `INSERT … SELECT :a`
+ * can give the parameter the target column's type; `{}` when there are none.
+ */
+export type ParamItemNames<Items extends readonly RawSelectItem[], Names extends readonly string[]> = {
+	[
+		K in keyof Items & `${number}` as Items[K] extends
+			{ kind: "param" } | { kind: "expr"; ast: { kind: "positional-param" } }
+			? K extends keyof Names
+				? Names[K]
+				: never
+			: never
+	]: true
+} extends infer M
+	? [keyof M] extends [never]
+		? {}
+		: { param_items: M }
+	: never
+
+/** The column name of a reference `c`, `t.c` or `s.t.c`. */
+export type LastPart<P extends ScalarIdentParts> = P extends readonly [...unknown[], infer L extends string] ? L : never

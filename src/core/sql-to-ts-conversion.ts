@@ -12,6 +12,7 @@ import type { SqlTypeShape } from "./sql-type-shape.ts"
 import type { Errors, FormatError } from "../dbtyper-error.ts"
 import type { Dialects } from "./dialect.ts"
 import type { JsqlEnumLabelUnion } from "./jsql-utils.ts"
+import type { JsonText } from "./json-types.ts"
 
 /**
  * Maps a SqlTypeShape to its corresponding TypeScript type using the scalarTypes map.
@@ -33,25 +34,39 @@ type SqlTypeShapeToTsNonNull<
 	Shape extends SqlTypeShape,
 	ScalarMap extends Record<string, unknown>,
 	Db,
-> = Shape["type"] extends "null" // CORE-5: the literal NULL alone is typed `null`
-	? null
+> = Shape["arg"] extends null // most values: one lookup (JSON-16: the tests below cost nothing for them)
+	? Shape["type"] extends keyof ScalarMap // STMT-2: a quoted "Date" is not date (#258)
+		? ScalarMap[Shape["type"]]
+		: Shape["type"] extends "null" // CORE-5: the literal NULL alone is typed `null`
+			? null
+			: unknown
 	: Shape["arg"] extends { literals: infer L } // PARAM-24: a parameter compared only with literals in a CASE
 		? L
-		: Shape["type"] extends "array"
-			? // PGT-12: nested once per dimension
-				Shape["arg"] extends SqlTypeShape
-				? readonly SqlTypeShapeToTs<Shape["arg"], ScalarMap, Db>[]
-				: readonly unknown[]
-			: Shape["type"] extends "enum"
-				? // PGT-13: the union of the labels
-					JsqlEnumLabelUnion<Db, Shape["arg"]>
-				: Shape["type"] extends keyof ScalarMap // STMT-2: a quoted "Date" is not date (#258)
-					? ScalarMap[Shape["type"]]
-					: unknown
+		: Shape["arg"] extends { choice: infer U } // CORE-21: a SQLite choice of unlike types, the union of theirs (#414)
+			? ScalarMap[U & keyof ScalarMap]
+			: Shape["type"] extends "array"
+				? // PGT-12: nested once per dimension
+					Shape["arg"] extends SqlTypeShape
+					? readonly SqlTypeShapeToTs<Shape["arg"], ScalarMap, Db>[]
+					: readonly unknown[]
+				: Shape["type"] extends
+							"enum" | "json" | "jsonb" // one test for both (JSON-16: no cost for other types)
+					? Shape["arg"] extends { json: infer J } // JSON-2: a structural JSON type
+						? J
+						: Shape["type"] extends "enum"
+							? JsqlEnumLabelUnion<Db, Shape["arg"]> // PGT-13: the union of the labels
+							: ScalarMap[Shape["type"] & keyof ScalarMap] // PGT-11: JsonValue
+					: Shape["type"] extends keyof ScalarMap // STMT-2: a quoted "Date" is not date (#258)
+						? Shape["arg"] extends { json: infer J } // JSON-13: SQLite JSON text in a row (not a parameter)
+							? ScalarMap extends { json_text: true }
+								? JsonText<J>
+								: ScalarMap[Shape["type"]]
+							: ScalarMap[Shape["type"]]
+						: unknown
 
 /**
  * Maps a single SQL type string to its corresponding TypeScript type using the scalarTypes map.
- * DEPRECATED: Use SqlTypeShapeToTs instead. This is kept for backward compatibility.
+ * Only for a column given as a bare type name; a column that is a SqlTypeShape goes through SqlTypeShapeToTs.
  *
  * @example
  * SqlTypeToTs<"text", { text: string }> // => string
@@ -137,13 +152,15 @@ type FirstUnmappedSqlType<
 	[K in keyof SqlColumns]: UnmappedTypeName<SqlColumns[K], ScalarMap>
 }[keyof SqlColumns]
 
-type UnmappedTypeName<Shape extends SqlTypeShape, ScalarMap extends Record<string, unknown>> = Shape["type"] extends
-	"null" | "enum"
+type UnmappedTypeName<
+	Shape extends SqlTypeShape,
+	ScalarMap extends Record<string, unknown>,
+> = Shape["type"] extends keyof ScalarMap // most columns: one test (JSON-16)
 	? never
-	: Shape["type"] extends "array"
-		? Shape["arg"] extends SqlTypeShape
-			? UnmappedTypeName<Shape["arg"], ScalarMap>
-			: never
-		: Shape["type"] extends keyof ScalarMap
-			? never
+	: Shape["type"] extends "null" | "enum"
+		? never
+		: Shape["type"] extends "array"
+			? Shape["arg"] extends SqlTypeShape
+				? UnmappedTypeName<Shape["arg"], ScalarMap>
+				: never
 			: Shape["type"]

@@ -1,7 +1,7 @@
 import type { JsqlDatabaseShape, JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
-import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
-import type { ExpressionParamsShape } from "./parse-expression.ts"
+import type { DbtyperErrorShape } from "../dbtyper-error.ts"
+import type { ExpressionParamsShape } from "./parse-expression-ast.ts"
 import type { CteDefsOnly, FromItemsOnly, ScopeMap } from "./parser-scope.ts"
 import type { WithErrorClause } from "./resolve-column-ref.ts"
 import type { ParseRawSelectList } from "./parse-select-list.ts"
@@ -9,6 +9,7 @@ import type { RawSelectItem } from "./parse-select.ts"
 import type { ResolveSelectList } from "./parse-select-resolve.ts"
 import type { SelectItemNames } from "./parse-select-names.ts"
 import type { FirstDuplicateName } from "./set-operation-types.ts"
+import type { DuplicateOutputColumnError } from "./expression-place.ts"
 
 export type SingleAliasScope<Scope extends ScopeMap> = [keyof Scope] extends [never]
 	? false
@@ -58,11 +59,7 @@ export type ParseAndResolveReturningClause<
 								? FirstDuplicateName<Names> extends infer Dup
 									? [Dup] extends [never]
 										? [After, Db, Res]
-										: [
-												After,
-												Db,
-												FormatError<Errors["DUPLICATE_OUTPUT_COLUMN"], [`\`${Dup & string}\``]>,
-											]
+										: [After, Db, DuplicateOutputColumnError<Items, Names, Dup>]
 									: never
 								: never
 							: never

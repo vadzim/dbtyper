@@ -18,12 +18,7 @@ await p17.query(`select * from users where at > $1`, [new Date()])
 await p17.query(`select * from users where at > $1`, ["2026-01-01"])
 await p17.query(`select * from users where j = $1`, [{ a: [1, null] }])
 expectType<GetQueryError<typeof p17, `select * from users where at > $1`, [number]>>(
-	toBe<
-		DbtyperError<
-			2509,
-			"Incompatible value type for parameter $1 (null is not accepted here; pass a value of the SQL type, or write IS NULL in the SQL)"
-		>
-	>(),
+	toBe<DbtyperError<2509, "Incompatible value type for parameter $1">>(),
 )
 // @ts-expect-error a number is not a timestamp
 await p17.query(`select * from users where at > $1`, [1])
@@ -126,7 +121,6 @@ const d21a = base
 		create unique index on t (id);
 		drop index t_idx;
 		create extension if not exists "uuid-ossp";
-		create function f() returns trigger as $$ begin return new; end; $$ language plpgsql;
 		create procedure p() language sql as $$ select 1; $$;
 		create trigger tr before insert on t for each row execute function f();
 		create policy pol on t using (true);
@@ -152,7 +146,6 @@ const d21 = base
 		create unique index on t (id);
 		drop index t_idx;
 		create extension if not exists "uuid-ossp";
-		create function f() returns trigger as $$ begin return new; end; $$ language plpgsql;
 		create procedure p() language sql as $$ select 1; $$;
 		create trigger tr before insert on t for each row execute function f();
 		create policy pol on t using (true);

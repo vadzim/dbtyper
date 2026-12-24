@@ -18,6 +18,8 @@ export type ExprParseEnv = {
 	noPostfixNot?: true
 	/** Parenthesis nesting (one element per level), see ParenNestingLimit in parse-expression-primary.ts. */
 	depth?: readonly unknown[]
+	/** Set while parsing a WHERE or JOIN ON condition: only there may `MATCH` stand (SQLT-59, {@link ConditionEnvOf}). */
+	condition?: true
 }
 
 /**
@@ -26,29 +28,43 @@ export type ExprParseEnv = {
  * alias (it "could contain type variables"); an interface instance with concrete arguments is known to be final, so a
  * finished AST costs nothing to hand on. The shapes are the same as the members of {@link ScalarExprAst}.
  */
-export interface AstCol<Parts, W> {
+export interface AstCol<Parts, W, At = string | null, Pos = null> {
 	kind: "col"
 	parts: Parts
 	written: W
+	/**
+	 * #384, ERR-Q10 A: where the name is written, for an error about it (`ErrorAtName`, src/lexer/parser-monad.ts):
+	 * the text after its first token, in a text parsed again for the place of an error only (else `null`).
+	 */
+	at: At
+	/**
+	 * SQLT-84, #426: in the SELECT of a SQLite CREATE VIEW, the text from the name's first token on (its leading
+	 * whitespace included), for the place of the name in the view's text (`NameMark`, src/core/jsql-view-text.ts);
+	 * else `null`.
+	 */
+	pos: Pos
 }
 export interface AstNumber<Raw> {
 	kind: "number"
 	raw: Raw
 }
-export interface AstParam<N> {
+/** `at`: where the parameter is written, as in {@link AstCol} (#389: 2400, 2404 point at it). */
+export interface AstParam<N, At = string | null> {
 	kind: "param"
 	name: N
+	at: At
 }
-interface AstPositionalParam<I> {
+interface AstPositionalParam<I, At> {
 	kind: "positional-param"
 	index: I
+	at: At
 }
 /**
  * The same node for an index that is computed at the place of use. An interface reference whose argument is an alias
  * call (`AstPositionalParam<Dec<…>>`) is a deferred reference to TypeScript and is instantiated again on every use;
  * through this alias the argument is resolved first.
  */
-export type AstPositionalParamAt<I> = AstPositionalParam<I>
+export type AstPositionalParamAt<I, At = string | null> = AstPositionalParam<I, At>
 export interface AstCmp<Op, L, R> {
 	kind: "cmp"
 	op: Op
@@ -60,15 +76,22 @@ export interface AstBinary<K, L, R> {
 	left: L
 	right: R
 }
-export interface AstCustomOp<Op, L, R> {
+/** `at`: where the right operand is written, as in {@link AstCol} (#389: an unknown JSON key, 2309, points at it). */
+export interface AstCustomOp<Op, L, R, At = null> {
 	kind: "custom_op"
 	op: Op
 	left: L
 	right: R
+	at: At
 }
 /** `true`, `false`, `sql_null`, and the `star` of `count(*)` and of a select list. */
 export interface AstLeaf<K> {
 	kind: K
+}
+/** CORE-27: the right side of PostgreSQL `IS [NOT] TRUE | FALSE | UNKNOWN` (`sql_null` for UNKNOWN); `truth` for 5002 / 5003. */
+export interface AstTruth<K, Not> {
+	kind: K
+	truth: Not
 }
 export interface AstString<V> {
 	kind: "string"
@@ -130,6 +153,13 @@ export interface AstMatch<K, E, P, CI> {
 	pattern: P
 	case_insensitive: CI
 }
+/** SQLT-59: SQLite's `x MATCH e`; `condition`: it stands in a WHERE or JOIN ON condition. */
+export interface AstFts5Match<E, P, C> {
+	kind: "fts5_match"
+	expr: E
+	pattern: P
+	condition: C
+}
 export interface AstCaseArm<W, T> {
 	when: W
 	then: T
@@ -179,14 +209,18 @@ export interface AstWindowCall<Name, Args, Over> {
 	args: Args
 	over: Over
 }
-export interface AstAliasStar<Al> {
+/** `at`: where `alias.*` is written, as at {@link AstCol}. */
+export interface AstAliasStar<Al, At = string | null> {
 	kind: "alias_table_star"
 	alias: Al
+	at: At
 }
-export interface AstQualifiedStar<Sch, Tab> {
+/** `at`: where `schema.table.*` is written, as at {@link AstCol}. */
+export interface AstQualifiedStar<Sch, Tab, At = string | null> {
 	kind: "qualified_table_star"
 	schema: Sch
 	table: Tab
+	at: At
 }
 
 /** The plain {@link ExprParseEnv} a statement parser starts an expression with; an interface for the reason given at `AstCol`. */
@@ -194,6 +228,14 @@ export interface ExprEnvOf<Db, Params, Scope> {
 	db: Db
 	params: Params
 	outerScope: Scope
+}
+
+/** The {@link ExprParseEnv} of a WHERE or JOIN ON condition (SQLT-59: `MATCH` may stand there). */
+export interface ConditionEnvOf<Db, Params, Scope> {
+	db: Db
+	params: Params
+	outerScope: Scope
+	condition: true
 }
 
 /** Identifier chain in a scalar expression AST (syntax only until {@link ResolveExpressionAST}). */
@@ -255,6 +297,8 @@ export type ScalarExprAst =
 	| { kind: "like"; expr: ScalarExprAst; pattern: ScalarExprAst; case_insensitive: boolean }
 	/** PostgreSQL `~` / `~*` (regex match; `case_insensitive` from `~*`). */
 	| { kind: "pg_regex_match"; expr: ScalarExprAst; pattern: ScalarExprAst; case_insensitive: boolean }
+	/** SQLite `x MATCH e` (SQLT-59). */
+	| { kind: "fts5_match"; expr: ScalarExprAst; pattern: ScalarExprAst; condition: boolean }
 	/** `CASE WHEN … THEN … [WHEN … THEN …]* [ELSE …] END` (searched form). */
 	| {
 			kind: "case_searched"
@@ -278,16 +322,23 @@ export type ScalarExprAst =
 			args: readonly (ScalarExprAst | { kind: "star" })[]
 			/** The call is a FROM item (a table-valued function, SQLT-69; set by parse-select-from.ts only). */
 			from?: true
+			/** FN-54: the terms of an aggregate ORDER BY; FN-55: the FILTER condition. Resolved with the call. */
+			order?: readonly { expr: ScalarExprAst; direction: "asc" | "desc" | null }[]
+			/** PGT-51: the ORDER BY terms of WITHIN GROUP. */
+			within?: readonly { expr: ScalarExprAst; direction: "asc" | "desc" | null }[]
+			/** FN-55: the FILTER condition (CORE-30: a filtered aggregate stays nullable under GROUP BY). */
+			filter?: ScalarExprAst
 	  }
 	| {
 			kind: "window_function"
 			name: string
 			args: readonly (ScalarExprAst | { kind: "star" })[]
 			over: WindowSpecAst
+			filter?: ScalarExprAst
 	  }
 
 /**
- * The content of an OVER clause or of a `WINDOW w AS (…)` definition (FN-11, FN-30, FN-31). `ref`: the named window
+ * The content of an OVER clause or of a `WINDOW w AS (…)` definition (FN-27, FN-30, FN-31). `ref`: the named window
  * it starts from (`OVER w` is `bare`, `OVER (w …)` is not); `partition_by` empty = none; `frame`: the offset
  * expressions of a frame clause (`ROWS 2 PRECEDING` → `[2]`), `null` = no frame. `empty_frame` (#320): the frame may
  * hold no row, as it may not reach the current row (a start bound `FOLLOWING`, an end bound `PRECEDING`) or it
@@ -302,7 +353,6 @@ export type WindowSpecAst = {
 	empty_frame?: boolean
 }
 
-/** Lowercase joined SQL type name for cast resolution (e.g. `["double","precision"]` → `"double precision"`). */
 /** PGT-14: both bounds of `BETWEEN` against an enum operand. */
 export type EnumBetweenCheck<
 	Db,
