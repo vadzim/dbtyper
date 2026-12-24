@@ -266,6 +266,18 @@ The import does not read code-DSL histories. Turn them into what it reads first:
 
 On a project with 40 tables, 200 migration files, a 30-line report query and 20 CRUD queries, hovering a query after editing it takes at most 2 s (about 1.2-1.3 s measured), and the editor server stays under 1.5 GB (0.9-1.0 GB). These are the figures of a laptop. The CI job `editor-budget` (`npm run bench:editor:check`) runs the same check on a slower shared runner, so it scales the time limits by a factor measured in the job (`--calibrate`); it fails a change over those scaled limits, not over the figures above.
 
+## Type-check cost
+
+<!-- LIM-19 -->
+
+Type-checking is budgeted in instantiations of `tsgo` (a check run on one thread); the time of the same check is printed beside them. CI fails a change that goes over a figure, or raises one by more than 5% over the committed baseline.
+
+| Case                                                                                                     | Instantiations | Check time |
+| -------------------------------------------------------------------------------------------------------- | -------------: | ---------: |
+| One typical query (up to 60 tokens: a join, three conditions, two parameters) on 20 tables of 10 columns |         20,000 |      50 ms |
+| A large schema: 200 tables of 10 columns in 50 `apply` steps, once per file                              |      3,500,000 |   4,000 ms |
+| One 1,000-token statement                                                                                |      3,000,000 |   2,000 ms |
+
 ## Limits of a long migration chain
 
 <!-- LIM-3 -->
