@@ -164,8 +164,8 @@ describe("IMP-6 modules hold the source SQL byte for byte", () => {
 			for (const f of files) {
 				const header = (await readFile(join(out, f), "utf8")).split("\n").find(l => l.startsWith("//"))
 				assert.ok(header, "a header comment names the source file")
-				const sourceFile = (await readdir(fixture(name), { recursive: true })).find(p =>
-					header.includes(p.split("/").at(-1)!),
+				const sourceFile = (await readdir(fixture(name), { recursive: true })).find(
+					p => /\.sql$/.test(p) && header.includes(p),
 				)
 				assert.ok(sourceFile, `the header names a file of the source: ${header}`)
 				const expected = (await readFile(join(fixture(name), sourceFile), "utf8")).replace(/^﻿/, "")
