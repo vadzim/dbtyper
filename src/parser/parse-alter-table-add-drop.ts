@@ -18,6 +18,7 @@ import type { ParseOneColumnAfterColName } from "./parse-create-table-columns.ts
 import type { ColumnNameToken, WithColumnSpelling } from "./parse-create-table-pending.ts"
 import type { ParseAlterActions, ParseAlterAfterOptionalColumnKw, ParseAlterSkipAction } from "./parse-alter-table.ts"
 import type { PartitionGuard } from "./parse-alter-table-partition.ts"
+import type { MarkDropped } from "./inherits-links.ts"
 import type { JsqlDbViewsDropColumn } from "../core/jsql-view-walk.ts"
 import type { JsqlViewBlocking } from "../core/jsql-view-breaks.ts"
 import type { ParseAlterAddConstraint } from "./parse-alter-table-add-constraint.ts"
@@ -193,7 +194,12 @@ type ParseAlterDropColumnNamed<
 							SkipToken<R1>,
 							// SPEC-Q SQLT-84 (A): SQLite's `*` views lose the column; SQLT-86: a column-list or set-operation
 							// view whose `*` narrows no longer reads
-							JsqlDbViewsDropColumn<JsqlDbDropColumn<Db, Sch, Tab, Col>, `${Sch}.${Tab}`, Col>,
+							MarkDropped<
+								JsqlDbViewsDropColumn<JsqlDbDropColumn<Db, Sch, Tab, Col>, `${Sch}.${Tab}`, Col>,
+								Sch,
+								Tab,
+								Col
+							>,
 							Sch,
 							Tab,
 							Db,

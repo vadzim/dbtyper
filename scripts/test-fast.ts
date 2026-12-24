@@ -1,5 +1,5 @@
 // The fast test tier (#418): `npm run test:fast`, about 50 s, run on every change; the full suite runs once, in the gate.
-// It type-checks src (tsconfig.json) and runs the runtime tests (real-PostgreSQL tests skip without DBTYPER_PG_URL).
+// It type-checks src (tsconfig.json), runs monadcheck and runs the runtime tests (real-PostgreSQL tests skip without DBTYPER_PG_URL).
 // With file arguments (`npm run test:fast -- test/x.test-d.ts`) it also type-checks just those files with the test
 // config's options. Output is quiet: a log per step in `.logs/fast/`; only a failing step prints its tail.
 import { spawn } from "node:child_process"
@@ -33,6 +33,8 @@ for await (const file of glob("test/**/*.test.ts", { exclude: name => name.endsW
 	runtimeTests.push(file)
 const steps: [string, string[]][] = [
 	["typecheck", ["npx", "tsc", "--noEmit", "-p", "tsconfig.json"]],
+	// the ParserMonad discipline (consume once, #463): about 6 s, and the CI test job fails on it
+	["monadcheck", ["npm", "run", "--silent", "monadcheck"]],
 	["runtime", ["node", "--test", ...runtimeTests]],
 ]
 if (files.length > 0) {

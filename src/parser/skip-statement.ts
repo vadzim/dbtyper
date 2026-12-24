@@ -192,13 +192,17 @@ export type SkipBracketedUntil<
 						? SkipBracketedUntil<SkipToken<Tokens>, EndToken, Tail, Mode, Names>
 						: PeekToken<Tokens> extends TokenKey<ClosingBrackets>
 							? [Tokens, UnmatchedClosingBracket<PeekToken<Tokens, "place">, PeekToken<Tokens>["value"]>]
-							: SkipBracketedUntil<
-									Mode extends "batch" ? SkipPlainTokens<Tokens, EndToken> : SkipToken<Tokens>,
-									EndToken,
-									ClosingBracketsStack,
-									Mode,
-									Mode extends "collect" ? CollectName<Names, PeekToken<Tokens>> : Names
-								>
+							: Mode extends "batch"
+								? SkipPlainTokens<Tokens, EndToken> extends [infer T extends ParserMonad, unknown]
+									? SkipBracketedUntil<T, EndToken, ClosingBracketsStack, Mode, Names>
+									: never
+								: SkipBracketedUntil<
+										SkipToken<Tokens>,
+										EndToken,
+										ClosingBracketsStack,
+										Mode,
+										Mode extends "collect" ? CollectName<Names, PeekToken<Tokens>> : Names
+									>
 				: PeekToken<Tokens> extends infer EndTok
 					? EndTok extends EndToken
 						? Mode extends "collect"
@@ -211,25 +215,29 @@ export type SkipBracketedUntil<
 										Tokens,
 										UnmatchedClosingBracket<PeekToken<Tokens, "place">, PeekToken<Tokens>["value"]>,
 									]
-								: SkipBracketedUntil<
-										Mode extends "batch" ? SkipPlainTokens<Tokens, EndToken> : SkipToken<Tokens>,
-										EndToken,
-										ClosingBracketsStack,
-										Mode,
-										Mode extends "collect" ? CollectName<Names, PeekToken<Tokens>> : Names
-									>
+								: Mode extends "batch"
+									? SkipPlainTokens<Tokens, EndToken> extends [infer T extends ParserMonad, unknown]
+										? SkipBracketedUntil<T, EndToken, ClosingBracketsStack, Mode, Names>
+										: never
+									: SkipBracketedUntil<
+											SkipToken<Tokens>,
+											EndToken,
+											ClosingBracketsStack,
+											Mode,
+											Mode extends "collect" ? CollectName<Names, PeekToken<Tokens>> : Names
+										>
 					: never
 
 /**
- * The stream past the current token and the next one when it is plain too (no bracket, no `EndToken`, not the end),
+ * `[stream, null]`: the stream past the current token and the next one when it is plain too (no bracket, no `EndToken`, not the end),
  * which {@link SkipBracketedUntil} would skip one by one: one alias step per token stopped a 1,000-token statement
  * (LIM-1) at TypeScript's 1,000 tail-recursion steps (#464).
  */
 type SkipPlainTokens<Tokens extends ParserMonad, EndToken> =
 	SkipToken<Tokens> extends infer T1 extends ParserMonad
 		? PeekToken<T1> extends SkipStop<EndToken>
-			? T1
-			: SkipToken<T1>
+			? [T1, null]
+			: [SkipToken<T1>, null]
 		: never
 
 type SkipStop<EndToken> = EndToken | TokenEot | TokenKey<"(" | "[" | ClosingBrackets>

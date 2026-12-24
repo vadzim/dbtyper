@@ -174,8 +174,6 @@ type ParseAlterTableNameAfterOnly<Tokens extends ParserMonad, Db extends JsqlDat
 		? ParseQualifiedAlterTableName<SkipToken<Tokens>, Db>
 		: ParseQualifiedAlterTableName<Tokens, Db>
 
-type IsOnly<Tokens extends ParserMonad> = PeekToken<Tokens> extends TokenKey<"only"> ? true : false
-
 /** `ALTER TABLE IF EXISTS t …`: a no-op (skipped to `;`) when `t` does not exist. */
 type ParseAlterIfExists<Tokens extends ParserMonad, Db extends JsqlDatabaseShape> =
 	ParseAlterTableNameAfterOnly<Tokens, Db> extends [
@@ -186,11 +184,27 @@ type ParseAlterIfExists<Tokens extends ParserMonad, Db extends JsqlDatabaseShape
 	]
 		? E extends null
 			? JsqlDbGetTable<Db, Sch, Tab> extends object
-				? ParseAlterAfterQualified<R, Db, E, Sch, Tab, PeekToken<Tokens, "after">, IsOnly<Tokens>>
+				? ParseAlterAfterQualified<
+						R,
+						Db,
+						E,
+						Sch,
+						Tab,
+						PeekToken<Tokens, "after">,
+						PeekToken<Tokens> extends TokenKey<"only"> ? true : false
+					>
 				: SkipBracketedUntil<R> extends [infer Rest extends ParserMonad, unknown]
 					? [SkipToken<Rest>, Db, null]
 					: never
-			: ParseAlterAfterQualified<R, Db, E, Sch, Tab, PeekToken<Tokens, "after">, IsOnly<Tokens>>
+			: ParseAlterAfterQualified<
+					R,
+					Db,
+					E,
+					Sch,
+					Tab,
+					PeekToken<Tokens, "after">,
+					PeekToken<Tokens> extends TokenKey<"only"> ? true : false
+				>
 		: never
 
 type ParseAlterAfterTableKeyword<Tokens extends ParserMonad, Db extends JsqlDatabaseShape> =
@@ -209,7 +223,15 @@ type ParseAlterNamed<Tokens extends ParserMonad, Db extends JsqlDatabaseShape> =
 		infer Sch extends string,
 		infer Tab extends string,
 	]
-		? ParseAlterAfterQualified<R, Db, E, Sch, Tab, PeekToken<Tokens, "after">, IsOnly<Tokens>>
+		? ParseAlterAfterQualified<
+				R,
+				Db,
+				E,
+				Sch,
+				Tab,
+				PeekToken<Tokens, "after">,
+				PeekToken<Tokens> extends TokenKey<"only"> ? true : false
+			>
 		: never
 
 /**
