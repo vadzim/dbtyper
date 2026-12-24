@@ -17,7 +17,15 @@ const installed = z
 	.object({ version: z.string() })
 	.parse(
 		JSON.parse(
-			await readFile(join(import.meta.dirname, "..", "..", "node_modules", "postgres", "package.json"), "utf8"),
+			await readFile(
+				join(
+					process.env["DBTYPER_PG_PREFIX"] ?? join(import.meta.dirname, "..", ".."),
+					"node_modules",
+					"postgres",
+					"package.json",
+				),
+				"utf8",
+			),
 		),
 	)
 const major = Number(installed.version.split(".")[0])
