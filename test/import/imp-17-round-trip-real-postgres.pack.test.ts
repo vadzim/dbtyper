@@ -23,7 +23,7 @@ after(async () => {
 // a tool missing on the machine skips its case, naming the tool (not a pass)
 const missing = async (...tools: string[]) => {
 	for (const t of tools) {
-		const probe = t === "prisma" ? "npx prisma --version" : `command -v ${t}`
+		const probe = t === "prisma" ? "npx prisma@7 --version" : `command -v ${t}`
 		if ((await sh(repoRoot, probe)).code !== 0) return `${t} not installed`
 	}
 	return false
@@ -47,7 +47,7 @@ const dumpOf = async (db: string) =>
 describe("IMP-17 round trip (PostgreSQL)", { skip: url === undefined }, () => {
 	const runners: Record<string, (dir: string, db: string) => string> = {
 		"prisma-postgres": (dir, db) =>
-			`DATABASE_URL="${url}/${db}" npx prisma migrate deploy --schema ${dir}/../schema.prisma`,
+			`DATABASE_URL="${url}/${db}" npx prisma@7 migrate deploy --schema ${dir}/../schema.prisma`,
 		"flyway-postgres": (dir, db) =>
 			`flyway -url=jdbc:postgresql://${new URL(url!).host}/${db} -locations=filesystem:${dir} migrate`,
 		"liquibase-sql-postgres": (dir, db) =>
