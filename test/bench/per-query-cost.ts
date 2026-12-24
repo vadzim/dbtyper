@@ -54,17 +54,23 @@ export type QueryShape = keyof typeof queryShapes
 
 const tsc = join(root, "node_modules/.bin/tsc")
 
-async function instantiations(dir: string, file: string): Promise<number> {
+/** `tsc --singleThreaded` instantiations and check time (s) of `<file>.ts` of `dir`, which sits two folders below the root. */
+export async function checkCost(dir: string, file: string): Promise<{ instantiations: number; checkSeconds: number }> {
 	const config = join(dir, `tsconfig.${file}.json`)
 	await writeFile(config, JSON.stringify({ extends: "../../tsconfig.json", include: [`${file}.ts`] }))
 	const run = spawnSync(tsc, ["--singleThreaded", "--noEmit", "--extendedDiagnostics", "-p", config], {
 		encoding: "utf8",
+		maxBuffer: 1 << 26,
 	})
 	const found = /^Instantiations:\s+(\d+)/m.exec(run.stdout)
 	if (run.status !== 0 || !found) {
-		throw new Error(`tsc failed on ${file}.ts:\n${run.stdout}\n${run.stderr}`)
+		throw new Error(`tsc failed on ${file}.ts:\n${run.stdout}\n${run.stderr}`.slice(0, 4000))
 	}
-	return Number(found[1])
+	return { instantiations: Number(found[1]), checkSeconds: Number(/^Check time:\s+([\d.]+)s/m.exec(run.stdout)?.[1]) }
+}
+
+async function instantiations(dir: string, file: string): Promise<number> {
+	return (await checkCost(dir, file)).instantiations
 }
 
 /** Instantiations per query for every shape (`tsc` is single-threaded: the count does not depend on how files are spread over checkers). */

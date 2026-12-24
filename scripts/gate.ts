@@ -72,6 +72,12 @@ const jobs: Job[] = [
 		),
 		run: npm("test:packed-entry-points"),
 	},
+	// LIM-12…LIM-15 (#447): the type-check cost budget; any type-level change moves it.
+	{
+		name: "typecheck-bench",
+		when: any(/^(src\/|test\/bench\/(typecheck-budget|baseline|per-query-cost)|scripts\/typecheck-bench|tsconfig)/),
+		run: npm("--silent", "typecheck:bench"),
+	},
 	// LIM-20 (#219): the editor-speed budget; type-level code of the core, migrations, views and DDL moves it (965ad865).
 	{
 		name: "editor-budget",
