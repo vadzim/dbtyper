@@ -1,6 +1,6 @@
 // #400 (a bug fix, by the implementer): ERR-24's suggestion is the first column in declaration order (SEL-9's rule);
 // a table that keeps no order (built by hand) gives the alphabetically first, whatever order TypeScript lists its
-// columns in (tsc 6 and tsc 7 may differ).
+// columns in.
 import type { SqlTypeShape } from "../../src/core/sql-type-shape.ts"
 import type { SortedNames, WithTableColumnSuggestion } from "../../src/parser/name-suggest.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"

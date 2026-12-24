@@ -10,5 +10,11 @@
 			"dbtyper/sqlite": ["../../src/sqlite/index.ts"]
 		}
 	},
-	"include": ["src/**/*.ts", "migrations/**/*.ts", "test/**/*.ts", "declaration/*.ts"]
+	"include": [
+		"src/**/*.ts",
+		"migrations/**/*.ts",
+		"test/**/*.ts",
+		"declaration/*.ts",
+		"../../scripts/typescript-6-tool.ts"
+	]
 }

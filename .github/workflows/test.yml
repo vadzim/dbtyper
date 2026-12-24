@@ -71,28 +71,6 @@ jobs:
               run: node --test "test/**/*.test.ts" && node --import tsx --test packages/dbtyper-nest/test/*.test.ts
               shell: bash
 
-    # The oldest supported compiler (the lowest version the `typescript` peer range of package.json allows, TypeScript 6.0.2).
-    # The main job above checks with the TypeScript 7 native compiler, so a 6.x-only regression shows up only here.
-    oldest-typescript:
-        runs-on: ubuntu-latest
-
-        steps:
-            - name: Checkout code
-              uses: actions/checkout@v4
-
-            - name: Setup Node.js
-              uses: actions/setup-node@v4
-              with:
-                  node-version: "26"
-                  cache: "npm"
-
-            - name: Install dependencies
-              run: npm ci
-
-            - name: Type-check the tests with TypeScript 6.0.2
-              run: npm run typecheck:oldest-ts
-              shell: bash
-
     # TEST-6/7: the tests that need a real PostgreSQL (test/runtime/pgt-35-checks-real-postgres.test.ts and the
     # integration tests of the two Postgres examples). scripts/test-real-postgres.ts creates a database per suite.
     # #141 (PGT-1): the runtime tests run against both `postgres` majors (the installed version is the matrix entry).
@@ -162,8 +140,7 @@ jobs:
               run: npm run docs:quick-start
               shell: bash
 
-    # LIM-20: the editor-speed budget (hover after an edit on the #219 fixture: <= 2 s with TypeScript 7, <= 5 s with
-    # TypeScript 6, peak memory <= 1.5 GB, median of 5). Its own job and timeout: the main job stays fast. The time
+    # LIM-20: the editor-speed budget (hover after an edit on the #219 fixture: <= 2 s, peak memory <= 1.5 GB, median of 5). Its own job and timeout: the main job stays fast. The time
     # limits are scaled by a calibration factor measured in the same job (scripts/bench-editor-budget.ts).
     editor-budget:
         runs-on: ubuntu-latest
@@ -183,10 +160,63 @@ jobs:
               run: npm ci
 
             - name: Check the editor-speed budget
-              run: npm run bench:editor:check -- --ts6-rss-mb 2500 | tee editor-budget.txt
+              run: npm run bench:editor:check | tee editor-budget.txt
               shell: bash
 
             - name: Publish the numbers in the job summary
               if: always()
               run: cat editor-budget.txt >> "$GITHUB_STEP_SUMMARY"
+              shell: bash
+
+    # TEST-12 / PKG-1: the shipped example type-checks with TypeScript 7.0 and with the latest 7.x.
+    typescript-versions:
+        name: typescript ${{ matrix.typescript }}
+        runs-on: ubuntu-latest
+        strategy:
+            fail-fast: false
+            matrix:
+                typescript: ["7.0", "latest"]
+
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v4
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v4
+              with:
+                  node-version: "26"
+                  cache: "npm"
+
+            - name: Install dependencies
+              run: npm ci
+
+            - name: Build the package
+              run: npm run build
+
+            - name: Type-check the example with typescript@${{ matrix.typescript }}
+              run: |
+                  npm install --prefix "$RUNNER_TEMP/ts" --no-save typescript@${{ matrix.typescript }}
+                  "$RUNNER_TEMP/ts/node_modules/.bin/tsc" --version
+                  "$RUNNER_TEMP/ts/node_modules/.bin/tsc" --noEmit -p examples/typed-sqlite-node/tsconfig.json
+              shell: bash
+
+    # TEST-12 negative job: typescript@6.0 gets "dbtyper needs TypeScript 7.0 or newer", not TS2589.
+    typescript-6-guard:
+        runs-on: ubuntu-latest
+
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v4
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v4
+              with:
+                  node-version: "26"
+                  cache: "npm"
+
+            - name: Install dependencies
+              run: npm ci
+
+            - name: Expect the PKG-1 message on typescript@6.0
+              run: npm run test:ts6-guard
               shell: bash

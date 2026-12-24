@@ -48,10 +48,10 @@ describe("RUN-21 packages/dbtyper-nest", () => {
 			}
 		}
 	})
-	it("RUN-21: import { DbtyperModule, InjectDbtyper } from the package entry type-checks", () => {
+	it("RUN-21: import { DbtyperModule, InjectDbtyper } from the package entry type-checks", async () => {
 		const entry = pkg.exports["."].types // ./dist/src/index.d.ts, built from src/index.ts
 		assert.match(entry, /index\.d\.ts$/)
-		const r = compileSnippets({
+		const r = await compileSnippets({
 			run21: `import { DbtyperModule, InjectDbtyper } from "../../../packages/dbtyper-nest/src/index.ts"
 export const x = [DbtyperModule, InjectDbtyper]\n`,
 		})

@@ -1,7 +1,6 @@
-// The editor clients of `npm run bench:editor` (#219): one session drives TypeScript 6's tsserver over its stdio
-// protocol (what VS Code's built-in TypeScript uses), the other TypeScript 7's language server (`tsc --lsp --stdio`,
-// the native preview). Both answer the same three calls: open a file, hover a position, complete a position, and
-// edit the file (insert or delete one character), each timed by the caller.
+// The editor client of `npm run bench:editor` (#219): a session drives TypeScript 7's language server (`tsc --lsp
+// --stdio`). It answers four calls: open a file, hover a position, complete a position, and edit the file (insert or
+// delete one character), each timed by the caller.
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process"
 import { readFile } from "node:fs/promises"
 import { pathToFileURL } from "node:url"
@@ -25,17 +24,6 @@ export interface EditorSession {
 	close(): Promise<void>
 }
 
-/** A tsserver message: responses carry the request's sequence number (events do not). */
-const TsserverMessage = z.object({
-	type: z.string(),
-	request_seq: z.number().optional(),
-	success: z.boolean().optional(),
-	message: z.string().optional(),
-	body: z.unknown().optional(),
-})
-const TsserverQuickInfo = z.object({ displayString: z.string() }).optional()
-const TsserverCompletions = z.object({ entries: z.array(z.object({ name: z.string() })) }).optional()
-
 /** A JSON-RPC message of the language server: a request to the client (method and id), a response or a notification. */
 const LspMessage = z.object({
 	id: z.union([z.number(), z.string()]).optional(),
@@ -54,7 +42,7 @@ const LspHover = z
 const LspCompletionItems = z.array(z.object({ label: z.string() }))
 const LspCompletion = z.union([LspCompletionItems, z.object({ items: LspCompletionItems }), z.null(), z.undefined()])
 
-/** Reads `Content-Length`-framed JSON messages from a stream (both protocols frame their output this way). */
+/** Reads `Content-Length`-framed JSON messages from a stream . */
 function framedReader(proc: ChildProcessWithoutNullStreams, onMessage: (message: unknown) => void) {
 	let buffer = Buffer.alloc(0)
 	proc.stdout.on("data", (chunk: Buffer) => {
@@ -97,79 +85,6 @@ function pending() {
 			waiting.delete(id)
 			if (error) w.reject(new Error(`bench:editor: ${JSON.stringify(error)}`))
 			else w.resolve(value)
-		},
-	}
-}
-
-/** TypeScript 6 tsserver (`node_modules/typescript/lib/tsserver.js`), protocol requests one JSON per line. */
-export function tsserverSession(tsserverJs: string, file: string, projectRoot: string): EditorSession {
-	const proc = spawn(
-		process.execPath,
-		["--max-old-space-size=8192", tsserverJs, "--disableAutomaticTypingAcquisition", "--suppressDiagnosticEvents"],
-		{ stdio: "pipe" },
-	)
-	const p = pending()
-	framedReader(proc, raw => {
-		const m = TsserverMessage.parse(raw)
-		if (m.type === "response" && m.request_seq !== undefined)
-			p.settle(m.request_seq, m.success ? undefined : m.message, m.body)
-	})
-	const request = (command: string, args: unknown) => {
-		const seq = p.next()
-		proc.stdin.write(JSON.stringify({ seq, type: "request", command, arguments: args }) + "\n")
-		return p.wait(seq)
-	}
-	const loc = (at: Position) => ({ file, line: at.line + 1, offset: at.character + 1 })
-	return {
-		async start() {
-			await request("configure", { preferences: {} })
-		},
-		async open() {
-			// `open` has no response; the next request is answered after the project is loaded.
-			proc.stdin.write(
-				JSON.stringify({
-					seq: p.next(),
-					type: "request",
-					command: "open",
-					arguments: { file, projectRootPath: projectRoot },
-				}) + "\n",
-			)
-		},
-		async hover(at) {
-			const body = TsserverQuickInfo.parse(await request("quickinfo", loc(at)))
-			return body?.displayString ?? ""
-		},
-		async completion(at, invoked) {
-			const body = TsserverCompletions.parse(
-				await request(
-					"completionInfo",
-					invoked ? { ...loc(at), triggerKind: 1 } : { ...loc(at), triggerKind: 2, triggerCharacter: "." },
-				),
-			)
-			return (body?.entries ?? []).map(e => e.name)
-		},
-		async edit(at, text, deleteOne) {
-			const end = deleteOne
-				? { endLine: at.line + 1, endOffset: at.character + 2 }
-				: { endLine: at.line + 1, endOffset: at.character + 1 }
-			await request("updateOpen", {
-				changedFiles: [
-					{
-						fileName: file,
-						textChanges: [
-							{
-								start: { line: at.line + 1, offset: at.character + 1 },
-								end: { line: end.endLine, offset: end.endOffset },
-								newText: text,
-							},
-						],
-					},
-				],
-			})
-		},
-		peakMemoryMb: () => peakMemory(proc),
-		async close() {
-			proc.kill()
 		},
 	}
 }

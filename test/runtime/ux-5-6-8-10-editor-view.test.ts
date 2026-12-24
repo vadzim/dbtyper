@@ -14,7 +14,7 @@ const usersPosts = `const db = sqlMigrations({ driver: mockDriver })
 	.apply("create table posts (id integer not null, user_id integer not null, title text)")
 	.database()\n`
 
-const r = compileSnippets({
+const r = await compileSnippets({
 	ux5: `${header}${users}
 const rows = await db.query("select id, name from users")
 const bad: { id: string }[] = rows

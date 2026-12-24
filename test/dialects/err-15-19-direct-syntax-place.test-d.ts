@@ -70,7 +70,7 @@ expectType<ApplyText<typeof pgChain, `create table t (id integer) partition`>>(
 	toBe<"error [dbtyper:1007]: Unexpected token at: end of text (line 1, col 38): …t (id integer) partition ▶◀">(),
 )
 
-// ERR-15: a character outside the BMP is two columns (UTF-16 units), on TypeScript 6 and 7
+// ERR-15: a character outside the BMP is two columns (UTF-16 units)
 type NoFrom =
 	"error [dbtyper:1106]: Expected FROM after SELECT list, or the list holds a form dbtyper does not support (for example substring(x from 'a'), an array slice a[1:2])"
 expectType<CheckedSql<typeof pg, `select '😀' frm users`>>(
