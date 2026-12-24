@@ -7,7 +7,7 @@ import { after, before, describe, it } from "node:test"
 import { pathToFileURL } from "node:url"
 
 import { importMigrations } from "../../src/import/index.ts"
-import { fixture, moduleFiles, moduleName, scratchProject, writeSource } from "./import-test-utils.skip.ts"
+import { fixture, moduleFiles, moduleName, scratchProject, writeSource } from "./import-test-utils.ts"
 
 let project: Awaited<ReturnType<typeof scratchProject>>
 let n = 0

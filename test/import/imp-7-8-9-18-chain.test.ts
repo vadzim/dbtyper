@@ -7,7 +7,7 @@ import { join } from "node:path"
 import { after, before, describe, it } from "node:test"
 
 import { importMigrations } from "../../src/import/index.ts"
-import { fixture, moduleFiles, scratchProject, sh, writeSource } from "./import-test-utils.skip.ts"
+import { fixture, moduleFiles, scratchProject, sh, writeSource } from "./import-test-utils.ts"
 
 const postgresFixtures = [
 	"prisma-postgres",

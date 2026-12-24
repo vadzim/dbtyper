@@ -1,4 +1,4 @@
-// Shared helpers of the #448 Check tests (IMP-*). Not run until implemented; rename to import-test-utils.skip.ts then.
+// Shared helpers of the #448 Check tests (IMP-*). Not run until implemented; rename to import-test-utils.ts then.
 // The fixtures (test/import/fixtures/<name>) are written by the implementer with the real tools (verification/migration-import.md).
 import { execFile } from "node:child_process"
 import { createHash } from "node:crypto"
