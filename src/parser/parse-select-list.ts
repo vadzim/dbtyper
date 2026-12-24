@@ -5,7 +5,7 @@ import type { AsIdent, TokenIdent } from "../lexer/sql-lexer.ts"
 import type { TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { FormatError, Errors, DbtyperErrorShape } from "../dbtyper-error.ts"
-import type { AstLeaf, ExprEnvOf, ExpressionParamsShape, ScalarExprAst } from "./parse-expression-ast.ts"
+import type { AstLeaf, ExpressionParamsShape, ListEnvOf, ScalarExprAst } from "./parse-expression-ast.ts"
 import type { ParseExpressionAST } from "./parse-expression.ts"
 import type { ScopeMap } from "./parser-scope.ts"
 import type { DialectFact } from "../core/dialect.ts"
@@ -73,7 +73,7 @@ type ParseOneRawSelectExprItem<
 	Params extends ExpressionParamsShape,
 	OuterScope extends ScopeMap,
 > =
-	ParseExpressionAST<Tokens, ExprEnvOf<Db, Params, OuterScope>> extends [
+	ParseExpressionAST<Tokens, ListEnvOf<Db, Params, OuterScope>> extends [
 		infer RExpr extends ParserMonad,
 		infer Out,
 		infer _UpdatedEnv,

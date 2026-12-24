@@ -30,7 +30,7 @@ import type { CheckPendingGenerated } from "./parse-column-generated-expr.ts"
 import type { ColumnsFromStack } from "./parse-create-table-merge.ts"
 import type { ParseTableConstraint } from "./parse-table-constraints.ts"
 import type { ParseColumnConstraints, SerialName } from "./parse-column-constraints.ts"
-import type { MaxTableColumns, TooManyColumns } from "./statement-limits.ts"
+import type { MaxTableColumns, TooManyColumns } from "../core/limits.ts"
 
 export type ParseCreateTableBody<
 	Tokens extends ParserMonad,

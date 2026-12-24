@@ -20,6 +20,8 @@ export type ExprParseEnv = {
 	depth?: readonly unknown[]
 	/** Set while parsing a WHERE or JOIN ON condition: only there may `MATCH` stand (SQLT-59, {@link ConditionEnvOf}). */
 	condition?: true
+	/** Set while parsing a SELECT list item: LIM-4 counts the scalar subqueries in it ({@link ListEnvOf}). */
+	list?: true
 }
 
 /**
@@ -228,6 +230,14 @@ export interface ExprEnvOf<Db, Params, Scope> {
 	db: Db
 	params: Params
 	outerScope: Scope
+}
+
+/** The {@link ExprParseEnv} of a SELECT list item (LIM-4: its scalar subqueries nest at most 4 deep). */
+export interface ListEnvOf<Db, Params, Scope> {
+	db: Db
+	params: Params
+	outerScope: Scope
+	list: true
 }
 
 /** The {@link ExprParseEnv} of a WHERE or JOIN ON condition (SQLT-59: `MATCH` may stand there). */
