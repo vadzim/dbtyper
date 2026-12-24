@@ -150,11 +150,31 @@ type ParseInnerQuery<
 	Rank extends string,
 	NotQuery extends DbtyperErrorShape = FormatError<Errors["EXPECTED_SELECT_IN_SUBQUERY"], []>,
 > =
-	PeekToken<R1> extends TokenKey<"select">
-		? ParseInnerSelect<SkipToken<R1>, Db, Params, OuterScope, CteBase, Rank, PeekToken<R1>>
-		: PeekToken<R1> extends TokenIdent<"with">
-			? ParseInnerSelect<R1, Db, Params, OuterScope, CteBase, Rank, PeekToken<R1>> // reads the WITH list itself
-			: [R1, Db, NotQuery]
+	// LIM-4: one query level more for the query's tokens; past the limit the stream ends with 5502
+	SkipToken<R1, "enter query"> extends infer In extends ParserMonad
+		? PeekToken<In> extends TokenKey<"select">
+			? ParseInnerSelect<SkipToken<In>, Db, Params, OuterScope, CteBase, Rank, PeekToken<In>> extends [
+					infer R2 extends ParserMonad,
+					infer D2,
+					infer Res,
+				]
+				? LeftQuery<R2, D2, Res>
+				: never
+			: PeekToken<In> extends TokenIdent<"with">
+				? // reads the WITH list itself
+					ParseInnerSelect<In, Db, Params, OuterScope, CteBase, Rank, PeekToken<In>> extends [
+						infer R2 extends ParserMonad,
+						infer D2,
+						infer Res,
+					]
+					? LeftQuery<R2, D2, Res>
+					: never
+				: [In, Db, NotQuery]
+		: never
+
+/** A nested query's result `[R2, D2, Res]` with the stream back at the level around it (LIM-4). */
+type LeftQuery<R2 extends ParserMonad, D2, Res> =
+	SkipToken<R2, "leave query"> extends infer R3 extends ParserMonad ? [R3, D2, Res] : never
 
 /** The query of {@link ParseInnerQuery}; `Tok`: its first word. */
 type ParseInnerSelect<

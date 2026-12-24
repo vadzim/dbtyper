@@ -21,7 +21,7 @@ import type { PartitionGuard } from "./parse-alter-table-partition.ts"
 import type { JsqlDbViewsDropColumn } from "../core/jsql-view-walk.ts"
 import type { JsqlViewBlocking } from "../core/jsql-view-breaks.ts"
 import type { ParseAlterAddConstraint } from "./parse-alter-table-add-constraint.ts"
-import type { MaxTableColumns, TooManyColumns } from "./statement-limits.ts"
+import type { MaxTableColumns, TooManyColumns } from "../core/limits.ts"
 
 export type ParseAlterAddColumn<
 	Tokens extends ParserMonad,

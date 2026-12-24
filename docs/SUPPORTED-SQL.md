@@ -95,4 +95,14 @@ Skipped statements are not checked, change nothing in the schema, and are typed 
 
 Triggers are accepted in migrations and ignored: `CREATE TRIGGER` and `DROP TRIGGER` in a PostgreSQL chain and `CREATE TRIGGER … BEGIN … END` in a SQLite chain (the body may hold `;`) are skipped <!-- PGT-21, SQLT-23 --> like the statements above. A trigger does not change the schema type and is not checked: its body is never parsed, and what it does to rows at run time (for example filling a column) is not reflected in query types. Later statements in the chain are processed normally.
 
-Very long statements are a limit of the TypeScript compiler, not of dbtyper: an expression with about thirty chained `+`, more than about 200 positional parameters, or a very long migration chain can end in TypeScript's own "excessively deep" error (TS2589) instead of a dbtyper error. Split the statement or the migration.
+## Size limits
+
+<!-- LIM-1, LIM-2, LIM-4, LIM-5, LIM-6, LIM-9, LIM-16, LIM-17, LIM-18 -->
+
+Within these limits a statement types correctly; past one, dbtyper reports its error on the SQL argument instead of TypeScript's "excessively deep" error (TS2589):
+
+- one statement: at most 1,000 tokens (`dbtyper:5500`) and 199 positional parameters (`dbtyper:2407`);
+- queries nested at most 8 levels deep, and scalar subqueries in a select list at most 4 (`dbtyper:5502`);
+- a table of at most 150 columns (`dbtyper:5503`). One `CREATE TABLE` is still one statement of at most 1,000 tokens, so 150 long column definitions are split into a `CREATE TABLE` and `ALTER TABLE … ADD COLUMN` steps;
+- one script: at most 2,500 statements (`dbtyper:1919`) and 400 `CREATE TABLE` statements (`dbtyper:5505`);
+- one expression: parentheses, calls and `CASE` nested at most 8 levels deep (`dbtyper:5020`), at most 20 chained `-` (`dbtyper:5021`).

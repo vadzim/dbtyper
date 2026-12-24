@@ -59,7 +59,9 @@ type EnvAtDepth<Env extends ExprParseEnv, Depth extends readonly unknown[]> = En
 	? { db: Env["db"]; params: Env["params"]; outerScope: Env["outerScope"]; noPostfixNot: true; depth: Depth }
 	: Env extends { condition: true }
 		? { db: Env["db"]; params: Env["params"]; outerScope: Env["outerScope"]; condition: true; depth: Depth }
-		: { db: Env["db"]; params: Env["params"]; outerScope: Env["outerScope"]; depth: Depth }
+		: Env extends { list: true }
+			? { db: Env["db"]; params: Env["params"]; outerScope: Env["outerScope"]; list: true; depth: Depth }
+			: { db: Env["db"]; params: Env["params"]; outerScope: Env["outerScope"]; depth: Depth }
 
 type DepthOf<Env extends ExprParseEnv> = Env extends { depth: infer D extends readonly unknown[] } ? D : []
 
@@ -199,34 +201,39 @@ type ParseParenCollapsedAt<
 						: never
 				: never
 
+/**
+ * LIM-4: a scalar subquery of a SELECT list counts one level of the list's scalar subqueries on the stream while it is
+ * read (past 4 the stream ends with 5502); elsewhere the stream is unchanged.
+ */
+type InList<M extends ParserMonad, Env extends ExprParseEnv, Mode extends "enter list" | "leave list"> = Env extends {
+	list: true
+}
+	? SkipToken<M, Mode> extends infer R extends ParserMonad
+		? [R, null]
+		: never
+	: [M, null]
+
 type TryParenOperandScalarUntyped<Tokens extends ParserMonad, Env extends ExprParseEnv> =
 	PeekToken<Tokens> extends TokenKey<"(">
 		? SkipToken<Tokens> extends infer Ri extends ParserMonad
-			? PeekToken<Ri> extends TokenKey<"select">
-				? ParseParenScalarSelect<Ri, Env["db"], Env["params"], Env["outerScope"]> extends [
-						infer Rk extends ParserMonad,
-						infer Sub,
-					]
-					? Sub extends DbtyperErrorShape
-						? SkipFailedExpressionWithEnv<Rk, UnclosedOr<PeekToken<Tokens, "stream">, Sub>, Env> // ERR-17
-						: Sub extends JsqlSelectStatementResult
-							? [Rk, AstScalarSubquery<Sub>, Env]
-							: never
-					: never
-				: PeekToken<Ri> extends TokenIdent<"with">
-					? ParseParenScalarSelect<Ri, Env["db"], Env["params"], Env["outerScope"]> extends [
-							infer Rw extends ParserMonad,
-							infer Subw,
+			? PeekToken<Ri> extends TokenKey<"select"> | TokenIdent<"with">
+				? InList<Ri, Env, "enter list"> extends [infer In extends ParserMonad, unknown]
+					? ParseParenScalarSelect<In, Env["db"], Env["params"], Env["outerScope"]> extends [
+							infer Rk0 extends ParserMonad,
+							infer Sub,
 						]
-						? Subw extends DbtyperErrorShape
-							? SkipFailedExpressionWithEnv<Rw, UnclosedOr<PeekToken<Tokens, "stream">, Subw>, Env>
-							: Subw extends JsqlSelectStatementResult
-								? [Rw, AstScalarSubquery<Subw>, Env]
-								: never
+						? InList<Rk0, Env, "leave list"> extends [infer Rk extends ParserMonad, unknown]
+							? Sub extends DbtyperErrorShape
+								? SkipFailedExpressionWithEnv<Rk, UnclosedOr<PeekToken<Tokens, "stream">, Sub>, Env> // ERR-17
+								: Sub extends JsqlSelectStatementResult
+									? [Rk, AstScalarSubquery<Sub>, Env]
+									: never
+							: never
 						: never
-					: PeekToken<Ri> extends TokenKey<"(">
-						? ParseParenCollapsed<Ri, [0], Env, PeekToken<Tokens, "stream">>
-						: ParseParenExprPlain<Ri, Env, PeekToken<Tokens, "stream">>
+					: never
+				: PeekToken<Ri> extends TokenKey<"(">
+					? ParseParenCollapsed<Ri, [0], Env, PeekToken<Tokens, "stream">>
+					: ParseParenExprPlain<Ri, Env, PeekToken<Tokens, "stream">>
 			: never
 		: never
 

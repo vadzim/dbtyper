@@ -23,10 +23,11 @@ export type MaxPositionalParams = Dec<Numbers["length"]>
 /** `true` when the count `N` is a literal over {@link MaxPositionalParams}; `false` for a smaller or an unknown count. */
 export type OverParamLimit<N extends number> = number extends N ? false : N extends Numbers[number] ? false : true
 
-type IncData = Numbers extends [0, ...infer Rest] ? [...Rest, number] : never
+/** `Inc` as a table, for a lookup with no alias call (LIM-1's token count in src/lexer/parser-monad.ts). */
+export type IncTable = Numbers extends [0, ...infer Rest] ? [...Rest, number] : never
 type DecData = [never, ...Numbers]
 
-export type Inc<N extends number> = IncData[N]
+export type Inc<N extends number> = IncTable[N]
 export type Dec<N extends number> = DecData[N]
 
 /** The object of a union of `[key, value]` pairs: it holds its pairs only, no object it was made from (#192). */

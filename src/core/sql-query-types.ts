@@ -5,7 +5,7 @@ import type { SqlTypeShape } from "./sql-type-shape.ts"
 import type { SqlTypeShapeToTs } from "./sql-to-ts-conversion.ts"
 import type { ExpressionParamsShape } from "../parser/parse-expression-ast.ts"
 import type { ApplyStatements } from "../parser/parse-sql-statement.ts"
-import type { ForUntypedCall, UntypedCallOf } from "../parser/statement-limits.ts"
+import type { ForUntypedCall, UntypedCallOf } from "./limits.ts"
 import type { SqlSelectResultTs, IsNoRowsResult } from "./sql-select-result-helper.ts"
 import type {
 	DerivedInOnePass,
