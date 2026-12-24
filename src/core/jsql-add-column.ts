@@ -9,7 +9,7 @@ type AddColumnFields = "columns" | "column_facts" | "order" | "spelled"
 /**
  * `ALTER TABLE … ADD COLUMN` (#227): the table `Tab` gets the new column `Col` (its type `Type`, its facts `Facts`:
  * `{}` for none) last in the declaration order, with its SQLite spelling from `pendingSpelled` (which is cleared).
- * The same table as `JsqlDbReplaceColumn` gives, built in one pass: that one rewrote the table once per field
+ * Built in one pass: a rewrite per field
  * (order, columns, column_facts), each a walk over all of its fields; here the table's fields are walked once.
  */
 export type JsqlDbAddColumn<

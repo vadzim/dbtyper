@@ -29,6 +29,7 @@ export type { PostgresTransactionOptions, SqliteTransactionOptions } from "./cor
 export type { NonNull, SqlTypeOf } from "./core/sql-type-shape.ts"
 export type { NotNullType } from "./parser/parse-create-table.ts"
 export type { FromEntries, MergeRecords, ObjectOf } from "./core/type-utils.ts"
+export type { SchemaOf, TypedSchemaOf } from "./core/jsql-sets.ts"
 export type { JsqlConstraints } from "./core/jsql-constraints.ts"
 export type { JsqlDomainType } from "./core/jsql-utils.ts"
 export type { JsqlColumnFactsOf } from "./core/jsql-add-column.ts"

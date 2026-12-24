@@ -62,7 +62,7 @@ export type JsqlTableWithPrimaryKey<Tbl, Pk extends JsqlPrimaryKey | null> = [Pk
 		: Tbl
 
 /** A PRIMARY KEY of its parts (#192: an alias of its parts, see `ReplaceProp`). */
-type JsqlPrimaryKeyOf<Columns extends string, Name extends string> = { columns: Columns; name: Name }
+export type JsqlPrimaryKeyOf<Columns extends string, Name extends string> = { columns: Columns; name: Name }
 
 /** `ALTER TABLE … ADD [CONSTRAINT name] PRIMARY KEY` or `ADD COLUMN … PRIMARY KEY` (CORE-15): the table gets `Pk`. */
 export type JsqlDbSetPrimaryKey<
@@ -326,7 +326,7 @@ export type JsqlDbChangeUserType<
 export type { JsqlDataGetColumnType } from "./jsql-columns.ts"
 export type {
 	JsqlDbGetColumnType,
-	JsqlDbReplaceColumn,
+	JsqlDbDropColumn,
 	JsqlDbRenameColumn,
 	JsqlDbReplaceColumnType,
 	JsqlDbReplaceColumnNullability,

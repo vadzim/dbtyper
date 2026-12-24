@@ -42,9 +42,27 @@ export type JsqlSchemaSetRelation<Schema, Name extends string, Data> = [
 		// it: TS2589 on a schema of a dozen views)
 
 		(E0 extends Gone ? never : E0) | (Data extends null ? never : [Name, Data]) extends infer E extends Pair
-		? SchemaWith<Schema, ["sets", ObjectOf<E>] | ["sets_entries", E] | ["sets_order", O], SetsFields | "sets_order">
+		? Schema extends { types: infer T }
+			? TypedSchemaOf<E, O, T>
+			: SchemaOf<E, O>
 		: never
 	: never
+
+/**
+ * #444: a schema written by {@link JsqlSchemaSetRelation} is an instance of an interface of its parts (TLVL-5): no walk
+ * over the old schema's fields to rebuild it, and its `sets` object is built when first read. A schema has no fields
+ * but these and `types` (absent in a fresh `JsqlCreateSchema`). Exported from src/index.ts, as `ObjectOf`: a declaration
+ * file of a chain names them.
+ */
+export interface SchemaOf<E extends Pair, O extends readonly string[]> {
+	sets: ObjectOf<E>
+	sets_entries: E
+	sets_order: O
+}
+
+export interface TypedSchemaOf<E extends Pair, O extends readonly string[], T> extends SchemaOf<E, O> {
+	types: T
+}
 
 /**
  * SEL-9: the names of the relations in the order they were declared (`sets_order`), so that of several tables one

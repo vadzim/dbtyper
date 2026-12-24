@@ -1,12 +1,12 @@
 import type { JsqlDatabaseShape, JsqlDataShape } from "./jsql-shapes.ts"
 import type { DialectFact } from "./dialect.ts"
+import type { JsqlSchemaRelationPairs } from "./jsql-sets.ts"
 import type { OmitProp, ReplaceProp } from "./type-utils.ts"
 import type { DefaultConstraintName } from "./jsql-constraint-names.ts"
 import type {
 	JsqlPrimaryKey,
 	JsqlTablePrimaryKey,
 	JsqlTableWithPrimaryKey,
-	JsqlDbGetSchema,
 	JsqlDbGetData,
 	JsqlDbReplaceData,
 } from "./jsql-utils.ts"
@@ -27,16 +27,17 @@ export type JsqlConstraintNames<Tbl> = Tbl extends { constraints: { names: infer
 
 /**
  * PGT-40 (#210): every constraint name of the schema's tables, which share one name space in PostgreSQL; the primary
- * keys' names too (kept in `primary_key`, not in `constraints.names`).
+ * keys' names too (kept in `primary_key`, not in `constraints.names`). Distributed over the relation pairs (#444): a
+ * mapped type over `sets` resolves every relation of the schema on each CREATE TABLE.
  */
-export type JsqlSchemaConstraintNames<Db extends JsqlDatabaseShape, Sch extends string> =
-	JsqlDbGetSchema<Db, Sch> extends { sets: infer S }
-		? {
-				[K in keyof S]:
-					| JsqlConstraintNames<S[K]>
-					| (S[K] extends { primary_key: { name: infer P extends string } } ? P : never)
-			}[keyof S]
-		: never
+export type JsqlSchemaConstraintNames<
+	Db extends JsqlDatabaseShape,
+	Sch extends string,
+> = Sch extends keyof Db["schemas"] ? RelationConstraintNames<JsqlSchemaRelationPairs<Db["schemas"][Sch]>> : never
+
+type RelationConstraintNames<E> = E extends readonly [unknown, infer R]
+	? JsqlConstraintNames<R> | (R extends { primary_key: { name: infer P extends string } } ? P : never)
+	: never
 
 /**
  * PGT-40: the name of a PRIMARY KEY written without `CONSTRAINT <name>`: `<table>_pkey`, or PostgreSQL's numeric
