@@ -8,6 +8,7 @@ import { execFile, spawn } from "node:child_process"
 import { glob, mkdir, open, readFile, rm, writeFile } from "node:fs/promises"
 import { promisify } from "node:util"
 import * as z from "zod"
+import { skippedChecks } from "./skipped-checks.ts"
 import { lockMismatches } from "./gate-lock.ts"
 import { postgresJob, type Sh } from "./gate-postgres.ts"
 
@@ -42,7 +43,7 @@ const jobs: Job[] = [
 	},
 	// TEST-12 negative job (#452): typescript@6.0 gets the PKG-1 message, not TS2589.
 	{ name: "ts6-guard", when: always, run: npm("test:ts6-guard") },
-	{ name: "skipped-checks", when: always, run: (_sh, log) => skippedChecks(log) },
+	{ name: "skipped-checks", when: always, run: (_sh, log) => skippedChecks(glob("test/**/*.test-d.skip.ts"), log) },
 	// LIM-8: the stress type-check has no compiler-internal error; it type-checks the stress files again (minutes).
 	{
 		name: "stress-internal-errors",
@@ -78,28 +79,6 @@ const jobs: Job[] = [
 		run: sh => sh(["npm", "run", "bench:editor:check"]),
 	},
 ]
-
-/** The `*.test-d.skip.ts` files (Checks written before their feature) are type-checked, but their errors are expected. */
-async function skippedChecks(log: string): Promise<boolean> {
-	const files: string[] = []
-	for await (const file of glob("test/**/*.test-d.skip.ts")) files.push(file)
-	if (files.length === 0) return true
-	const config = `${logDir}/skipped-tsconfig.json`
-	// The config sits two folders below the repository root; `include: []` stops the inherited include.
-	await writeFile(
-		config,
-		JSON.stringify({ extends: "../../tsconfig.json", include: [], files: files.sort().map(f => `../../${f}`) }),
-	)
-	const { stdout, failed } = await exec("npx", ["tsc", "--noEmit", "-p", config], { maxBuffer: 1 << 26 }).then(
-		r => ({ stdout: r.stdout, failed: false }),
-		(error: unknown) => ({ stdout: z.object({ stdout: z.string() }).parse(error).stdout, failed: true }),
-	)
-	await writeFile(log, stdout)
-	const errors = stdout.split("\n").filter(line => /: error TS\d+:/.test(line)).length
-	console.log(`skipped Checks: ${errors} errors (${files.length} files, ${log})`)
-	// Errors in the files are expected; a crash or a config error (TS5xxx) is not.
-	return !(failed && errors === 0) && !/error TS5\d{3}/.test(stdout)
-}
 
 async function changedFiles(): Promise<string[]> {
 	const git = async (...args: string[]) =>

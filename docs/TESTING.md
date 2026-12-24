@@ -2,7 +2,7 @@
 
 ## `npm run test:fast`
 
-The fast tier, run on every change (about 50 s: 22 s type check of `src`, 27 s of runtime unit tests; real-PostgreSQL tests skip without `DBTYPER_PG_URL`). `npm run test:fast -- test/x.test-d.ts` also type-checks just those files with the test config's options. Logs go to `.logs/fast/`; the last line is `fast: ok <steps>` or `fast: FAIL <step>`. Feature delivery (`scripts/deliver.sh`) is `test:fast` plus the touched tests (`DELIVER_TESTS="test/a.test-d.ts"`); the full gate below runs only in the integration-branch test loop.
+The fast tier, run on every change (about 50 s: 22 s type check of `src`, 27 s of runtime unit tests; real-PostgreSQL tests skip without `DBTYPER_PG_URL`). `npm run test:fast -- test/x.test-d.ts` also type-checks just those files with the test config's options; a named `*.skip.ts` file is checked as the gate's skipped-checks job does (its errors are expected, #460). Logs go to `.logs/fast/`; the last line is `fast: ok <steps>` or `fast: FAIL <step>`. Feature delivery (`scripts/deliver.sh`) is `test:fast` plus the touched tests (`DELIVER_TESTS="test/a.test-d.ts"`); the full gate below runs only in the integration-branch test loop.
 
 ## `npm run gate`
 
