@@ -9,7 +9,7 @@ import { after, before, describe, it } from "node:test"
 
 import { importMigrations } from "../../src/import/index.ts"
 import { testEnv } from "../test-utils/test-env.ts"
-import { fixture, moduleFiles, scratchProject, sh } from "./import-test-utils.skip.ts"
+import { fixture, moduleFiles, scratchProject, sh } from "./import-test-utils.ts"
 
 const url = testEnv.DBTYPER_PG_URL
 let project: Awaited<ReturnType<typeof scratchProject>>

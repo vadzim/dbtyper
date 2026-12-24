@@ -1,0 +1,2 @@
+test/import/fixtures/prisma-postgres/migration_lock.toml  # a Prisma history fixture, input of the import, not config
+test/import/fixtures/prisma-sqlite/migration_lock.toml  # a Prisma history fixture, input of the import, not config

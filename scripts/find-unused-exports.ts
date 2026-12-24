@@ -7,7 +7,7 @@ import { join, relative } from "node:path"
 import { analyzeTsConfig } from "ts-unused-exports"
 import * as z from "zod"
 
-const ENTRY_POINTS = new Set(["src/index.ts", "src/postgres/index.ts", "src/sqlite/index.ts"])
+const ENTRY_POINTS = new Set(["src/index.ts", "src/postgres/index.ts", "src/sqlite/index.ts", "src/import/index.ts"])
 const baseline = z
 	.record(z.string(), z.array(z.string()))
 	.parse(JSON.parse(await readFile(join(import.meta.dirname, "unused-exports-baseline.json"), "utf-8")))

@@ -1,12 +1,12 @@
 // Checks IMP-1, IMP-2, IMP-3, IMP-4, RUN-20 (import entry point and bin) of #448; spec verification/migration-import.md.
-// Skipped until implemented: rename to imp-1-2-3-4-import-command.test.ts (and import-test-utils.skip.ts to import-test-utils.ts).
+// Skipped until implemented: rename to imp-1-2-3-4-import-command.test.ts (and import-test-utils.ts to import-test-utils.ts).
 import assert from "node:assert/strict"
 import { access, readFile, readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { after, before, describe, it } from "node:test"
 
 import { importMigrations } from "../../src/import/index.ts"
-import { fixture, hashTree, moduleFiles, repoRoot, scratchProject, sh, writeSource } from "./import-test-utils.skip.ts"
+import { fixture, hashTree, moduleFiles, repoRoot, scratchProject, sh, writeSource } from "./import-test-utils.ts"
 
 const exists = (p: string) =>
 	access(p).then(
