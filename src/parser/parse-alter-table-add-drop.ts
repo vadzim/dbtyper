@@ -1,7 +1,7 @@
 import type { JsqlDatabaseShape } from "../core/jsql-shapes.ts"
 import type {
 	JsqlDbGetTable,
-	JsqlDbReplaceColumn,
+	JsqlDbDropColumn,
 	JsqlDbGetColumnType,
 	JsqlDbDropConstraintName,
 	JsqlDbDropReferencingConstraints,
@@ -190,7 +190,7 @@ type ParseAlterDropColumnNamed<
 							SkipToken<R1>,
 							// SPEC-Q SQLT-84 (A): SQLite's `*` views lose the column; SQLT-86: a column-list or set-operation
 							// view whose `*` narrows no longer reads
-							JsqlDbViewsDropColumn<JsqlDbReplaceColumn<Db, Sch, Tab, Col, null>, `${Sch}.${Tab}`, Col>,
+							JsqlDbViewsDropColumn<JsqlDbDropColumn<Db, Sch, Tab, Col>, `${Sch}.${Tab}`, Col>,
 							Sch,
 							Tab,
 							Db,

@@ -16,7 +16,7 @@ export type UnqualifiedSchema<Db extends JsqlDatabaseShape, Name extends string>
 			: "temp"
 		: Db["defaultSchema"]
 
-import type { JsqlTableDropColumns } from "./jsql-columns.ts"
+import type { JsqlTableDropColumns } from "./jsql-table-rewrite.ts"
 
 /** TYPE-18: the column is the enum `[name, schema]`, or an array of it. */
 type IsEnumColumn<Col, Name extends string, Sch extends string> = Col extends {
@@ -120,9 +120,14 @@ export type JsqlDbReferencingConstraints<
 	{
 		[S in keyof Db["schemas"]]: JsqlSchemaRelationPairs<Db["schemas"][S]> extends infer E
 			? E extends readonly [infer T, { constraints: { refs: infer R } }]
-				? {
-						[N in keyof R]: [Extract<R[N], Refs>] extends [never] ? never : `${T & string}.${N & string}`
-					}[keyof R]
+				? // #444: a table none of whose FOREIGN KEYs references `Refs` is skipped before its keys are mapped
+					[Extract<R[keyof R], Refs>] extends [never]
+					? never
+					: {
+							[N in keyof R]: [Extract<R[N], Refs>] extends [never]
+								? never
+								: `${T & string}.${N & string}`
+						}[keyof R]
 				: never
 			: never
 	}[keyof Db["schemas"]],

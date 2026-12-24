@@ -1,5 +1,6 @@
 import type { JsqlDataShape } from "./jsql-shapes.ts"
-import type { FromEntries, ObjectOf, PropertyPair as Pair } from "./type-utils.ts"
+import type { FromEntries, ObjectOf, OmitProp, PropertyPair as Pair } from "./type-utils.ts"
+import type { WithoutName } from "./jsql-columns.ts"
 import type { JsqlConstraints } from "./jsql-constraints.ts"
 import type { JsqlPrimaryKeyOf } from "./jsql-utils.ts"
 
@@ -105,3 +106,62 @@ type RenameName<
 > = Names extends readonly [infer H extends string, ...infer R extends readonly string[]]
 	? RenameName<R, Old, New, [...Acc, H extends Old ? New : H]>
 	: Acc
+
+/** The fields of a table that DROP COLUMN changes besides `columns` and `column_facts` (tables with an `order`). */
+type DropFields = "order" | "spelled" | "user_types" | "primary_key" | "constraints"
+
+/**
+ * DROP COLUMN (TYPE-18 CASCADE: `Cols` a union) in one pass (#444, as {@link JsqlTableRenameColumn}): the columns and
+ * their facts go, and in a table with an `order` (not one built by hand in low-level tests) also their place,
+ * spellings and user types, the PRIMARY KEY they are part of (CORE-15) and the named constraints that involve them
+ * (#179).
+ */
+export type JsqlTableDropColumns<Table, Cols extends string> =
+	Table extends JsqlDataShape<"table">
+		? [Cols] extends [never]
+			? Table
+			: TableWithout<Table, Cols> extends infer T extends JsqlDataShape<"table">
+				? T
+				: Table
+		: Table
+
+type TableWithout<Table extends JsqlDataShape<"table">, Cols extends string> = {
+	[P in keyof Table]-?: [P, Table[P]]
+}[keyof Table] extends infer Own extends Pair
+	? ObjectOf<
+			| (Own extends readonly ["columns" | "column_facts", unknown]
+					? never
+					: Table extends { order: readonly string[] }
+						? Own extends readonly [DropFields, unknown]
+							? never
+							: Own
+						: Own)
+			| ["columns", OmitProp<Table["columns"], Cols>]
+			| ["column_facts", OmitProp<Table["column_facts"], Cols>]
+			| (Table extends { order: infer O extends readonly string[] }
+					? | ["order", WithoutName<O, Cols>]
+						| (Table extends { spelled: infer S } ? ["spelled", WithoutKeys<S, Cols>] : never)
+						| (Table extends { user_types: infer U } ? ["user_types", WithoutKeys<U, Cols>] : never)
+						| (Table extends { primary_key: infer P extends { columns: string } }
+								? [Extract<Cols, P["columns"]>] extends [never]
+									? ["primary_key", P]
+									: never
+								: never)
+						| (Table extends { constraints: infer K }
+								? ["constraints", ConstraintsWithout<K, Cols>]
+								: never)
+					: never)
+		>
+	: never
+
+/** `M` without the keys `Cols` (none of them: `M` itself). */
+type WithoutKeys<M, Cols extends string> = [Extract<Cols, keyof M>] extends [never] ? M : OmitProp<M, Cols>
+
+/** #179: PostgreSQL drops the named constraints that involve a dropped column, with or without CASCADE. */
+type ConstraintsWithout<K, Cols extends string> = K extends { names: infer N extends string; columns: infer M }
+	? { [P in keyof M]: [Extract<Cols, M[P]>] extends [never] ? never : P }[keyof M] extends infer Gone extends string
+		? [Gone] extends [never]
+			? K
+			: JsqlConstraints<Exclude<N, Gone>, OmitProp<M, Gone>, OmitProp<K extends { refs: infer R } ? R : {}, Gone>>
+		: K
+	: K

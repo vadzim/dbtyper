@@ -326,7 +326,7 @@ export type JsqlDbChangeUserType<
 export type { JsqlDataGetColumnType } from "./jsql-columns.ts"
 export type {
 	JsqlDbGetColumnType,
-	JsqlDbReplaceColumn,
+	JsqlDbDropColumn,
 	JsqlDbRenameColumn,
 	JsqlDbReplaceColumnType,
 	JsqlDbReplaceColumnNullability,
