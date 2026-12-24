@@ -121,13 +121,16 @@ jobs:
                   mkdir "$RUNNER_TEMP/pg" && echo '{"private":true}' > "$RUNNER_TEMP/pg/package.json"
                   npm install --prefix "$RUNNER_TEMP/pg" --ignore-scripts postgres@${{ matrix.postgres }}
                   echo "DBTYPER_PG_PREFIX=$RUNNER_TEMP/pg" >> "$GITHUB_ENV"
-                  echo "NODE_OPTIONS=--import $GITHUB_WORKSPACE/scripts/pg-prefix-hook.ts" >> "$GITHUB_ENV"
               shell: bash
 
             - name: Build
               run: npm run build
 
+            # GitHub refuses NODE_OPTIONS through $GITHUB_ENV (the step failed silently and postgres 3 was tested as 4),
+            # so the hook is set in the env of the step itself.
             - name: Run the tests against the PostgreSQL service
+              env:
+                  NODE_OPTIONS: --import ${{ github.workspace }}/scripts/pg-prefix-hook.ts
               run: npm run test:postgres
               shell: bash
 
