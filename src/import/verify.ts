@@ -3,7 +3,7 @@ import { writeFile } from "node:fs/promises"
 import { join } from "node:path"
 
 import { ImportError, type ImportDialect } from "./import-types.ts"
-import { moduleName, renderChain, renderModule, type PlannedMigration } from "./render.ts"
+import { moduleName, OPTIONS_FILE, renderChain, renderModule, type PlannedMigration } from "./render.ts"
 import { describe, typecheckDir } from "./typecheck.ts"
 
 /** The module file names and the text of every output file (the modules and `index.ts`), in chain order. */
@@ -30,7 +30,8 @@ function stepLines(chain: string): Map<number, number> {
  * Writes the output into `dir` and type-checks it. A migration that types statement by statement but not as a whole
  * becomes an untyped step too (one pass, not a loop); any other error is an ImportError. Returns the final output.
  */
-export async function verifyChain(dir: string, dialect: ImportDialect, planned: PlannedMigration[]) {
+export async function verifyChain(dir: string, dialect: ImportDialect, planned: PlannedMigration[], options: string) {
+	await writeFile(join(dir, OPTIONS_FILE), options)
 	for (let round = 0; ; round++) {
 		const output = renderOutput(dialect, planned)
 		for (const [name, text] of output.texts) await writeFile(join(dir, name), text)

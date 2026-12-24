@@ -1,5 +1,5 @@
 /** IMP-1: `importMigrations`, the library function behind `npx dbtyper import`. */
-import { mkdir, rm, writeFile } from "node:fs/promises"
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { join, resolve } from "node:path"
 
 import { dialectOf, ImportError, type ImportDialect } from "./import-types.ts"
@@ -7,6 +7,7 @@ import { readHistory } from "./read-history.ts"
 import { exists } from "./read-common.ts"
 import { buildReport, type ImportReport } from "./report.ts"
 import { planHistory, probeStatements } from "./probe.ts"
+import { DEFAULT_OPTIONS, OPTIONS_FILE } from "./render.ts"
 import { verifyChain } from "./verify.ts"
 
 export type ImportOptions = {
@@ -48,10 +49,14 @@ export async function importMigrations(options: ImportOptions): Promise<ImportRe
 	await mkdir(probeDir, { recursive: true })
 	try {
 		await probeStatements(probeDir, dialect, planned)
-		const { files, texts } = await verifyChain(probeDir, dialect, planned)
+		// IMP-Q8: an `options.ts` the user already has is checked with the chain and never rewritten.
+		const optionsPath = join(out, OPTIONS_FILE)
+		const kept = (await exists(optionsPath)) ? await readFile(optionsPath, "utf-8") : undefined
+		const { files, texts } = await verifyChain(probeDir, dialect, planned, kept ?? DEFAULT_OPTIONS)
 
 		await mkdir(out, { recursive: true })
 		for (const [name, text] of texts) await writeFile(join(out, name), text)
+		if (kept === undefined) await writeFile(optionsPath, DEFAULT_OPTIONS)
 		succeeded = true
 		return buildReport(history, planned, files)
 	} finally {
