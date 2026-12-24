@@ -1,4 +1,4 @@
-// Check PGT-73, parent-ALTER part (verification/postgres.md, spec 3e08471). Skipped until #459 is implemented.
+// Check PGT-73, parent-ALTER part (verification/postgres.md, spec 3e08471).
 // ALTER TABLE on the parent reaches the children: ADD, RENAME, ALTER TYPE; DROP COLUMN spares a column the child declared itself.
 import { sqlMigrations, type GetApplyError } from "../../src/core/sql-database.ts"
 import { mockDriver } from "../test-utils/test-databases.ts"
