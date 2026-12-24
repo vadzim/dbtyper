@@ -18,7 +18,7 @@ before(async () => {
 	project = await scratchProject()
 })
 after(async () => {
-	await project.dispose()
+	await project?.dispose()
 })
 
 describe("IMP-1 the command and the library function", () => {

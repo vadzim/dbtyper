@@ -16,7 +16,7 @@ before(async () => {
 	project = await scratchProject()
 })
 after(async () => {
-	await project.dispose()
+	await project?.dispose()
 })
 async function importFixture(name: string) {
 	const out = join(project.dir, `out-${name}`)

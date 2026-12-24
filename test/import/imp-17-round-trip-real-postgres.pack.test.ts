@@ -23,7 +23,7 @@ before(async () => {
 	project = await scratchProject()
 })
 after(async () => {
-	await project.dispose()
+	await project?.dispose()
 })
 
 // a tool missing on the machine skips its case, naming the tool (not a pass)

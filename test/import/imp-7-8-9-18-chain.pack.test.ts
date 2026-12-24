@@ -35,7 +35,7 @@ before(async () => {
 	project = await scratchProject()
 })
 after(async () => {
-	await project.dispose()
+	await project?.dispose()
 })
 async function importFixture(name: string) {
 	const out = join(project.dir, `out-${name}`)
@@ -197,7 +197,7 @@ export { check, back }
 })
 
 describe("IMP-8 typed steps are apply, the rest applyUntyped with an effect", () => {
-	it("Check IMP-8: the partitioned (PostgreSQL) migration becomes applyUntyped with an effect and a `// left out: <first line> — dbtyper:<code> <message>` comment; every other fixture migration is an apply", async () => {
+	it("Check IMP-8: the migration with a construct dbtyper does not type (the fixture's `EXCLUDE` or rtree table) becomes applyUntyped with an effect and a `// left out: <first line> — dbtyper:<code> <message>` comment; every other fixture migration is an apply", async () => {
 		const { out } = await importFixture("prisma-postgres")
 		const chain = await readFile(join(out, "index.ts"), "utf8")
 		const untyped = chain.split("\n").filter(l => l.includes(".applyUntyped("))

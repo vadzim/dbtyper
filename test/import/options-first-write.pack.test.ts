@@ -13,7 +13,7 @@ before(async () => {
 	project = await scratchProject()
 })
 after(async () => {
-	await project.dispose()
+	await project?.dispose()
 })
 
 describe("options.ts of an import", () => {

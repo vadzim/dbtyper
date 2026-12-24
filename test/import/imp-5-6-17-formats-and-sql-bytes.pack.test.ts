@@ -15,7 +15,7 @@ before(async () => {
 	project = await scratchProject()
 })
 after(async () => {
-	await project.dispose()
+	await project?.dispose()
 })
 const outDir = () => join(project.dir, `out-${n++}`)
 const generateSql = async (out: string, file: string): Promise<string> =>

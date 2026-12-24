@@ -25,10 +25,12 @@ export async function sh(cwd: string, command: string): Promise<Run> {
 /** A scratch project that depends on the packed `dbtyper` (needs `npm run build` and the network, as scripts/packed-entry-points.ts). */
 export async function scratchProject(): Promise<{ dir: string; dispose: () => Promise<void> }> {
 	const tarballs = await mkdtemp(join(tmpdir(), "dbtyper-imp-tarballs-"))
-	const { stdout } = await run("npm", ["pack", "--pack-destination", tarballs, "--json", "--ignore-scripts"], {
-		cwd: repoRoot,
-	})
-	const tarball = join(tarballs, (JSON.parse(stdout) as { filename: string }[])[0]!.filename)
+	// the JSON shape of `npm pack --json` differs between npm 10/11 (an array) and 12 (an object): read the directory instead
+	await run("npm", ["pack", "--pack-destination", tarballs, "--ignore-scripts"], { cwd: repoRoot })
+	const tarball = join(
+		tarballs,
+		(await readdir(tarballs)).find(f => f.endsWith(".tgz"))!,
+	)
 	const dir = await mkdtemp(join(tmpdir(), "dbtyper-imp-project-"))
 	await writeFile(join(dir, "package.json"), JSON.stringify({ name: "scratch", private: true, type: "module" }))
 	await writeFile(

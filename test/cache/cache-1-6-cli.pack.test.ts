@@ -59,7 +59,7 @@ describe("CACHE-2 the shipped cache", () => {
 			const entry = await readFile(join(pkgDir, pkg.exports["."]!.types), "utf8")
 			assert.match(entry, /cache/, "the shipped entry types reference the cache file")
 		} finally {
-			await project.dispose()
+			await project?.dispose()
 		}
 	})
 
@@ -89,7 +89,7 @@ describe("CACHE-2 the shipped cache", () => {
 			const r = await tsc(project.dir)
 			assert.equal(r.code, 0, r.stdout)
 		} finally {
-			await project.dispose()
+			await project?.dispose()
 		}
 	})
 })
