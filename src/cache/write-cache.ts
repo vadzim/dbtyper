@@ -32,15 +32,17 @@ const PACKAGE_CACHE_FILE = join(PACKAGE_ROOT, "cache/index.d.ts")
 const EMPTY =
 	'// The type-level schema cache (CACHE-2), shipped empty: `dbtyper cache` replaces this file (README, "Faster hovers").\nexport {}\n'
 
-/** TypeScript 7 of the project (`@typescript/native` or `typescript` in `dir` or a folder above it). */
+/** TypeScript 7 of the project (`@typescript/native` or `typescript` in `dir` or a folder above it, else above dbtyper). */
 async function findTsc(dir: string): Promise<string> {
-	for (let d = resolve(dir); ; d = dirname(d)) {
-		for (const name of ["@typescript/native", "typescript"]) {
-			const tsc = join(d, "node_modules", name, "bin", "tsc")
-			if (await exists(tsc)) return tsc
+	for (const start of [resolve(dir), PACKAGE_ROOT])
+		for (let d = start; ; d = dirname(d)) {
+			for (const name of ["@typescript/native", "typescript"]) {
+				const tsc = join(d, "node_modules", name, "bin", "tsc")
+				if (await exists(tsc)) return tsc
+			}
+			if (dirname(d) === d) break
 		}
-		if (dirname(d) === d) throw new CacheError(`typescript is not installed (looked above ${dir})`)
-	}
+	throw new CacheError(`typescript is not installed (looked above ${dir})`)
 }
 
 const tsc = (exe: string, args: string[]) =>
