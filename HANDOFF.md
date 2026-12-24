@@ -2,7 +2,7 @@
 
 Branch `sqlite-pg/lead` (orphan; never merged into the product). It holds the code lead's state, so that nothing important lives only in a Claude session (owner, 2026-12-04: "i dont like that smth more or less important stores in claude session, not in git"). The live dashboard stays in `~/work/dbtyper/STATUS.md` (local, not committed); everything in it that matters is here too.
 
-Last update: 2026-12-11.
+Last update: 2026-12-24.
 
 ## First steps for a fresh session
 1. Read this file, then `~/work/dbtyper/STATUS.md`, then `lead/brief-a.txt` (the agent brief template).
@@ -13,53 +13,19 @@ Last update: 2026-12-11.
    Delete it when nothing runs.
 5. `git -C ~/work/dbtyper/code fetch -q`, then check the SHAs below against origin.
 
-## State (2026-12-11)
-- 2026-12-14 owner rule (via Liavon): TS code uses node:fs/promises only; no eslint-disable at all (noInlineConfig). Enforced by lint since main-track 77d55d76 (#344). Held branches must pass the new lint when refreshed/delivered; anything truly sync goes to the owner, never suppressed.
-- 2026-12-14 second owner rule (#345, main-track 0fd3cb85 + 031cd2e1): old Node APIs banned by lint (web standards, */promises modules, deprecated util/Buffer/domain/punycode, CJS require/__dirname/createRequire). util.promisify allowed; http createServer allowed.
-- 2026-12-14 third owner rule (#346, main-track 65786050; spec 5637da1 SQLT-1/TEST-9, SPEC_SYNC a587f80c): Node >= 26 everywhere (engines, CI, target es2025, lib esnext). tsx kept only for decorator code (nest). main still pins CI Node 24 until the next promote; bison-track left frozen at 24 (#127).
-- DONE a5c1ea1b: tsconfig target dropped (dist identical), lib esnext kept; import.meta.dirname/filename/main everywhere, lint catches new URL(…import.meta.url) + argv[1] main check.
-- 2026-12-15 owner (via xata): queryUntyped/streamUntyped rows become Record<string, unknown> (no public any). dbtyper-spec is changing DRV-3; implement on its `spec pushed` via the normal sync, then drop the sql-database.ts no-explicit-any lint override.
-- 2026-12-15 owner (TG #7324): shipped code supports Node >= 22.13 (spec 8694b2b SQLT-1/TEST-9, SPEC_SYNC 12ad4dc2; replaces the 26 floor for the package). Dev tooling/examples stay 26; CI matrix 22+26. #348 delivering. Spec PRs #30 #31 #32 #33 #41 #44 #50 #11 owner-approved (TG; #11 «tx уручную» #7328), merges wait for his spec-console line. Keep their builds held until `spec pushed` for the merges.
-- 2026-12-15 owner (TG #7333): NO promote to main. main stays frozen (f2821e4); all delivery = sqlite-pg/main-track. rc-a/rc-b/promote dropped (rc-a branch left as is). GitHub default branch stays main (owner TG #7340, 2026-12-15): do not change. Spec TEST-9 wording → main-track (asked dbtyper-spec).
-- 2026-12-15: #348 merged 1fcf0ed9 (shipped code Node >= 22.13, build ES2024, CI matrix 22+26, PR trigger main-track). Bench fix 23720963 (Zod 4 unknown keys optional). IDE latency report reports/ide-latency-2026-12-15.md (main-track ~15% slower cold hover; same warm). #348 issue still OPEN + worktrees wt/node22, wt/deliver-node22 left: the agent's close+cleanup command was denied by the classifier — owner decides. Refresh of held branches (not-null-narrowing, untyped-migration, user-functions, aggregate-nullability, typed-json) onto main-track running.
-- 2026-12-15 evening: spec b8a34e4 synced (SPEC_SYNC a93704b7; issues #349-#352, updated #222 #224 #272). Delivered to main-track: #352 narrowing ab1b8bfe, #353 lint memory 3f9ed69c (lint 4.4GB→1.8GB), #222 untyped migration 2990986d, #224 user functions 6124c405. Test config 22.84M → 25.77M instantiations (feature cost). Running: #349 RUN-62 implementer (tests-first by another agent on feat/untyped-unknown 4b3195ba). Then #350 runtime schema, #351 transactions (chain). typed-json refreshed locally only (wt/rf-typed-json 8df9d05b), waits #39 12-25. #354 fresh-checkout lint open.
-- 2026-12-15 late: #349 0d5d5e11 + RUN-62 follow-up b69e9ec9 (spec f0f9af0, SPEC_SYNC 0b3816eb); #350 runtime schema 14dddcab (db.withSchema, +0.46% inst; note: implementer also wrote Check tests for UX-9/STMT-17/ERR-6 itself — §6.5 says another agent; review them if touched). Running: #355 scanner $-in-identifier + false 2223 + RUN-54 cast + dialect.ts split; #351 transactions test-first on feat/transactions.
-- 2026-12-15 night: #355 c6f5b0d6 (scanner $-in-identifier, DROP SCHEMA 2223, dialect.ts split; spec 25e602f SCHEMA-Q15 A). #351 transactions 1b5aac1d (db.transaction(fn|options,fn), tx.transaction savepoints, driver transaction hook; reviewer found+fixed 5 bugs; PG ran 789/0 skipped). Spec 6348bef + 84373eb as-built; SPEC_SYNC 89929fae (planned 84373eb). Open: #356 (PG tx cursor hang, RUN-37 two sources), #354 fresh-checkout lint, #343, #326, #334b, #330. Held: typed-json (local wt/rf-typed-json 8df9d05b, waits #39 12-25), the 12-25 set. Smell: null-prototype `.map(r => ({...r}))` copied inline in many tests → shared helper.
-- Owner rule 2026-12-14: a standard feature Node 26 lacks → use it + targeted core-js polyfill (`import "core-js/actual/<feature>"`), never avoid it or hand-write a helper. «Remove polyfills» = only for what Node 26 has. In src/ (published) a polyfill adds a runtime dep for users: tell the spec session (packaging) when the first one lands.
-- Track A integration branch `sqlite-pg/main-track` 5a8c76ac (CI green on 5a8c76ac). Base `sqlite-pg/base` 2b7ede29 (SPEC_SYNC planned d92ba59). dev b01ebbb, main f2821e4 (both old: nothing promoted since).
-- 2026-12-10 day: langgraphjs follow-ups #335 e0c6cd44, #336 5d4e537c (public CheckedSql/QueryRow/GetQueryError/DbtyperError), #337 50f445c8 (querySync/streamSync, driver `synchronous: true`); #334 part a d871fa7f+6e01d5e2 (3651, strict json/jsonb), part b on held feat/correlated-subqueries-334 49c99089 (#334 stays open). Perf (owner ask): #340 a7d31995, #338 d56cfd05, #339 54693542, #341 5a8c76ac; test config 25.9M → 22.8M instantiations, schema chain ≈ −20%, report −30%, erroring query ≈ −50%. Report ~/work/dbtyper/reports/perf-2026-12-10.md. #326 open (findings 0fb9b4a2). #330 held (conflicts with user-functions, typed-json).
-- Open owner question (asked in console 2026-12-10): send 'schema behind a generated declaration file' (hover ≈ −85%, #219 option 1) to the spec session as a design question?
-- Release candidate `sqlite-pg/rc-a` **8b5537e**: all 4 CI jobs green, 599 tests. Release note `lead/rc-a-2026-11-19.md`, "Update 12".
-  Track A is ahead of it only by 4cd061a (done-check start script, tooling).
-- Night run 2026-12-09/10 done: #314–#327 fixes merged; next: PGT-53/54 on held feat/correlated-subqueries (spec bd00ebf, allowed), #330 COALESCE (held-branch conflict), #326. Owner decisions added: spec PR #44 runtime schema (items 181–185), STMT-Q5 compile error, LICENSE.
+## State (2026-12-24 evening)
+- Integration branch `sqlite-pg/main-track` 9e2821b9, CI green (run 51642858406). main frozen at f2821e4; no promote. SPEC_SYNC planned 1f9443a (sqlite-pg/base).
+- Delivery: `scripts/deliver.sh` runs only `npm run test:fast` (~50 s) plus the touched tests it finds itself; the full suite (`npm run gate`) runs only in testloop (`testloop status dbtyper`, reports in ~/work/dbtyper/reports/testloop.md, rerun via scripts/gate-only.sh) and in GitHub CI. Every heavy command through ~/work/dbtyper/heavy (inside heavy.slice).
+- Done 2026-12-24: TS 7 only (#452), test:fast, deliver.sh fast + touched tests, limits #446 (remainder #456), migration import #448 (dump/typeorm/--check left for #449), #444 chain cost steps 1-4 (-3%), schema cache #457 (full cache: project -55%, hover path 12-15% of no cache; `"prepare": "dbtyper cache"`), PG INHERITS #458 (rest #459), CI fixes (PGT-36 env, IMP-17 prisma@7, IMP-8 fixture EXCLUDE, importer reads TS2769 chains, TS2883 exports).
+- Cache design and numbers: #444 comments (study, spike parts 1-3). Key = exact scalarTypes map; jsonTypes/functions chains uncached (CACHE-7).
 
-- 14-day silent acceptance (owner via xata 2026-12-11, spec cf515f9): on 2026-12-25 the spec session merges non-listed design PRs (#8 #16 #37 #38 #39 #42 among ours, plus #48 #49) unless the owner objects; then deliver their held branches (refreshed by #342) to main-track. Product-shaping PRs (#30 #31 #32 #33 #35 #41 #44) still wait for his answer.
+## Waiting on the owner (Vadzim) — noted, do not re-ask in a loop
+1. Version bump (0.1.0 recommended; npm has 0.0.4) and the LICENSE holder name (ISC per spec, provisional), before any publish.
+2. PGT-Q3 int[] element nullability; ERR-Q21 (TS2769 on apply, A in force) — both asked by the spec session.
+3. Close #348 and remove the node22 worktrees.
 
-- Owner answered the product-shaping list P1–P10 on 2026-12-11 (spec 7f097c6): all A / «ok as now» except P6 CORE-Q4 = B (non-null narrowing from comparisons, LIKE, IN, BETWEEN in top-level AND of WHERE/HAVING/INNER JOIN ON). The spec session will merge PRs #44 #33 #41 #31 #32 #11 #10 (and #30 after P6); each arrives as `spec pushed` → sync → issues, and the matching held branches land. #35 still waits for him.
-
-- P6 CORE-32 narrowing (spec PR #30 406fdcc): built and gated on feat/not-null-narrowing e194926d (66+ Check assertions pass; 28 older assertions follow CORE-32; EXPR-12 PG IS TRUE/UNKNOWN; spec design 2af1283; +1.2% test config, joins −3…4%); held until the spec session says `spec pushed` for the 8 merges (#30 #31 #32 #33 #41 #44 #11 #10), which wait for the owner's confirmation in its console.
-
-## Waiting on the owner (Vadzim)
-1. Promote rc-a 8b5537e: he must type "promote rc-a" in the code lead's console himself; a relayed yes is not enough. Then: rc-a → base → dev → main by the exact green SHA, merge main back into dev, report to xata.
-2. Before an npm publish: the LICENSE holder's name (#127 item 4; package.json says ISC) and a version bump (npm has 0.0.4). CHANGELOG.md has an Unreleased draft.
-3. Spec PRs (dbtyper-spec): merge #30 and #31 first (built and released in rc-a, but spec main lacks CORE-24..29 / PARAM-20..25). Then the held designs below.
-4. #127: item 2 (track B: keep as a tag and stop), item 6 (old agent/editor folders: delete or keep).
-5. Product questions are on dbtyper-spec issue #2 (owned by the spec session).
-
-## Held branches (built, gated green, refreshed with track A 5a8c76ac on 2026-12-11 by #342 — refresh again after each batch of main-track merges; merge only after the owner approves the spec PR)
-| Issue | Branch | Spec PR | Design branch @ SHA (2026-12-10) |
-|---|---|---|---|
-| #237 Check LIM-3 (500 steps) | feat/lim3-check @ 83e9b74c | #8 | design/limits bca2770 |
-| #256 correlated subqueries + LATERAL (+ PGT-53/54 LATERAL functions, jsonb_each; #334 part b) | feat/correlated-subqueries-334 @ fea0e874 (deliver this, not feat/correlated-subqueries) | #16 | design/correlated-subqueries e80547b |
-| #222 untyped migration step | feat/untyped-migration @ 0a226d3e | #32 | design/untyped-migration 776ba34 |
-| #224 user functions (option C) | feat/user-functions @ 62c276d1 | #33 | design/user-functions 712ff69 |
-| migration import prototype | feat/converter-proto @ 454df998 | #35 | design/migration-converter 594c4ef |
-| #259 corpus gaps | feat/corpus-gaps @ 4e95f23c | #37 | design/corpus-gaps de3b500 |
-| #280 VS Code highlighting + docs/editors.md | feat/vscode-highlight @ edaa7899 | #38 (EDIT-1..10) | design/editor 9a522f8 |
-| #269 aggregate nullability | feat/aggregate-nullability @ a80fdb4f | #39 | design/aggregate-nullability 7d88470 |
-| #272 typed JSON (stacked on #269) | feat/typed-json @ e81e6ff6 | #41 | design/typed-json 46bf659 |
-| #295 query-corpus gaps | feat/query-corpus-gaps @ 5dda05b4 | #42 | design/query-corpus-gaps 2ebd906 |
-Pairwise conflicts between them: `lead/held-conflicts.md`. Error codes they take: `lead/reserved-codes.txt`, mirrored in spec RESERVED.md (METHOD v0.9 §6.8): new codes are requested from the spec session, which adds them there first.
+## Next (queued issues)
+#461 cache tests (+CACHE-3/7), #462 flaky hover ratchet (use instantiations), #460 test:fast skip files, #459 INHERITS ALTERs, #456 limits remainder, #445 error shape, #450 packaging (+jsql-* rename), #447, #449, #451, #455. Small: importer error regex (src/import/typecheck.ts:31), src/index.ts export list for declaration emit.
 
 ## Owner rules (dated; quotes are his words, relayed by xata where marked)
 - Goal: "давесці dbtyper да прадакшэна як мага бліжэй".
