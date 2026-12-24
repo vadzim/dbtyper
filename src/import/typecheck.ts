@@ -72,3 +72,10 @@ export async function typecheckDir(dir: string): Promise<Diagnostic[]> {
 	}
 	return diagnostics
 }
+
+export function describe(diagnostics: Diagnostic[]): string {
+	return diagnostics
+		.slice(0, 5)
+		.map(d => `${d.file}:${d.line}: ${d.text}`)
+		.join("\n")
+}
