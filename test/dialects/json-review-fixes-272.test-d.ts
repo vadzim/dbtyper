@@ -1,4 +1,4 @@
-// JSON-1, JSON-5, JSON-8, JSON-10, JSON-12, JSON-14, UX-7 (product/json.md, spec 884ea0c; review of #272): an
+// JSON-1, JSON-5, JSON-8, JSON-10, JSON-12, JSON-14, UX-7 (product/json.md; review of #272): an
 // index-signature key is nullable, VALUES and recursive UNION ALL over json are no 3409, a COALESCE text literal
 // other than '[]' is JsonValue, a declaration follows the column by name across renames, JSON-1 type rows.
 import { sqlMigrations, jsonType, type GetQueryError, type JsonText } from "../../src/core/sql-database.ts"
@@ -50,7 +50,7 @@ expectType<typeof _s1>(toBe<{ a: JsonText<number> | null; b: number | null; c: J
 // UX-7 / JSON-8: VALUES with several json rows is UNION ALL, not a 3409; the shapes unite
 const _v1 = await pg.query(`with v(j) as (values ('{}'::json), ('[]'::json)) select j from v`)
 expectType<typeof _v1>(toBe<{ j: {} | readonly [] }[]>())
-// (a VALUES statement at top level is skipped, not typed: DECISIONS "Lists as data")
+// (a VALUES statement at top level is skipped, not typed)
 const _v2 = await pg.query(
 	`with v as (values (json_build_object('a', 1)), (json_build_object('b', 1))) select column1 from v`,
 )

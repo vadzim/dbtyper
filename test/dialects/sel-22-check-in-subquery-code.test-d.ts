@@ -1,5 +1,5 @@
-// Check SEL-22 (spec main): an IN-subquery type mismatch is dbtyper:2505 "Incompatible types in IN subquery"
-// (2504 is the IN list). The Check said 2504 until the spec answered SPEC-Q SEL-22.
+// Check SEL-22: an IN-subquery type mismatch is dbtyper:2505 "Incompatible types in IN subquery"
+// (2504 is the IN list). The Check said 2504 earlier.
 import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
 import { mockDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"

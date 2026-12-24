@@ -1,4 +1,4 @@
-// SQLT-82, FN-56 (SQLT-53), SQLT-52, PGT-52 (spec PR #42, #299): the SQLite JSONB functions are BLOBs; PostgreSQL
+// SQLT-82, FN-56 (SQLT-53), SQLT-52, PGT-52: the SQLite JSONB functions are BLOBs; PostgreSQL
 // constructs stay errors in a SQLite chain. The Check lines of verification/sqlite.md, functions.md and postgres.md.
 import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
 import { mockDriver, sqliteDriver } from "../test-utils/test-databases.ts"

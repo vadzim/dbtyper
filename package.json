@@ -106,13 +106,12 @@
 		"bench:query": "node scripts/bench-per-query.ts",
 		"format": "prettier --write .",
 		"format:check": "prettier --check .",
-		"lint": "eslint 'src/**/*.ts' 'test/**/*.ts' 'scripts/**/*.ts' '.automation/**/*.ts' 'examples/*/**/*.ts' 'packages/*/**/*.ts'",
+		"lint": "eslint 'src/**/*.ts' 'test/**/*.ts' 'scripts/**/*.ts' 'examples/*/**/*.ts' 'packages/*/**/*.ts'",
 		"find-unused": "node scripts/find-unused-exports.ts",
 		"gen-error-codes": "node scripts/gen-error-codes.ts",
 		"gate": "node scripts/gate.ts",
 		"monadcheck": "check-monad './src/**/*.ts' --monad ./src/lexer/parser-monad.ts ParserMonad:CreateParserMonad:PeekToken:SkipToken --snippet-lines 6:4 --max-show-errors 5 --off conditional.monadRelatedNeverNotAllowed",
-		"monadcheck-log": "bash -c 'mkdir -p .logs && LOGFILE=\".logs/$(date +%Y%m%d%H%M%S%N 2>/dev/null || date +%Y%m%d%H%M%S).monad.log\" && export LOGFILE && npm run --silent monadcheck 2> >(node --input-type=module -e \"import{appendFile}from'\"'\"'node:fs/promises'\"'\"';for await(const c of process.stdin){process.stdout.write(c);process.env.MI||process.env.CI||await appendFile(process.env.LOGFILE,c)}\")>&2; exit $?'",
-		"monitor": "node .automation/monitor-github-labels.ts"
+		"monadcheck-log": "bash -c 'mkdir -p .logs && LOGFILE=\".logs/$(date +%Y%m%d%H%M%S%N 2>/dev/null || date +%Y%m%d%H%M%S).monad.log\" && export LOGFILE && npm run --silent monadcheck 2> >(node --input-type=module -e \"import{appendFile}from'\"'\"'node:fs/promises'\"'\"';for await(const c of process.stdin){process.stdout.write(c);process.env.MI||process.env.CI||await appendFile(process.env.LOGFILE,c)}\")>&2; exit $?'"
 	},
 	"engines": {
 		"node": ">=22.13"

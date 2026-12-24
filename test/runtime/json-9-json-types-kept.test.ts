@@ -1,4 +1,4 @@
-// JSON-9, RUN-1 (product/json.md, spec 884ea0c; #275): the `jsonTypes` map is types only. At runtime the chain and the
+// JSON-9, RUN-1 (product/json.md; #275): the `jsonTypes` map is types only. At runtime the chain and the
 // database keep the object as passed and never read it: a map whose property reads throw breaks nothing.
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"

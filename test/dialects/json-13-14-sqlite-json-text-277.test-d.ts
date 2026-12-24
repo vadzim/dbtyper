@@ -1,4 +1,4 @@
-// JSON-13, JSON-14, JSON-10 (SQLite row), SQLT-49 (product/json.md, spec 884ea0c; #277): SQLite JSON text typed
+// JSON-13, JSON-14, JSON-10 (SQLite row), SQLT-49 (product/json.md; #277): SQLite JSON text typed
 // `JsonText<S>`, declared SQLite JSON columns, `->` / `->>` on them.
 import {
 	sqlMigrations,

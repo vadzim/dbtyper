@@ -1,6 +1,6 @@
 {
 	// Visit https://aka.ms/tsconfig to read more about this file
-	"include": ["**/*.ts", ".automation/**/*.ts"],
+	"include": ["**/*.ts"],
 	"exclude": ["test/**/*.ts", "examples", "packages", "dist"],
 	"compilerOptions": {
 		// File Layout

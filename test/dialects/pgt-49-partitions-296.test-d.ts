@@ -1,4 +1,4 @@
-// PGT-49 (spec PR #42, #296): partitioned tables. Check PGT-49 of verification/postgres.md, line by line.
+// PGT-49: partitioned tables. Check PGT-49 of verification/postgres.md, line by line.
 import { sqlMigrations, type GetApplyError } from "../../src/core/sql-database.ts"
 import { mockDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"

@@ -1,5 +1,5 @@
 // Check lines PGT-60, PGT-61, PGT-62 and the PGT-64 `@@` and `to_tsvector` hint Checks of verification/postgres.md
-// (spec 3eae3a3), written from the Checks (METHOD §6.5, test-first, #380). Un-skipped by #377.
+// Written from the Checks (METHOD §6.5, test-first, #380). Un-skipped by #377.
 import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import type { JsonValue } from "../../src/postgres/postgres-type-map.ts"
