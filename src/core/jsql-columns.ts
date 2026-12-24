@@ -1,4 +1,4 @@
-import type { JsqlDataShape, JsqlColumnFactsEntry } from "./jsql-shapes.ts"
+import type { JsqlDataShape } from "./jsql-shapes.ts"
 import type { OmitProp, ReplaceProp } from "./type-utils.ts"
 import type { SqlTypeShape, SqlTypeOf, NonNull } from "./sql-type-shape.ts"
 
@@ -124,5 +124,3 @@ export type JsqlTableReplaceColumnDefault<
 				>
 			: null
 		: null
-
-export type JsqlColumnShape = JsqlColumnFactsEntry & { type: SqlTypeShape }
