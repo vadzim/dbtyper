@@ -1,4 +1,4 @@
-// Integration Test: PGT-53, PGT-54 Checks (verification/postgres.md @ dbtyper-spec bd00ebf, design/correlated-subqueries):
+// Integration Test: PGT-53, PGT-54 Checks (verification/postgres.md):
 // LATERAL and implicitly LATERAL set-returning function calls in FROM; jsonb_each / json_each and their *_text forms
 import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
 import { mockDriver, sqliteMockDriver } from "../test-utils/test-databases.ts"

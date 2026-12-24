@@ -4,7 +4,7 @@
 // `tsc 7 --singleThreaded` memory and symbols of each fixture under BUDGET.tsc7MemoryMb and tsc7Symbols (#227).
 // These are the laptop figures and are never loosened here (LIM-15). A slower or noisier machine scales the TIME
 // limits by a calibration factor (`--scale N`, or `--calibrate`: see below), never the memory limit; `--ts6-rss-mb N` raises the memory limit of tsserver 6 alone (its V8 heap grows with the
-// machine: 1.3-1.4 GB on the laptop, 1.7-2.1 GB on the CI runner), documented in DECISIONS.md.
+// machine: 1.3-1.4 GB on the laptop, 1.7-2.1 GB on the CI runner).
 import { spawnSync } from "node:child_process"
 import { mkdir, writeFile } from "node:fs/promises"
 import { join } from "node:path"
@@ -17,7 +17,7 @@ export const BUDGET = {
 	hoverAfterEditMs: { "lsp 7": 2000, "tsserver 6": 5000 } as Record<string, number>,
 	peakRssMb: 1500,
 	/**
-	 * EDIT-12 (held spec PR #38), #279: a completion request inside a query string. Warm only: after an edit the
+	 * EDIT-12 (held), #279: a completion request inside a query string. Warm only: after an edit the
 	 * request first rebuilds the migration chain, as a hover does, so it gets the hover limit (SPEC-Q EDIT-12, took A).
 	 */
 	sqlCompletionMs: 150,

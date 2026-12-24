@@ -1,4 +1,4 @@
-// Check lines PGT-65, PGT-66, PGT-67, PGT-68 of verification/postgres.md (spec 39badc3), written from the Checks.
+// Check lines PGT-65, PGT-66, PGT-67, PGT-68 of verification/postgres.md, written from the Checks.
 import { sqlMigrations, type GetApplyError, type GetQueryError } from "../../src/core/sql-database.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import { postgresSqlDriver } from "../../src/postgres/index.ts"

@@ -1,4 +1,4 @@
-// Check JSON-15, SQLite side (JSON-13, JSON-14; spec 884ea0c, #277): the runtime parts of Check JSON-13 and Check
+// Check JSON-15, SQLite side (JSON-13, JSON-14, #277): the runtime parts of Check JSON-13 and Check
 // JSON-14 against both real SQLite drivers, in number and big-integer mode; each row's type is pinned by expectType
 // on the same query and the parsed value deep-equals the expected one. The type side:
 // test/dialects/json-13-14-sqlite-json-text-277.test-d.ts.

@@ -1,4 +1,4 @@
-// Integration Test: SQLT-18 part 2 Check (verification/sqlite.md @ 2a941c8): an unknown table option after `)` is dbtyper:1912.
+// Integration Test: SQLT-18 part 2 Check (verification/sqlite.md): an unknown table option after `)` is dbtyper:1912.
 import { sqlMigrations, type GetApplyError } from "../../src/core/sql-database.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import { sqliteDriver } from "../test-utils/test-databases.ts"

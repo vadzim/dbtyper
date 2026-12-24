@@ -1,4 +1,4 @@
-// #205 (spec decisions on dbtyper-spec PR #19), SQLite only:
+// #205 (spec decisions), SQLite only:
 // 1. UNION / INTERSECT / EXCEPT of a NUMERIC-affinity column with a TEXT column is `number | string`.
 // 2. CASE with NUMERIC and TEXT branches is `number | string` (CORE-21).
 // 3. A single-quoted name in an INSERT column list is the identifier (SQLT-68).

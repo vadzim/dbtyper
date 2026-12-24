@@ -1,4 +1,4 @@
-// FN-36, FN-46, RUN-50 (verification/functions.md, runtime.md; spec branch design/user-functions ab9a0c3): a declared
+// FN-36, FN-46, RUN-50 (verification/functions.md, runtime.md): a declared
 // function at run time on both SQLite drivers, and the `functions` map is never read.
 import assert from "node:assert/strict"
 import { DatabaseSync } from "node:sqlite"

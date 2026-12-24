@@ -1,4 +1,4 @@
-// JSON-9…JSON-11 (product/json.md, spec 884ea0c; #275): declared JSON types of json/jsonb columns (`jsonTypes`,
+// JSON-9…JSON-11 (product/json.md; #275): declared JSON types of json/jsonb columns (`jsonTypes`,
 // `jsonType<T>()`, RUN-1), the stale-key error 2408, writes to a declared column; the declared case of JSON-8; RUN-20.
 import { sqlMigrations, jsonType, type GetQueryError } from "../../src/core/sql-database.ts"
 import type { JsonValue } from "../../src/postgres/postgres-type-map.ts"

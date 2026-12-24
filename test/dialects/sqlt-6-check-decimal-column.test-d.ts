@@ -1,4 +1,4 @@
-// Check SQLT-6 (spec main): column `d` (decimal(10,2) not null, NUMERIC affinity) is `number | string` (SQLT-7);
+// Check SQLT-6: column `d` (decimal(10,2) not null, NUMERIC affinity) is `number | string` (SQLT-7);
 // the Check said `number` until the spec answered SPEC-Q SQLT-6.
 import { sqlMigrations } from "../../src/core/sql-database.ts"
 import { sqliteDriver } from "../test-utils/test-databases.ts"

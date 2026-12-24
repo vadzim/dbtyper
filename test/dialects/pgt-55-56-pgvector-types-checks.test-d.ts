@@ -1,5 +1,5 @@
 // Check lines PGT-55, PGT-56 (type level), the pgvector Check of PGT-21 and the PGT-64 type-name affinity Check of
-// verification/postgres.md (spec 3eae3a3), written from the Checks (METHOD §6.5, test-first, #380). Un-skipped by #376.
+// verification/postgres.md, written from the Checks (METHOD §6.5, test-first, #380). Un-skipped by #376.
 import { sqlMigrations, type GetApplyError, type GetQueryError } from "../../src/core/sql-database.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import { mockDriver, sqliteDriver } from "../test-utils/test-databases.ts"

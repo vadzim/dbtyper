@@ -1,4 +1,4 @@
-// SQLT-86 (#423, SKIPPED until the implementer turns it on): the two Checks added in spec ea6e176. Written exactly as
+// SQLT-86 (#423, SKIPPED until the implementer turns it on): the two Checks added to the spec. Written exactly as
 // verification/sqlite.md has them. A `.skip.ts` file is excluded from tsconfig.test.json; rename to `.test-d.ts` to run.
 // SQLT-84 (sixth and later duplicate column name left out of the row type): ea6e176 adds no Check for it, so none here.
 import { sqlMigrations, type GetApplyError, type GetQueryError } from "../../src/core/sql-database.ts"

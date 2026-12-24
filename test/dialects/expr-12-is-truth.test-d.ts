@@ -1,4 +1,4 @@
-// Check EXPR-12 (dbtyper-spec design/not-null-narrowing 2af1283, EXPR-Q11 A; the lead's request): on PostgreSQL a boolean
+// Check EXPR-12 (EXPR-Q11 A): on PostgreSQL a boolean
 // operand takes IS [NOT] TRUE / FALSE / UNKNOWN and yields a non-null boolean; another operand stays 5002 / 5003.
 // SQLite keeps SQLT-33: `IS NOT <value>` is null-safe there, and `unknown` is a column name.
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
@@ -23,5 +23,5 @@ expectType<GetQueryError<typeof liteDb, `select (email = 'a') is unknown as u fr
 	toBe<DbtyperError<2300, "Unknown column unknown in SELECT list">>(),
 )
 
-// Check EXPR-12 (spec d390443): `id > 1 is true` reads as `(id > 1) is true`
+// Check EXPR-12: `id > 1 is true` reads as `(id > 1) is true`
 expectType<PgRows<`select id > 1 is true as t from users`>>(toBe<{ t: boolean }[]>())

@@ -7,7 +7,7 @@ import { sqliteMockDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
 
 // SQLT-86: DROP COLUMN of a column a view names in USING (on either side) is 3913; RENAME COLUMN of one is rejected
-// too (SQLite: "cannot join using column a - column not present in both tables"), 3916 since spec 7494ba1 (#433)
+// too (SQLite: "cannot join using column a - column not present in both tables"), 3916 since #433
 const _using = sqlMigrations({ driver: sqliteMockDriver }).apply(
 	`create table u (a text, n integer); create table w (a text, m integer); create view v as select u.n from u join w using (a);`,
 )
