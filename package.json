@@ -26,6 +26,9 @@
 	],
 	"main": "./dist/src/index.js",
 	"types": "./dist/src/index.d.ts",
+	"bin": {
+		"dbtyper": "./dist/src/import/cli.js"
+	},
 	"exports": {
 		".": {
 			"types": "./dist/src/index.d.ts",
@@ -38,6 +41,10 @@
 		"./sqlite": {
 			"types": "./dist/src/sqlite/index.d.ts",
 			"default": "./dist/src/sqlite/index.js"
+		},
+		"./import": {
+			"types": "./dist/src/import/index.d.ts",
+			"default": "./dist/src/import/index.js"
 		},
 		"./package.json": "./package.json"
 	},
@@ -110,6 +117,9 @@
 	"engines": {
 		"node": ">=22.13"
 	},
+	"dependencies": {
+		"zod": "^4.6.7"
+	},
 	"peerDependencies": {
 		"better-sqlite3": ">=11.0.0",
 		"postgres": "^3.4.0 || ^4.0.0",
@@ -139,7 +149,6 @@
 		"prettier": "^3.10.1",
 		"smee-client": "^5.0.0",
 		"ts-unused-exports": "^11.0.1",
-		"typescript": "npm:@typescript/typescript6@^6.0.2",
-		"zod": "^4.6.7"
+		"typescript": "npm:@typescript/typescript6@^6.0.2"
 	}
 }
