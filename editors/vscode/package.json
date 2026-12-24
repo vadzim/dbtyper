@@ -3,7 +3,6 @@
 	"displayName": "dbtyper SQL",
 	"description": "Colors the SQL inside dbtyper query strings and templates. Highlighting only: no language server, no TypeScript plugin.",
 	"version": "0.0.1",
-	"private": true,
 	"publisher": "dbtyper",
 	"license": "MIT",
 	"repository": {
@@ -36,7 +35,8 @@
 	},
 	"scripts": {
 		"build-grammar": "node scripts/build-grammar.mjs",
-		"test": "node --test test/*.test.mjs"
+		"test": "node --test test/*.test.mjs",
+		"package": "vsce package --no-dependencies"
 	},
 	"devDependencies": {
 		"tm-grammars": "^1.32.22",

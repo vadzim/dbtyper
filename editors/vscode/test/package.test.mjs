@@ -16,10 +16,16 @@ test("EDIT-1: the extension only contributes one injection grammar", () => {
 	}
 })
 
-test("EDIT-2: license MIT; the package is not published from here (held, spec PR #38)", () => {
+test("EDIT-2: license MIT; one .vsix is packed, then published to the Marketplace and Open VSX, by hand only", () => {
 	assert.equal(pkg.license, "MIT")
-	assert.equal(pkg.private, true)
-	assert.equal(pkg.scripts.publish, undefined)
+	assert.equal(pkg.private, undefined) // vsce refuses a private package
+	const flow = readFileSync(join(root, "..", "..", ".github", "workflows", "release-vscode.yml"), "utf8")
+	assert.match(flow, /^on:\n\s+workflow_dispatch:\s*$/m)
+	assert.equal(flow.match(/^\s+(push|pull_request|release|schedule):/m), null)
+	assert.equal([...flow.matchAll(/vsce@\d+ package/g)].length, 1)
+	assert.match(flow, /vsce@\d+ publish --packagePath dbtyper-sql\.vsix/)
+	assert.match(flow, /ovsx@\S+ publish dbtyper-sql\.vsix/)
+	assert.match(readFileSync(join(root, "LICENSE"), "utf8"), /Copyright \(c\) 2026 İsmail Karslı/) // TypeSQL's notice (EDIT-Q1)
 })
 
 test("the checked-in grammar is what scripts/grammar.mjs builds (npm run build-grammar)", () => {
