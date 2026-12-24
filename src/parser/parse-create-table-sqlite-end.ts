@@ -85,7 +85,9 @@ type ParseTableOptions<Tokens extends ParserMonad, Acc extends TableOptions, Db 
 						: never
 					: PeekToken<Tokens> extends TokenIdent<"with" | "tablespace">
 						? [Tokens, PgOnly<Db, "pg-table-storage", PeekToken<Tokens, "place">>]
-						: [Tokens, FormatError<Errors["EXPECTED_TABLE_OPTION_IN_CREATE_TABLE"], []>]
+						: PeekToken<Tokens> extends TokenIdent<"inherits">
+							? [Tokens, PgOnly<Db, "pg-inherits", PeekToken<Tokens, "place">>] // PGT-73
+							: [Tokens, FormatError<Errors["EXPECTED_TABLE_OPTION_IN_CREATE_TABLE"], []>]
 
 /** The other-dialect error of `Construct`, or the generic table-option error when the dialect has the construct. */
 type PgOnly<

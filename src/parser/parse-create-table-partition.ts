@@ -8,6 +8,7 @@ import type { DbtyperErrorShape, FormatError, Errors } from "../dbtyper-error.ts
 import type { SkipBracketedUntil, SkipFailedStatement } from "./skip-statement.ts"
 import type { DbDialectOnlyError } from "../core/dialect.ts"
 import type { DialectConstruct } from "../core/dialect-constructs.ts"
+import type { ParseInherits } from "./parse-create-table-inherits.ts"
 
 /**
  * PGT-49, PGT-50: what follows a PostgreSQL CREATE TABLE's column list or `PARTITION OF` bounds: `PARTITION BY`,
@@ -58,43 +59,45 @@ export type ParseTableTail<
 		? [SkipToken<Tokens>, Db, null]
 		: PeekToken<Tokens> extends TokenKey<"partition">
 			? ParsePartitionBy<SkipToken<Tokens>, Db, Sch, Tab>
-			: IsWord<PeekToken<Tokens>, "with"> extends true
-				? SkipToken<Tokens> extends infer R1 extends ParserMonad
-					? SkipGroup<R1> extends [infer R2 extends ParserMonad, infer E]
-						? AfterTailGroup<R2, E, Db, Sch, Tab>
-						: never
-					: never
-				: IsWord<PeekToken<Tokens>, "without"> extends true
+			: IsWord<PeekToken<Tokens>, "inherits"> extends true
+				? ParseInherits<Tokens, Db, Sch, Tab>
+				: IsWord<PeekToken<Tokens>, "with"> extends true
 					? SkipToken<Tokens> extends infer R1 extends ParserMonad
-						? IsWord<PeekToken<R1>, "oids"> extends true
-							? ParseTableTail<SkipToken<R1>, Db, Sch, Tab>
-							: IsWord<PeekToken<R1>, "rowid"> extends true
-								? DbDialectOnlyError<Db, "sqlite-without-rowid"> extends infer E extends
-										DbtyperErrorShape
-									? SkipFailedStatement<
-											R1,
-											Db,
-											ErrorAt<E, PeekToken<Tokens, "place">, PeekToken<R1, "place">>
-										> // ERR-18 (#393)
-									: Unexpected<R1, Db>
-								: Unexpected<R1, Db>
-						: never
-					: IsWord<PeekToken<Tokens>, "tablespace"> extends true
-						? SkipToken<Tokens> extends infer R1 extends ParserMonad
-							? AsIdent<PeekToken<R1>> extends TokenIdent<string>
-								? ParseTableTail<SkipToken<R1>, Db, Sch, Tab>
-								: Unexpected<R1, Db>
+						? SkipGroup<R1> extends [infer R2 extends ParserMonad, infer E]
+							? AfterTailGroup<R2, E, Db, Sch, Tab>
 							: never
-						: IsWord<PeekToken<Tokens>, "strict"> extends true
-							? SqliteTableOption<Tokens, Db, "sqlite-strict">
-							: SkipFailedStatement<
-									SkipToken<Tokens>,
-									Db,
-									ErrorAt<
-										FormatError<Errors["EXPECTED_SEMICOLON"], ["CREATE TABLE"]>,
-										PeekToken<Tokens, "place">
+						: never
+					: IsWord<PeekToken<Tokens>, "without"> extends true
+						? SkipToken<Tokens> extends infer R1 extends ParserMonad
+							? IsWord<PeekToken<R1>, "oids"> extends true
+								? ParseTableTail<SkipToken<R1>, Db, Sch, Tab>
+								: IsWord<PeekToken<R1>, "rowid"> extends true
+									? DbDialectOnlyError<Db, "sqlite-without-rowid"> extends infer E extends
+											DbtyperErrorShape
+										? SkipFailedStatement<
+												R1,
+												Db,
+												ErrorAt<E, PeekToken<Tokens, "place">, PeekToken<R1, "place">>
+											> // ERR-18 (#393)
+										: Unexpected<R1, Db>
+									: Unexpected<R1, Db>
+							: never
+						: IsWord<PeekToken<Tokens>, "tablespace"> extends true
+							? SkipToken<Tokens> extends infer R1 extends ParserMonad
+								? AsIdent<PeekToken<R1>> extends TokenIdent<string>
+									? ParseTableTail<SkipToken<R1>, Db, Sch, Tab>
+									: Unexpected<R1, Db>
+								: never
+							: IsWord<PeekToken<Tokens>, "strict"> extends true
+								? SqliteTableOption<Tokens, Db, "sqlite-strict">
+								: SkipFailedStatement<
+										SkipToken<Tokens>,
+										Db,
+										ErrorAt<
+											FormatError<Errors["EXPECTED_SEMICOLON"], ["CREATE TABLE"]>,
+											PeekToken<Tokens, "place">
+										>
 									>
-								>
 
 /** PGT-38: SQLite's table options `STRICT` and `WITHOUT ROWID` after the column list of another chain. */
 type SqliteTableOption<Tokens extends ParserMonad, Db extends JsqlDatabaseShape, Construct extends DialectConstruct> =
