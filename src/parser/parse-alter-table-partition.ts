@@ -11,6 +11,7 @@ import type { SkipFailedStatement } from "./skip-statement.ts"
 import type { ParseAlterActions, ParseAlterSkipAction, SkipUntilCommaOrSemi } from "./parse-alter-table.ts"
 import type { PartitionsOf, SkipGroup, WithProp, WithoutProp } from "./parse-create-table-partition.ts"
 import type { ParseAlterInherited } from "./parse-alter-table-inherits.ts"
+import type { TableNames } from "./inherits-links.ts"
 
 /**
  * ALTER TABLE on partitioned tables and storage options (PGT-49, PGT-50): the checks 3217 / 3218 on the column actions
@@ -26,7 +27,8 @@ type Inherited<Col extends string, Tab extends string> = FormatError<
 /**
  * The error of changing the existing column `Col` of `Sch.Tab` by `Kind` (`add`, `drop`, `rename`, `type`,
  * `drop-not-null`), else `null` (PGT-49): 3217 on a partition (a nullable parent column's DROP NOT NULL is allowed),
- * 3218 on a key column of a partitioned table dropped or retyped.
+ * 3218 on a key column of a partitioned table dropped or retyped, 3221 on a parent under `ALTER TABLE ONLY` (PGT-73,
+ * `alter_only`: `ParseAlterInherited`).
  */
 export type PartitionGuard<
 	Db extends JsqlDatabaseShape,
@@ -48,7 +50,22 @@ export type PartitionGuard<
 						? FormatError<Errors["PARTITION_KEY_COLUMN_CHANGE"], [Col, Tab]>
 						: null
 					: null
-				: null
+				: D extends { alter_only: true; children: infer L extends readonly string[] }
+					? Kind extends "add" | "rename" | "type"
+						? FormatError<
+								Errors["ALTER_ONLY_MUST_REACH_CHILDREN"],
+								[
+									Tab,
+									Kind extends "add"
+										? `ADD COLUMN ${Col}`
+										: Kind extends "rename"
+											? `RENAME COLUMN ${Col}`
+											: `ALTER COLUMN ${Col} TYPE`,
+									TableNames<L>,
+								]
+							>
+						: null
+					: null
 		: null
 
 /**
@@ -116,7 +133,7 @@ export type ParseAlterFollowed<
 	Only extends boolean,
 > =
 	JsqlDbGetData<Db, Sch, Tab> extends infer Before
-		? Before extends { children: readonly [string, ...string[]] }
+		? Before extends JsqlDataShape<"table"> & { children: readonly [string, ...string[]] }
 			? ParseAlterInherited<Tokens, Db, Sch, Tab, Only, Before>
 			: ParseAlterActions<Tokens, Db, Sch, Tab> extends [
 						infer Rest extends ParserMonad,

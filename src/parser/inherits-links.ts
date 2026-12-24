@@ -1,6 +1,6 @@
 import type { JsqlDatabaseShape, JsqlDataShape } from "../core/jsql-shapes.ts"
 import type { JsqlDbGetData, JsqlDbReplaceData } from "../core/jsql-utils.ts"
-import type { WithProp } from "./parse-create-table-partition.ts"
+import type { WithProp, WithoutProp } from "./parse-create-table-partition.ts"
 import type { ChildrenOf } from "./parse-create-table-inherits.ts"
 
 /**
@@ -78,6 +78,22 @@ export type UnlinkDropped<Db extends JsqlDatabaseShape, D, Sch extends string, N
 }
 	? SwapIn<Db, L, "children", `${Sch}.${Name}`, never>
 	: Db
+
+/** The table `D` without the `ALTER TABLE ONLY` mark of `ParseAlterInherited` (a RENAME TO moves it). */
+export type NoOnlyMark<D> = D extends JsqlDataShape & { alter_only: true } ? WithoutProp<D, "alter_only"> : D
+
+/** `Db` after DROP COLUMN `Col` of `Sch.Tab`: a table with children notes it for its ALTER (`ParseAlterInherited`). */
+export type MarkDropped<Db extends JsqlDatabaseShape, Sch extends string, Tab extends string, Col extends string> =
+	JsqlDbGetData<Db, Sch, Tab> extends infer D extends JsqlDataShape<"table"> & {
+		children: readonly [string, ...string[]]
+	}
+		? JsqlDbReplaceData<
+				Db,
+				Sch,
+				Tab,
+				WithProp<D, "alter_dropped", (D extends { alter_dropped: infer O } ? O : never) | Col>
+			>
+		: Db
 
 /** `ALTER TABLE ONLY p DROP COLUMN`: each child of `L` keeps the columns `Dropped` as its own. */
 export type KeepAsOwn<Db extends JsqlDatabaseShape, L extends readonly string[], Dropped> = [Dropped] extends [never]

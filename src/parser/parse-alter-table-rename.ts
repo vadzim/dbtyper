@@ -20,7 +20,7 @@ import type { UndeclareRenamedColumn, UndeclareRenamedTable } from "../core/json
 import type { SkipFailedExpression, SkipFailedStatement } from "./skip-statement.ts"
 import type { PartitionGuard, RenamePartitionKeyColumn } from "./parse-alter-table-partition.ts"
 import type { RenameInChildren } from "./parse-alter-table-inherits.ts"
-import type { RelinkRenamed } from "./inherits-links.ts"
+import type { NoOnlyMark, RelinkRenamed } from "./inherits-links.ts"
 import type { FinishAlterStatement, ParseAlterActions, ParseAlterAfterOptionalColumnKw } from "./parse-alter-table.ts"
 
 type ParseAlterRenameAfterToKw<
@@ -160,7 +160,8 @@ type ParseAlterRenameTable<
 						Db,
 						ErrorAt<FormatError<Errors["VIEW_BLOCKS_ALTER"], [Tab, V, Why]>, PeekToken<Tokens, "place">>
 					>
-				: UndeclareRenamedTable<Db, JsqlDbGetData<Db, Sch, Tab>> extends infer Data extends JsqlDataShape // JSON-10
+				: UndeclareRenamedTable<Db, NoOnlyMark<JsqlDbGetData<Db, Sch, Tab>>> extends infer Data extends
+							JsqlDataShape // JSON-10; PGT-73: no ONLY mark
 					? FinishAlterStatement<
 							SkipToken<Tokens>,
 							JsqlDbViewsRenameTable<

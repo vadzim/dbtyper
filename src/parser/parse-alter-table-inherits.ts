@@ -2,26 +2,25 @@ import type { JsqlDatabaseShape, JsqlDataShape } from "../core/jsql-shapes.ts"
 import type { JsqlDbGetData, JsqlDbReplaceData } from "../core/jsql-utils.ts"
 import type { JsqlDbRenameColumn } from "../core/jsql-columns-db.ts"
 import type { SqlTypeOf, SqlTypeShape } from "../core/sql-type-shape.ts"
-import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
-import type { ErrorUpTo, ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
-import type { AsIdent, TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
+import type { DbtyperErrorShape } from "../dbtyper-error.ts"
+import type { ParserMonad } from "../lexer/parser-monad.ts"
 import type { Acc, AddColumns, ChildrenOf, Inherited } from "./parse-create-table-inherits.ts"
-import type { WithProp } from "./parse-create-table-partition.ts"
-import type { ParseAlterActions, SkipUntilCommaOrSemi } from "./parse-alter-table.ts"
-import type { SkipFailedStatement } from "./skip-statement.ts"
-import type { KeepAsOwn, TableNames } from "./inherits-links.ts"
+import type { WithProp, WithoutProp } from "./parse-create-table-partition.ts"
+import type { ParseAlterActions } from "./parse-alter-table.ts"
+import type { KeepAsOwn } from "./inherits-links.ts"
 
 /**
  * PGT-73: an ALTER TABLE of a table with INHERITS `children` reaches each child and its children. RENAME COLUMN
  * follows at once (`RenameInChildren`); ADD, DROP and ALTER TYPE follow at the end of the statement, from the
- * parent's columns before and after it and the names its DROP COLUMN actions named (`FollowChildren`): an added
- * column merges into the child's column of that name (3219 when the types differ), a dropped one leaves the child
- * unless the child declared it itself (it is not in the child's `inherited_columns`) or another of its `parents`
- * still has it, a retyped one takes the new type and keeps the child's NOT NULL. A name dropped and added again in
- * one statement is a new column, not a retype (#463).
- * `ALTER TABLE ONLY` (#463): ADD COLUMN, RENAME COLUMN and ALTER COLUMN TYPE are 3221, as in PostgreSQL; DROP COLUMN
- * leaves each child's column its own; other actions change the parent only.
- * Only tables with children are scanned (`ParseAlterFollowed`, src/parser/parse-alter-table-partition.ts).
+ * parent's columns before and after it and the names its DROP COLUMN actions dropped (`alter_dropped`, set by
+ * `MarkDropped`, src/parser/inherits-links.ts): an added column merges into the child's column of that name (3219
+ * when the types differ), a dropped one leaves the child unless the child declared it itself (it is not in the child's
+ * `inherited_columns`) or another of its `parents` still has it, a retyped one takes the new type and keeps the
+ * child's NOT NULL. A name dropped and added again in one statement is a new column, not a retype (#463).
+ * `ALTER TABLE ONLY` (#463): the parent carries `alter_only` during the statement, so `PartitionGuard`
+ * (src/parser/parse-alter-table-partition.ts) makes ADD COLUMN, RENAME COLUMN and ALTER COLUMN TYPE 3221, as in
+ * PostgreSQL; DROP COLUMN leaves each child's column its own; other actions change the parent only. Both marks live
+ * for one statement only: the tokens are read once (monadcheck), so they cannot be scanned ahead.
  */
 export type ParseAlterInherited<
 	Tokens extends ParserMonad,
@@ -29,113 +28,41 @@ export type ParseAlterInherited<
 	Sch extends string,
 	Tab extends string,
 	Only extends boolean,
-	Before extends { children: readonly string[] },
+	Before extends JsqlDataShape<"table"> & { children: readonly string[] },
 > =
-	ScanActions<Tokens, Only, never> extends infer S
-		? [S] extends [string] // the dropped names (`never`: none)
-			? ParseAlterActions<Tokens, Db, Sch, Tab> extends [
-					infer Rest extends ParserMonad,
-					infer Db1 extends JsqlDatabaseShape,
-					infer Err,
-				]
-				? Err extends null
-					? Only extends true
-						? [Rest, KeepAsOwn<Db1, Before["children"], S>, null]
-						: FollowChildren<
-									Db1,
-									Before,
-									JsqlDbGetData<Db1, Sch, Tab>,
-									Tab,
-									S,
-									`${Sch}.${Tab}`
-							  > extends infer Db2
-							? Db2 extends JsqlDatabaseShape
-								? [Rest, Db2, null]
-								: [Rest, Db, Db2]
+	ParseAlterActions<
+		Tokens,
+		Only extends true ? JsqlDbReplaceData<Db, Sch, Tab, WithProp<Before, "alter_only", true>> : Db,
+		Sch,
+		Tab
+	> extends [infer Rest extends ParserMonad, infer Db1 extends JsqlDatabaseShape, infer Err]
+		? Err extends null
+			? JsqlDbGetData<Db1, Sch, Tab> extends infer A
+				? A extends JsqlDataShape<"table">
+					? (A extends { alter_dropped: infer D } ? D : never) extends infer Dropped
+						? WithoutProp<WithoutProp<A, "alter_only">, "alter_dropped"> extends infer After extends
+								JsqlDataShape<"table">
+							? JsqlDbReplaceData<Db1, Sch, Tab, After> extends infer Db2 extends JsqlDatabaseShape
+								? Only extends true
+									? [Rest, KeepAsOwn<Db2, Before["children"], Dropped>, null]
+									: FollowChildren<
+												Db2,
+												Before,
+												After,
+												Tab,
+												Dropped,
+												`${Sch}.${Tab}`
+										  > extends infer Db3
+										? Db3 extends JsqlDatabaseShape
+											? [Rest, Db3, null]
+											: [Rest, Db, Db3]
+										: never
+								: never
 							: never
-					: [Rest, Db1, Err]
+						: never
+					: [Rest, Db1, null] // renamed away (RENAME TO is its own statement)
 				: never
-			: S extends readonly [infer Act extends string, infer At extends ParserMonad, infer End extends ParserMonad]
-				? SkipFailedStatement<
-						At,
-						Db,
-						ErrorUpTo<
-							FormatError<
-								Errors["ALTER_ONLY_MUST_REACH_CHILDREN"],
-								[Tab, Act, TableNames<Before["children"]>]
-							>,
-							PeekToken<At, "place">,
-							PeekToken<End, "place">
-						>
-					>
-				: never
-		: never
-
-type ConstraintKw =
-	| TokenKey<"constraint">
-	| TokenKey<"primary">
-	| TokenKey<"unique">
-	| TokenKey<"foreign">
-	| TokenKey<"check">
-	| TokenIdent<"exclude">
-type TypeKw = TokenKey<"type"> | TokenIdent<"type"> | TokenKey<"set">
-
-/** After the optional `COLUMN` keyword. */
-type NoColumnKw<T extends ParserMonad> = PeekToken<T> extends TokenKey<"column"> ? SkipToken<T> : T
-
-/**
- * The action list from `T`: the names DROP COLUMN drops (a union), or with `Only` the first action that must reach the
- * children, `[its text, its start, its end]`.
- */
-type ScanActions<T extends ParserMonad, Only extends boolean, Dropped extends string> =
-	SkipToken<T> extends infer R1 extends ParserMonad
-		? PeekToken<T> extends TokenKey<"add">
-			? PeekToken<R1> extends ConstraintKw
-				? NextAction<T, Only, Dropped>
-				: Must<T, Only, Dropped, `ADD COLUMN ${NameAt<NoColumnKw<R1>>}`>
-			: PeekToken<T> extends TokenKey<"rename">
-				? PeekToken<R1> extends TokenKey<"to"> | TokenKey<"constraint">
-					? NextAction<T, Only, Dropped>
-					: Must<T, Only, Dropped, `RENAME COLUMN ${NameAt<NoColumnKw<R1>>}`>
-				: PeekToken<T> extends TokenKey<"alter">
-					? Only extends true
-						? PeekToken<SkipToken<NoColumnKw<R1>>> extends TypeKw
-							? PeekToken<SkipToken<NoColumnKw<R1>>> extends TokenKey<"set">
-								? PeekToken<SkipToken<SkipToken<NoColumnKw<R1>>>> extends
-										TokenKey<"data"> | TokenIdent<"data">
-									? Must<T, Only, Dropped, `ALTER COLUMN ${NameAt<NoColumnKw<R1>>} TYPE`>
-									: NextAction<T, Only, Dropped>
-								: Must<T, Only, Dropped, `ALTER COLUMN ${NameAt<NoColumnKw<R1>>} TYPE`>
-							: NextAction<T, Only, Dropped>
-						: NextAction<T, Only, Dropped>
-					: PeekToken<T> extends TokenKey<"drop">
-						? NoColumnKw<R1> extends infer R2 extends ParserMonad
-							? PeekToken<R2> extends TokenKey<"constraint">
-								? NextAction<T, Only, Dropped>
-								: NextAction<T, Only, Dropped | NameAt<R2>>
-							: never
-						: NextAction<T, Only, Dropped>
-		: never
-
-/** The column name at `T`, after `IF [NOT] EXISTS`. */
-type NameAt<T extends ParserMonad> =
-	PeekToken<T> extends TokenKey<"if" | "not" | "exists">
-		? NameAt<SkipToken<T>>
-		: AsIdent<PeekToken<T>> extends TokenIdent<infer N extends string>
-			? N
-			: never
-
-type Must<T extends ParserMonad, Only extends boolean, Dropped extends string, Act extends string> = Only extends true
-	? SkipUntilCommaOrSemi<T> extends [infer R extends ParserMonad, unknown]
-		? [Act, T, R]
-		: never
-	: NextAction<T, Only, Dropped>
-
-type NextAction<T extends ParserMonad, Only extends boolean, Dropped extends string> =
-	SkipUntilCommaOrSemi<T> extends [infer R extends ParserMonad, unknown]
-		? PeekToken<R> extends TokenKey<",">
-			? ScanActions<SkipToken<R>, Only, Dropped>
-			: Dropped
+			: [Rest, Db, Err]
 		: never
 
 /** `FollowChildren` of each child: `Db`, or the first error. */

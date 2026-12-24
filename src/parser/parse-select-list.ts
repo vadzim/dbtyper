@@ -13,6 +13,17 @@ import type { SkipFailedExpression } from "./skip-statement.ts"
 import type { RawSelectItem, RawSelectParamItem } from "./parse-select.ts"
 import type { NamePos } from "./parse-ident-chain.ts"
 
+/** One select item, or `*`. */
+type ParseStarOrItem<
+	Tokens extends ParserMonad,
+	Db extends JsqlDatabaseShape,
+	Params extends ExpressionParamsShape,
+	OuterScope extends ScopeMap,
+> =
+	PeekToken<Tokens> extends TokenKey<"*">
+		? [SkipToken<Tokens>, AstLeaf<"star">]
+		: ParseOneRawSelectItem<Tokens, Db, Params, OuterScope>
+
 /**
  * The select list, one type-alias step per item: TypeScript allows 1,000 tail-recursive alias steps, so two aliases
  * per item stopped at 500 items, a 1,000-token `select 1, 1, …` (LIM-1, #464). Keep the comma handling inline.
@@ -26,11 +37,7 @@ export type ParseRawSelectList<
 > =
 	PeekToken<Tokens> extends TokenKey<"from">
 		? [Tokens, Acc]
-		: (
-					PeekToken<Tokens> extends TokenKey<"*">
-						? [SkipToken<Tokens>, AstLeaf<"star">]
-						: ParseOneRawSelectItem<Tokens, Db, Params, OuterScope>
-			  ) extends [infer AfterItem extends ParserMonad, infer It]
+		: ParseStarOrItem<Tokens, Db, Params, OuterScope> extends [infer AfterItem extends ParserMonad, infer It]
 			? It extends DbtyperErrorShape
 				? SkipFailedExpression<AfterItem, It>
 				: It extends RawSelectItem
