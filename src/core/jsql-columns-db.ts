@@ -9,31 +9,17 @@ import type {
 } from "./jsql-utils.ts"
 import type {
 	JsqlDataGetColumnType,
-	JsqlTableReplaceColumn,
-	JsqlTableRenameColumn,
 	JsqlTableReplaceColumnType,
 	JsqlTableReplaceColumnNullability,
 	JsqlTableReplaceColumnDefault,
-	JsqlColumnShape,
 } from "./jsql-columns.ts"
+import type { JsqlTableDropColumns, JsqlTableRenameColumn } from "./jsql-table-rewrite.ts"
 
 type JsqlSchemaGetColumnType<
 	Schema extends JsqlSchemaShape | null,
 	Tab extends string,
 	Col extends string,
 > = JsqlDataGetColumnType<JsqlSchemaGetTable<Schema, Tab>, Col>
-
-type JsqlSchemaReplaceColumn<
-	Schema extends JsqlSchemaShape | null,
-	Tab extends string,
-	Col extends string,
-	Column extends JsqlColumnShape | SqlTypeShape | null,
-	Spelling extends string,
-> =
-	JsqlTableReplaceColumn<JsqlSchemaGetTable<Schema, Tab>, Col, Column, Spelling> extends infer T extends
-		JsqlDataShape | null
-		? JsqlSchemaReplaceData<Schema, Tab, T>
-		: never
 
 type JsqlSchemaReplaceColumnType<
 	Schema extends JsqlSchemaShape | null,
@@ -67,27 +53,21 @@ export type JsqlDbGetColumnType<
 	Name extends string,
 > = JsqlSchemaGetColumnType<JsqlDbGetSchema<Db, Sch>, Tab, Name>
 
-/**
- * Adds, replaces (`Column`) or drops (`null`) a column. An added column goes last in the declaration order; its SQLite
- * spelling comes from `pendingSpelled` (set where its name was read, see `WithColumnSpelling`), which is cleared.
- */
-export type JsqlDbReplaceColumn<
+/** `ALTER TABLE … DROP COLUMN` (#444: one pass, `JsqlTableDropColumns`); a pending SQLite spelling is cleared. */
+export type JsqlDbDropColumn<
 	Db extends JsqlDatabaseShape,
 	Sch extends string,
 	Tab extends string,
-	Name extends string,
-	Column extends JsqlColumnShape | SqlTypeShape | null,
+	Col extends string,
 > = JsqlDbReplaceSchema<
 	WithoutPendingSpelled<Db>,
 	Sch,
-	JsqlSchemaReplaceColumn<JsqlDbGetSchema<Db, Sch>, Tab, Name, Column, PendingSpellingOf<Db, Name>>
+	JsqlSchemaReplaceData<
+		JsqlDbGetSchema<Db, Sch>,
+		Tab,
+		JsqlTableDropColumns<JsqlSchemaGetTable<JsqlDbGetSchema<Db, Sch>, Tab>, Col>
+	>
 >
-
-type PendingSpellingOf<Db, Name extends string> = Db extends { pendingSpelled: infer P }
-	? Name extends keyof P
-		? P[Name] & string
-		: never
-	: never
 
 type WithoutPendingSpelled<Db extends JsqlDatabaseShape> = Db extends { pendingSpelled: unknown }
 	? JsqlDbOmitProps<Db, "pendingSpelled">
