@@ -32,5 +32,5 @@ export async function readFlyway(source: string): Promise<MigrationHistory> {
 		}
 		notes.push(...placeholderNote(name, sql))
 	}
-	return { dialect: undefined, migrations, skipped: undo > 0 ? { "Flyway undo (U)": undo } : {}, notes }
+	return { dialect: undefined, migrations, skipped: undo > 0 ? { "undo migrations (Flyway U)": undo } : {}, notes }
 }

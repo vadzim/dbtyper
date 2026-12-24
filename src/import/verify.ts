@@ -28,13 +28,21 @@ function stepLines(chain: string): Map<number, number> {
 
 /**
  * Writes the output into `dir` and type-checks it. A migration that types statement by statement but not as a whole
- * becomes an untyped step too (one pass, not a loop); any other error is an ImportError. Returns the final output.
+ * becomes an untyped step too (one pass, not a loop); any other error is an ImportError. Returns the final output
+ * (the tool's own text of every file, edited modules included).
  */
-export async function verifyChain(dir: string, dialect: ImportDialect, planned: PlannedMigration[], options: string) {
+export async function verifyChain(
+	dir: string,
+	dialect: ImportDialect,
+	planned: PlannedMigration[],
+	options: string,
+	edited: Map<string, string>,
+) {
 	await writeFile(join(dir, OPTIONS_FILE), options)
 	for (let round = 0; ; round++) {
 		const output = renderOutput(dialect, planned)
-		for (const [name, text] of output.texts) await writeFile(join(dir, name), text)
+		// IMP-10: the chain is checked with the modules the user edited as they are.
+		for (const [name, text] of output.texts) await writeFile(join(dir, name), edited.get(name) ?? text)
 		const errors = await typecheckDir(dir)
 		if (errors.length === 0) return output
 		const lines = stepLines(output.texts.get("index.ts")!)
