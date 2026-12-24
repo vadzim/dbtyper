@@ -13,9 +13,9 @@ import type { ParseTableTail, Unexpected, WithProp } from "./parse-create-table-
  * list order, then its own; a name met twice is one column, NOT NULL if any source is, with the first DEFAULT met
  * from the child, else from the parents. Only NOT NULL and DEFAULT carry over: no identity, primary key, unique or
  * foreign key. A merged column of two types is 3219. Parsed only on INHERITS, so other tables pay nothing.
- * The state keeps what parent ALTERs need (#459, src/parser/parse-alter-table-inherits.ts): `children` on each parent
- * (a tuple of `schema.table`), `parents` (the same) and `inherited_columns` (the names it did not declare, a union)
- * on the child.
+ * The state keeps what parent ALTERs need (src/parser/parse-alter-table-inherits.ts): `children` on each parent (a
+ * tuple of `schema.table`), `parents` (the same) and `inherited_columns` (the names it did not declare, a union) on
+ * the child. RENAME TO and DROP TABLE keep the links in step (src/parser/inherits-links.ts, #463).
  */
 export type ParseInherits<
 	Tokens extends ParserMonad,
@@ -156,8 +156,11 @@ export type Inherited<T extends JsqlDataShape<"table">> = {
 	order: OrderOf<T>
 }
 
-/** `A` with the columns of `S` (named `Name`) added or merged, or 3219 for the first merged column of another type. */
-export type AddColumns<A extends Acc, S extends Cols, Tab extends string, Name extends string> =
+/**
+ * `A` with the columns of `S` (named `Name`) added or merged, or 3219 for the first merged column of another type;
+ * `Alter`: `S` is what the parent `Name` added by ALTER TABLE to its child `Tab`, and the text names that ALTER.
+ */
+export type AddColumns<A extends Acc, S extends Cols, Tab extends string, Name extends string, Alter = false> =
 	FirstIn<S["order"], Clash<A["columns"], S["columns"]>> extends infer K extends string
 		? [K] extends [never]
 			? {
@@ -179,7 +182,15 @@ export type AddColumns<A extends Acc, S extends Cols, Tab extends string, Name e
 				}
 			: FormatError<
 					Errors["INHERITED_COLUMN_TYPE_CLASH"],
-					[Tab, K, A["columns"][K]["type"], A["from"][K], S["columns"][K]["type"], Name]
+					Alter extends true
+						? [
+								`ALTER TABLE ${Name} ADD COLUMN ${K}`,
+								`child table ${Tab} has ${K} of type ${A["columns"][K]["type"]}, not ${S["columns"][K]["type"]}`,
+							]
+						: [
+								`CREATE TABLE ${Tab}`,
+								`inherited column ${K} has type ${A["columns"][K]["type"]} in ${A["from"][K]} and ${S["columns"][K]["type"]} in ${Name}`,
+							]
 				>
 		: never
 
