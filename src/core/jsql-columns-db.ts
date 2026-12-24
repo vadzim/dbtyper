@@ -10,12 +10,12 @@ import type {
 import type {
 	JsqlDataGetColumnType,
 	JsqlTableReplaceColumn,
-	JsqlTableRenameColumn,
 	JsqlTableReplaceColumnType,
 	JsqlTableReplaceColumnNullability,
 	JsqlTableReplaceColumnDefault,
 	JsqlColumnShape,
 } from "./jsql-columns.ts"
+import type { JsqlTableRenameColumn } from "./jsql-table-rewrite.ts"
 
 type JsqlSchemaGetColumnType<
 	Schema extends JsqlSchemaShape | null,

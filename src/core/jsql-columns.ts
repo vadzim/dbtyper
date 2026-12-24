@@ -1,5 +1,5 @@
 import type { JsqlDataShape, JsqlColumnFactsEntry } from "./jsql-shapes.ts"
-import type { FromEntries, OmitProp, ReplaceProp } from "./type-utils.ts"
+import type { OmitProp, ReplaceProp } from "./type-utils.ts"
 import type { SqlTypeShape, SqlTypeOf, NonNull } from "./sql-type-shape.ts"
 import type { JsqlConstraints, JsqlConstraintRefs, JsqlTableWithPrimaryKey } from "./jsql-utils.ts"
 
@@ -8,17 +8,6 @@ export type JsqlDataGetColumnType<Data extends JsqlDataShape | null, Col extends
 		? Data["columns"][Col & keyof Data["columns"]]
 		: null
 	: null
-
-type JsqlTableGetColumnFacts<Table extends JsqlDataShape<"table"> | null, Col extends string> =
-	Table extends JsqlDataShape<"table">
-		? Table["column_facts"] extends infer Facts
-			? Facts extends Record<string, unknown>
-				? Col extends keyof Facts
-					? Facts[Col & keyof Facts]
-					: null
-				: null
-			: null
-		: null
 
 export type JsqlTableReplaceColumn<
 	Table extends JsqlDataShape<"table"> | null,
@@ -62,16 +51,6 @@ export type WithoutName<
 	Acc extends readonly string[] = [],
 > = Names extends readonly [infer H extends string, ...infer R extends readonly string[]]
 	? WithoutName<R, Name, H extends Name ? Acc : [...Acc, H]>
-	: Acc
-
-/** `Names` with `Old` replaced by `New` in place. */
-type RenameName<
-	Names extends readonly string[],
-	Old extends string,
-	New extends string,
-	Acc extends readonly string[] = [],
-> = Names extends readonly [infer H extends string, ...infer R extends readonly string[]]
-	? RenameName<R, Old, New, [...Acc, H extends Old ? New : H]>
 	: Acc
 
 /**
@@ -139,32 +118,6 @@ type WithoutUserTypes<T, Old, Col extends string> = Old extends { user_types: in
 		: ReplaceProp<T, "user_types", OmitProp<U, Col>>
 	: T
 
-/** A renamed column keeps its domain or composite type under its new name. */
-type WithRenamedUserType<T, Old extends string, New extends string> = T extends { user_types: infer U }
-	? Old extends keyof U
-		? ReplaceProp<T, "user_types", ReplaceProp<OmitProp<U, Old>, New, U[Old]>>
-		: T
-	: T
-
-/** A renamed column keeps its constraints under its new name. */
-type WithRenamedConstraintColumn<T, Old extends string, New extends string> = T extends {
-	constraints: { names: infer N extends string; columns: infer M }
-}
-	? { [K in keyof M]-?: [K, Old extends M[K] ? Exclude<M[K], Old> | New : M[K]] }[keyof M] extends infer E extends
-			readonly [PropertyKey, unknown]
-		? ReplaceProp<T, "constraints", JsqlConstraints<N, FromEntries<E>, JsqlConstraintRefs<T>>>
-		: T
-	: T
-
-/** A renamed column stays in the PRIMARY KEY under its new name. */
-type WithRenamedPkColumn<T, Old extends string, New extends string> = T extends {
-	primary_key: { columns: infer C extends string; name: infer N extends string }
-}
-	? Old extends C
-		? JsqlTableWithPrimaryKey<T, { columns: Exclude<C, Old> | New; name: N }>
-		: T
-	: T
-
 /** Sets (or, with `never`, drops) the declared spelling of `Col`; tables with no spellings stay without the field. */
 type WithSpelling<T, Old, Col extends string, Spelling extends string> = [Spelling] extends [never]
 	? Old extends { spelled: infer S }
@@ -173,45 +126,6 @@ type WithSpelling<T, Old, Col extends string, Spelling extends string> = [Spelli
 			: ReplaceProp<T, "spelled", OmitProp<S, Col>>
 		: T
 	: ReplaceProp<T, "spelled", ReplaceProp<Old extends { spelled: infer S } ? S : {}, Col, Spelling>>
-
-/** `ALTER TABLE … RENAME COLUMN Old TO New`: the column keeps its place, type and facts (#150); `Spelling` as written (SQLite). */
-export type JsqlTableRenameColumn<
-	Table extends JsqlDataShape<"table"> | null,
-	Old extends string,
-	New extends string,
-	Spelling extends string,
-> =
-	Table extends JsqlDataShape<"table">
-		? JsqlTableGetColumn<Table, Old> extends infer OldCol extends JsqlColumnShape
-			? JsqlTableReplaceColumnData<Table, Old, null> extends infer T0 extends JsqlDataShape<"table">
-				? WithRenamedUserType<
-						WithRenamedConstraintColumn<
-							WithRenamedPkColumn<JsqlTableReplaceColumnData<T0, New, OldCol>, Old, New>,
-							Old,
-							New
-						>,
-						Old,
-						New
-					> extends infer T
-					? WithSpelling<
-							WithSpelling<
-								Table extends { order: infer O extends readonly string[] }
-									? ReplaceProp<T, "order", RenameName<O, Old, New>>
-									: T,
-								Table,
-								Old,
-								never
-							>,
-							Table,
-							New,
-							Spelling
-						> extends infer Renamed extends JsqlDataShape<"table">
-						? Renamed
-						: never
-					: never
-				: never
-			: null
-		: null
 
 export type JsqlTableReplaceColumnType<
 	Table extends JsqlDataShape<"table"> | null,
@@ -322,11 +236,6 @@ export type JsqlTableReplaceColumnDefault<
 		: null
 
 export type JsqlColumnShape = JsqlColumnFactsEntry & { type: SqlTypeShape }
-
-type JsqlTableGetColumn<Table extends JsqlDataShape<"table"> | null, Name extends string> =
-	JsqlDataGetColumnType<Table, Name> extends infer Type extends SqlTypeShape
-		? { type: Type } & (JsqlTableGetColumnFacts<Table, Name> extends infer Facts extends {} ? Facts : {})
-		: null
 
 /**
  * TYPE-18 CASCADE, #179: the table without the columns `Cols` (a union), as DROP COLUMN leaves it: order, spellings,

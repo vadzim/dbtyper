@@ -1,0 +1,107 @@
+import type { JsqlDataShape } from "./jsql-shapes.ts"
+import type { FromEntries, ObjectOf, PropertyPair as Pair } from "./type-utils.ts"
+import type { JsqlConstraints } from "./jsql-constraints.ts"
+import type { JsqlPrimaryKeyOf } from "./jsql-utils.ts"
+
+/** The fields of a table that RENAME COLUMN changes. */
+type RenameFields = "columns" | "column_facts" | "order" | "spelled" | "primary_key" | "constraints" | "user_types"
+
+/**
+ * #444: RENAME COLUMN rebuilds the table in one pass, as `JsqlDbAddColumn` does (src/core/jsql-add-column.ts): the
+ * table's fields are walked once and each field it changes is computed from the table (columns, facts, order,
+ * spellings, primary key, constraints, user types). The `ObjectOf` is the result of its own alias
+ * ({@link RenamedTable}), never the check type of a conditional here: written there it kept this alias's mapper,
+ * and every later state instantiated it again (40 renames: 2.5x the instantiations).
+ */
+export type JsqlTableRenameColumn<
+	Table extends JsqlDataShape<"table"> | null,
+	Old extends string,
+	New extends string,
+	Spelling extends string,
+> =
+	Table extends JsqlDataShape<"table">
+		? Old extends keyof Table["columns"]
+			? RenamedTable<Table, Old, New, Spelling> extends infer T extends JsqlDataShape<"table">
+				? T
+				: never
+			: null
+		: null
+
+/** The renamed table (see {@link JsqlTableRenameColumn}). */
+type RenamedTable<
+	Table extends JsqlDataShape<"table">,
+	Old extends string,
+	New extends string,
+	Spelling extends string,
+> = { [P in keyof Table]-?: [P, Table[P]] }[keyof Table] extends infer Own extends Pair
+	? ObjectOf<
+			| (Own extends readonly [RenameFields, unknown] ? never : Own)
+			| ["columns", Renamed<Table["columns"], Old, New>]
+			| ["column_facts", Renamed<Table["column_facts"], Old, New, {}>]
+			| (Table extends { order: infer O extends readonly string[] } ? ["order", RenameName<O, Old, New>] : never)
+			| (Table extends { spelled: infer S }
+					? ["spelled", Respelled<S, Old, New, Spelling>]
+					: [Spelling] extends [never]
+						? never
+						: ["spelled", ObjectOf<[New, Spelling]>])
+			| (Table extends { primary_key: infer P } ? ["primary_key", RenamedPk<P, Old, New>] : never)
+			| (Table extends { constraints: infer K } ? ["constraints", RenamedConstraints<K, Old, New>] : never)
+			| (Table extends { user_types: infer U }
+					? ["user_types", Old extends keyof U ? Renamed<U, Old, New> : U]
+					: never)
+		>
+	: never
+
+/** A renamed column stays in the PRIMARY KEY under its new name. */
+type RenamedPk<P, Old extends string, New extends string> = P extends {
+	columns: infer C extends string
+	name: infer N extends string
+}
+	? Old extends C
+		? JsqlPrimaryKeyOf<Exclude<C, Old> | New, N>
+		: P
+	: P
+
+/** `M` with the key `Old` renamed to `New`, its value kept (`Add`: the value of `New` when `M` has no `Old`). */
+type Renamed<M, Old extends string, New extends string, Add = never> = {
+	[P in keyof M]-?: [P, M[P]]
+}[keyof M] extends infer E extends Pair
+	? ObjectOf<
+			| Exclude<E, readonly [Old, unknown]>
+			| (Old extends E[0]
+					? E extends readonly [Old, infer V]
+						? [New, V]
+						: never
+					: [Add] extends [never]
+						? never
+						: [New, Add])
+		>
+	: never
+
+/** The spellings without `Old`'s and with `New`'s (`never`: none). */
+type Respelled<S, Old extends string, New extends string, Spelling extends string> = {
+	[P in keyof S]-?: [P, S[P]]
+}[keyof S] extends infer E extends Pair
+	? ObjectOf<Exclude<E, readonly [Old, unknown]> | ([Spelling] extends [never] ? never : [New, Spelling])>
+	: never
+
+/** The constraints with the column `Old` (in what each named constraint involves) renamed to `New`. */
+type RenamedConstraints<K, Old extends string, New extends string> = K extends {
+	names: infer N extends string
+	columns: infer M
+}
+	? { [P in keyof M]-?: [P, Old extends M[P] ? Exclude<M[P], Old> | New : M[P]] }[keyof M] extends infer E extends
+			Pair
+		? JsqlConstraints<N, FromEntries<E>, K extends { refs: infer R } ? R : {}>
+		: K
+	: K
+
+/** `Names` with `Old` replaced by `New` in place. */
+type RenameName<
+	Names extends readonly string[],
+	Old extends string,
+	New extends string,
+	Acc extends readonly string[] = [],
+> = Names extends readonly [infer H extends string, ...infer R extends readonly string[]]
+	? RenameName<R, Old, New, [...Acc, H extends Old ? New : H]>
+	: Acc
