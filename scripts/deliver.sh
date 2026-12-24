@@ -29,6 +29,11 @@ git merge --no-ff -m "${1:-Merge $feature}" "$feature"
 
 export GATE_BASE="origin/$target"
 mkdir -p .logs
+# The merge may bring a newer lockfile than this worktree's node_modules was installed from.
+if ! git diff --quiet "$feature" HEAD -- ':(glob)**/package-lock.json'; then
+	echo "deliver: npm ci (lockfile changed)"
+	"${DELIVER_HEAVY:-$HOME/work/dbtyper/heavy}" npm ci >.logs/deliver-ci.log 2>&1 || { tail -20 .logs/deliver-ci.log >&2; exit 1; }
+fi
 gate_rc=0
 npm run --silent gate >.logs/deliver-gate.log 2>&1 || gate_rc=$?
 cat .logs/deliver-gate.log
