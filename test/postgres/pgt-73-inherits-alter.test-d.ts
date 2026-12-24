@@ -28,9 +28,7 @@ expectType<typeof _at>(toBe<Array<{ at: Date }>>())
 const _merge = sqlMigrations({ driver: mockDriver })
 	.apply(`create table base (id bigint primary key);`)
 	.apply(`create table ev (kind text) inherits (base);`)
-	.apply(`alter table base add column kind text;`)
-	.database()
-const _kind = await _merge.query(`select kind from ev`)
+const _kind = await _merge.apply(`alter table base add column kind text;`).database().query(`select kind from ev`)
 expectType<typeof _kind>(toBe<Array<{ kind: string | null }>>())
 
 // ❌ ERROR: PGT-73 ADD COLUMN of another type than the child's column → 3219

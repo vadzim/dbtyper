@@ -13,6 +13,9 @@ import type { ParseTableTail, Unexpected, WithProp } from "./parse-create-table-
  * list order, then its own; a name met twice is one column, NOT NULL if any source is, with the first DEFAULT met
  * from the child, else from the parents. Only NOT NULL and DEFAULT carry over: no identity, primary key, unique or
  * foreign key. A merged column of two types is 3219. Parsed only on INHERITS, so other tables pay nothing.
+ * The state keeps what parent ALTERs need (#459, src/parser/parse-alter-table-inherits.ts): `children` on each parent
+ * (a tuple of `schema.table`), `parents` (the same) and `inherited_columns` (the names it did not declare, a union)
+ * on the child.
  */
 export type ParseInherits<
 	Tokens extends ParserMonad,
@@ -22,14 +25,14 @@ export type ParseInherits<
 > =
 	SkipToken<Tokens> extends infer R1 extends ParserMonad
 		? PeekToken<R1> extends TokenKey<"(">
-			? InheritsParent<SkipToken<R1>, Db, Sch, Tab, PeekToken<Tokens, "place">, NoColumns>
+			? InheritsParent<SkipToken<R1>, Db, Sch, Tab, PeekToken<Tokens, "place">, NoColumns, []>
 			: Unexpected<R1, Db>
 		: never
 
 type Cols = { columns: Record<string, SqlTypeShape>; facts: Record<string, unknown>; order: readonly string[] }
 type NoColumns = { columns: {}; facts: {}; order: []; from: {} }
 /** The columns so far; `from`: the table each column came from first (for the 3219 text). */
-type Acc = Cols & { from: Record<string, string> }
+export type Acc = Cols & { from: Record<string, string> }
 
 type ParentNameRow = {
 	name: FormatError<Errors["EXPECTED_TABLE_NAME"], ["in INHERITS"]>
@@ -49,6 +52,7 @@ type InheritsParent<
 	Tab extends string,
 	At extends TokenPlace,
 	A extends Acc,
+	Ps extends readonly string[],
 > =
 	ParseNameParts<Tokens, Db, ParentNameRow> extends [
 		infer R extends ParserMonad,
@@ -62,9 +66,9 @@ type InheritsParent<
 				? AddColumns<A, Inherited<P>, Tab, PTab> extends infer A2
 					? A2 extends Acc
 						? PeekToken<R> extends TokenKey<",">
-							? InheritsParent<SkipToken<R>, Db, Sch, Tab, At, A2>
+							? InheritsParent<SkipToken<R>, Db, Sch, Tab, At, A2, [...Ps, `${PSch}.${PTab}`]>
 							: PeekToken<R> extends TokenKey<")">
-								? InheritsChild<SkipToken<R>, Db, Sch, Tab, At, A2>
+								? InheritsChild<SkipToken<R>, Db, Sch, Tab, At, A2, [...Ps, `${PSch}.${PTab}`]>
 								: Unexpected<R, Db>
 						: SkipFailedStatement<
 								R,
@@ -91,6 +95,7 @@ type InheritsChild<
 	Tab extends string,
 	At extends TokenPlace,
 	A extends Acc,
+	Ps extends readonly string[],
 > =
 	JsqlDbGetData<Db, Sch, Tab> extends infer C extends JsqlDataShape<"table">
 		? AddColumns<A, Own<C>, Tab, Tab> extends infer M
@@ -100,24 +105,50 @@ type InheritsChild<
 						Sch,
 						Tab,
 						WithProp<
-							WithProp<WithProp<C, "columns", M["columns"]>, "column_facts", M["facts"]>,
-							"order",
-							M["order"]
+							WithProp<
+								WithProp<
+									WithProp<WithProp<C, "columns", M["columns"]>, "column_facts", M["facts"]>,
+									"order",
+									M["order"]
+								>,
+								"inherited_columns",
+								Exclude<keyof M["columns"], keyof C["columns"]>
+							>,
+							"parents",
+							Ps
 						>
-					> extends infer NewDb extends JsqlDatabaseShape
-					? ParseTableTail<Tokens, NewDb, Sch, Tab>
+					> extends infer Db1 extends JsqlDatabaseShape
+					? AddChild<Db1, Ps, `${Sch}.${Tab}`> extends infer NewDb extends JsqlDatabaseShape
+						? ParseTableTail<Tokens, NewDb, Sch, Tab>
+						: never
 					: never
 				: SkipFailedStatement<Tokens, Db, ErrorAt<M & DbtyperErrorShape, At>>
 			: never
 		: never
 
+/** Each parent of `Ps` lists `Child` among its `children`. */
+type AddChild<Db extends JsqlDatabaseShape, Ps extends readonly string[], Child extends string> = Ps extends readonly [
+	`${infer S}.${infer T}`,
+	...infer Rest extends readonly string[],
+]
+	? JsqlDbGetData<Db, S, T> extends infer P extends JsqlDataShape<"table">
+		? JsqlDbReplaceData<Db, S, T, WithProp<P, "children", [...ChildrenOf<P>, Child]>> extends infer D extends
+				JsqlDatabaseShape
+			? AddChild<D, Rest, Child>
+			: never
+		: AddChild<Db, Rest, Child>
+	: Db
+
+/** The INHERITS children of a table, a tuple of `schema.table`. */
+export type ChildrenOf<P> = P extends { children: infer L extends readonly string[] } ? L : []
+
 type FactsOf<T extends JsqlDataShape> = T["column_facts"] extends infer F extends Record<string, unknown> ? F : {}
 type OrderOf<T extends JsqlDataShape> = T["order"] extends infer O extends readonly string[] ? O : []
 
-type Own<T extends JsqlDataShape<"table">> = { columns: T["columns"]; facts: FactsOf<T>; order: OrderOf<T> }
+export type Own<T extends JsqlDataShape<"table">> = { columns: T["columns"]; facts: FactsOf<T>; order: OrderOf<T> }
 
 /** A parent's columns as the child gets them: an identity column is plain NOT NULL (no default, no identity). */
-type Inherited<T extends JsqlDataShape<"table">> = {
+export type Inherited<T extends JsqlDataShape<"table">> = {
 	columns: T["columns"]
 	facts: {
 		[K in keyof FactsOf<T>]: FactsOf<T>[K] extends { identity: true } ? { nullability: "not_null" } : FactsOf<T>[K]
@@ -126,7 +157,7 @@ type Inherited<T extends JsqlDataShape<"table">> = {
 }
 
 /** `A` with the columns of `S` (named `Name`) added or merged, or 3219 for the first merged column of another type. */
-type AddColumns<A extends Acc, S extends Cols, Tab extends string, Name extends string> =
+export type AddColumns<A extends Acc, S extends Cols, Tab extends string, Name extends string> =
 	FirstIn<S["order"], Clash<A["columns"], S["columns"]>> extends infer K extends string
 		? [K] extends [never]
 			? {
