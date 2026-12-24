@@ -294,6 +294,7 @@ export default [
 	},
 	{
 		// .logs/: generated output (the declaration files the typed-sqlite-node typecheck emits, #312).
-		ignores: ["dist/", "node_modules/", "**/.logs/", "**/*.js"],
+		// *.skip.ts: Check tests written before the feature exists (METHOD 6.5); tsconfig.test.json excludes them too.
+		ignores: ["dist/", "node_modules/", "**/.logs/", "**/*.js", "**/*.skip.ts"],
 	},
 ]
