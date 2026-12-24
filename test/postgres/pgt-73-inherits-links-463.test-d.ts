@@ -14,7 +14,7 @@ const _tree = sqlMigrations({ driver: mockDriver })
 // ❌ ERROR: PGT-73 3221 names every child; SET DATA TYPE is ALTER COLUMN TYPE
 const _setType = `alter table only p alter column id set data type integer;` as const
 expectType<ErrorMessage<GetApplyError<typeof _tree, typeof _setType>>>(
-	toBe<"ALTER TABLE ONLY p: ALTER COLUMN TYPE must reach its child tables (c, d); leave out ONLY">(),
+	toBe<"ALTER TABLE ONLY p: ALTER COLUMN id TYPE must reach its child tables (c, d); leave out ONLY">(),
 )
 
 // ✅ SUCCESS: PGT-73 ONLY with an action that stays on the parent

@@ -16,16 +16,22 @@ const _base = sqlMigrations({ driver: mockDriver })
 const _onlyAdd = `alter table only base add column x text;` as const
 expectType<ErrorCode<GetApplyError<typeof _base, typeof _onlyAdd>>>(toBe<3221>())
 expectType<ErrorMessage<GetApplyError<typeof _base, typeof _onlyAdd>>>(
-	toBe<"ALTER TABLE ONLY base: ADD COLUMN must reach its child tables (ev); leave out ONLY">(),
+	toBe<"ALTER TABLE ONLY base: ADD COLUMN x must reach its child tables (ev); leave out ONLY">(),
 )
 
 // ❌ ERROR: PGT-73 3221 ALTER TABLE ONLY RENAME COLUMN
 const _onlyRename = `alter table only base rename column at to seen;` as const
 expectType<ErrorCode<GetApplyError<typeof _base, typeof _onlyRename>>>(toBe<3221>())
+expectType<ErrorMessage<GetApplyError<typeof _base, typeof _onlyRename>>>(
+	toBe<"ALTER TABLE ONLY base: RENAME COLUMN at must reach its child tables (ev); leave out ONLY">(),
+)
 
 // ❌ ERROR: PGT-73 3221 ALTER TABLE ONLY ALTER COLUMN TYPE
 const _onlyType = `alter table only base alter column at type date;` as const
 expectType<ErrorCode<GetApplyError<typeof _base, typeof _onlyType>>>(toBe<3221>())
+expectType<ErrorMessage<GetApplyError<typeof _base, typeof _onlyType>>>(
+	toBe<"ALTER TABLE ONLY base: ALTER COLUMN at TYPE must reach its child tables (ev); leave out ONLY">(),
+)
 
 // ✅ SUCCESS: PGT-73 ONLY DROP COLUMN drops the column from the parent only; the child keeps it as its own
 const _onlyDrop = _base.apply(`alter table only base drop column at;`).database()
