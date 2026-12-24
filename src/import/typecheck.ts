@@ -45,6 +45,7 @@ export async function typecheckDir(dir: string): Promise<Diagnostic[]> {
 				strict: true,
 				allowJs: true,
 				noEmit: true,
+				allowImportingTsExtensions: true,
 				skipLibCheck: true,
 				types: [],
 			},
