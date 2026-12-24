@@ -10,7 +10,8 @@ const root = path.join(import.meta.dirname, "..")
 
 function gen(N: number, dialect: string): string {
 	const range = (f: (i: number) => string) => Array.from({ length: N }, (_, i: number) => f(i))
-	const cols = range((i: number) => `, c${i} integer not null`).join("")
+	// LIM-5: t has the N parameter columns only (no id column), at most 150 columns
+	const cols = range((i: number) => `c${i} integer not null`).join(", ")
 	const named = (bad?: boolean) =>
 		"{ " + range((i: number) => `p${i}: ${bad && i === N - 1 ? '"x"' : i}`).join(", ") + " }"
 	const pos = (bad?: boolean) => "[" + range((i: number) => (bad && i === N - 1 ? '"x"' : `${i}`)).join(", ") + "]"
@@ -32,11 +33,11 @@ function gen(N: number, dialect: string): string {
 	const lastPos = dialect === "pg" ? `$${N}` : `?${N}` // the dialect's own spelling (positionalParamSign)
 	// PostgreSQL positional: $n; SQLite positional: ?NNN (SQLT-4)
 	const p = (i: number) => (dialect === "pg" ? `$${i + 1}` : `?${i + 1}`)
-	const where = "select id from t where " + range((i: number) => `c${i} = :p${i}`).join(" and ") + ";"
-	const whereOr = "select id from t where " + range((i: number) => `c${i} = ${p(i)}`).join(" or ") + ";"
-	const ins = `insert into t (id, ${range((i: number) => `c${i}`).join(", ")}) values (1, ${range(p).join(", ")});`
-	const upd = "update t set " + range((i: number) => `c${i} = :p${i}`).join(", ") + " where id = 1;"
-	const inl = "select id from t where c0 in (" + range(p).join(", ") + ");"
+	const where = "select c0 as id from t where " + range((i: number) => `c${i} = :p${i}`).join(" and ") + ";"
+	const whereOr = "select c0 as id from t where " + range((i: number) => `c${i} = ${p(i)}`).join(" or ") + ";"
+	const ins = `insert into t (${range((i: number) => `c${i}`).join(", ")}) values (${range(p).join(", ")});`
+	const upd = "update t set " + range((i: number) => `c${i} = :p${i}`).join(", ") + " where c0 = 1;"
+	const inl = "select c0 as id from t where c0 in (" + range(p).join(", ") + ");"
 	// N / 5 rows of (integer, integer, text, nullable integer, integer)
 	const rows = Array.from({ length: N / 5 }, (_, j) => "(" + [0, 1, 2, 3, 4].map(k => p(j * 5 + k)).join(", ") + ")")
 	const multi = `insert into m (id, a, s, n, b) values ${rows.join(", ")};`
@@ -64,7 +65,7 @@ import { ${driver} } from "../test-utils/test-databases.ts"
 
 const _db = sqlMigrations({ driver: ${driver} })
 	.apply(
-		\`create table t (id integer not null${cols}); create table m (id integer not null, a integer not null, s text not null, n integer, b integer not null); create table u (id integer not null primary key${ucols});\`,
+		\`create table t (${cols}); create table m (id integer not null, a integer not null, s text not null, n integer, b integer not null); create table u (id integer not null primary key${ucols});\`,
 	)
 	.database()
 
