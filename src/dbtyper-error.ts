@@ -2484,7 +2484,7 @@ const errors = {
 		placedBy: "stop",
 	},
 
-	// Compile-time limits (LIM-9; src/parser/statement-limits.ts). 1919, 2407, 5020 and 5021 keep their codes (ERR-7).
+	// Compile-time limits (LIM-9; src/core/limits.ts). 1919, 2407, 5020 and 5021 keep their codes (ERR-7).
 	STATEMENT_TOO_MANY_TOKENS: {
 		code: 5500,
 		msg: ["A statement may have at most ", " tokens; split it or use ", ""],

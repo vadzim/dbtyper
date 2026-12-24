@@ -168,7 +168,8 @@ type ParseCreateTableQualified<
 	Params extends ExpressionParamsShape,
 	Temp extends boolean,
 > =
-	ParseQualifiedTableName<Tokens, Db> extends [
+	// LIM-16: the table name starts a CREATE TABLE; past 400 the stream ends with 5505
+	ParseQualifiedTableName<SkipToken<Tokens, "create table">, Db> extends [
 		infer R extends ParserMonad,
 		infer E,
 		infer Sch extends string,

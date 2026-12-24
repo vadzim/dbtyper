@@ -12,7 +12,7 @@ import type { DbDialectOnlyError, DialectFact } from "../core/dialect.ts"
 import type { JsqlSelectStatementResult } from "../core/jsql-shapes.ts"
 import type { DbtyperErrorShape, Errors, FormatError } from "../dbtyper-error.ts"
 import type { ErrorAt, ParserMonad, PeekToken, SkipToken } from "../lexer/parser-monad.ts"
-import type { TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
+import type { TokenEot, TokenIdent, TokenKey } from "../lexer/sql-lexer.ts"
 import type { ParseParenEnclosedSelect } from "./parse-select-subquery.ts"
 import type { SkipFailedExpressionWithEnv, UnclosedOr } from "./skip-statement.ts"
 import type {
@@ -316,6 +316,11 @@ export type ParseAfterAddScalarRelIsInUntyped<
 		: never
 
 type ParseRelScalarUntyped<Tokens extends ParserMonad, Env extends ExprParseEnv> =
+	PeekToken<Tokens> extends TokenKey<"exists">
+		? ParseExistsAtRel<Tokens, Env, PeekToken<Tokens, "stream">>
+		: ParseRelOperand<Tokens, Env>
+
+type ParseRelOperand<Tokens extends ParserMonad, Env extends ExprParseEnv> =
 	ParseOtherOpScalarUntyped<Tokens, Env> extends [
 		infer R1 extends ParserMonad,
 		infer E1,
@@ -327,6 +332,28 @@ type ParseRelScalarUntyped<Tokens extends ParserMonad, Env extends ExprParseEnv>
 				? ParseAfterAddScalarRelIsInUntyped<R1, E1, Env1>
 				: never
 		: never
+
+/**
+ * LIM-4: `EXISTS (…)` read here, above the arithmetic levels, when only a comparison, a predicate or the end of the
+ * condition follows it: each nested EXISTS then costs the instantiation depth of an IN subquery, so an EXISTS chain 8
+ * deep fits (TS2589 before, #456). Any other token after it (`::`, `+`, `||`, …) parses it as an operand, from the same
+ * cached `ParseExistsOperand`; so does an error.
+ */
+type ParseExistsAtRel<Tokens extends ParserMonad, Env extends ExprParseEnv, Kept> =
+	ParseExistsOperand<Tokens, Env> extends [infer R extends ParserMonad, infer E, infer EnvE extends ExprParseEnv]
+		? E extends ScalarExprAst
+			? PeekToken<R> extends RelTailToken | ExistsEndToken
+				? ParseAfterAddScalarRelIsInUntyped<R, E, EnvE>
+				: Kept extends [infer Again extends ParserMonad]
+					? ParseRelOperand<Again, Env>
+					: never
+			: Kept extends [infer Again extends ParserMonad] // an error: as every other operand's
+				? ParseRelOperand<Again, Env>
+				: never
+		: never
+
+/** A token that ends an EXISTS condition: a boolean operator, a bracket, a list, a CASE branch or the statement end. */
+type ExistsEndToken = TokenKey<"and" | "or" | ")" | "," | ";" | "then" | "else" | "end" | "when"> | TokenEot
 
 /**
  * EXPR-16, #287: `EXISTS (SELECT …)`, an operand like any other (PostgreSQL's `c_expr`), so a cast, a comparison or an

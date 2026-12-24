@@ -24,24 +24,13 @@ import type {
 	WithDoubleQuoteHint,
 } from "./statement-errors.ts"
 import type { DdlMarker, ConcatErrors } from "./parse-sql-statement-other.ts"
-import type { StatementLimitError } from "./statement-limits.ts"
+import type { LimitError } from "../core/limits.ts"
 
 export type ApplyStatements<
 	Db extends JsqlDatabaseShape,
 	Text extends string,
 	Params extends ExpressionParamsShape | null = null,
 	Syntax extends ParserSyntax = "",
-> =
-	// LIM-9, LIM-10: a text past a size limit is not parsed at all
-	StatementLimitError<Text, Syntax> extends infer E extends DbtyperErrorShape
-		? [Db, E, { returning: null }, []]
-		: ApplyWithinLimits<Db, Text, Params, Syntax>
-
-type ApplyWithinLimits<
-	Db extends JsqlDatabaseShape,
-	Text extends string,
-	Params extends ExpressionParamsShape | null,
-	Syntax extends ParserSyntax,
 > =
 	ApplyParsedStatements<
 		CreateParserMonad<Text, Syntax>,
@@ -208,37 +197,39 @@ type ApplyParsedStatementsInner<
 						infer NewResult,
 				  ]
 				? NewResult extends DbtyperErrorShape
-					? FailedStatementNext<Rest, PeekToken<Tokens, "after">, PeekToken<Tokens, "stream">> extends [
-							infer Next extends ParserMonad,
-							infer _Ok,
-						]
-						? ApplyAfterErroredStatement<
-								Next,
-								PeekToken<Tokens, "place">,
-								PeekToken<Tokens>,
-								NewDB,
-								Params,
-								ConcatErrors<
-									ErrorWithSecondStatement<Single, Error, Result>,
-									NeverClosedOr<
-										PeekToken<Tokens, "stream">,
-										PlacedAtStop<
-											NewResult,
-											PeekToken<Tokens, "after">,
-											PeekToken<Rest>,
-											PeekToken<Rest, "place">
+					? PeekToken<Rest> extends TokenEotWithDialectError<LimitError>
+						? [Rest, NewDB, Error, Result, ErrorStatement, Seen] // LIM-10: a limit stops the script here
+						: FailedStatementNext<Rest, PeekToken<Tokens, "after">, PeekToken<Tokens, "stream">> extends [
+									infer Next extends ParserMonad,
+									infer _Ok,
+							  ]
+							? ApplyAfterErroredStatement<
+									Next,
+									PeekToken<Tokens, "place">,
+									PeekToken<Tokens>,
+									NewDB,
+									Params,
+									ConcatErrors<
+										ErrorWithSecondStatement<Single, Error, Result>,
+										NeverClosedOr<
+											PeekToken<Tokens, "stream">,
+											PlacedAtStop<
+												NewResult,
+												PeekToken<Tokens, "after">,
+												PeekToken<Rest>,
+												PeekToken<Rest, "place">
+											>
 										>
-									>
-								>,
-								null,
-								Single,
-								Effect,
-								Seen,
-								ErrorStatement,
-								Depth,
-								Error
-							>
-						: never
+									>,
+									null,
+									Single,
+									Effect,
+									Seen,
+									ErrorStatement,
+									Depth,
+									Error
+								>
+							: never
 					: // STMT-22, #156: with the flag `single-statement` a statement that follows another one is an error
 						Single extends true
 						? [Error, Result] extends [null, null]

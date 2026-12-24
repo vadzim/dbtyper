@@ -145,7 +145,7 @@ export type ChildrenOf<P> = P extends { children: infer L extends readonly strin
 type FactsOf<T extends JsqlDataShape> = T["column_facts"] extends infer F extends Record<string, unknown> ? F : {}
 type OrderOf<T extends JsqlDataShape> = T["order"] extends infer O extends readonly string[] ? O : []
 
-export type Own<T extends JsqlDataShape<"table">> = { columns: T["columns"]; facts: FactsOf<T>; order: OrderOf<T> }
+type Own<T extends JsqlDataShape<"table">> = { columns: T["columns"]; facts: FactsOf<T>; order: OrderOf<T> }
 
 /** A parent's columns as the child gets them: an identity column is plain NOT NULL (no default, no identity). */
 export type Inherited<T extends JsqlDataShape<"table">> = {
