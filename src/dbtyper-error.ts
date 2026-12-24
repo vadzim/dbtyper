@@ -213,6 +213,7 @@ type ErrorDescription = {
  * - 5200-5299: Type-Data/DEFAULT Value Errors
  * - 5300-5399: Type-Data/FETCH-LIMIT Errors
  * - 5400-5499: Type-Data/Misc Errors
+ * - 5500-5599: Compile-time limits
  * - 6000-6099: Migration/Untyped step Errors
  * - 6100-6199: Runtime/Database object Errors
  *
@@ -2464,6 +2465,29 @@ const errors = {
 		code: 5410,
 		msg: ["Expected TO in RENAME CONSTRAINT"],
 		placedBy: "stop",
+	},
+
+	// Compile-time limits (LIM-9; src/parser/statement-limits.ts). 1919, 2407, 5020 and 5021 keep their codes (ERR-7).
+	STATEMENT_TOO_MANY_TOKENS: {
+		code: 5500,
+		msg: ["A statement may have at most ", " tokens; split it or use ", ""],
+	},
+	QUERY_NESTED_TOO_DEEP: {
+		code: 5502,
+		msg: [
+			"Queries may be nested at most ",
+			" levels deep (scalar subqueries in the select list: ",
+			"); flatten them or use ",
+			"",
+		],
+	},
+	TABLE_TOO_MANY_COLUMNS: {
+		code: 5503,
+		msg: ["A table may have at most ", " columns; split it into two tables"],
+	},
+	SCRIPT_TOO_MANY_CREATE_TABLES: {
+		code: 5505,
+		msg: ["A migration script may have at most ", " CREATE TABLE statements; split it into several migrations"],
 	},
 
 	// Migration/Untyped step Errors (SCHEMA-35)

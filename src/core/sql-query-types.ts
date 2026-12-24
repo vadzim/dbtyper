@@ -5,6 +5,7 @@ import type { SqlTypeShape } from "./sql-type-shape.ts"
 import type { SqlTypeShapeToTs } from "./sql-to-ts-conversion.ts"
 import type { ExpressionParamsShape } from "../parser/parse-expression-ast.ts"
 import type { ApplyStatements } from "../parser/parse-sql-statement.ts"
+import type { ForUntypedCall, UntypedCallOf } from "../parser/statement-limits.ts"
 import type { SqlSelectResultTs, IsNoRowsResult } from "./sql-select-result-helper.ts"
 import type {
 	DerivedInOnePass,
@@ -211,7 +212,7 @@ type StreamSqlError<
 	? WithoutPlace<Params>
 	: Params extends ExpressionParamsShape | null
 		? SqlSelectResultTs<Config, Db, Stmt, Params> extends infer E extends DbtyperErrorShape
-			? WithoutPlace<E>
+			? WithoutPlace<ForUntypedCall<E, "streamUntyped">>
 			: null
 		: never
 
@@ -229,7 +230,7 @@ type SqlError<
 	? WithoutPlace<Params>
 	: Params extends ExpressionParamsShape | null
 		? ApplyStatements<Db, Stmt, Params, ParserSyntaxOf<Config>>[1] extends infer E extends DbtyperErrorShape
-			? WithoutPlace<ParserErrorReadAgain<E, Config, Db, Stmt, Params>>
+			? WithoutPlace<ForUntypedCall<ParserErrorReadAgain<E, Config, Db, Stmt, Params>, UntypedCallOf<Config>>>
 			: // CORE-14: a result column with no TypeScript mapping is an error, never `unknown`
 				SqlSelectResultTs<Config, Db, Stmt, Params> extends infer E extends DbtyperErrorShape
 				? IsNoRowsResult<E> extends true
@@ -255,7 +256,7 @@ export type CheckSqlValidForStream<
 			? ParamsErrorText<Params, Config, Db, Stmt, PCode, PMsg>
 			: Params extends ExpressionParamsShape | null
 				? SqlSelectResultTs<Config, Db, Stmt, Params> extends infer E extends DbtyperErrorShape
-					? PlacedErrorText<E, Config, Db, Stmt, Params, true>
+					? PlacedErrorText<ForUntypedCall<E, "streamUntyped">, Config, Db, Stmt, Params, true>
 					: Stmt
 				: never
 
@@ -286,7 +287,7 @@ export type CheckSqlValid<
 		? ParamsErrorText<Params, Config, Db, Stmt, PCode, PMsg>
 		: Params extends ExpressionParamsShape | null
 			? ApplyStatements<Db, Stmt, Params, ParserSyntaxOf<Config>>[1] extends infer E extends DbtyperErrorShape
-				? PlacedErrorText<E, Config, Db, Stmt, Params, false>
+				? PlacedErrorText<ForUntypedCall<E, UntypedCallOf<Config>>, Config, Db, Stmt, Params, false>
 				: // CORE-14: a result column with no TypeScript mapping is an error, never `unknown`
 					SqlSelectResultTs<Config, Db, Stmt, Params> extends infer E extends DbtyperErrorShape
 					? IsNoRowsResult<E> extends true

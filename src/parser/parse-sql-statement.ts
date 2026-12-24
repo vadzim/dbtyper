@@ -24,12 +24,24 @@ import type {
 	WithDoubleQuoteHint,
 } from "./statement-errors.ts"
 import type { DdlMarker, ConcatErrors } from "./parse-sql-statement-other.ts"
+import type { StatementLimitError } from "./statement-limits.ts"
 
 export type ApplyStatements<
 	Db extends JsqlDatabaseShape,
 	Text extends string,
 	Params extends ExpressionParamsShape | null = null,
 	Syntax extends ParserSyntax = "",
+> =
+	// LIM-9, LIM-10: a text past a size limit is not parsed at all
+	StatementLimitError<Text, Syntax> extends infer E extends DbtyperErrorShape
+		? [Db, E, { returning: null }, []]
+		: ApplyWithinLimits<Db, Text, Params, Syntax>
+
+type ApplyWithinLimits<
+	Db extends JsqlDatabaseShape,
+	Text extends string,
+	Params extends ExpressionParamsShape | null,
+	Syntax extends ParserSyntax,
 > =
 	ApplyParsedStatements<
 		CreateParserMonad<Text, Syntax>,
@@ -103,7 +115,7 @@ export type ApplyParsedStatements<
 	PeekToken<Tokens> extends TokenEot
 		? [Tokens, Db, Error, Result, ErrorStatement]
 		: // TLVL-4: StatementBatches batches of StatementsPerBatch statements dodge the instantiation depth limit (TS2589,
-			// "excessively deep"); found by test/stress/migration-500-statements and migration-too-many-statements
+			// "excessively deep"); found by test/limits/lim-2-2500-statements and test/stress/migration-too-many-statements
 			// (2501 statements, STMT-16). TOO_MANY_STATEMENTS (src/dbtyper-error.ts) says the product of the two.
 			BatchDepth extends StatementBatches
 			? // STMT-16: the script is too long to apply; say so instead of dropping the tail.
@@ -156,7 +168,7 @@ type MaxStatements = 2500
 
 /**
  * TLVL-4: the `Depth extends StatementsPerBatch` bound below dodges the instantiation depth limit (TS2589);
- * the outer loop runs {@link StatementBatches} such batches (test/stress/migration-500-statements, migration-too-many-statements, STMT-16).
+ * the outer loop runs {@link StatementBatches} such batches (test/limits/lim-2-2500-statements, test/stress/migration-too-many-statements, STMT-16).
  * ERR-16, ERR-19: `ErrorStatement` is the statement of the first error ({@link FirstErrorStatement}); `Seen` counts the
  * statements before `Tokens`, empty ones not (`Depth` counts them all: they cost depth too).
  */
