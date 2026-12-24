@@ -1,4 +1,4 @@
-// SQLT-24, SQLT-31, SQLT-39 Checks (#453), SQLite, `users (id integer primary key, name text not null, email text, score real, avatar blob)`.
+// SQLT-24, SQLT-31, SQLT-39 Checks (#453, #454), SQLite, `users (id integer primary key, name text not null, email text, score real, avatar blob)`; SQLT-39 uses its own table `u`.
 import { sqlMigrations, type GetApplyError, type GetQueryError } from "../../src/core/sql-database.ts"
 import { sqliteDriver } from "../test-utils/test-databases.ts"
 import { type ErrorCode, type ErrorMessage } from "../test-utils/error-test-utils.ts"
@@ -38,32 +38,27 @@ type TwoTypes = GetQueryError<typeof _db, `select * from users where id = :a and
 expectType<ErrorCode<TwoTypes>>(toBe<2500>())
 expectType<ErrorMessage<TwoTypes>>(toBe<"Incompatible types in comparison">())
 
-// SQLT-39: the Check's `insert into users default values` needs a `name` that has a default; with `name text not null`
-// and no default it is an error (the CHECK's fixture does not allow it), so this table gives `name` a default.
-const db39 = base
-	.apply(`create table users (id integer primary key, name text not null default '', email text);`)
-	.database()
-// SQLT-39: `insert or replace into users (id, name) values (1, 'a'), (2, 'b')`
-expectType<ErrorCode<GetQueryError<typeof db39, `insert or replace into users (id, name) values (1, 'a'), (2, 'b')`>>>(
+// SQLT-39 (spec 358cba7): `u (id integer primary key, name text not null default '')`
+const db39 = base.apply(`create table u (id integer primary key, name text not null default '');`).database()
+// SQLT-39: `insert or replace into u (id, name) values (1, 'a'), (2, 'b')`
+expectType<ErrorCode<GetQueryError<typeof db39, `insert or replace into u (id, name) values (1, 'a'), (2, 'b')`>>>(
 	toBe<null>(),
 )
-const _a = await db39.query(`insert or replace into users (id, name) values (1, 'a'), (2, 'b') returning id`)
+const _a = await db39.query(`insert or replace into u (id, name) values (1, 'a'), (2, 'b') returning id`)
 expectType<typeof _a>(toBe<Array<{ id: number }>>())
-// SQLT-39: `replace into users (id, name) values (3, 'c')`
-expectType<ErrorCode<GetQueryError<typeof db39, `replace into users (id, name) values (3, 'c')`>>>(toBe<null>())
-const _b = await db39.query(`replace into users (id, name) values (3, 'c') returning id`)
+// SQLT-39: `replace into u (id, name) values (3, 'c')`
+expectType<ErrorCode<GetQueryError<typeof db39, `replace into u (id, name) values (3, 'c')`>>>(toBe<null>())
+const _b = await db39.query(`replace into u (id, name) values (3, 'c') returning id`)
 expectType<typeof _b>(toBe<Array<{ id: number }>>())
-// SQLT-39: `update or ignore users set name = 'x' where id = 1`
-expectType<ErrorCode<GetQueryError<typeof db39, `update or ignore users set name = 'x' where id = 1`>>>(toBe<null>())
-const _c = await db39.query(`update or ignore users set name = 'x' where id = 1 returning id`)
+// SQLT-39: `update or ignore u set name = 'x' where id = 1`
+expectType<ErrorCode<GetQueryError<typeof db39, `update or ignore u set name = 'x' where id = 1`>>>(toBe<null>())
+const _c = await db39.query(`update or ignore u set name = 'x' where id = 1 returning id`)
 expectType<typeof _c>(toBe<Array<{ id: number }>>())
-// SQLT-39: `insert into users default values`
-expectType<ErrorCode<GetQueryError<typeof db39, `insert into users default values`>>>(toBe<null>())
-const _d = await db39.query(`insert into users default values returning id`)
+// SQLT-39: `insert into u default values`
+expectType<ErrorCode<GetQueryError<typeof db39, `insert into u default values`>>>(toBe<null>())
+const _d = await db39.query(`insert into u default values returning id`)
 expectType<typeof _d>(toBe<Array<{ id: number }>>())
-// SQLT-39: `insert into users (id, name) select id, name from users`
-expectType<ErrorCode<GetQueryError<typeof db39, `insert into users (id, name) select id, name from users`>>>(
-	toBe<null>(),
-)
-const _e = await db39.query(`insert into users (id, name) select id, name from users returning id`)
+// SQLT-39: `insert into u (id, name) select id, name from u`
+expectType<ErrorCode<GetQueryError<typeof db39, `insert into u (id, name) select id, name from u`>>>(toBe<null>())
+const _e = await db39.query(`insert into u (id, name) select id, name from u returning id`)
 expectType<typeof _e>(toBe<Array<{ id: number }>>())
