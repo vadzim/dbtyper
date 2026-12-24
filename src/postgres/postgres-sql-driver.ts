@@ -19,6 +19,7 @@ export type PostgresDriverConfig<Bigint extends boolean = false> = {
 	scalarTypes: PostgresTypeMap<Bigint>
 	paramTypes: PostgresParamTypeMap<Bigint>
 	syntax: "named-params" | "indexed-params"
+	typeMapName: `postgres ${Bigint}` // the schema cache key (DriverConfig)
 }
 
 export type PostgresSqlDriverConfig = {

@@ -9,7 +9,7 @@
 // `CacheRecord`. The key of a step is its SQL text, so a stale entry can never match another step (CACHE-5).
 import type { ApplyStatements } from "../parser/parse-sql-statement.ts"
 import type { EmptyExpressionParams } from "../parser/parse-expression-ast.ts"
-import type { ParserSyntax, ParserSyntaxOf } from "./dialect.ts"
+import type { IsSingle, ParserSyntax, ParserSyntaxOf } from "./dialect.ts"
 import type { JsqlDatabaseShape } from "./jsql-shapes.ts"
 import type { DriverConfig, ParamsDriverConfig } from "./sql-driver.ts"
 import type { SqlMigrations } from "./sql-migrations.ts"
@@ -29,23 +29,27 @@ type CacheRecord<Root extends string, Sql extends readonly string[], Done> = { r
 export type CacheCursor = CacheHit<string, readonly string[]> | CacheRecord<string, readonly string[], unknown>
 
 /**
- * What decides a chain's start: the dialect, the default schema and the date storage (`InitialDatabase`). A chain with
- * `jsonTypes` or `functions` starts from more, which the key does not hold: it gets no cursor.
- * Not in the key: the driver's `scalarTypes`; two drivers of one dialect with different type maps share entries, so
- * a migration only one of them rejects (a `returning` column with no TypeScript type, CORE-14) may be a hit on the other.
+ * What decides a step: the default schema and the date storage (the start, `InitialDatabase`) and the driver's
+ * `typeMapName`, which stands for its dialect and `scalarTypes` (the only parts of the config an `apply` check reads).
+ * A driver without one, or a chain with `jsonTypes` or `functions` (more start than the key holds), gets no cursor.
  */
-type CacheRootKey<
-	Config extends DriverConfig,
-	DS extends string,
-> = `${Config["dialect"]} ${DS} ${Config extends { dateStorage: "integer" } ? "integer" : "text"}`
+type CacheRootKey<Config extends DriverConfig, DS extends string> = Config extends {
+	typeMapName: infer N extends string
+}
+	? `${N} ${DS} ${Config extends { dateStorage: "integer" } ? "integer" : "text"}`
+	: never
 
 /** The cursor of a new chain (`sqlMigrations`). */
-export type CacheStart<Config extends DriverConfig, DS extends string, J, F> = [keyof J | keyof F] extends [never]
-	? DbtyperSchemaCache extends { record: true }
-		? CacheRecord<CacheRootKey<Config, DS>, [], false>
-		: CacheRootKey<Config, DS> extends infer K extends keyof Steps & string
-			? CacheHit<K, []>
-			: never
+export type CacheStart<Config extends DriverConfig, DS extends string, J, F> = [
+	keyof J | keyof F | ([CacheRootKey<Config, DS>] extends [never] ? 0 : never),
+] extends [never]
+	? IsSingle<CacheRootKey<Config, DS>> extends true
+		? DbtyperSchemaCache extends { record: true }
+			? CacheRecord<CacheRootKey<Config, DS>, [], false>
+			: CacheRootKey<Config, DS> extends infer K extends keyof Steps & string
+				? CacheHit<K, []>
+				: never
+		: never
 	: never
 
 /** The SQL texts the cache holds after the cursor's node: the hit overload of `apply` takes only these. */

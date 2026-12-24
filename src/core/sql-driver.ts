@@ -43,6 +43,12 @@ export type DriverConfig = {
 	 * gets `querySync` / `streamSync` (SQLT-83, SQLT-Q23). The built-in SQLite drivers set it; PostgreSQL drivers do not.
 	 */
 	synchronous?: true | undefined
+	/**
+	 * CACHE-5, #457: names the dialect and `scalarTypes` map, so that chains of drivers with the same name share the
+	 * type-level schema cache (src/core/schema-cache.ts); two configs with one name must have the same map. The
+	 * built-in drivers set it; a driver without one is never cached.
+	 */
+	typeMapName?: string | undefined
 }
 
 /** What `createDriver` accepts: a config that may lack `dialect`; `sqlMigrations` then rejects the driver (DSEL-8). */

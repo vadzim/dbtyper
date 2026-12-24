@@ -106,6 +106,7 @@ export type SqliteDriverConfig<
 	/** SQLT-79: "integer" types DATE / DATETIME / TIMESTAMP columns as INTEGER values (src/core/sql-database.ts). */
 	dateStorage: DateStorage
 	scalarTypes: SqliteTypeMap<Bigint extends true ? bigint : number>
+	typeMapName: `sqlite ${Bigint}` // the schema cache key (DriverConfig)
 	paramTypes: SqliteParamTypeMap
 	syntax: "question-params" | "named-params"
 	singleStatement: SingleStatement extends true ? true : undefined
