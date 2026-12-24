@@ -1,5 +1,9 @@
 # Testing and the gate
 
+## `npm run test:fast`
+
+The fast tier, run on every change (about 50 s: 22 s type check of `src`, 27 s of runtime unit tests; real-PostgreSQL tests skip without `DBTYPER_PG_URL`). `npm run test:fast -- test/x.test-d.ts` also type-checks just those files with the test config's options. Logs go to `.logs/fast/`; the last line is `fast: ok <steps>` or `fast: FAIL <step>`. Feature delivery (`scripts/deliver.sh`) is `test:fast` plus the touched tests (`DELIVER_TESTS="test/a.test-d.ts"`); the full gate below runs only in the integration-branch test loop.
+
 ## `npm run gate`
 
 One command runs what CI runs, so a change is not delivered green locally and red in CI. It always runs the base jobs and adds the others from the files the change touches (`git diff --name-only origin/sqlite-pg/main-track...HEAD`, the uncommitted changes, and, when HEAD is a merge commit, what the merge brought in).
