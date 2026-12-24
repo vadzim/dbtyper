@@ -57,9 +57,14 @@ export async function typecheckDir(dir: string): Promise<Diagnostic[]> {
 		r => r.stdout,
 		(error: { stdout?: string }) => error.stdout ?? "",
 	)
+	return parseTscOutput(stdout)
+}
+
+/** One diagnostic per `file(line,col): error TS…` line; its indented lines are the message chain (TS2769 puts the dbtyper text last, ERR-32). */
+export function parseTscOutput(stdout: string): Diagnostic[] {
 	const diagnostics: Diagnostic[] = []
-	for (const line of stdout.split("\n")) {
-		const m = /^(.+?)\((\d+),\d+\): error (TS\d+): (.*)$/.exec(line)
+	for (const entry of stdout.split(/\r?\n(?=\S)/)) {
+		const m = /^(.+?)\((\d+),\d+\): error (TS\d+): (.*)$/s.exec(entry.trimEnd())
 		if (m === null) continue
 		const dbtyper = DBTYPER_ERROR.exec(m[4]!)
 		diagnostics.push({
