@@ -1,6 +1,6 @@
 // Checks DOC-29 (README.md and docs/QUICK-START.md install sections name the `prepare` cache line) and EDIT-10 (the section
 // "Reading a dbtyper error in the editor" of docs/editors.md, changed for TS2769) of #457; spec verification/docs.md and
-// editor.md at b5ea784. Fast tier: reads the pages only. Skipped until #457 is implemented: rename to doc-29-edit-10-docs.test.ts.
+// editor.md at b5ea784. Fast tier: reads the pages only.
 import assert from "node:assert/strict"
 import { readFile } from "node:fs/promises"
 import { join } from "node:path"

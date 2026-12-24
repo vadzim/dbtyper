@@ -2,7 +2,7 @@
 // verification/schema-cache.md, limits.md, PLAN.md at b5ea784): the cost of the hover after an edit on TEST-22's editor
 // fixture with no cache, a full cache and a cache written 5 migrations ago. Time limits are scaled by the reference
 // program's ratio, as `npm run bench:editor:check` does (scripts/bench-editor-budget.ts). Slow tier (a language server and
-// the packed `dbtyper`). Skipped until #457 is implemented: rename to cache-budget.pack.test.ts.
+// the packed `dbtyper`).
 // Not covered: the ratchet of TEST-22 (each variant within 20% of its recorded median): the file that records the
 // medians is the implementer's.
 import assert from "node:assert/strict"

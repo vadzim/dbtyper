@@ -1,7 +1,7 @@
 // Check ERR-32 (type level; spec verification/errors.md at b5ea784): the dbtyper error of a migration's `apply` argument that
 // the TS2769 text carries is the one `GetApplyError` gives: `alter table no_such_table add column x integer` -> 3203 "Table
 // does not exist", with no cache. That TS2769 is the code of the `apply` line itself is checked on the installed package in
-// cache-1-6-cli.pack.test.skip.ts (the cache lives in node_modules). Skipped until #457 is implemented: rename to .test-d.ts.
+// cache-1-6-cli.pack.test.ts (the cache lives in node_modules).
 import { sqlMigrations, type GetApplyError } from "../../src/core/sql-database.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import { mockDriver } from "../test-utils/test-databases.ts"
