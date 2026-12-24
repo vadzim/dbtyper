@@ -8,6 +8,12 @@
 			"dbtyper/postgres": ["../../src/postgres/index.ts"]
 		}
 	},
-	"include": ["src/**/*.ts", "migrations/**/*.js", "scripts/**/*.ts", "test/**/*.ts"],
+	"include": [
+		"src/**/*.ts",
+		"migrations/**/*.js",
+		"scripts/**/*.ts",
+		"test/**/*.ts",
+		"../../scripts/typescript-6-tool.ts"
+	],
 	"exclude": []
 }

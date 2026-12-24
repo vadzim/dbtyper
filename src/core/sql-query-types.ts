@@ -180,8 +180,23 @@ export type RequireLiteralSql<Stmt extends string> =
 				: never
 			: Stmt
 
-/** PKG-1: TypeScript 6 splits a string type by UTF-16 unit (the emoji leaves a rest), TypeScript 7 by code point. */
-type OldTypeScript = "\u{1F600}" extends `${infer _}${infer R}` ? (R extends "" ? false : true) : false
+/**
+ * PKG-1: TypeScript 6 splits a string type by UTF-16 unit (the emoji leaves a rest), TypeScript 7 by code point.
+ * typescript-eslint runs on TypeScript 6 (TypeScript 7 has no JavaScript API) and must read the queries of our own
+ * tests: scripts/typescript-6-tool.ts, part of its programs only, adds `typescript6Tool` to {@link TypeScript6Tool}.
+ */
+type OldTypeScript = "typescript6Tool" extends keyof TypeScript6Tool
+	? false
+	: "\u{1F600}" extends `${infer _}${infer R}`
+		? R extends ""
+			? false
+			: true
+		: false
+
+/** Empty here; see {@link OldTypeScript}. */
+export interface TypeScript6Tool {
+	readonly none?: never
+}
 
 /**
  * The error of `.stream()` (requires SELECT or RETURNING) as code and message, or `null` when it is valid, for
