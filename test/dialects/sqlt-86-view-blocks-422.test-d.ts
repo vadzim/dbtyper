@@ -1,6 +1,6 @@
 // SQLT-86 (#422), written before the feature (METHOD 6.5); skipped (the `.skip.ts` name keeps it out of
 // tsconfig.test.json) until #422 builds it: rename it to `.test-d.ts` then. The two Checks added to SQLT-86 in
-// verification/sqlite.md by spec 38a5412: a CTE column list (3914) and a broken view blocking later ALTERs (3915).
+// verification/sqlite.md: a CTE column list (3914) and a broken view blocking later ALTERs (3915).
 import { sqlMigrations, type GetApplyError, type GetQueryError } from "../../src/core/sql-database.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import { sqliteMockDriver } from "../test-utils/test-databases.ts"

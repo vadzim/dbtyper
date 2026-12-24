@@ -10,7 +10,7 @@
 // Options: --runs N, --only postgres|sqlite, --no-lsp, --no-dts.
 // --check (LIM-20, scripts/bench-editor-budget.ts): the budget gate of the CI job "editor-budget". Measures only
 //    the hover on the two dialect fixtures (no schema .d.ts, no completion), prints the table and exits 1
-//    past the budget. --completion adds the SQL completion and its limits: 150 ms warm (EDIT-12, held spec PR #38,
+//    past the budget. --completion adds the SQL completion and its limits: 150 ms warm (EDIT-12, held,
 //    #279), the hover limit after an edit.
 //    --scale N multiplies the time limits; --calibrate derives N from a fixed reference workload.
 import { spawnSync } from "node:child_process"

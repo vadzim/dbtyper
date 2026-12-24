@@ -1,4 +1,4 @@
-// PGT-52 (spec PR #42, #301): `grouping(e, …)` stands in the select list, HAVING or ORDER BY of a grouped SELECT with
+// PGT-52: `grouping(e, …)` stands in the select list, HAVING or ORDER BY of a grouped SELECT with
 // every argument a GROUP BY key; anywhere else (no GROUP BY, WHERE, a non-key argument) it is 3419.
 import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
 import { mockDriver } from "../test-utils/test-databases.ts"

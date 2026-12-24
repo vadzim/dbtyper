@@ -1,5 +1,5 @@
-// #221: Check SEL-41, Check SEL-38 (verification/select.md) and Check EXPR-31 (verification/expressions.md) @ dbtyper-spec
-// 7f8c4be (design/dynamic-queries), both dialects. Runtime halves: test/runtime/dynamic-queries-221.test.ts.
+// #221: Check SEL-41, Check SEL-38 (verification/select.md) and Check EXPR-31 (verification/expressions.md),
+// both dialects. Runtime halves: test/runtime/dynamic-queries-221.test.ts.
 import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import { postgresSqlDriver } from "../../src/postgres/index.ts"
@@ -81,7 +81,7 @@ expectType<GetQueryError<typeof lt, typeof _s42lt, [null, 0]>>(
 		>
 	>(),
 )
-// PARAM-25 (was SEL-42): `limit coalesce(:n, 100)` takes null
+// PARAM-25: `limit coalesce(:n, 100)` takes null
 const _s42opt = `select id from users order by id limit coalesce(:n, 100)` as const
 expectType<QueryParamTypes<typeof pg, typeof _s42opt, { n: null }>>(toBe<{ n: number | null }>())
 expectType<QueryParamTypes<typeof lt, typeof _s42opt, { n: null }>>(toBe<{ n: number | bigint | null }>())

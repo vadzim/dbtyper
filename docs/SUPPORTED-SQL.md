@@ -22,7 +22,7 @@ Keywords are case-insensitive. Unquoted identifiers are folded to lower case, qu
 ## Dialects
 
 - The driver declares the dialect (`"postgres"` or `"sqlite"`), and every migration, query and stream of the chain is parsed in it.
-- Syntax of the other engine is a compile error: 1900 (PostgreSQL-only syntax in a SQLite chain, such as `::`, `$n`, `DROP TABLE … CASCADE`), 1901 (SQLite-only syntax in a PostgreSQL chain, such as `INSERT OR …`, `REPLACE INTO`, backtick identifiers). The list is the data table in `src/core/dialect.ts`.
+- Syntax of the other engine is a compile error: 1900 (PostgreSQL-only syntax in a SQLite chain, such as `::`, `$n`, `DROP TABLE … CASCADE`), 1901 (SQLite-only syntax in a PostgreSQL chain, such as `INSERT OR …`, `REPLACE INTO`, backtick identifiers). The list is the data table in [`src/core/dialect.ts`](../src/core/dialect.ts).
 - A PostgreSQL chain starts with the schema `public`: the first migration may be `create table …`. `create schema public;` is error 3200, `create schema if not exists public;` does nothing. A `defaultSchema` other than `public` must be created.
 - A SQLite chain starts with the schemas `main` (the default) and `temp`. `CREATE SCHEMA` is an error there.
 - SQLite: `CREATE [UNIQUE] INDEX name ON table …` keeps only the index name on its table (an unknown table is error 2200; the columns and `WHERE` are not checked); `DROP INDEX` removes it, `DROP TABLE` drops it with the table. A table in FROM, JOIN, UPDATE and DELETE may be followed by `INDEXED BY name` (the index must be one of that table's, else error 2221) or `NOT INDEXED`; neither changes a type. In PostgreSQL both are error 1901.

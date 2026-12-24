@@ -1,5 +1,5 @@
 /**
- * Transactions at run time (RUN-26…RUN-41; DECISIONS #351). The driver begins, commits, rolls back and makes savepoints
+ * Transactions at run time (RUN-26…RUN-41). The driver begins, commits, rolls back and makes savepoints
  * (RUN-40); this module keeps what holds for every driver:
  * - RUN-30: `transaction` rejects with `fn`'s own error, whatever the rollback did;
  * - RUN-32: the calls of one `tx` run one after another in call order; a nested transaction holds that queue until it ends;

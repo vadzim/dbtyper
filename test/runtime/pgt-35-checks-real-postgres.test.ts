@@ -1,4 +1,4 @@
-// PGT-35: every Check of capabilities/postgres.md (spec 7cb0215) is run against a real PostgreSQL through the
+// PGT-35: every Check of capabilities/postgres.md is run against a real PostgreSQL through the
 // `postgres` driver; the JS type of each runtime value must be one of the kinds of the TS type dbtyper infers.
 // Opt-in: skipped unless DBTYPER_PG_URL is set, e.g. DBTYPER_PG_URL=postgres://postgres:pg@127.0.0.1:55432/postgres
 import assert from "node:assert/strict"

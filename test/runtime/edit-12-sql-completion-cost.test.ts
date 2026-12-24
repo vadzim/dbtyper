@@ -1,4 +1,4 @@
-// EDIT-12 (held spec PR #38), #279: a completion request (Ctrl+Space) inside a query string stays cheap. Without
+// EDIT-12 (held), #279: a completion request (Ctrl+Space) inside a query string stays cheap. Without
 // NoInfer around the check types of query / stream / apply, TypeScript's string completion infers from the parameter
 // type into itself and walks the whole generic parser: about 13M instantiations per request (15-20 s in the editor).
 // With it, under 10k. The count is deterministic, so this guards the cost without timing anything.
@@ -31,7 +31,7 @@ const cases: Record<string, { source: string; limit: number }> = {
 	},
 }
 
-describe("EDIT-12 (held spec PR #38): completion inside a query string", () => {
+describe("EDIT-12 (held): completion inside a query string", () => {
 	for (const [name, { source, limit }] of Object.entries(cases))
 		it(`EDIT-12: ${name}: under ${limit} instantiations`, () => {
 			const instantiations = completionCost(source)

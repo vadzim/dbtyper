@@ -1,4 +1,4 @@
-// FN-54, FN-55, SEL-48 (spec PR #42, #297): aggregate ORDER BY, FILTER, NULLS FIRST/LAST. The Check lines of
+// FN-54, FN-55, SEL-48: aggregate ORDER BY, FILTER, NULLS FIRST/LAST. The Check lines of
 // verification/functions.md and verification/select.md, in both dialects.
 import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
 import { mockDriver, sqliteDriver } from "../test-utils/test-databases.ts"

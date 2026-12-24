@@ -1,4 +1,4 @@
-// JSON-15 (product/json.md, spec 884ea0c; #273): the runtime parts of Check JSON-1…JSON-4 against a real
+// JSON-15 (product/json.md; #273): the runtime parts of Check JSON-1…JSON-4 against a real
 // PostgreSQL through the `postgres` driver: each row deep-equals the expected value, whose type is pinned by
 // `expectType` on the same query. Opt-in like PGT-35: skipped unless DBTYPER_PG_URL is set (the real-postgres CI job,
 // scripts/test-real-postgres.ts). Session TimeZone is UTC, as the Checks say.
