@@ -14,15 +14,19 @@ A migration chain (`sqlMigrations(...).apply(...)`) walks the statements of each
 
 ## Source layout
 
-- `src/lexer`: tokens, keyword table, the parser state.
-- `src/parser`: statement parsers, expression parser and resolver, function catalogs and function declarations.
-- `src/core`: the schema shape (`jsql-*`), the dialect seam (`dialect*.ts`), the public API ([`sql-migrations.ts`](src/core/sql-migrations.ts), [`sql-database.ts`](src/core/sql-database.ts), [`sql-driver.ts`](src/core/sql-driver.ts)), query result types, parameter probing, run-time transactions ([`transaction.ts`](src/core/transaction.ts)), the schema placeholder ([`runtime-schema.ts`](src/core/runtime-schema.ts)) and the run-time text scanner.
+- `src/lexer`: tokens (`sql-lexer*.ts`), the keyword table, `error-places.ts`, and the parser state ([`parser-monad.ts`](src/lexer/parser-monad.ts)).
+- `src/parser`: statement parsers (`parse-*`), the expression resolver (`resolve-*`), the function catalogs (`function-catalog*.ts`, `postgres-functions.ts`, `sqlite-functions.ts` and their extension catalogs), user-declared functions, scopes, and the small type rules (nullability, numeric result types, set operations).
+- `src/core`: the schema shape (`jsql-*`), the SQLite view subsystem (`jsql-view-*`, below), the dialect seam (`dialect*.ts`), the public API ([`sql-migrations.ts`](src/core/sql-migrations.ts), [`sql-database.ts`](src/core/sql-database.ts), [`sql-driver.ts`](src/core/sql-driver.ts)), query result types (`sql-query-types.ts`, `sql-type-shape.ts`, `json-*`), parameter probing (`param-probe*.ts`), run-time transactions ([`transaction.ts`](src/core/transaction.ts)), the schema placeholder ([`runtime-schema.ts`](src/core/runtime-schema.ts)) and the run-time text scanner.
 - `src/postgres`, `src/sqlite`: the drivers (`dbtyper/postgres`, `dbtyper/sqlite`): run-time adapters plus the type-level driver config (type map and dialect).
 - [`src/dbtyper-error.ts`](src/dbtyper-error.ts): the error registry. [`src/index.ts`](src/index.ts): the package entry.
 - `packages/dbtyper-nest`: a NestJS adapter. It imports only `@nestjs/common` and holds the database it is given.
-- `scripts` (generators, the docs check, benchmarks, packaging check), `examples` (plain PostgreSQL, SQLite with `better-sqlite3` and with `node:sqlite`, NestJS), `docs` (the user guides, linked from [README.md](README.md)), `test`.
+- `scripts` (the gate, delivery, generators, the docs check, benchmarks, packaging checks), `examples` (plain PostgreSQL, SQLite with `better-sqlite3` and with `node:sqlite`, NestJS), `docs` (the user guides, linked from [README.md](README.md)), `test`.
 
-A source file holds one concern. A file over about 700 lines or a function over about 100 lines gets a split proposal at review (size never fails lint, CI or a hook); a long concern is split into `name-*.ts` files that the entry file re-exports. The error registry is the one exception.
+A source file holds one concern and stays under 400 lines; a long concern is split into `name-*.ts` files that the entry file re-exports. The error registry is the one exception.
+
+## Views
+
+A view is evaluated against its tables as they are now (SCHEMA-17). Each view keeps, per column, its lineage: the base columns its expression reads, or an untracked marker where a read is not followed (a CTE, a subquery in `FROM`, a set operation, a function). [`jsql-view-lineage.ts`](src/core/jsql-view-lineage.ts) holds these shapes. When a table changes, the `jsql-view-*` files walk the views that read it ([`jsql-view-walk.ts`](src/core/jsql-view-walk.ts), `-reads`, `-breaks`) and give each a new column set. SQLite expands `*` and derives column names when a view is created, so for SQLite the files `-follow`, `-follow-names`, `-new-names`, `-reexpand` and `-text` follow what it renames or expands again. The state is plain interfaces, so no state holds an earlier state.
 
 ## Dialects
 
@@ -51,6 +55,10 @@ Every compile error is an entry of [`src/dbtyper-error.ts`](src/dbtyper-error.ts
 
 ## Tests and the gate
 
-Most tests are type-level (`*.test-d.ts`) and are checked by the compiler. They live in `test/`: `integration` (a statement per file, success and error cases), `dialects`, `functions`, `full` (whole chains), `error-recovery`, `sqlite`, `regression`, `runtime`, `stress`, `bench`, and `infra` (checks of the repository itself, for example that every active error code is tested and that [`docs/ERROR_CODES.md`](docs/ERROR_CODES.md) is current).
+Most tests are type-level (`*.test-d.ts`) and are checked by the compiler. They live in `test/`: `integration` (a statement per file, success and error cases), `dialects`, `functions`, `full` (whole chains), `error-recovery`, `sqlite`, `regression`, `runtime`, `stress`, `bench`, `framework` and `test-utils` (the lexer and the helpers), and `infra` (checks of the repository itself, for example that every active error code is tested and that [`docs/ERROR_CODES.md`](docs/ERROR_CODES.md) is current). A `*.test-d.skip.ts` file holds Checks written before their feature.
 
-`npm run test:ci` is the gate (`npm run docs:check` checks the code blocks of the guides): type checks of the sources, tests and examples, the Node test runs, lint, `find-unused` (unused exports; its baseline may only shrink), the packaging check and the format check.
+`npm run gate` ([`scripts/gate.ts`](scripts/gate.ts)) is the one command that runs what CI runs. The base jobs always run: `build`, `test-ci`, `migrations-tests`, `oldest-ts`, `nest-node22` and `skipped-checks`. `real-postgres`, `quick-starts`, `packed-entry-points` and `editor-budget` are added when the changed paths need them. `npm run test:ci` covers the type checks of sources, tests and examples, the Node test runs, lint, `find-unused` (unused exports; its baseline may only shrink), the packaging check, the docs check (the code blocks of the guides) and the format check. The last line of the output is `gate: ok <jobs>` or `gate: FAIL <job>`. [`docs/TESTING.md`](docs/TESTING.md) lists every job and its trigger.
+
+## Delivery
+
+Work is done on a branch and delivered with [`scripts/deliver.sh`](scripts/deliver.sh): under a lock it merges the branch into the integration branch with `--no-ff`, runs the gate on that merge commit, and pushes exactly that commit only on `gate: ok`. Nothing else pushes the integration branch.
