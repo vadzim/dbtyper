@@ -11,14 +11,16 @@ import { moduleName, renderChain, renderModule, renderProbe, type PlannedMigrati
 import { typecheckDir, type Diagnostic } from "./typecheck.ts"
 
 export type ImportOptions = {
-	/** `prisma`, `drizzle`, `flyway`, `liquibase-sql` or `sql` (IMP-5). */
-	format: string
+	/** The history's format (IMP-5); `dump` and `typeorm` are named by the spec and come with #449. */
+	format: "prisma" | "drizzle" | "flyway" | "liquibase-sql" | "sql" | "dump" | "typeorm"
 	/** The directory of the history (IMP-1). */
 	source: string
 	/** Default `db/dbtyper` (IMP-1). */
 	out?: string
 	/** `postgres` or `sqlite`; needed by the formats whose layout names none (IMP-5). */
-	dialect?: string
+	dialect?: "postgres" | "sqlite"
+	/** IMP-10: only for the re-run, #449. */
+	check?: boolean
 }
 
 const DATA_STATEMENT = /^(?:insert|update|delete|select|with|values|replace)\b/i
@@ -46,6 +48,7 @@ function describe(diagnostics: Diagnostic[]): string {
  * ever changed and nothing outside `out` written (IMP-3); no database is touched (IMP-2).
  */
 export async function importMigrations(options: ImportOptions): Promise<ImportReport> {
+	if (options.check === true) throw new ImportError("--check is not available yet (IMP-10, #449)")
 	const out = resolve(options.out ?? "db/dbtyper")
 	const history = await readHistory(options.format, options.source)
 	const given = options.dialect === undefined ? undefined : dialectOf(options.dialect, "--dialect")

@@ -39,11 +39,11 @@ export function compareVersions(a: string, b: string): number {
 }
 
 /** IMP-4: two migrations with the same version make the order ambiguous. `sorted` is in version order. */
-export function failOnSameVersion(sorted: { version: string; name: string }[]): void {
+export function failOnSameVersion(sorted: { version: string; file: string }[]): void {
 	for (let i = 1; i < sorted.length; i++) {
 		if (compareVersions(sorted[i - 1]!.version, sorted[i]!.version) === 0) {
 			throw new ImportError(
-				`two migrations have version ${sorted[i]!.version}: ${sorted[i - 1]!.name} and ${sorted[i]!.name}`,
+				`two migrations have version ${sorted[i]!.version}: ${sorted[i - 1]!.file} and ${sorted[i]!.file}`,
 			)
 		}
 	}

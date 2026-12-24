@@ -19,7 +19,9 @@ const READERS: Record<string, (source: string) => Promise<MigrationHistory>> = {
 export async function readHistory(format: string, source: string): Promise<MigrationHistory> {
 	const reader = Object.hasOwn(READERS, format) ? READERS[format] : undefined
 	if (reader === undefined) {
-		throw new ImportError(`unknown import format "${format}"; known: ${Object.keys(READERS).join(", ")}`)
+		throw new ImportError(
+			`unknown or not yet available import format "${format}"; known: ${Object.keys(READERS).join(", ")}`,
+		)
 	}
 	const readable = (await isDirectory(source)) || (format === "liquibase-sql" && (await exists(source)))
 	if (!readable) {

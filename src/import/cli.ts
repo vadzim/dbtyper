@@ -2,7 +2,7 @@
 // The `dbtyper` bin (RUN-20): `dbtyper import <format> <source> [--out <dir>] [--dialect postgres|sqlite]` (IMP-1).
 import { parseArgs } from "node:util"
 
-import { importMigrations } from "./import-migrations.ts"
+import { importMigrations, type ImportOptions } from "./import-migrations.ts"
 import { ImportError } from "./import-types.ts"
 import { formatReport } from "./report.ts"
 
@@ -17,12 +17,9 @@ try {
 	if (command !== "import" || format === undefined || source === undefined || positionals.length > 3) {
 		throw new ImportError(USAGE)
 	}
-	const report = await importMigrations({
-		format,
-		source,
-		...(values.out === undefined ? {} : { out: values.out }),
-		...(values.dialect === undefined ? {} : { dialect: values.dialect }),
-	})
+	// The command line gives plain strings; `importMigrations` rejects an unknown format or dialect with the IMP-4 error.
+	const options = { format, source, out: values.out, dialect: values.dialect } as ImportOptions
+	const report = await importMigrations(options)
 	process.stdout.write(formatReport(report))
 } catch (error) {
 	console.error(`dbtyper import: ${error instanceof Error ? error.message : String(error)}`)
