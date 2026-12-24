@@ -12,6 +12,12 @@ import { testEnv } from "../test-utils/test-env.ts"
 import { fixture, moduleFiles, repoRoot, scratchProject, sh } from "./import-test-utils.ts"
 
 const url = testEnv.DBTYPER_PG_URL
+// the server URL already carries a database path: replace it, never append
+const urlOf = (db: string) => {
+	const u = new URL(url!)
+	u.pathname = `/${db}`
+	return u.href
+}
 let project: Awaited<ReturnType<typeof scratchProject>>
 before(async () => {
 	project = await scratchProject()
@@ -36,23 +42,43 @@ const toolOf: Record<string, string> = {
 }
 const skips: Record<string, string | false> = {}
 for (const [n, t] of Object.entries(toolOf)) skips[n] = await missing(t, "pg_dump")
-const history =
-	/_prisma_migrations|__drizzle_migrations|flyway_schema_history|databasechangelog|databasechangeloglock|schema_migrations/i
+const restrictLine = /^\\(un)?restrict /i // pg_dump 17.6+ prints a random token per dump
+const historyTables = [
+	"_prisma_migrations",
+	"__drizzle_migrations",
+	"flyway_schema_history",
+	"databasechangelog",
+	"databasechangeloglock",
+	"schema_migrations",
+]
 const dumpOf = async (db: string) =>
-	(await sh(project.dir, `pg_dump --schema-only --no-owner "${url}/${db}"`)).stdout
+	(
+		await sh(
+			project.dir,
+			`pg_dump --schema-only --no-owner ${historyTables.map(t => `-T ${t}`).join(" ")} "${urlOf(db)}"`,
+		)
+	).stdout
 		.split("\n")
-		.filter(l => !history.test(l))
+		.filter(l => !restrictLine.test(l))
 		.join("\n")
 
 describe("IMP-17 round trip (PostgreSQL)", { skip: url === undefined }, () => {
 	const runners: Record<string, (dir: string, db: string) => string> = {
-		"prisma-postgres": (dir, db) =>
-			`DATABASE_URL="${url}/${db}" npx prisma@7 migrate deploy --schema ${dir}/../schema.prisma`,
+		// the fixture is a bare migrations folder: `migrate deploy` needs a schema with a datasource and a config beside `migrations/`
+		"prisma-postgres": (dir, db) => {
+			const work = `${project.dir}/prisma-run-${db}`
+			return [
+				`mkdir -p ${work} && cp -r ${dir} ${work}/migrations`,
+				`printf 'datasource db {\\n  provider = "postgresql"\\n}\\n' > ${work}/schema.prisma`,
+				`printf 'export default { schema: "schema.prisma", datasource: { url: process.env.DATABASE_URL } }\\n' > ${work}/prisma.config.ts`,
+				`cd ${work} && DATABASE_URL="${urlOf(db)}" npx prisma@7 migrate deploy`,
+			].join(" && ")
+		},
 		"flyway-postgres": (dir, db) =>
 			`flyway -url=jdbc:postgresql://${new URL(url!).host}/${db} -locations=filesystem:${dir} migrate`,
 		"liquibase-sql-postgres": (dir, db) =>
 			`liquibase --url=jdbc:postgresql://${new URL(url!).host}/${db} --changelog-file=${dir}/changelog.sql update`,
-		"sql-dbmate-postgres": (dir, db) => `dbmate --url "${url}/${db}" --migrations-dir ${dir} up`,
+		"sql-dbmate-postgres": (dir, db) => `dbmate --url "${urlOf(db)}" --migrations-dir ${dir} up`,
 	}
 	for (const [name, runner] of Object.entries(runners)) {
 		it(
@@ -80,7 +106,7 @@ describe("IMP-17 round trip (PostgreSQL)", { skip: url === undefined }, () => {
 				assert.equal(ran.code, 0, ran.stdout + ran.stderr)
 				const Postgrator = (await import("postgrator")).default
 				const pg = (await import("postgres")).default
-				const sql = pg(`${url}/${b}`, { max: 1 })
+				const sql = pg(urlOf(b), { max: 1 })
 				const mods = await moduleFiles(out)
 				const sources = await Promise.all(
 					mods.map(async f => ((await import(join(out, f))) as { generateSql(): string }).generateSql()),
@@ -102,7 +128,7 @@ describe("IMP-17 round trip (PostgreSQL)", { skip: url === undefined }, () => {
 			const { compileSnippets } = await import("../test-utils/compile-snippets.ts")
 			const out = join(project.dir, "rt-cols")
 			await importMigrations({ format: "prisma", source: fixture("prisma-postgres"), out })
-			const sql = (await import("postgres")).default(`${url}/rt_b_prisma_postgres`, { max: 1 })
+			const sql = (await import("postgres")).default(urlOf("rt_b_prisma_postgres"), { max: 1 })
 			const tables = await sql<
 				{ table_name: string }[]
 			>`select table_name from information_schema.tables where table_schema = 'public'`
