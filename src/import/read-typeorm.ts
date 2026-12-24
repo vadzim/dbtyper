@@ -1,6 +1,6 @@
 import { join } from "node:path"
 
-import { ImportError, type MigrationHistory } from "./import-types.ts"
+import type { MigrationHistory } from "./import-types.ts"
 import { byName, listFiles, placeholderNote, readSql } from "./read-common.ts"
 
 /** The end of the string, comment or template literal that starts at `i`, else `i` (a `${…}` template is skipped whole). */
@@ -64,9 +64,11 @@ const lineAt = (text: string, i: number) => text.slice(0, i).split("\n").length
  * Each literal is one statement TypeORM runs alone: they are joined by new lines, a `;` added where one is missing.
  */
 export function typeormUp(text: string): { sql: string } | { line: number; what: string } | undefined {
-	const up = /\b(?:async\s+)?up\s*\(\s*([A-Za-z_$][\w$]*)/.exec(text)
+	// `async up(queryRunner) {` or `up = async (queryRunner) => {`
+	const up = /\bup\s*(?:=\s*(?:async\s*)?)?\(\s*([A-Za-z_$][\w$]*)?/.exec(text)
 	if (up === null) return undefined
-	const runner = up[1]!
+	const runner = up[1]
+	if (runner === undefined) return { line: lineAt(text, up.index), what: "no query runner parameter" }
 	const params = text.indexOf("(", up.index)
 	const body = text.indexOf("{", closing(text, params))
 	const end = closing(text, body)
@@ -92,7 +94,9 @@ export function typeormUp(text: string): { sql: string } | { line: number; what:
 			const what = /^\s*\.\s*([\w$]+)/.exec(text.slice(use.lastIndex))?.[1]
 			return { line: lineAt(text, i), what: what === undefined ? runner : `${runner}.${what}(…)` }
 		}
-		statements.push(/;\s*$/.test(value) ? value.trimEnd() : `${value.trimEnd()};`)
+		// A `;` after a trailing line comment would be part of the comment: it goes on a line of its own then.
+		const sql = value.trimEnd()
+		statements.push(sql.endsWith(";") ? sql : /--[^\n]*$/.test(sql) ? `${sql}\n;` : `${sql};`)
 		i = literalEnd + close![0].length
 	}
 	return { sql: statements.map(s => `${s}\n`).join("") }
@@ -108,9 +112,12 @@ export async function readTypeorm(source: string): Promise<MigrationHistory> {
 	for (const file of files) {
 		const name = file.replace(/\.[cm]?[jt]s$/, "")
 		const found = typeormUp(await readSql(join(source, file)))
-		if (found === undefined) throw new ImportError(`${join(source, file)}: no up() method: not a TypeORM migration`)
-		if ("line" in found) {
-			notes.push(`${file}:${found.line}: up() uses ${found.what}, not a literal query: not converted`)
+		if (found === undefined || "line" in found) {
+			notes.push(
+				found === undefined
+					? `${file}: no up() method: not converted`
+					: `${file}:${found.line}: up() ${found.what === "no query runner parameter" ? "has" : "uses"} ${found.what}, not a literal query: not converted`,
+			)
 			continue
 		}
 		migrations.push({ name, file, sql: found.sql })

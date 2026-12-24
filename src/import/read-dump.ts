@@ -11,7 +11,7 @@ const EFFECT_KINDS =
 	/^(?:create\s+schema|create\s+type\s+\S+\s+as\s+enum|create\s+(?:(?:temp|temporary|unlogged)\s+)?table|create\s+(?:or\s+replace\s+)?(?:temp\s+|temporary\s+)?view|alter\s+table)\b/i
 const LEFT_OUT_KINDS: [kind: string, test: RegExp][] = [
 	["psql meta-command", /^\\/],
-	["ownership", /\bowner\s+to\b/i],
+	["ownership", /^alter\b[^]*\bowner\s+to\s+[^\s;]+\s*;?\s*$/i],
 	["SET", /^(?:set|reset)\b|^select\s+pg_catalog\.set_config\b/i],
 	["grant", /^(?:grant|revoke)\b/i],
 	["comment", /^comment\s+on\b/i],

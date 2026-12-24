@@ -35,6 +35,16 @@ describe("IMP-19 typeormUp", () => {
 			what: "queryRunner.query(…)",
 		})
 		assert.deepEqual(typeormUp(file("\t\tawait seed(queryRunner)")), { line: 3, what: "queryRunner" })
+		assert.deepEqual(typeormUp("class M { async up() { await this.x() } }"), {
+			line: 1,
+			what: "no query runner parameter",
+		})
+		assert.deepEqual(
+			typeormUp('class M { up = async (qr) => { await qr.query("CREATE TABLE a (id int) -- a") } }'),
+			{
+				sql: "CREATE TABLE a (id int) -- a\n;\n",
+			},
+		)
 		assert.deepEqual(typeormUp(file("\t\tawait queryRunner.query(`CREATE TABLE ${name} (id int)`)")), {
 			line: 3,
 			what: "queryRunner.query(…)",
