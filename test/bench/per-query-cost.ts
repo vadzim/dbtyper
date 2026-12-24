@@ -52,10 +52,14 @@ export const queryShapes = {
 
 export type QueryShape = keyof typeof queryShapes
 
-async function instantiations(dir: string, file: string, tsc: string, tscArgs: readonly string[]): Promise<number> {
+const tsc = join(root, "node_modules/.bin/tsc")
+
+async function instantiations(dir: string, file: string): Promise<number> {
 	const config = join(dir, `tsconfig.${file}.json`)
 	await writeFile(config, JSON.stringify({ extends: "../../tsconfig.json", include: [`${file}.ts`] }))
-	const run = spawnSync(tsc, [...tscArgs, "--noEmit", "--extendedDiagnostics", "-p", config], { encoding: "utf8" })
+	const run = spawnSync(tsc, ["--singleThreaded", "--noEmit", "--extendedDiagnostics", "-p", config], {
+		encoding: "utf8",
+	})
 	const found = /^Instantiations:\s+(\d+)/m.exec(run.stdout)
 	if (run.status !== 0 || !found) {
 		throw new Error(`tsc failed on ${file}.ts:\n${run.stdout}\n${run.stderr}`)
@@ -63,28 +67,22 @@ async function instantiations(dir: string, file: string, tsc: string, tscArgs: r
 	return Number(found[1])
 }
 
-/**
- * Instantiations per query for every shape, with the given compiler (default: the project's `tsc`, single-threaded so
- * that the count does not depend on how files are spread over checkers).
- */
-export async function perQueryCost(
-	tsc: string = join(root, "node_modules/.bin/tsc"),
-	tscArgs: readonly string[] = ["--singleThreaded"],
-): Promise<Record<QueryShape, number>> {
+/** Instantiations per query for every shape (`tsc` is single-threaded: the count does not depend on how files are spread over checkers). */
+export async function perQueryCost(): Promise<Record<QueryShape, number>> {
 	const dir = join(root, ".logs", "bench-query")
 	await rm(dir, { recursive: true, force: true })
 	await mkdir(dir, { recursive: true })
 	await writeFile(join(dir, "schema.ts"), schema)
 	const head = 'import { db } from "./schema.ts"\n'
 	await writeFile(join(dir, "base.ts"), `${head}export const base = db\n`)
-	const base = await instantiations(dir, "base", tsc, tscArgs)
+	const base = await instantiations(dir, "base")
 	const result = {} as Record<QueryShape, number>
 	let n = 0
 	for (const [shape, call] of Object.entries(queryShapes) as [QueryShape, (i: number) => string][]) {
 		const file = `shape${n++}`
 		const lines = Array.from({ length: QUERIES }, (_, i) => `export const q${i} = ${call(i)}`)
 		await writeFile(join(dir, `${file}.ts`), `${head}${lines.join("\n")}\n`)
-		result[shape] = Math.round(((await instantiations(dir, file, tsc, tscArgs)) - base) / QUERIES)
+		result[shape] = Math.round(((await instantiations(dir, file)) - base) / QUERIES)
 	}
 	return result
 }

@@ -4,7 +4,7 @@ Notes for working on this repository: toolchain, packaging, and internal convent
 
 ## Toolchain
 
-This project targets **TypeScript 7** (`@typescript/native` 7.0.x, `tsgo`; the `typescript` dev dependency stays on 6.x for tools that need the JS API).
+This project targets **TypeScript 7** (`@typescript/native` 7.0.x, its `tsc`). The `typescript` dev dependency is the JavaScript API package that ESLint and the test helpers import (TypeScript 7 ships no such API); no dbtyper check runs on it.
 
 ## npm package
 

@@ -1,19 +1,18 @@
 // npm run bench:editor (#219, P-12): editor speed on a realistic project, not part of test:ci.
 // 1. Writes the fixture of test/bench/editor-fixture.ts (40 tables, 200 migrations, a 30-line report query and 20
 //    CRUD queries, PostgreSQL and SQLite) to .logs/bench-editor.
-// 2. `tsc --noEmit --extendedDiagnostics` on each fixture, TypeScript 7 (the project's tsc) and TypeScript 6.
-// 3. Hover (quickinfo) and completion (completionInfo after `rows[0]?.`) on the report query through TypeScript 6's
-//    tsserver and TypeScript 7's language server: cold (a fresh server per run: open the file, first request),
+// 2. `tsc --noEmit --extendedDiagnostics` on each fixture, TypeScript 7 (the project's tsc).
+// 3. Hover and completion (after `rows[0]?.`) on the report query through TypeScript 7's language server: cold (a fresh server per run: open the file, first request),
 //    warm (the same request again) and after an edit (one character typed into the SQL, then the request).
 //    Each number is the median of RUNS runs (default 5; `--runs N`), in milliseconds.
 //    SQL completion (#279): Ctrl+Space inside the report query's SQL string (after "limit 5"), the same three timings.
 // 4. The same for each fixture with its schema as a declaration file (`<dialect>, schema .d.ts`): optimisation 1.
-// Options: --runs N, --only postgres|sqlite, --no-ts6 (skip the TypeScript 6 tsc and tsserver), --no-lsp, --no-dts.
+// Options: --runs N, --only postgres|sqlite, --no-lsp, --no-dts.
 // --check (LIM-20, scripts/bench-editor-budget.ts): the budget gate of the CI job "editor-budget". Measures only
-//    the hover on the two dialect fixtures (no schema .d.ts, no completion, no tsc 6), prints the table and exits 1
+//    the hover on the two dialect fixtures (no schema .d.ts, no completion), prints the table and exits 1
 //    past the budget. --completion adds the SQL completion and its limits: 150 ms warm (EDIT-12, held spec PR #38,
 //    #279), the hover limit after an edit.
-//    --scale N multiplies the time limits; --ts6-rss-mb N raises the tsserver 6 memory limit; --calibrate derives N from a fixed reference workload.
+//    --scale N multiplies the time limits; --calibrate derives N from a fixed reference workload.
 import { spawnSync } from "node:child_process"
 import { copyFile, mkdir, readFile, rm } from "node:fs/promises"
 import { join, relative } from "node:path"
@@ -28,41 +27,35 @@ import {
 	type FixtureProject,
 } from "../test/bench/editor-fixture.ts"
 import { BUDGET, REFERENCE_MS, budgetFailures, calibrate, scaleFor } from "./bench-editor-budget.ts"
-import { lspSession, tsserverSession, type EditorSession, type Position } from "./bench-editor-clients.ts"
+import { lspSession, type EditorSession, type Position } from "./bench-editor-clients.ts"
 
 const root = join(import.meta.dirname, "..")
 const { values } = parseArgs({
 	options: {
 		runs: { type: "string", default: "5" },
 		only: { type: "string" },
-		"no-ts6": { type: "boolean", default: false },
 		"no-lsp": { type: "boolean", default: false },
 		"no-dts": { type: "boolean", default: false },
 		check: { type: "boolean", default: false },
 		completion: { type: "boolean", default: false },
 		calibrate: { type: "boolean", default: false },
 		scale: { type: "string", default: "1" },
-		"ts6-rss-mb": { type: "string" },
 	},
 })
 const opts = z
 	.object({
 		runs: z.coerce.number().int().positive(),
 		only: z.string().optional(),
-		"no-ts6": z.boolean(),
 		"no-lsp": z.boolean(),
 		"no-dts": z.boolean(),
 		check: z.boolean(),
 		completion: z.boolean(),
 		calibrate: z.boolean(),
 		scale: z.coerce.number().positive(),
-		"ts6-rss-mb": z.coerce.number().positive().optional(),
 	})
 	.parse(values)
 const CHECK = opts.check
 const RUNS = opts.runs
-const TS6_TSC = join(root, "node_modules/typescript/bin/tsc")
-const TS6_TSSERVER = join(root, "node_modules/typescript/lib/tsserver.js")
 // The native binary itself (not the node wrapper of node_modules/.bin/tsc), so its memory is what /proc shows.
 const nativeExe = join(root, "node_modules/@typescript/native/lib/getExePath.js")
 const TS7_EXE: string = ((await import(pathToFileURL(nativeExe).href)) as { default: () => string }).default()
@@ -237,19 +230,10 @@ for (const project of projects) {
 	console.error(`bench:editor: ${project.name}: ${project.migrations} migrations in ${project.dir}`)
 	// single-threaded: one checker, so memory and symbols do not depend on the core count (budget below, #227)
 	compilerDiagnostics(project, "tsc 7", TS7_EXE, ["--singleThreaded"])
-	if (!opts["no-ts6"] && !CHECK)
-		compilerDiagnostics(project, "tsc 6", process.execPath, ["--max-old-space-size=8192", TS6_TSC])
 	const kinds: RequestKind[] = CHECK
 		? ["hover", ...(opts.completion ? (["sql completion"] as const) : [])]
 		: ["hover", "completion", "sql completion"]
 	for (const kind of kinds) {
-		if (!opts["no-ts6"])
-			await latency(
-				project,
-				"tsserver 6",
-				() => tsserverSession(TS6_TSSERVER, project.reportFile, project.dir),
-				kind,
-			)
 		if (!opts["no-lsp"])
 			await latency(project, "lsp 7", () => lspSession(TS7_EXE, project.reportFile, project.dir), kind)
 	}
@@ -275,12 +259,10 @@ if (CHECK) {
 	console.log(
 		`\nbudget (LIM-20): ${limits.join(", ")}, peak RSS <= ${BUDGET.peakRssMb} MB; tsc 7 memory <= ${BUDGET.tsc7MemoryMb} MB, symbols <= ${BUDGET.tsc7Symbols.toLocaleString("en-US")}`,
 	)
-	const rssLimits: Record<string, number> = opts["ts6-rss-mb"] ? { "tsserver 6": opts["ts6-rss-mb"] } : {}
 	const failures = budgetFailures(
 		rows,
 		projects.map(p => p.name),
 		scale,
-		rssLimits,
 		opts.completion,
 	)
 	for (const f of failures) console.error(`bench:editor --check: FAIL ${f}`)
