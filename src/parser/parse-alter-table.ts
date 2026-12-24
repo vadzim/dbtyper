@@ -136,6 +136,7 @@ type ParseAlterAfterQualified<
 	Sch extends string,
 	Tab extends string,
 	StartAt extends string,
+	Only extends boolean,
 > = Err extends null
 	? JsqlDbGetTable<Db, Sch, Tab> extends object
 		? Sch extends keyof Db["schemas"]
@@ -150,7 +151,7 @@ type ParseAlterAfterQualified<
 					? // `alter table users;`: an ALTER TABLE needs at least one action
 						SkipFailedStatement<R, Db, FormatError<Errors["EXPECTED_ALTER_TABLE_ACTION"], []>>
 					: // PGT-49: the partitions of a partitioned table follow its change
-						ParseAlterFollowed<R, Db, Sch & string, Tab & string>
+						ParseAlterFollowed<R, Db, Sch & string, Tab & string, Only>
 			: never
 		: SkipFailedStatement<
 				R,
@@ -164,14 +165,16 @@ type ParseAlterAfterQualified<
 	: [R, Db, Err extends DbtyperErrorShape ? Err : FormatError<Errors["INVALID_ALTER_TABLE_NAME"], []>]
 
 /**
- * The table name of ALTER TABLE, after an optional `ONLY` (#241): it is read as without it, so the change still reaches
- * INHERITS children (PGT-73 names no ONLY case; #459). SQLite has no ONLY: the phrase `alter table only` is
- * the other-dialect error (DSEL-5). One step for both forms, with and without IF EXISTS (#281).
+ * The table name of ALTER TABLE, after an optional `ONLY` (#241; what ONLY changes: PGT-73, `ParseAlterInherited`).
+ * SQLite has no ONLY: the phrase `alter table only` is the other-dialect error (DSEL-5). One step for both forms, with
+ * and without IF EXISTS (#281).
  */
 type ParseAlterTableNameAfterOnly<Tokens extends ParserMonad, Db extends JsqlDatabaseShape> =
 	PeekToken<Tokens> extends TokenKey<"only">
 		? ParseQualifiedAlterTableName<SkipToken<Tokens>, Db>
 		: ParseQualifiedAlterTableName<Tokens, Db>
+
+type IsOnly<Tokens extends ParserMonad> = PeekToken<Tokens> extends TokenKey<"only"> ? true : false
 
 /** `ALTER TABLE IF EXISTS t …`: a no-op (skipped to `;`) when `t` does not exist. */
 type ParseAlterIfExists<Tokens extends ParserMonad, Db extends JsqlDatabaseShape> =
@@ -183,11 +186,11 @@ type ParseAlterIfExists<Tokens extends ParserMonad, Db extends JsqlDatabaseShape
 	]
 		? E extends null
 			? JsqlDbGetTable<Db, Sch, Tab> extends object
-				? ParseAlterAfterQualified<R, Db, E, Sch, Tab, PeekToken<Tokens, "after">>
+				? ParseAlterAfterQualified<R, Db, E, Sch, Tab, PeekToken<Tokens, "after">, IsOnly<Tokens>>
 				: SkipBracketedUntil<R> extends [infer Rest extends ParserMonad, unknown]
 					? [SkipToken<Rest>, Db, null]
 					: never
-			: ParseAlterAfterQualified<R, Db, E, Sch, Tab, PeekToken<Tokens, "after">>
+			: ParseAlterAfterQualified<R, Db, E, Sch, Tab, PeekToken<Tokens, "after">, IsOnly<Tokens>>
 		: never
 
 type ParseAlterAfterTableKeyword<Tokens extends ParserMonad, Db extends JsqlDatabaseShape> =
@@ -206,7 +209,7 @@ type ParseAlterNamed<Tokens extends ParserMonad, Db extends JsqlDatabaseShape> =
 		infer Sch extends string,
 		infer Tab extends string,
 	]
-		? ParseAlterAfterQualified<R, Db, E, Sch, Tab, PeekToken<Tokens, "after">>
+		? ParseAlterAfterQualified<R, Db, E, Sch, Tab, PeekToken<Tokens, "after">, IsOnly<Tokens>>
 		: never
 
 /**
