@@ -6,10 +6,10 @@ import { mockDriver, sqliteDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
 import type { ErrorCode } from "../test-utils/error-test-utils.ts"
 
-const _db = sqlMigrations({ driver: mockDriver })
+const _chain = sqlMigrations({ driver: mockDriver })
 	.apply(`create table base (id bigint primary key, at timestamptz not null default now());`)
 	.apply(`create table ev (kind text, id bigint) inherits (base);`)
-	.database()
+const _db = _chain.database()
 
 // ✅ SUCCESS: PGT-73 `id` merged and first, NOT NULL from base, `at` inherited, `kind` nullable
 const _rows = await _db.query(`select * from ev`)
@@ -24,7 +24,7 @@ expectType<ErrorCode<GetQueryError<typeof _db, typeof _noId>>>(toBe<3300>())
 
 // ❌ ERROR: PGT-73 type clash with the inherited column → 3219
 const _bad = `create table bad (id integer) inherits (base);` as const
-expectType<ErrorCode<GetApplyError<typeof _db, typeof _bad>>>(toBe<3219>())
+expectType<ErrorCode<GetApplyError<typeof _chain, typeof _bad>>>(toBe<3219>())
 
 // ❌ ERROR: PGT-73 SQLite chain → 1900
 const _lite = sqlMigrations({ driver: sqliteDriver }).apply(`create table base (id integer primary key);`)
