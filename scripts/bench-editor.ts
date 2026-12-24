@@ -6,7 +6,10 @@
 //    warm (the same request again) and after an edit (one character typed into the SQL, then the request).
 //    Each number is the median of RUNS runs (default 5; `--runs N`), in milliseconds.
 //    SQL completion (#279): Ctrl+Space inside the report query's SQL string (after "limit 5"), the same three timings.
-// 4. The same for each fixture with its schema as a declaration file (`<dialect>, schema .d.ts`): optimisation 1.
+// 4. The same for each fixture with the schema cache of `dbtyper cache` (`<dialect>, full cache`, #457; the plain
+//    fixture is `<dialect>, no cache`), and the hover path's instantiations with no cache, a full cache and a cache
+//    that misses the last 5 migrations (LIM-20, LIM-21).
+// 5. The same for each fixture with its schema as a declaration file (`<dialect>, schema .d.ts`): optimisation 1.
 // Options: --runs N, --only postgres|sqlite, --no-lsp, --no-dts.
 // --check (LIM-20, scripts/bench-editor-budget.ts): the budget gate of the CI job "editor-budget". Measures only
 //    the hover on the two dialect fixtures (no schema .d.ts, no completion), prints the table and exits 1
@@ -26,7 +29,8 @@ import {
 	writeEditorFixture,
 	type FixtureProject,
 } from "../test/bench/editor-fixture.ts"
-import { BUDGET, REFERENCE_MS, budgetFailures, calibrate, scaleFor } from "./bench-editor-budget.ts"
+import { BUDGET, REFERENCE_MS, budgetFailures, cacheCostFailures, calibrate, scaleFor } from "./bench-editor-budget.ts"
+import { cacheCosts, fullCacheVariant, type CacheCosts } from "./bench-editor-cache.ts"
 import { lspSession, type EditorSession, type Position } from "./bench-editor-clients.ts"
 
 const root = join(import.meta.dirname, "..")
@@ -215,15 +219,25 @@ async function snapshotVariant(project: FixtureProject): Promise<FixtureProject>
 	for (const file of ["report.ts", "crud.ts", "tsconfig.json"])
 		await copyFile(join(project.dir, file), join(dir, file))
 	await rm(out, { recursive: true, force: true })
-	return { ...project, name: `${project.name}, schema .d.ts`, dir, reportFile: join(dir, "report.ts") }
+	return {
+		...project,
+		name: `${project.name.replace(/, no cache$/, "")}, schema .d.ts`,
+		dir,
+		reportFile: join(dir, "report.ts"),
+	}
 }
 
-const fixtures = (await writeEditorFixture(join(root, ".logs/bench-editor"), root)).filter(
-	p => opts.only === undefined || p.name === opts.only,
-)
+const fixtures = (await writeEditorFixture(join(root, ".logs/bench-editor"), root))
+	.filter(p => opts.only === undefined || p.name === opts.only)
+	.map(p => ({ ...p, name: `${p.name}, no cache` }))
 const projects: FixtureProject[] = []
+const costs = new Map<string, CacheCosts>()
 for (const p of fixtures) {
 	projects.push(p)
+	// LIM-20, TEST-22: the same fixture with the cache `dbtyper cache` writes (#457)
+	const cached = await fullCacheVariant(p)
+	projects.push(cached)
+	costs.set(cached.name, await cacheCosts(TS7_EXE, p, cached))
 	if (!(opts["no-dts"] || CHECK)) projects.push(await snapshotVariant(p))
 }
 for (const project of projects) {
@@ -241,6 +255,13 @@ for (const project of projects) {
 console.log(
 	`\nEditor speed (#219), median of ${RUNS} runs; fixture: 40 tables, 200 migrations, report query of 30 lines.\n`,
 )
+for (const [column, c] of costs) {
+	const n = (x: number) => x.toLocaleString("en-US")
+	put("hover path instantiations, no cache", column, n(c.none))
+	put("hover path instantiations, full cache", column, n(c.full))
+	put("hover path instantiations, 5 steps not cached", column, n(c.tail))
+	put("chain instantiations, no cache", column, n(c.chain))
+}
 printTable(projects.map(p => p.name))
 if (CHECK) {
 	let scale = opts.scale
@@ -252,19 +273,23 @@ if (CHECK) {
 		)
 	}
 	const limits = Object.entries(BUDGET.hoverAfterEditMs).map(
-		([k, v]) => `${k} hover after an edit <= ${Math.round(v * scale)} ms`,
+		([k, v]) =>
+			`${k} hover after an edit <= ${Math.round(v * scale)} ms (no cache), <= ${Math.round(BUDGET.fullCacheHoverAfterEditMs * scale)} ms (full cache)`,
 	)
 	if (opts.completion)
 		limits.push(`SQL completion warm <= ${Math.round(BUDGET.sqlCompletionMs * scale)} ms, after an edit as hover`)
 	console.log(
 		`\nbudget (LIM-20): ${limits.join(", ")}, peak RSS <= ${BUDGET.peakRssMb} MB; tsc 7 memory <= ${BUDGET.tsc7MemoryMb} MB, symbols <= ${BUDGET.tsc7Symbols.toLocaleString("en-US")}`,
 	)
-	const failures = budgetFailures(
-		rows,
-		projects.map(p => p.name),
-		scale,
-		opts.completion,
-	)
+	const failures = [
+		...budgetFailures(
+			rows,
+			projects.map(p => p.name),
+			scale,
+			opts.completion,
+		),
+		...[...costs].flatMap(([column, c]) => cacheCostFailures(column, c)),
+	]
 	for (const f of failures) console.error(`bench:editor --check: FAIL ${f}`)
 	if (failures.length > 0) process.exit(1)
 	console.log("budget: ok")

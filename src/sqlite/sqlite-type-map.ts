@@ -114,3 +114,11 @@ export type SqliteDriverConfig<
 	/** SQLT-83: both drivers are synchronous underneath, so the database also has `querySync` / `streamSync`. */
 	synchronous: true
 }
+
+declare global {
+	// The schema cache keys a chain by its exact map (src/core/schema-cache.ts, #457).
+	interface DbtyperTypeMaps {
+		"sqlite-number": SqliteTypeMap<number>
+		"sqlite-bigint": SqliteTypeMap<bigint>
+	}
+}

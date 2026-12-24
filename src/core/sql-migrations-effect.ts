@@ -4,6 +4,7 @@ import type { EffectOnlyFlag, ParserSyntaxOf } from "./dialect.ts"
 import type { JsqlDatabaseShape } from "./jsql-shapes.ts"
 import type { DriverConfig, ParamsDriverConfig } from "./sql-driver.ts"
 import type { SqlMigrations } from "./sql-migrations.ts"
+import type { CacheResolve } from "./schema-cache.ts"
 
 type FormatErrorText<E> = E extends DbtyperError<infer Code, infer Msg> ? `error [dbtyper:${Code}]: ${Msg}` : never
 
@@ -48,4 +49,6 @@ export type EffectSchema<Config extends DriverConfig, Db extends JsqlDatabaseSha
  * `GetApplyError`, also without the place: ERR-13).
  */
 export type GetEffectError<D, Effect extends string> =
-	D extends SqlMigrations<infer Db, infer Config> ? WithoutPlace<EffectError<Config, Db, Effect>> : never
+	D extends SqlMigrations<infer Db, infer Config, infer C>
+		? WithoutPlace<EffectError<Config, CacheResolve<Db, Config, C>, Effect>>
+		: never

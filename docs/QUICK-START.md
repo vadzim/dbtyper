@@ -484,3 +484,15 @@ bob@example.com
 ```
 
 `useFactory` may be async; the type of `@InjectDbtyper(DB) db` is the one the chain produced, so `findByEmail` returns typed rows to every caller. The package's own reference is in [dbtyper-nest](../packages/dbtyper-nest/README.md).
+
+## Faster hovers on a long chain
+
+When the chain grows long (a hundred migrations and more), the hover after an edit gets slow, because the editor checks the whole chain again. Add one line to `package.json`:
+
+```json
+{
+	"scripts": { "prepare": "dbtyper cache" }
+}
+```
+
+`dbtyper cache` writes a schema cache to `node_modules/dbtyper/cache/index.d.ts`, and the hover after an edit is much faster (on a 200-migration chain, under 0.5 s instead of about 2 s). npm runs `prepare` after each `npm install` and `npm ci`, so the cache is refilled after `npm ci` empties it; after you change a migration, run `npx dbtyper cache` again (or put it in a `postbuild` script). The cache lives in `node_modules`, so there is nothing to commit. It is optional: dbtyper works without it, with the same types, only slower.
