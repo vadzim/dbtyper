@@ -22,11 +22,14 @@ after(async () => {
 
 // a tool missing on the machine skips its case, naming the tool (not a pass)
 const missing = async (...tools: string[]) => {
-	for (const t of tools) if ((await sh(repoRoot, `command -v ${t}`)).code !== 0) return `${t} not installed`
+	for (const t of tools) {
+		const probe = t === "prisma" ? "npx prisma --version" : `command -v ${t}`
+		if ((await sh(repoRoot, probe)).code !== 0) return `${t} not installed`
+	}
 	return false
 }
 const toolOf: Record<string, string> = {
-	"prisma-postgres": "npx",
+	"prisma-postgres": "prisma",
 	"flyway-postgres": "flyway",
 	"liquibase-sql-postgres": "liquibase",
 	"sql-dbmate-postgres": "dbmate",
@@ -73,7 +76,8 @@ describe("IMP-17 round trip (PostgreSQL)", { skip: url === undefined }, () => {
 				const b = `rt_b_${name.replace(/\W/g, "_")}`
 				for (const d of [a, b])
 					await sh(project.dir, `psql "${url}" -c 'drop database if exists ${d}' -c 'create database ${d}'`)
-				assert.equal((await sh(project.dir, runner(fixture(name), a))).code, 0)
+				const ran = await sh(project.dir, runner(fixture(name), a))
+				assert.equal(ran.code, 0, ran.stdout + ran.stderr)
 				const Postgrator = (await import("postgrator")).default
 				const pg = (await import("postgres")).default
 				const sql = pg(`${url}/${b}`, { max: 1 })
@@ -89,40 +93,44 @@ describe("IMP-17 round trip (PostgreSQL)", { skip: url === undefined }, () => {
 		)
 	}
 
-	it("Check IMP-17: on database B, for every table and view, the keys, order and nullability of the typed `select *` row equal information_schema.columns; a mismatch names the table and column", async () => {
-		// The typed row comes from the chain (importedMigrations(...).database()); the columns from information_schema on B.
-		// The implementation of this comparison is the fixture-side helper `typedRowColumns(table)` (tsc compiler API, test/test-utils/compile-snippets.ts).
-		const { compileSnippets } = await import("../test-utils/compile-snippets.ts")
-		const out = join(project.dir, "rt-cols")
-		await importMigrations({ format: "prisma", source: fixture("prisma-postgres"), out })
-		const sql = (await import("postgres")).default(`${url}/rt_b_prisma_postgres`, { max: 1 })
-		const tables = await sql<
-			{ table_name: string }[]
-		>`select table_name from information_schema.tables where table_schema = 'public'`
-		for (const { table_name } of tables) {
-			const real = await sql<
-				{ column_name: string; is_nullable: string }[]
-			>`select column_name, is_nullable from information_schema.columns where table_schema = 'public' and table_name = ${table_name} order by ordinal_position`
-			const snippet = `import type { PostgresSqlDriver } from "dbtyper/postgres"
+	it(
+		"Check IMP-17: on database B, for every table and view, the keys, order and nullability of the typed `select *` row equal information_schema.columns; a mismatch names the table and column",
+		{ skip: skips["prisma-postgres"] },
+		async () => {
+			// The typed row comes from the chain (importedMigrations(...).database()); the columns from information_schema on B.
+			// The implementation of this comparison is the fixture-side helper `typedRowColumns(table)` (tsc compiler API, test/test-utils/compile-snippets.ts).
+			const { compileSnippets } = await import("../test-utils/compile-snippets.ts")
+			const out = join(project.dir, "rt-cols")
+			await importMigrations({ format: "prisma", source: fixture("prisma-postgres"), out })
+			const sql = (await import("postgres")).default(`${url}/rt_b_prisma_postgres`, { max: 1 })
+			const tables = await sql<
+				{ table_name: string }[]
+			>`select table_name from information_schema.tables where table_schema = 'public'`
+			for (const { table_name } of tables) {
+				const real = await sql<
+					{ column_name: string; is_nullable: string }[]
+				>`select column_name, is_nullable from information_schema.columns where table_schema = 'public' and table_name = ${table_name} order by ordinal_position`
+				const snippet = `import type { PostgresSqlDriver } from "dbtyper/postgres"
 import { importedMigrations } from "${join(out, "index.ts")}"
 declare const d: PostgresSqlDriver
 export const rows = await importedMigrations(d).database().query("select * from ${table_name};")
 `
-			const types = (await compileSnippets({ cols: snippet }))["cols"]!.types["rows"]!
-			for (const [i, c] of real.entries()) {
-				const order = types.indexOf(`${c.column_name}:`)
-				assert.ok(order >= 0, `table ${table_name}, column ${c.column_name}: missing in the typed row`)
-				assert.equal(types.slice(order).startsWith(`${c.column_name}: `), true)
-				void i
-				assert.equal(
-					/\| null/.test(types.slice(order).split(";")[0]!),
-					c.is_nullable === "YES",
-					`table ${table_name}, column ${c.column_name}: nullability`,
-				)
+				const types = (await compileSnippets({ cols: snippet }))["cols"]!.types["rows"]!
+				for (const [i, c] of real.entries()) {
+					const order = types.indexOf(`${c.column_name}:`)
+					assert.ok(order >= 0, `table ${table_name}, column ${c.column_name}: missing in the typed row`)
+					assert.equal(types.slice(order).startsWith(`${c.column_name}: `), true)
+					void i
+					assert.equal(
+						/\| null/.test(types.slice(order).split(";")[0]!),
+						c.is_nullable === "YES",
+						`table ${table_name}, column ${c.column_name}: nullability`,
+					)
+				}
 			}
-		}
-		await sql.end()
-	})
+			await sql.end()
+		},
+	)
 })
 
 describe("IMP-17 round trip (SQLite)", () => {
