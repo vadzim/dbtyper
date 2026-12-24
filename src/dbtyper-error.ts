@@ -1523,10 +1523,22 @@ const errors = {
 		code: 3218,
 		msg: ["Column ", " is part of the partition key of ", ""],
 	},
-	// PGT-73: a column merged from two INHERITS sources with different types
+	// PGT-73: a column merged from INHERITS sources with different types; the first part names the statement that
+	// failed, `CREATE TABLE c` or `ALTER TABLE p ADD COLUMN a` (one code, two texts: AddColumns,
+	// src/parser/parse-create-table-inherits.ts; #463)
 	INHERITED_COLUMN_TYPE_CLASH: {
 		code: 3219,
-		msg: ["CREATE TABLE ", ": inherited column ", " has type ", " in ", " and ", " in ", ""],
+		msg: ["", ": ", ""],
+	},
+	// PGT-73: DROP TABLE of a table with INHERITS children
+	TABLE_HAS_CHILD_TABLES: {
+		code: 3220,
+		msg: ["Table ", " has child tables (", "); drop them first or use CASCADE"],
+	},
+	// PGT-73: ALTER TABLE ONLY of a parent with an action that must reach its children
+	ALTER_ONLY_MUST_REACH_CHILDREN: {
+		code: 3221,
+		msg: ["ALTER TABLE ONLY ", ": ", " must reach its child tables (", "); leave out ONLY"],
 	},
 
 	// Constraint Violations

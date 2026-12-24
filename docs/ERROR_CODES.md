@@ -2,7 +2,7 @@
 
 <!-- Generated from src/dbtyper-error.ts by scripts/gen-error-codes.ts (npm run gen-error-codes). Do not edit by hand. -->
 
-dbtyper has **414 active error codes** and 74 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
+dbtyper has **416 active error codes** and 74 retired ones. A compile error is the TypeScript type `DbtyperError<Code, Message>`; the code is the number in `__sql_parser_error_code__`, the text is in `__sql_parser_error__`. A `…` in a message marks a place where dbtyper inserts a name or a value (a table, a column, a type). The text a compiler shows is `error [dbtyper:<code>]: <message>`, with the names unquoted, for example `error [dbtyper:2704]: Unknown table invalid_table in DELETE FROM`.
 
 A code is never reused. A removed error stays in the registry as `OBSOLETE_<code>_<name>` (see the end of this page), because a code is a stable name that people search for and cite, and it must keep its meaning.
 
@@ -31,7 +31,7 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 2900-2999 | Type/Numeric Operations       |            1 |
 | 3000-3099 | Type/Array Operations         |            2 |
 | 3100-3199 | Type/Subquery                 |            5 |
-| 3200-3299 | Semantic/Duplicate-Existence  |           20 |
+| 3200-3299 | Semantic/Duplicate-Existence  |           22 |
 | 3300-3399 | Semantic/Constraint           |            9 |
 | 3400-3499 | Semantic/SELECT               |           19 |
 | 3500-3599 | Semantic/Statement            |           11 |
@@ -392,7 +392,9 @@ A code is never reused. A removed error stays in the registry as `OBSOLETE_<code
 | 3216 | `ALTER_TYPE_OF_A_TYPE_THAT_IS_NO_ENUM`                | Type … is not an enum; ALTER TYPE changes enums only here: drop the type and create it again |
 | 3217 | `PARTITION_INHERITED_COLUMN_CHANGE`                   | Cannot change inherited column … of partition …; change it on the parent table               |
 | 3218 | `PARTITION_KEY_COLUMN_CHANGE`                         | Column … is part of the partition key of …                                                   |
-| 3219 | `INHERITED_COLUMN_TYPE_CLASH`                         | CREATE TABLE …: inherited column … has type … in … and … in …                                |
+| 3219 | `INHERITED_COLUMN_TYPE_CLASH`                         | …: …                                                                                         |
+| 3220 | `TABLE_HAS_CHILD_TABLES`                              | Table … has child tables (…); drop them first or use CASCADE                                 |
+| 3221 | `ALTER_ONLY_MUST_REACH_CHILDREN`                      | ALTER TABLE ONLY …: … must reach its child tables (…); leave out ONLY                        |
 
 ## 3300-3399: Semantic/Constraint
 

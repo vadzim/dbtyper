@@ -1,4 +1,4 @@
-// Check PGT-73, ONLY / RENAME TO / DROP TABLE part (verification/postgres.md, spec e0d9ade). Skipped until #463 is implemented.
+// Check PGT-73, ONLY / RENAME TO / DROP TABLE part (verification/postgres.md, spec e0d9ade).
 // Confirmed on PostgreSQL 16 (#463): ONLY ADD/RENAME/ALTER TYPE on a parent with children is refused ("column must be added to child
 // tables too", "inherited column ... must be renamed / changed in child tables too"); ONLY DROP COLUMN leaves the child's column;
 // RENAME TO keeps the children; DROP TABLE without CASCADE is refused, a joint drop and CASCADE remove the children.

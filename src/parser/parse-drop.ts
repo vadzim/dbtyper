@@ -20,6 +20,7 @@ import type { DbDialectOnlyError, DialectFact } from "../core/dialect.ts"
 import type { ParseNameParts } from "./parse-qualified-name.ts"
 import type { JsqlDbViewsSourceDropped } from "../core/jsql-view-walk.ts"
 import type { SkipFailedStatement } from "./skip-statement.ts"
+import type { TableNames, UnlinkDropped } from "./inherits-links.ts"
 
 /**
  * The one parser of `DROP TABLE | VIEW | TYPE | DOMAIN [IF EXISTS] [schema.]name [, …] [CASCADE | RESTRICT];` (CORE-19,
@@ -192,18 +193,26 @@ type DropTargets<
 	Names extends readonly DropName[],
 	Cascade extends boolean = false,
 	Listed extends string = ListedConstraints<Db, Names>,
+	Tables extends string = ListedTables<Names>,
 > = Names extends readonly [
 	readonly [infer Sch extends string, infer Name extends string, infer At extends string, infer N extends number],
 	...infer Rest extends readonly DropName[],
 ]
-	? DropTarget<Db, K, IfExists, Sch, Name, Cascade, Listed> extends infer Res
+	? DropTarget<Db, K, IfExists, Sch, Name, Cascade, Listed, Tables> extends infer Res
 		? Res extends JsqlDatabaseShape
-			? DropTargets<Tokens, Res, K, IfExists, Rest, Cascade, Listed>
+			? DropTargets<Tokens, Res, K, IfExists, Rest, Cascade, Listed, Tables>
 			: Res extends DbtyperErrorShape
 				? SkipFailedStatement<Tokens, Db, ErrorAtName<Res, At, N>>
 				: never
 		: never
 	: [SkipToken<Tokens>, Db, null]
+
+/** PGT-73: the tables (`schema.table`) of a DROP TABLE list; INHERITS children listed with their parent go with it. */
+type ListedTables<Names extends readonly DropName[]> = Names[number] extends infer E
+	? E extends readonly [infer S extends string, infer N extends string, string, number]
+		? `${S}.${N}`
+		: never
+	: never
 
 /** SCHEMA-32: the constraints (`table.constraint`) of the tables in a DROP TABLE list; they go with it. */
 type ListedConstraints<Db extends JsqlDatabaseShape, Names extends readonly DropName[]> = Names[number] extends infer E
@@ -221,7 +230,45 @@ type TableReferencedBy<Db extends JsqlDatabaseShape, Sch extends string, Name ex
 		? JsqlDbReferencingConstraints<Db, `${Sch}.${Name}.${string}`, Listed>
 		: never
 
-/** The table `Sch.Name` dropped: with CASCADE its referencing FOREIGN KEYs go too (SCHEMA-32), without it they are an error. */
+/**
+ * PGT-73: the table `Sch.Name` (`D`) with INHERITS children: CASCADE drops them first, and theirs; without it each
+ * must be in the statement's list (`Tables`), else 3220.
+ */
+type DropParent<
+	Db extends JsqlDatabaseShape,
+	D,
+	Sch extends string,
+	Name extends string,
+	Cascade extends boolean,
+	Listed extends string,
+	Tables extends string,
+> = D extends { children: infer L extends readonly [string, ...string[]] }
+	? Cascade extends true
+		? DropEach<Db, L, Listed> extends infer Db1
+			? Db1 extends JsqlDatabaseShape
+				? DropTable<Db1, Sch, Name, Cascade, Listed>
+				: Db1
+			: never
+		: [Exclude<L[number], Tables>] extends [never]
+			? DropTable<Db, Sch, Name, Cascade, Listed>
+			: FormatError<Errors["TABLE_HAS_CHILD_TABLES"], [Name, TableNames<L, Tables>]>
+	: DropTable<Db, Sch, Name, Cascade, Listed>
+
+type DropEach<Db extends JsqlDatabaseShape, L extends readonly string[], Listed extends string> = L extends readonly [
+	`${infer S}.${infer N}`,
+	...infer R extends readonly string[],
+]
+	? DropTarget<Db, "table", true, S, N, true, Listed> extends infer Db1
+		? Db1 extends JsqlDatabaseShape
+			? DropEach<Db1, R, Listed>
+			: Db1
+		: never
+	: Db
+
+/**
+ * The table `Sch.Name` dropped: with CASCADE its referencing FOREIGN KEYs go too (SCHEMA-32), without it they are an
+ * error; its INHERITS parents forget it (PGT-73).
+ */
 type DropTable<
 	Db extends JsqlDatabaseShape,
 	Sch extends string,
@@ -231,9 +278,19 @@ type DropTable<
 > =
 	TableReferencedBy<Db, Sch, Name, Listed> extends infer Deps extends string
 		? [Deps] extends [never]
-			? JsqlDbReplaceData<Db, Sch, Name, null>
+			? UnlinkDropped<JsqlDbReplaceData<Db, Sch, Name, null>, JsqlDbGetData<Db, Sch, Name>, Sch, Name>
 			: Cascade extends true
-				? JsqlDbReplaceData<JsqlDbDropReferencingConstraints<Db, `${Sch}.${Name}.${string}`>, Sch, Name, null>
+				? UnlinkDropped<
+						JsqlDbReplaceData<
+							JsqlDbDropReferencingConstraints<Db, `${Sch}.${Name}.${string}`>,
+							Sch,
+							Name,
+							null
+						>,
+						JsqlDbGetData<Db, Sch, Name>,
+						Sch,
+						Name
+					>
 				: FormatError<
 						Errors["TABLE_IS_REFERENCED_BY_A_FOREIGN_KEY"],
 						[Name, LastOf<Deps> extends `${infer T}.${infer N}` ? `${N} of table ${T}` : never]
@@ -249,6 +306,7 @@ type DropTarget<
 	Name extends string,
 	Cascade extends boolean = false,
 	Listed extends string = never,
+	Tables extends string = never,
 > = K extends "type" | "domain"
 	? JsqlDbGetType<Db, Sch, Name> extends infer T extends JsqlTypeShape
 		? [K, T] extends ["domain", { kind: "domain" }] | ["type", JsqlTypeShape]
@@ -276,7 +334,7 @@ type DropTarget<
 		? D extends JsqlDataShape<Exclude<K, "type" | "domain">>
 			? (
 					K extends "table"
-						? DropTable<Db, Sch, Name, Cascade, Listed>
+						? DropParent<Db, D, Sch, Name, Cascade, Listed, Tables>
 						: JsqlDbReplaceData<Db, Sch, Name, null>
 				) extends infer Res
 				? Res extends JsqlDatabaseShape

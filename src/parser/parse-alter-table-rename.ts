@@ -20,6 +20,7 @@ import type { UndeclareRenamedColumn, UndeclareRenamedTable } from "../core/json
 import type { SkipFailedExpression, SkipFailedStatement } from "./skip-statement.ts"
 import type { PartitionGuard, RenamePartitionKeyColumn } from "./parse-alter-table-partition.ts"
 import type { RenameInChildren } from "./parse-alter-table-inherits.ts"
+import type { RelinkRenamed } from "./inherits-links.ts"
 import type { FinishAlterStatement, ParseAlterActions, ParseAlterAfterOptionalColumnKw } from "./parse-alter-table.ts"
 
 type ParseAlterRenameAfterToKw<
@@ -164,7 +165,14 @@ type ParseAlterRenameTable<
 							SkipToken<Tokens>,
 							JsqlDbViewsRenameTable<
 								JsqlDbRenameRefs<
-									JsqlDbReplaceData<JsqlDbReplaceData<Db, Sch, Tab, null>, Sch, New, Data>,
+									// PGT-73: the INHERITS parents and children name the new table
+									RelinkRenamed<
+										JsqlDbReplaceData<JsqlDbReplaceData<Db, Sch, Tab, null>, Sch, New, Data>,
+										Data,
+										Sch,
+										Tab,
+										New
+									>,
 									`${Sch}.${Tab}`,
 									`${Sch}.${New}`,
 									true
