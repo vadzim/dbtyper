@@ -1523,6 +1523,11 @@ const errors = {
 		code: 3218,
 		msg: ["Column ", " is part of the partition key of ", ""],
 	},
+	// PGT-73: a column merged from two INHERITS sources with different types
+	INHERITED_COLUMN_TYPE_CLASH: {
+		code: 3219,
+		msg: ["CREATE TABLE ", ": inherited column ", " has type ", " in ", " and ", " in ", ""],
+	},
 
 	// Constraint Violations
 	MISSING_NOT_NULL_COLUMN_IN_INSERT: {
