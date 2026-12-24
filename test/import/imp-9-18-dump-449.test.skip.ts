@@ -6,7 +6,7 @@ import { join } from "node:path"
 import { after, before, describe, it } from "node:test"
 
 import { importMigrations } from "../../src/import/index.ts"
-import { fixture, moduleFiles, scratchProject, sh } from "./import-test-utils.skip.ts"
+import { fixture, moduleFiles, scratchProject, sh } from "./import-test-utils.ts"
 
 const dumpFixtures = ["dump-postgres", "dump-sqlite"] as const
 const dialectOf = (name: string) => (name.endsWith("sqlite") ? "sqlite" : "postgres")
