@@ -89,9 +89,7 @@ const DRIVER_TYPE = { postgres: "PostgresSqlDriver", sqlite: "SqliteSqlDriver" }
 
 /** IMP-Q8: the chain options the user edits (`defaultSchema`, `functions`, `jsonTypes`); written once, never touched again. */
 export const OPTIONS_FILE = "options.ts"
-export const DEFAULT_OPTIONS = `// Options of the chain (RUN-1): defaultSchema, functions, jsonTypes. dbtyper import writes this file once and never changes it.
-export const chainOptions = {} as const
-`
+export const DEFAULT_OPTIONS = "export const chainOptions = {} as const\n"
 
 /** IMP-7: the chain file. Each step is its own `const s<N> = s<N-1>.…` statement, so `tsc` reports a step's error on its line. */
 export function renderChain(dialect: ImportDialect, migrations: PlannedMigration[], files: string[]): string {
