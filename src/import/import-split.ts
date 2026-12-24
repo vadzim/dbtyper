@@ -57,6 +57,14 @@ export function splitStatements(sql: string, dialect: ImportDialect): string[] {
 			i = end
 			continue
 		}
+		// A psql meta-command (`\restrict …` of pg_dump 17.6+) is one line and a statement of its own, never SQL.
+		if (sql[i] === "\\" && (i === 0 || sql[i - 1] === "\n")) {
+			push(i)
+			const end = sql.indexOf("\n", i)
+			i = end === -1 ? sql.length : end
+			push(i)
+			continue
+		}
 		if (sql[i] === ";") {
 			const code = codeOf(sql.slice(start, i), dialect)
 			if (!OPENS_BEGIN_BODY.test(code) || /\bend$/i.test(code)) push(i + 1)

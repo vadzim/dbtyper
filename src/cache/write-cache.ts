@@ -33,7 +33,7 @@ const EMPTY =
 	'// The type-level schema cache (CACHE-2), shipped empty: `dbtyper cache` replaces this file (README, "Faster hovers").\nexport {}\n'
 
 /** TypeScript 7 of the project (`@typescript/native` or `typescript` in `dir` or a folder above it, else above dbtyper). */
-async function findTsc(dir: string): Promise<string> {
+export async function findTsc(dir: string): Promise<string> {
 	for (const start of [resolve(dir), PACKAGE_ROOT])
 		for (let d = start; ; d = dirname(d)) {
 			for (const name of ["@typescript/native", "typescript"]) {

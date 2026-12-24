@@ -1,11 +1,10 @@
 /** Runs the project's own `tsc` over generated files: how the import learns what dbtyper types (IMP-8) and checks IMP-9. */
 import { execFile } from "node:child_process"
 import { writeFile } from "node:fs/promises"
-import { dirname, join, resolve } from "node:path"
+import { join } from "node:path"
 import { promisify } from "node:util"
 
-import { ImportError } from "./import-types.ts"
-import { exists } from "./read-common.ts"
+import { findTsc } from "../cache/write-cache.ts"
 
 const run = promisify(execFile)
 
@@ -14,16 +13,6 @@ type Diagnostic = {
 	line: number
 	/** `dbtyper:<code> <message>` for a dbtyper error, else `tsc TS<code>: <message>`. */
 	text: string
-}
-
-/** The `typescript` the project installed (IMP-1): `node_modules/typescript/bin/tsc` of `dir` or a folder above it. */
-async function findTsc(dir: string): Promise<string> {
-	for (let d = resolve(dir); ; d = dirname(d)) {
-		const tsc = join(d, "node_modules", "typescript", "bin", "tsc")
-		if (await exists(tsc)) return tsc
-		if (dirname(d) === d)
-			throw new ImportError(`typescript is not installed (looked for node_modules/typescript above ${dir})`)
-	}
 }
 
 /** The message ends with the place in the statement (`(line 1, col 13): …`); the statement is in the module already. */
