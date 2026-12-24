@@ -149,7 +149,7 @@ type OnConflictToken<Db extends JsqlDatabaseShape> =
  */
 export type ParenGroupNames<Tokens extends ParserMonad> =
 	PeekToken<Tokens> extends TokenKey<"(">
-		? SkipBracketedUntil<SkipToken<Tokens>, TokenKey<")">, [], true> extends [
+		? SkipBracketedUntil<SkipToken<Tokens>, TokenKey<")">, [], "collect"> extends [
 				infer R extends ParserMonad,
 				infer Res,
 			]

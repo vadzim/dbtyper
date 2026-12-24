@@ -161,11 +161,12 @@ export type SelectItemNames<
 	Db = null,
 	Before extends readonly 1[] = [],
 	FromScope extends ScopeMap = Scope,
-> = Before["length"] extends Items["length"]
-	? Acc
-	: ItemNames<Items[Before["length"]], Items, Scope, Single, Acc, Positional, Db, Before, FromScope>
+> = ItemNames<Items[Before["length"]], Items, Scope, Single, Acc, Positional, Db, Before, FromScope>
 
-/** The names of the item `H` after `Acc`, then the rest of the list; the names end at an item that gives no name. */
+/**
+ * The names of the item `H` (item `Before["length"]`) after `Acc`, then the rest of the list; the names end at an item
+ * that gives no name. One alias per item: TypeScript allows 1,000 tail-recursive alias steps (LIM-1, #464).
+ */
 type ItemNames<
 	H,
 	Items extends readonly RawSelectItem[],
@@ -176,48 +177,47 @@ type ItemNames<
 	Db,
 	Before extends readonly 1[],
 	FromScope extends ScopeMap,
-> = H extends { kind: "param"; param: infer P extends string; as?: infer As }
-	? SelectItemNames<
-			Items,
-			Scope,
-			Single,
-			[...Acc, As extends string ? As : P],
-			Positional,
-			Db,
-			[...Before, 1],
-			FromScope
-		>
-	: H extends { kind: "star" }
-		? // SEL-46: a bare `*` adds the names of the single FROM item at its place
-			ScopeEntryOfSingle<FromScope> extends infer E extends ScopeEntry
-			? StarNames<Db, E> extends infer T extends readonly string[]
-				? SelectItemNames<Items, Scope, Single, [...Acc, ...T], Positional, Db, [...Before, 1], FromScope>
-				: Acc
-			: Acc
-		: H extends { kind: "expr"; ast: infer Ast extends ScalarExprAst }
-			? Ast extends {
-					kind: "qualified_table_star"
-					schema: infer Sch extends string
-					table: infer Tab extends string
-				}
-				? ScopeEntryForQualifiedName<Scope, Sch, Tab> extends infer E extends ScopeEntry
-					? StarNames<Db, E> extends infer T extends readonly string[]
-						? SelectItemNames<
-								Items,
-								Scope,
-								Single,
-								[...Acc, ...T],
-								Positional,
-								Db,
-								[...Before, 1],
-								FromScope
-							>
-						: Acc
+> = Before["length"] extends Items["length"]
+	? Acc
+	: H extends { kind: "param"; param: infer P extends string; as?: infer As }
+		? ItemNames<
+				Items[[...Before, 1]["length"]],
+				Items,
+				Scope,
+				Single,
+				[...Acc, As extends string ? As : P],
+				Positional,
+				Db,
+				[...Before, 1],
+				FromScope
+			>
+		: H extends { kind: "star" }
+			? // SEL-46: a bare `*` adds the names of the single FROM item at its place
+				ScopeEntryOfSingle<FromScope> extends infer E extends ScopeEntry
+				? StarNames<Db, E> extends infer T extends readonly string[]
+					? ItemNames<
+							Items[[...Before, 1]["length"]],
+							Items,
+							Scope,
+							Single,
+							[...Acc, ...T],
+							Positional,
+							Db,
+							[...Before, 1],
+							FromScope
+						>
 					: Acc
-				: Ast extends { kind: "alias_table_star"; alias: infer Al extends string }
-					? Al extends keyof Scope
-						? StarNames<Db, Scope[Al]> extends infer T extends readonly string[]
-							? SelectItemNames<
+				: Acc
+			: H extends { kind: "expr"; ast: infer Ast extends ScalarExprAst }
+				? Ast extends {
+						kind: "qualified_table_star"
+						schema: infer Sch extends string
+						table: infer Tab extends string
+					}
+					? ScopeEntryForQualifiedName<Scope, Sch, Tab> extends infer E extends ScopeEntry
+						? StarNames<Db, E> extends infer T extends readonly string[]
+							? ItemNames<
+									Items[[...Before, 1]["length"]],
 									Items,
 									Scope,
 									Single,
@@ -229,37 +229,55 @@ type ItemNames<
 								>
 							: Acc
 						: Acc
-					: OutNameFromExprAst<
-								Ast,
-								ItemAs<H>,
-								Single,
-								Scope,
-								PositionalName<Positional, Before>,
-								Db
-						  > extends infer O extends string
-						? Positional extends true
-							? SelectItemNames<
-									Items,
-									Scope,
+					: Ast extends { kind: "alias_table_star"; alias: infer Al extends string }
+						? Al extends keyof Scope
+							? StarNames<Db, Scope[Al]> extends infer T extends readonly string[]
+								? ItemNames<
+										Items[[...Before, 1]["length"]],
+										Items,
+										Scope,
+										Single,
+										[...Acc, ...T],
+										Positional,
+										Db,
+										[...Before, 1],
+										FromScope
+									>
+								: Acc
+							: Acc
+						: OutNameFromExprAst<
+									Ast,
+									ItemAs<H>,
 									Single,
-									[...Acc, UniqueOutName<O, Acc[number], true, Before>],
-									Positional,
-									Db,
-									[...Before, 1],
-									FromScope
-								>
-							: SelectItemNames<
-									Items,
 									Scope,
-									Single,
-									[...Acc, O],
-									Positional,
-									Db,
-									[...Before, 1],
-									FromScope
-								>
-						: Acc
-			: Acc
+									PositionalName<Positional, Before>,
+									Db
+							  > extends infer O extends string
+							? Positional extends true
+								? ItemNames<
+										Items[[...Before, 1]["length"]],
+										Items,
+										Scope,
+										Single,
+										[...Acc, UniqueOutName<O, Acc[number], true, Before>],
+										Positional,
+										Db,
+										[...Before, 1],
+										FromScope
+									>
+								: ItemNames<
+										Items[[...Before, 1]["length"]],
+										Items,
+										Scope,
+										Single,
+										[...Acc, O],
+										Positional,
+										Db,
+										[...Before, 1],
+										FromScope
+									>
+							: Acc
+				: Acc
 
 /**
  * CORE-7: in a positional SELECT, the output names of the bare parameter items, named (`:a`) or positional (`$1`, `?`) (`param_items`), so `INSERT … SELECT :a`

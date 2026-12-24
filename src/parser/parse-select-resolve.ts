@@ -165,7 +165,7 @@ export type ResolveSelectList<
 	Scope extends ScopeMap,
 	Params extends ExpressionParamsShape,
 	FromScope extends ScopeMap = Scope,
-> = ResolveSelectListAcc<Items, Db, Scope, Params, never, [], FromScope>
+> = ResolveItem<Items[0], Db, Scope, Params, Items, never, [], FromScope>
 
 type LookupSelectParam<Params extends ExpressionParamsShape, Name extends string> = Name extends keyof Params
 	? ReadParam<Params[Name]> extends infer S
@@ -238,8 +238,8 @@ type NamedExprKinds = {
 }
 
 /**
- * What one item adds to the entries: `{ add: entries }`, or the error that ends the list. The loop below hands it each
- * item as a type argument, like {@link SelectItemNames} (an item is never inferred from inside the loop).
+ * The loop over the items: `H` is item `Before["length"]`, handed in as a type argument (never inferred inside the
+ * loop). One alias per item: TypeScript allows 1,000 tail-recursive alias steps, so a 500-item list (LIM-1) fits (#464).
  */
 type ResolveItem<
 	H,
@@ -250,100 +250,116 @@ type ResolveItem<
 	Sqls extends SelectEntry,
 	Before extends readonly 1[],
 	FromScope extends ScopeMap,
-> = H extends { kind: "star" }
-	? // SEL-46: a bare `*` reads the FROM items of this level only, wherever it stands in the list
-		SingleAliasScope<FromScope> extends true
-		? ScopeEntryOfSingle<FromScope> extends infer E extends ScopeEntry
-			? ResolveSelectListAcc<
-					Items,
-					Db,
-					Scope,
-					Params,
-					Sqls | RecordEntries<StarColumns<KeyDb<Db>, E>>,
-					[...Before, 1],
-					FromScope
-				>
+> = Before["length"] extends Items["length"]
+	? { kind: "select"; returning: EntriesToRecord<Sqls> }
+	: H extends { kind: "star" }
+		? // SEL-46: a bare `*` reads the FROM items of this level only, wherever it stands in the list
+			SingleAliasScope<FromScope> extends true
+			? ScopeEntryOfSingle<FromScope> extends infer E extends ScopeEntry
+				? ResolveItem<
+						Items[[...Before, 1]["length"]],
+						Db,
+						Scope,
+						Params,
+						Items,
+						Sqls | RecordEntries<StarColumns<KeyDb<Db>, E>>,
+						[...Before, 1],
+						FromScope
+					>
+				: StarNeedsSingleFrom<FromScope>
 			: StarNeedsSingleFrom<FromScope>
-		: StarNeedsSingleFrom<FromScope>
-	: H extends { kind: "expr"; ast: infer Ast extends ScalarExprAst }
-		? Ast extends {
-				kind: "qualified_table_star"
-				schema: infer Sch extends string
-				table: infer Tab extends string
-				at: infer At
-			}
-			? ScopeEntryForQualifiedName<Scope, Sch, Tab> extends infer E // #389: `never` (none) would distribute away
-				? [E] extends [never]
-					? UnknownQualifiedStar<`${Sch}.${Tab}`, At>
-					: E extends ScopeEntry
-						? ResolveSelectListAcc<
-								Items,
-								Db,
-								Scope,
-								Params,
-								Sqls | RecordEntries<StarColumns<KeyDb<Db>, E>>,
-								[...Before, 1],
-								FromScope
-							>
-						: UnknownQualifiedStar<`${Sch}.${Tab}`, At>
-				: never
-			: Ast extends { kind: "alias_table_star"; alias: infer Al extends string; at: infer At }
-				? Al extends keyof Scope
-					? Scope[Al] extends infer E extends ScopeEntry
-						? ResolveSelectListAcc<
-								Items,
-								Db,
-								Scope,
-								Params,
-								Sqls | RecordEntries<StarColumns<KeyDb<Db>, E>>,
-								[...Before, 1],
-								FromScope
-							>
-						: NameErrorAt<FormatError<Errors["UNKNOWN_ALIAS_IN_SELECT_STAR"], []>, At, 3>
-					: NameErrorAt<FormatError<Errors["UNKNOWN_ALIAS_IN_SELECT_STAR"], []>, At, 3>
-				: ResolveExpressionAST<Ast, Db, Scope, Params> extends infer Ev
-					? Ev extends DbtyperErrorShape
-						? Ev
-						: Ev extends SqlTypeShape
-							? OutNameFromExprAst<
-									Ast,
-									ItemAs<H>,
-									IsSingleItem<Items>,
+		: H extends { kind: "expr"; ast: infer Ast extends ScalarExprAst }
+			? Ast extends {
+					kind: "qualified_table_star"
+					schema: infer Sch extends string
+					table: infer Tab extends string
+					at: infer At
+				}
+				? ScopeEntryForQualifiedName<Scope, Sch, Tab> extends infer E // #389: `never` (none) would distribute away
+					? [E] extends [never]
+						? UnknownQualifiedStar<`${Sch}.${Tab}`, At>
+						: E extends ScopeEntry
+							? ResolveItem<
+									Items[[...Before, 1]["length"]],
+									Db,
 									Scope,
-									PositionalName<IsPositionalSelect<Db>, Before>,
-									KeyDb<Db>
-								> extends infer O extends string
-								? O extends "__invalid_select_expr_alias__"
-									? ScalarItemNeedsAliasError<Ast>
-									: IsPositionalSelect<Db> extends true
-										? ResolveSelectListAcc<
-												Items,
-												Db,
-												Scope,
-												Params,
-												Sqls | [UniqueOutName<O, Sqls[0], true, Before>, Ev],
-												[...Before, 1],
-												FromScope
-											>
-										: ResolveSelectListAcc<
-												Items,
-												Db,
-												Scope,
-												Params,
-												Sqls | [O, Ev],
-												[...Before, 1],
-												FromScope
-											>
-								: never
-							: never
+									Params,
+									Items,
+									Sqls | RecordEntries<StarColumns<KeyDb<Db>, E>>,
+									[...Before, 1],
+									FromScope
+								>
+							: UnknownQualifiedStar<`${Sch}.${Tab}`, At>
 					: never
-		: H extends { kind: "param"; param: infer P extends string; as?: infer As }
-			? ResolveParamItem<P, As, Params, H extends { at: infer At } ? At : null> extends infer PR
-				? PR extends { add: infer Add extends SelectEntry }
-					? ResolveSelectListAcc<Items, Db, Scope, Params, Sqls | Add, [...Before, 1], FromScope>
-					: PR
+				: Ast extends { kind: "alias_table_star"; alias: infer Al extends string; at: infer At }
+					? Al extends keyof Scope
+						? Scope[Al] extends infer E extends ScopeEntry
+							? ResolveItem<
+									Items[[...Before, 1]["length"]],
+									Db,
+									Scope,
+									Params,
+									Items,
+									Sqls | RecordEntries<StarColumns<KeyDb<Db>, E>>,
+									[...Before, 1],
+									FromScope
+								>
+							: NameErrorAt<FormatError<Errors["UNKNOWN_ALIAS_IN_SELECT_STAR"], []>, At, 3>
+						: NameErrorAt<FormatError<Errors["UNKNOWN_ALIAS_IN_SELECT_STAR"], []>, At, 3>
+					: ResolveExpressionAST<Ast, Db, Scope, Params> extends infer Ev
+						? Ev extends DbtyperErrorShape
+							? Ev
+							: Ev extends SqlTypeShape
+								? OutNameFromExprAst<
+										Ast,
+										ItemAs<H>,
+										IsSingleItem<Items>,
+										Scope,
+										PositionalName<IsPositionalSelect<Db>, Before>,
+										KeyDb<Db>
+									> extends infer O extends string
+									? O extends "__invalid_select_expr_alias__"
+										? ScalarItemNeedsAliasError<Ast>
+										: IsPositionalSelect<Db> extends true
+											? ResolveItem<
+													Items[[...Before, 1]["length"]],
+													Db,
+													Scope,
+													Params,
+													Items,
+													Sqls | [UniqueOutName<O, Sqls[0], true, Before>, Ev],
+													[...Before, 1],
+													FromScope
+												>
+											: ResolveItem<
+													Items[[...Before, 1]["length"]],
+													Db,
+													Scope,
+													Params,
+													Items,
+													Sqls | [O, Ev],
+													[...Before, 1],
+													FromScope
+												>
+									: never
+								: never
+						: never
+			: H extends { kind: "param"; param: infer P extends string; as?: infer As }
+				? ResolveParamItem<P, As, Params, H extends { at: infer At } ? At : null> extends infer PR
+					? PR extends { add: infer Add extends SelectEntry }
+						? ResolveItem<
+								Items[[...Before, 1]["length"]],
+								Db,
+								Scope,
+								Params,
+								Items,
+								Sqls | Add,
+								[...Before, 1],
+								FromScope
+							>
+						: PR
+					: never
 				: never
-			: never
 
 type ResolveParamItem<P extends string, As, Params extends ExpressionParamsShape, At> =
 	LookupSelectParam<Params, P> extends infer PV
@@ -358,15 +374,3 @@ type ResolveParamItem<P extends string, As, Params extends ExpressionParamsShape
 					: never
 				: never
 		: never
-
-type ResolveSelectListAcc<
-	Items extends readonly RawSelectItem[],
-	Db extends JsqlDatabaseShape,
-	Scope extends ScopeMap,
-	Params extends ExpressionParamsShape,
-	Sqls extends SelectEntry,
-	Before extends readonly 1[],
-	FromScope extends ScopeMap,
-> = Before["length"] extends Items["length"]
-	? { kind: "select"; returning: EntriesToRecord<Sqls> }
-	: ResolveItem<Items[Before["length"]], Db, Scope, Params, Items, Sqls, Before, FromScope>
