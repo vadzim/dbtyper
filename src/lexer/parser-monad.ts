@@ -75,6 +75,11 @@ interface ParserContext<
 	limits: L
 	units: Units
 	next: ParserContext<Syntax, Index, Probes, Recorded, Mentions, L, IncTable[Units]>
+	/**
+	 * Never called: a walk over a type that stops at functions (the deep `never`/`any` check of the type tests) stops
+	 * here instead of following `next` through every count (TS2589).
+	 */
+	(): never
 	counted: Units extends RoundEnd ? unknown : SpecialToken
 }
 

@@ -32,13 +32,6 @@ export type ParseCreateTable<
 	Db extends JsqlDatabaseShape,
 	Params extends ExpressionParamsShape = EmptyExpressionParams,
 	Temp extends boolean = false,
-> = ParseCreateTableCounted<SkipToken<Tokens, "create table">, Db, Params, Temp> // LIM-16: past 400, 5505
-
-type ParseCreateTableCounted<
-	Tokens extends ParserMonad,
-	Db extends JsqlDatabaseShape,
-	Params extends ExpressionParamsShape,
-	Temp extends boolean,
 > =
 	PeekToken<Tokens> extends TokenKey<"if">
 		? SkipToken<Tokens> extends infer A0 extends ParserMonad
@@ -175,7 +168,8 @@ type ParseCreateTableQualified<
 	Params extends ExpressionParamsShape,
 	Temp extends boolean,
 > =
-	ParseQualifiedTableName<Tokens, Db> extends [
+	// LIM-16: the table name starts a CREATE TABLE; past 400 the stream ends with 5505
+	ParseQualifiedTableName<SkipToken<Tokens, "create table">, Db> extends [
 		infer R extends ParserMonad,
 		infer E,
 		infer Sch extends string,
