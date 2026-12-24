@@ -22,7 +22,7 @@ A migration chain (`sqlMigrations(...).apply(...)`) walks the statements of each
 - `packages/dbtyper-nest`: a NestJS adapter. It imports only `@nestjs/common` and holds the database it is given.
 - `scripts` (the gate, delivery, generators, the docs check, benchmarks, packaging checks), `examples` (plain PostgreSQL, SQLite with `better-sqlite3` and with `node:sqlite`, NestJS), `docs` (the user guides, linked from [README.md](README.md)), `test`.
 
-A source file holds one concern and stays under 400 lines; a long concern is split into `name-*.ts` files that the entry file re-exports. The error registry is the one exception.
+A source file holds one concern. A file over about 700 lines or a function over about 100 lines gets a split proposal at review; size never fails lint, CI or a hook. A long concern is split into `name-*.ts` files that the entry file re-exports. The error registry is the one exception.
 
 ## Views
 
