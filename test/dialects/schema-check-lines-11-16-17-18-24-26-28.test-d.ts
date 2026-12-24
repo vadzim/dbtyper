@@ -1,4 +1,4 @@
-// Integration Test: SCHEMA-11, SCHEMA-16, SCHEMA-17, SCHEMA-18, SCHEMA-24, SCHEMA-26, SCHEMA-28 Checks (verification/schema.md @ 2a941c8)
+// Integration Test: SCHEMA-11, SCHEMA-16, SCHEMA-17, SCHEMA-18, SCHEMA-24, SCHEMA-26, SCHEMA-28 Checks (verification/schema.md)
 import { sqlMigrations, type GetApplyError, type GetQueryError } from "../../src/core/sql-database.ts"
 import { mockDriver, sqliteMockDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"

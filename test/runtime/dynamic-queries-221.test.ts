@@ -1,5 +1,5 @@
-// #221: the runtime halves of Check PARAM-20, PARAM-21, PARAM-22, PARAM-25, SEL-41, SEL-38 (dbtyper-spec 7f8c4be,
-// design/dynamic-queries): the SQL is sent unchanged and the idiom picks the rows. The types are checked in
+// #221: the runtime halves of Check PARAM-20, PARAM-21, PARAM-22, PARAM-25, SEL-41, SEL-38:
+// the SQL is sent unchanged and the idiom picks the rows. The types are checked in
 // test/dialects/*-dynamic-queries-221.test-d.ts. SQLite runs in process with both drivers; PostgreSQL (real, TEST-6)
 // runs when DBTYPER_PG_URL is set, e.g. DBTYPER_PG_URL=postgres://postgres:pg@127.0.0.1:55432/postgres
 import assert from "node:assert/strict"

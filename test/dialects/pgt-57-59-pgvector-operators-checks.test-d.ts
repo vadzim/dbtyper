@@ -1,5 +1,5 @@
 // Check lines PGT-57, PGT-58, PGT-59, the pgvector literal Check of PGT-16 and the PGT-64 `l2_distance` hint Check of
-// verification/postgres.md (spec 3eae3a3), written from the Checks (METHOD §6.5, test-first, #380). Un-skipped by #379.
+// verification/postgres.md, written from the Checks (METHOD §6.5, test-first, #380). Un-skipped by #379.
 import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"
 import type { QueryParamTypes } from "../test-utils/query-param-types.ts"

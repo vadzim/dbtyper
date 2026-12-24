@@ -1,4 +1,4 @@
-// PGT-50 (spec PR #42, #296): storage options change no type. Check PGT-50 of verification/postgres.md.
+// PGT-50: storage options change no type. Check PGT-50 of verification/postgres.md.
 import { sqlMigrations, type GetApplyError } from "../../src/core/sql-database.ts"
 import { mockDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe, type Matches } from "../test-utils/type-test-utils.ts"

@@ -1,4 +1,4 @@
-// JSON-1…JSON-4 (product/json.md, spec 884ea0c; #273): the structural JSON type of json_build_object /
+// JSON-1…JSON-4 (product/json.md; #273): the structural JSON type of json_build_object /
 // json_build_array / array_to_json, values inside JSON typed as PostgreSQL writes them, the shape flowing through
 // subqueries, CTEs, views, UNION ALL and casts; PGT-11 / PGT-Q1: JsonValue when no shape is known.
 import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"

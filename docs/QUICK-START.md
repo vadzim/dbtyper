@@ -17,7 +17,7 @@ The steps are the same everywhere:
 4. Run the same SQL against the database. dbtyper never connects to a database to type a query and never runs a migration itself; `db.migrations` lists the SQL to run, in order. A real project uses a migration runner for this ([Migrations](./MIGRATIONS.md)); the quick starts run every migration once on an empty database, which is enough for a first run.
 5. Call `db.query(sql, params)` and `db.stream(sql, params)` with plain SQL. Hover `rows` in your editor to see its type; `tsc --noEmit` checks every query.
 
-Requirements: Node.js 22.13 or newer (the quick starts run TypeScript files with `node file.ts`, which needs 22.18 or newer, or any TypeScript runner), TypeScript 6.0 or newer or the native TypeScript 7 compiler, and `"strict": true` and `"module": "nodenext"` in `tsconfig.json`. dbtyper is ESM-only, so `package.json` has `"type": "module"`.
+Requirements: Node.js 22.13 or newer (the quick starts run TypeScript files with `node file.ts`, which needs 22.18 or newer, or any TypeScript runner), TypeScript 6.0 or newer or the native TypeScript 7 compiler, and `"strict": true` and `"module": "nodenext"` in `tsconfig.json`. dbtyper is ESM-only, so [`package.json`](../package.json) has `"type": "module"`.
 
 Every block on this page is checked: the files of a section are type-checked together, and a CI job installs the packed packages into an empty folder, follows each section and compares the printed output with the output shown.
 

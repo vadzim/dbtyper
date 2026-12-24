@@ -1,5 +1,5 @@
-// FN-36…FN-46: the Checks of user-declared functions (the `functions` map; verification/functions.md, spec branch
-// design/user-functions ab9a0c3). PostgreSQL chain unless a Check names SQLite.
+// FN-36…FN-46: the Checks of user-declared functions (the `functions` map; verification/functions.md).
+// PostgreSQL chain unless a Check names SQLite.
 import { sqlMigrations, type GetApplyError, type GetQueryError } from "../../src/core/sql-database.ts"
 import type { FunctionMapError } from "../../src/core/sql-functions.ts"
 import type { DbtyperError } from "../../src/dbtyper-error.ts"

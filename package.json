@@ -21,6 +21,7 @@
 	"homepage": "https://github.com/vadzim/dbtyper#readme",
 	"type": "module",
 	"workspaces": [
+		"editors/*",
 		"examples/*",
 		"packages/*"
 	],
@@ -92,20 +93,20 @@
 		"test:watch": "nodemon -w src -w test -w tsconfig.json -w package.json -e ts,tsx,json -x \"sh -c 'clear && MI=1 npm run --silent test || exit 1'\"",
 		"test:verbose": "npm run --silent test:ci && npm run --silent test -w @dbtyper/example-postgres && npm run --silent test -w @dbtyper/example-nest-postgres",
 		"test": "mkdir -p .logs; npm run --silent test:verbose 1>.logs/test.log 2>&1; RC=$?; [ $RC -ne 0 ] && tail -n 100 .logs/test.log || echo 'Ok.'; exit $RC",
-		"test:ci": "npm run --silent typecheck:full && npm run --silent typecheck -w @dbtyper/example-postgres && npm run --silent typecheck -w @dbtyper/example-nest-postgres && npm run --silent test -w @dbtyper/example-sqlite-node && npm run --silent test -w @dbtyper/example-sqlite-better && npm run --silent test -w dbtyper-nest && TSX_TSCONFIG_PATH=packages/dbtyper-nest/tsconfig.json node --import tsx --test packages/dbtyper-nest/test/*.test.ts && node --test \"test/**/*.test.ts\" && npm run --silent lint && npm run --silent find-unused && npm run --silent check:packaging && npm run --silent docs:check && npm run --silent format:check",
+		"test:ci": "npm run --silent typecheck:full && npm run --silent typecheck -w @dbtyper/example-postgres && npm run --silent typecheck -w @dbtyper/example-nest-postgres && npm run --silent test -w @dbtyper/example-sqlite-node && npm run --silent test -w @dbtyper/example-sqlite-better && npm run --silent test -w dbtyper-nest && npm run --silent test:grammar && TSX_TSCONFIG_PATH=packages/dbtyper-nest/tsconfig.json node --import tsx --test packages/dbtyper-nest/test/*.test.ts && node --test \"test/**/*.test.ts\" && npm run --silent lint && npm run --silent find-unused && npm run --silent check:packaging && npm run --silent docs:check && npm run --silent format:check",
+		"test:grammar": "npm run --silent test -w dbtyper-sql",
 		"test:postgres": "node scripts/test-real-postgres.ts",
 		"bench:editor": "node scripts/bench-editor.ts",
 		"bench:editor:check": "node scripts/bench-editor.ts --check --calibrate",
 		"bench:query": "node scripts/bench-per-query.ts",
 		"format": "prettier --write .",
 		"format:check": "prettier --check .",
-		"lint": "eslint 'src/**/*.ts' 'test/**/*.ts' 'scripts/**/*.ts' '.automation/**/*.ts' 'examples/*/**/*.ts' 'packages/*/**/*.ts'",
+		"lint": "eslint 'src/**/*.ts' 'test/**/*.ts' 'scripts/**/*.ts' 'examples/*/**/*.ts' 'packages/*/**/*.ts'",
 		"find-unused": "node scripts/find-unused-exports.ts",
 		"gen-error-codes": "node scripts/gen-error-codes.ts",
 		"gate": "node scripts/gate.ts",
 		"monadcheck": "check-monad './src/**/*.ts' --monad ./src/lexer/parser-monad.ts ParserMonad:CreateParserMonad:PeekToken:SkipToken --snippet-lines 6:4 --max-show-errors 5 --off conditional.monadRelatedNeverNotAllowed",
-		"monadcheck-log": "bash -c 'mkdir -p .logs && LOGFILE=\".logs/$(date +%Y%m%d%H%M%S%N 2>/dev/null || date +%Y%m%d%H%M%S).monad.log\" && export LOGFILE && npm run --silent monadcheck 2> >(node --input-type=module -e \"import{appendFile}from'\"'\"'node:fs/promises'\"'\"';for await(const c of process.stdin){process.stdout.write(c);process.env.MI||process.env.CI||await appendFile(process.env.LOGFILE,c)}\")>&2; exit $?'",
-		"monitor": "node .automation/monitor-github-labels.ts"
+		"monadcheck-log": "bash -c 'mkdir -p .logs && LOGFILE=\".logs/$(date +%Y%m%d%H%M%S%N 2>/dev/null || date +%Y%m%d%H%M%S).monad.log\" && export LOGFILE && npm run --silent monadcheck 2> >(node --input-type=module -e \"import{appendFile}from'\"'\"'node:fs/promises'\"'\"';for await(const c of process.stdin){process.stdout.write(c);process.env.MI||process.env.CI||await appendFile(process.env.LOGFILE,c)}\")>&2; exit $?'"
 	},
 	"engines": {
 		"node": ">=22.13"

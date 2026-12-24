@@ -196,7 +196,7 @@ type SpecialToken = DbtyperErrorShape | TokenEot | TokenKey<"?" | DialectPhraseH
  * tuple types made TypeScript resolve every read tuple's members to look for a discriminant (+39% symbols, +24%
  * memory on a 189-migration SQLite chain). In a SQLite chain the token remembers the text it was read from
  * (lexer fact `keepWritten`, see {@link SourceSpan}). The lexer stays in the check position: passed as an alias
- * argument it is also instantiated where the text is still generic (+5.3% on the #219 chain, DECISIONS 2026-12-10).
+ * argument it is also instantiated where the text is still generic (+5.3% on the #219 chain).
  */
 type ReadToken<_Rest extends string, Ctx extends AnyParserContext> =
 	ReadTokenFromString<_Rest, Ctx["syntax"]> extends infer Read

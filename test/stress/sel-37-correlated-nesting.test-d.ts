@@ -1,5 +1,5 @@
 // SEL-37: correlated select-list subqueries nest 6 levels; the 7th hits the TypeScript instantiation limit (TS2589).
-// Measured 2026-12-02, TS 7.0.2 (the design's spike measured 9 with another design; SPEC-Q SEL-37 in DECISIONS.md).
+// Measured 2026-12-02, TS 7.0.2 (the design's spike measured 9 with another design).
 import { sqlMigrations } from "../../src/core/sql-database.ts"
 import { mockDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"

@@ -1,4 +1,4 @@
-// EXPR-12, EXPR-10, PGT-52, PGT-30 (spec PR #42, #302): IS [NOT] TRUE|FALSE|UNKNOWN|NULL after a comparison binds
+// EXPR-12, EXPR-10, PGT-52, PGT-30: IS [NOT] TRUE|FALSE|UNKNOWN|NULL after a comparison binds
 // looser than it, as in PostgreSQL (`id > 1 IS TRUE` is `(id > 1) IS TRUE`); `grouping()` in JOIN ON, UPDATE / DELETE
 // WHERE, ON CONFLICT and window definitions (3419); argument types of the new built-ins (3646).
 import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"

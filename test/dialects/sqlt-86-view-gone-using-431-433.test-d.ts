@@ -1,4 +1,4 @@
-// SQLT-86 (#431, #433, SKIPPED until the implementer turns it on): the Checks added in spec 0ffcb42 (first missing
+// SQLT-86 (#431, #433, SKIPPED until the implementer turns it on): the Checks added to the spec (first missing
 // source named by 3914; a source re-created as a table or view) and 7494ba1 (3916 for RENAME COLUMN of a USING join
 // column). Written exactly as verification/sqlite.md has them. A `.skip.ts` file is excluded from tsconfig.test.json;
 // rename to `.test-d.ts` to run.

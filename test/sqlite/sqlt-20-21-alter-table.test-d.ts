@@ -34,7 +34,7 @@ expectType<GetApplyError<typeof base, typeof alterType>>(
 		>
 	>(),
 )
-// #195 (spec PR #19, for now A): SQLite 3.53+ runs ALTER COLUMN … SET / DROP NOT NULL; typed as in PostgreSQL
+// #195 (spec decision, for now A): SQLite 3.53+ runs ALTER COLUMN … SET / DROP NOT NULL; typed as in PostgreSQL
 const _notNull = await base.apply(`alter table t alter column old set not null;`).database().query(`select old from t`)
 expectType<typeof _notNull>(toBe<Array<{ old: number }>>())
 const _nullAgain = await base

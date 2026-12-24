@@ -132,7 +132,7 @@ expectType<typeof _p7>(toBe<({ id: number; x: number | null } | { id: number; x:
 const _u = await db.queryUntyped(`select id from ${schemaStr}.checkpoints`)
 expectType<typeof _u>(toBe<Record<string, unknown>[]>())
 
-// RUN-51 Checks (spec design PR #44), literally
+// RUN-51 Checks, literally
 {
 	const db = sqlMigrations({ driver: driver() }).apply(`create table users (id text not null);`).database()
 	{

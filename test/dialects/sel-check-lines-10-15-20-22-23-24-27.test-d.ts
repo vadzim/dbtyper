@@ -1,4 +1,4 @@
-// Integration Test: SEL-10, SEL-15, SEL-20, SEL-22, SEL-23, SEL-24, SEL-27 Checks (verification/select.md @ 2a941c8)
+// Integration Test: SEL-10, SEL-15, SEL-20, SEL-22, SEL-23, SEL-24, SEL-27 Checks (verification/select.md)
 import { sqlMigrations, type GetQueryError } from "../../src/core/sql-database.ts"
 import { mockDriver } from "../test-utils/test-databases.ts"
 import { expectType, toBe } from "../test-utils/type-test-utils.ts"
