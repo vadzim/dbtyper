@@ -29,7 +29,12 @@ async function readCiTestSources() {
 		.filter(e => e.isFile() && e.name.endsWith(".ts") && !e.name.endsWith(".skip.ts"))
 		.map(e => join(e.parentPath, e.name))
 		.filter(p => !p.startsWith(join(testDir, "infra") + "/") && !p.startsWith(testDir + "/."))
-	return (await Promise.all(files.map(f => readFile(f, "utf-8")))).join("\n")
+	// A line over 1,000 characters is generated SQL (the limit fixtures of LIM-10 count up to 10,000), not a pinned code.
+	const sources = (await Promise.all(files.map(f => readFile(f, "utf-8")))).join("\n")
+	return sources
+		.split("\n")
+		.filter(line => line.length <= 1000)
+		.join("\n")
 }
 
 describe("Error codes are covered by tests", async () => {
