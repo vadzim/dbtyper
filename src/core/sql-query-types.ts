@@ -17,6 +17,7 @@ import type {
 import type { Dialects, ParserSyntax, ParserSyntaxOf } from "./dialect.ts"
 import type { DriverConfig, ParamsDriverConfig } from "./sql-driver.ts"
 import type { SqlMigrations } from "./sql-migrations.ts"
+import type { CacheResolve } from "./schema-cache.ts"
 import type { ParserErrorReadAgain, PlacedErrorText } from "./error-statement.ts"
 import type { DataBase } from "./sql-database.ts"
 
@@ -334,11 +335,11 @@ export type DatabaseBound = { __db: unknown; __config: unknown }
 export type MigrationsBound = { database: unknown; applyUntyped: unknown }
 
 export type GetApplyError<D extends MigrationsBound, Stmt extends string> =
-	D extends SqlMigrations<infer Db, infer Config>
+	D extends SqlMigrations<infer Db, infer Config, infer C>
 		? Stmt extends unknown
 			? true extends HasSqlHole<Stmt>
 				? LiteralSqlError<Stmt>
-				: SqlError<ParamsDriverConfig<Config, null, false>, Db, ParsedSql<Stmt>, null>
+				: SqlError<ParamsDriverConfig<Config, null, false>, CacheResolve<Db, Config, C>, ParsedSql<Stmt>, null>
 			: never
 		: never
 

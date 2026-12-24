@@ -29,6 +29,7 @@ Source: the rc-a review reports (Updates 3 to 11) and the README and docs work a
 - **Transactions**: `db.transaction(fn)` / `db.transaction(options, fn)` commit when `fn` resolves and roll back when it throws; `tx.transaction(fn)` is a savepoint; `Transaction<typeof db>` and `Queryable<typeof db>` types; options `isolation` / `readOnly` (PostgreSQL) and `mode` (SQLite); a `createDriver` driver may give `transaction(options, fn)`.
 - 13 query fixes from 929 real queries of six public projects, and Prisma quoted enums.
 - Docs: README install section and comparison with other tools, CI recipe, [Supported SQL](./docs/SUPPORTED-SQL.md).
+- **Schema cache**: `dbtyper cache` (best as `"prepare": "dbtyper cache"` in `package.json`) writes a type-level cache to `node_modules/dbtyper/cache/index.d.ts`; the hover after an edit on a 200-migration chain costs about 14% of the instantiations it costs without it. A dbtyper error on an `.apply(…)` argument is now TS2769 ("No overload matches this call"), with the same dbtyper text in its last part.
 
 ### Changed
 

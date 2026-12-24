@@ -104,6 +104,16 @@ Both drivers are optional peer dependencies: install the one you use. `better-sq
 
 Step by step, from an empty folder to a typed row, for each driver: [Quick start](./docs/QUICK-START.md).
 
+A long migration chain makes the hover after an edit slow: the editor checks the whole chain again. One line in your `package.json` makes it much faster:
+
+```json
+{
+	"scripts": { "prepare": "dbtyper cache" }
+}
+```
+
+`dbtyper cache` writes a schema cache to `node_modules/dbtyper/cache/index.d.ts`, so the editor skips every migration it already knows: the hover after an edit on a 200-migration chain goes from about 2 s to under 0.5 s. npm runs `prepare` after each `npm install` and `npm ci`, which refills the cache (`npm ci` empties it); run `npx dbtyper cache` again after you change a migration, or put the same command in a `postbuild` script. The cache lives in `node_modules`: there is nothing to commit. It is optional: without it everything still works and types the same, only slower; a stale cache is only slower, never wrong.
+
 ### What `.apply()` does
 
 `.apply(sql)` only adds the migration to the **type** of the schema. It never touches a database: no `CREATE TABLE` is run. Running the migrations is your job (a migration runner, or `exec` of the same SQL, as in the SQLite snippet below; `db.migrations` lists the SQL of the chain, in order). If you apply a migration to the type but do not run it, the queries compile and fail at run time (`no such table: users`). [Migrations](./docs/MIGRATIONS.md) shows how one list of migration modules feeds both the chain and the runner.

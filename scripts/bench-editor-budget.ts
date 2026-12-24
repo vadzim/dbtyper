@@ -14,6 +14,23 @@ type TableRow = { what: string; values: Record<string, string> }
 /** LIM-20: the budget, by server label of bench-editor.ts. */
 export const BUDGET = {
 	hoverAfterEditMs: { "lsp 7": 2000 } as Record<string, number>,
+	/** LIM-20: with the full schema cache (the `<dialect>, full cache` columns, #457). */
+	fullCacheHoverAfterEditMs: 500,
+	/** LIM-20: the hover path's instantiations with a full cache, as a share of those with none. */
+	fullCacheCostShare: 0.25,
+	/** LIM-21: a step checked after the cached ones costs at most this times a step of the chain with no cache. */
+	uncachedStepFactor: 2,
+	/**
+	 * TEST-22's ratchet: the recorded median hover after an edit of each variant, in reference-machine ms (the measured
+	 * median divided by the calibration scale); the median may be at most 20% above it. Lowered after each improvement,
+	 * raised only by a commit that changes nothing else and says what costs the time.
+	 */
+	recordedHoverMs: {
+		"postgres, no cache": 1069,
+		"postgres, full cache": 223,
+		"sqlite, no cache": 1217,
+		"sqlite, full cache": 184,
+	} as Record<string, number>,
 	peakRssMb: 1500,
 	/**
 	 * EDIT-12 (held), #279: a completion request inside a query string. Warm only: after an edit the
@@ -89,11 +106,17 @@ export function budgetFailures(rows: TableRow[], columns: string[], scale: numbe
 		const symbols = num(rows.find(r => r.what === "tsc 7 symbols")?.values[column]?.replaceAll(",", ""))
 		if (!(symbols <= BUDGET.tsc7Symbols))
 			failures.push(`${column}: tsc 7 symbols ${symbols} > ${BUDGET.tsc7Symbols}`)
-		for (const [label, limit] of Object.entries(BUDGET.hoverAfterEditMs)) {
+		for (const [label, noCacheLimit] of Object.entries(BUDGET.hoverAfterEditMs)) {
+			const limit = column.endsWith("full cache") ? BUDGET.fullCacheHoverAfterEditMs : noCacheLimit
 			const value = num(rows.find(r => r.what === `${label} hover after edit, ms`)?.values[column])
 			const max = limit * scale
 			if (!(value <= max))
 				failures.push(`${column}: ${label} hover after an edit ${value} ms > ${Math.round(max)} ms`)
+			const recorded = BUDGET.recordedHoverMs[column]
+			if (recorded !== undefined && !(value <= recorded * 1.2 * scale))
+				failures.push(
+					`${column}: ${label} hover after an edit ${value} ms > 120% of the recorded ${Math.round(recorded * scale)} ms (TEST-22)`,
+				)
 			const rss = num(rows.find(r => r.what === `${label} peak RSS, MB`)?.values[column])
 			if (!(rss <= BUDGET.peakRssMb))
 				failures.push(`${column}: ${label} peak RSS ${rss} MB > ${BUDGET.peakRssMb} MB`)
@@ -110,5 +133,24 @@ export function budgetFailures(rows: TableRow[], columns: string[], scale: numbe
 				}
 		}
 	}
+	return failures
+}
+
+/** LIM-20's share and LIM-21's step factor for one full-cache column (scripts/bench-editor-cache.ts measures them). */
+export function cacheCostFailures(
+	column: string,
+	c: { chain: number; none: number; full: number; tail: number; steps: number },
+): string[] {
+	const failures: string[] = []
+	if (!(c.full <= c.none * BUDGET.fullCacheCostShare))
+		failures.push(
+			`${column}: hover path ${c.full} instantiations > ${BUDGET.fullCacheCostShare} x ${c.none} with no cache`,
+		)
+	const step = (c.tail - c.full) / 5
+	const live = c.chain / c.steps
+	if (!(step <= BUDGET.uncachedStepFactor * live))
+		failures.push(
+			`${column}: a step after the cache ${Math.round(step)} instantiations > ${BUDGET.uncachedStepFactor} x ${Math.round(live)} (LIM-21)`,
+		)
 	return failures
 }

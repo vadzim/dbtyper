@@ -28,7 +28,7 @@
 	"main": "./dist/src/index.js",
 	"types": "./dist/src/index.d.ts",
 	"bin": {
-		"dbtyper": "./dist/src/import/cli.js"
+		"dbtyper": "./dist/src/cli.js"
 	},
 	"exports": {
 		".": {
@@ -51,6 +51,7 @@
 	},
 	"files": [
 		"dist",
+		"cache",
 		"!dist/**/*.map",
 		"README.md",
 		"docs/WHY.md",
