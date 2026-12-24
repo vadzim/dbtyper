@@ -36,15 +36,12 @@ const jobs: Job[] = [
 		run: sh => sh(["node", "--test", "test/**/*.test.ts"], { DBTYPER_TEST_MIGRATIONS: "1" }),
 	},
 	{
-		name: "oldest-ts",
-		when: always,
-		run: sh => sh(["npm", "run", "typecheck:oldest-ts"], { NODE_OPTIONS: "--max-old-space-size=3072" }),
-	},
-	{
 		name: "nest-node22",
 		when: always,
 		run: sh => sh(["npx", "-y", "node@22", "--import", "tsx", "--test", "packages/dbtyper-nest/test/*.test.ts"]),
 	},
+	// TEST-12 negative job (#452): typescript@6.0 gets the PKG-1 message, not TS2589.
+	{ name: "ts6-guard", when: always, run: npm("test:ts6-guard") },
 	{ name: "skipped-checks", when: always, run: (_sh, log) => skippedChecks(log) },
 	// The real-PostgreSQL job of test.yml: pgvector/pgvector:pg16, postgres 3 and 4 (#141).
 	{
@@ -72,7 +69,7 @@ const jobs: Job[] = [
 	{
 		name: "editor-budget",
 		when: any(/^src\/core\/|^src\/parser\/.*(migration|view|ddl|create|alter|drop|rename)|^scripts\/bench-editor/),
-		run: sh => sh(["npm", "run", "bench:editor:check", "--", "--ts6-rss-mb", "2500"]),
+		run: sh => sh(["npm", "run", "bench:editor:check"]),
 	},
 ]
 

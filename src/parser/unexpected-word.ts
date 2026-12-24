@@ -21,7 +21,7 @@ import type { FromItemEndToken } from "./parse-select-from.ts"
  * The keywords that can follow a SELECT's list or FROM items (a clause, a join, a set operation): the words the clause
  * parsers themselves stop at (`SelectListEnd`, `FromItemEndToken`) and `from`, so a new clause keyword there is
  * suggested without a list kept here. Words under 4 letters (`on`) never match ({@link ClosestName}). #400: a union
- * has no order a type may rely on (TypeScript 6 and 7 may list it differently), so when two words are one edit from the
+ * has no order a type may rely on, so when two words are one edit from the
  * misspelling the suggestion is the alphabetically first ({@link ClosestClause}), as SEL-9 and ERR-24 take the first
  * declared.
  */

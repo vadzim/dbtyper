@@ -8,8 +8,7 @@
 		"emitDecoratorMetadata": true,
 		"paths": {
 			"dbtyper": ["../../src/index.ts"]
-		},
-		"ignoreDeprecations": "6.0"
+		}
 	},
-	"include": ["src/**/*.ts", "test/**/*.ts"]
+	"include": ["src/**/*.ts", "test/**/*.ts", "../../scripts/typescript-6-tool.ts"]
 }

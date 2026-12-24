@@ -99,7 +99,7 @@ Both drivers are optional peer dependencies: install the one you use. `better-sq
 
 - **SQLite** 3.44 or newer, whichever driver you use. <!-- SQLT-1 -->
 - **Node.js** 22.13 or newer (`engines`: `node:sqlite` is available without a flag from 22.13); the package is ESM-only.
-- **TypeScript** 6.0 or newer, or the native TypeScript 7 compiler (`tsgo`). TypeScript 7 is the faster one ([Editor speed](#editor-speed)). <!-- Q-5 -->
+- **TypeScript** 7.0 or newer, the native compiler (`tsc` and its language server; [Editor speed](#editor-speed)). <!-- PKG-1 -->
 - Use `"strict": true` and `"module": "nodenext"` in `tsconfig.json`.
 
 Step by step, from an empty folder to a typed row, for each driver: [Quick start](./docs/QUICK-START.md).
@@ -235,7 +235,7 @@ const id = await db.transaction(async tx => {
 
 <!-- LIM-20 -->
 
-On a project with 40 tables, 200 migration files, a 30-line report query and 20 CRUD queries, hovering a query after editing it takes at most 2 s with TypeScript 7 (about 1.2-1.3 s measured) and at most 5 s with TypeScript 6 (about 2.8-3.1 s), and the editor server stays under 1.5 GB (0.9-1.4 GB). These are the figures of a laptop. The CI job `editor-budget` (`npm run bench:editor:check`) runs the same check on a slower shared runner, so it scales the time limits by a factor measured in the job (`--calibrate`) and allows the TypeScript 6 server 2.5 GB (`--ts6-rss-mb 2500`); it fails a change over those scaled limits, not over the figures above.
+On a project with 40 tables, 200 migration files, a 30-line report query and 20 CRUD queries, hovering a query after editing it takes at most 2 s (about 1.2-1.3 s measured), and the editor server stays under 1.5 GB (0.9-1.0 GB). These are the figures of a laptop. The CI job `editor-budget` (`npm run bench:editor:check`) runs the same check on a slower shared runner, so it scales the time limits by a factor measured in the job (`--calibrate`); it fails a change over those scaled limits, not over the figures above.
 
 ## Limits of a long migration chain
 
@@ -263,3 +263,4 @@ Not production ready yet. It is still alpha. The types shown in the PostgreSQL e
 ## Contributing
 
 To develop dbtyper itself (Node 26), see [SETUP.md](./SETUP.md).
+Run `npm run test:fast` on every change (about 50 s: type check of `src` plus the runtime tests; `-- test/x.test-d.ts` adds a type check of that file); `npm run gate` runs the full suite once before delivery ([docs/TESTING.md](./docs/TESTING.md)).

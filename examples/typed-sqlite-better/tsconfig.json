@@ -6,9 +6,8 @@
 		"paths": {
 			"dbtyper": ["../../src/index.ts"],
 			"dbtyper/sqlite": ["../../src/sqlite/index.ts"]
-		},
-		"ignoreDeprecations": "6.0"
+		}
 	},
-	"include": ["src/**/*.ts", "migrations/**/*.ts", "test/**/*.ts"],
+	"include": ["src/**/*.ts", "migrations/**/*.ts", "test/**/*.ts", "../../scripts/typescript-6-tool.ts"],
 	"exclude": []
 }

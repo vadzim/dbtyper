@@ -91,7 +91,7 @@
 		"typecheck:stress": "npm run --silent typecheck:stress:1 && npm run --silent typecheck:stress:2",
 		"typecheck:stress:1": "tsc --noEmit -p tsconfig.test-stress-1.json",
 		"typecheck:stress:2": "tsc --noEmit -p tsconfig.test-stress-2.json",
-		"typecheck:oldest-ts": "node scripts/typecheck-oldest.ts",
+		"test:ts6-guard": "node scripts/typescript-6-guard.ts",
 		"check:packaging": "node scripts/check-packaging.ts",
 		"docs:check": "node scripts/docs-check.ts",
 		"docs:quick-start": "node scripts/docs-quick-start.ts",
@@ -100,6 +100,7 @@
 		"test:watch": "nodemon -w src -w test -w tsconfig.json -w package.json -e ts,tsx,json -x \"sh -c 'clear && MI=1 npm run --silent test || exit 1'\"",
 		"test:verbose": "npm run --silent test:ci && npm run --silent test -w @dbtyper/example-postgres && npm run --silent test -w @dbtyper/example-nest-postgres",
 		"test": "mkdir -p .logs; npm run --silent test:verbose 1>.logs/test.log 2>&1; RC=$?; [ $RC -ne 0 ] && tail -n 100 .logs/test.log || echo 'Ok.'; exit $RC",
+		"test:fast": "node scripts/test-fast.ts",
 		"test:ci": "npm run --silent typecheck:full && npm run --silent typecheck -w @dbtyper/example-postgres && npm run --silent typecheck -w @dbtyper/example-nest-postgres && npm run --silent test -w @dbtyper/example-sqlite-node && npm run --silent test -w @dbtyper/example-sqlite-better && npm run --silent test -w dbtyper-nest && npm run --silent test:grammar && TSX_TSCONFIG_PATH=packages/dbtyper-nest/tsconfig.json node --import tsx --test packages/dbtyper-nest/test/*.test.ts && node --test \"test/**/*.test.ts\" && npm run --silent lint && npm run --silent find-unused && npm run --silent check:packaging && npm run --silent docs:check && npm run --silent format:check",
 		"test:grammar": "npm run --silent test -w dbtyper-sql",
 		"test:postgres": "node scripts/test-real-postgres.ts",
@@ -124,12 +125,9 @@
 	"peerDependencies": {
 		"better-sqlite3": ">=11.0.0",
 		"postgres": "^3.4.0 || ^4.0.0",
-		"typescript": ">=6.0.2"
+		"typescript": ">=7.0"
 	},
 	"peerDependenciesMeta": {
-		"typescript": {
-			"optional": true
-		},
 		"postgres": {
 			"optional": true
 		},
@@ -137,6 +135,7 @@
 			"optional": true
 		}
 	},
+	"//typescript": "The `typescript` dev dependency is TypeScript 6, kept only as a tool: typescript-eslint and scripts/gen-error-codes.ts need the JavaScript API, which TypeScript 7 does not ship. dbtyper itself is built, tested and type-checked with TypeScript 7 (`@typescript/native`); TypeScript 6 is not supported (PKG-1).",
 	"devDependencies": {
 		"@types/node": "^26.6.6",
 		"@typescript-eslint/eslint-plugin": "^8.73.0",

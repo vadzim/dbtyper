@@ -1,98 +1,115 @@
-// Compiles TypeScript snippets in memory with the repository's own tsconfig and the TypeScript compiler API, the way
-// `tsc --noEmit` would, and reports diagnostics with their exact range and the printed type of chosen variables.
-// Used by the Checks that are about what the user sees in the editor (UX-5, UX-6, UX-8, UX-10).
+// Compiles TypeScript snippets with the repository's own tsconfig and the TypeScript 7 API (`@typescript/native`,
+// `tsc --lsp`'s API process), the way `tsc --noEmit` would, and reports diagnostics with their exact range and the
+// printed type of chosen variables. Used by the Checks that are about what the user sees in the editor (UX-5, UX-6,
+// UX-8, UX-10) and by the cost test of EDIT-12.
+import { spawnSync } from "node:child_process"
+import { mkdir, rm, writeFile } from "node:fs/promises"
 import path from "node:path"
-import ts from "typescript"
+import { API, type Diagnostic } from "@typescript/native/unstable/sync"
+import { isIdentifier, isVariableDeclaration } from "@typescript/native/unstable/ast/is"
+import type { Node } from "@typescript/native/unstable/ast"
 
 const root = path.resolve(import.meta.dirname, "../..")
+/** NodeBuilderFlags.NoTruncation: the whole type, not `...`. */
+const NO_TRUNCATION = 1
 
 export type SnippetDiagnostic = { line: number; start: number; length: number; text: string; message: string }
 export type SnippetResult = { diagnostics: SnippetDiagnostic[]; types: Record<string, string> }
 
-function compilerOptions(): ts.CompilerOptions {
-	const read = ts.readConfigFile(path.join(root, "tsconfig.json"), ts.sys.readFile)
-	return ts.parseJsonConfigFileContent(read.config, ts.sys, root).options
+/** A diagnostic's message and its chain, one line each, indented by depth (`flattenDiagnosticMessageText` of the JS API). */
+const flatten = (d: Diagnostic, depth = 0): string[] => [
+	`${"  ".repeat(depth)}${d.text}`,
+	...(d.messageChain ?? []).flatMap(c => flatten(c, depth + 1)),
+]
+
+/**
+ * Writes the snippets as `<dir>/<name>.ts` of a folder three levels below the repository root (so the `../../../src/...` imports
+ * of {@link header} work) with a tsconfig that extends the repository's, and removes the folder afterwards.
+ */
+async function withProject<T>(snippets: Record<string, string>, use: (dir: string) => T | Promise<T>): Promise<T> {
+	const dir = path.join(root, "test/runtime", `virtual-${process.pid}`)
+	await rm(dir, { recursive: true, force: true })
+	await mkdir(dir, { recursive: true })
+	try {
+		for (const [name, text] of Object.entries(snippets)) await writeFile(path.join(dir, `${name}.ts`), text)
+		await writeFile(
+			path.join(dir, "tsconfig.json"),
+			JSON.stringify({
+				extends: "../../../tsconfig.json",
+				include: [],
+				files: Object.keys(snippets).map(name => `${name}.ts`),
+			}),
+		)
+		return await use(dir)
+	} finally {
+		await rm(dir, { recursive: true, force: true })
+	}
 }
 
-/** Each snippet sits at `test/runtime/virtual/<name>.ts` (so `../../../src/...` imports work); it is never written to disk. */
-export function compileSnippets(snippets: Record<string, string>): Record<string, SnippetResult> {
-	const options = compilerOptions()
-	const host = ts.createCompilerHost(options)
-	const virtual = new Map<string, string>()
-	for (const [name, text] of Object.entries(snippets)) {
-		virtual.set(path.join(root, "test/runtime/virtual", `${name}.ts`), text)
-	}
-	const readFile = host.readFile.bind(host)
-	const fileExists = host.fileExists.bind(host)
-	const getSourceFile = host.getSourceFile.bind(host)
-	host.readFile = f => virtual.get(f) ?? readFile(f)
-	host.fileExists = f => virtual.has(f) || fileExists(f)
-	host.getSourceFile = (f, lang, ...rest) =>
-		virtual.has(f) ? ts.createSourceFile(f, virtual.get(f)!, lang) : getSourceFile(f, lang, ...rest)
-	const program = ts.createProgram([...virtual.keys()], options, host)
-	const checker = program.getTypeChecker()
-	const out: Record<string, SnippetResult> = {}
-	for (const [file, text] of virtual) {
-		const sf = program.getSourceFile(file)!
-		const diagnostics = ts.getPreEmitDiagnostics(program, sf).map(d => {
-			const start = d.start ?? 0
-			return {
-				line: sf.getLineAndCharacterOfPosition(start).line + 1,
-				start,
-				length: d.length ?? 0,
-				text: text.slice(start, start + (d.length ?? 0)),
-				message: ts.flattenDiagnosticMessageText(d.messageText, "\n"),
+export async function compileSnippets(snippets: Record<string, string>): Promise<Record<string, SnippetResult>> {
+	return withProject(snippets, dir => {
+		const api = new API({ cwd: root })
+		try {
+			const config = path.join(dir, "tsconfig.json")
+			const project = api.updateSnapshot({ openProject: config }).getProject(config)
+			if (!project) throw new Error("compileSnippets: the project did not open")
+			const out: Record<string, SnippetResult> = {}
+			for (const [name, text] of Object.entries(snippets)) {
+				const file = path.join(dir, `${name}.ts`)
+				const lineOf = (start: number) => text.slice(0, start).split("\n").length
+				const diagnostics = project.program.getSemanticDiagnostics(file).map(d => ({
+					line: lineOf(d.pos),
+					start: d.pos,
+					length: d.end - d.pos,
+					text: text.slice(d.pos, d.end),
+					message: flatten(d).join("\n"),
+				}))
+				const types: Record<string, string> = {}
+				const visit = (node: Node): undefined => {
+					if (isVariableDeclaration(node) && isIdentifier(node.name)) {
+						const type = project.checker.getTypeAtLocation(node.name)
+						if (type) types[node.name.text] = project.checker.typeToString(type, undefined, NO_TRUNCATION)
+					}
+					node.forEachChild(visit)
+					return undefined
+				}
+				project.program.getSourceFile(file)?.forEachChild(visit)
+				out[name] = { diagnostics, types }
 			}
-		})
-		const types: Record<string, string> = {}
-		sf.forEachChild(function visit(node) {
-			if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) {
-				types[node.name.text] = checker.typeToString(
-					checker.getTypeAtLocation(node.name),
-					undefined,
-					ts.TypeFormatFlags.NoTruncation,
-				)
-			}
-			ts.forEachChild(node, visit)
-		})
-		out[path.basename(file, ".ts")] = { diagnostics, types }
-	}
-	return out
+			return out
+		} finally {
+			api.close()
+		}
+	})
 }
 
 export const header = `import { sqlMigrations } from "../../../src/core/sql-database.ts"
 import { mockDriver } from "../../test-utils/test-databases.ts"
 `
 
-/**
- * What a completion request (Ctrl+Space) at `|` in `source` costs: the instantiations the language service's checker
- * makes for it after the file is checked. `source` sits where compileSnippets puts its
- * snippets.
- */
-export function completionCost(source: string): number {
-	const at = source.indexOf("|")
-	if (at < 0) throw new Error("completionCost: no | in the source")
-	const text = source.slice(0, at) + source.slice(at + 1)
-	const file = path.join(root, "test/runtime/virtual/completion.ts")
-	const options = compilerOptions()
-	const service = ts.createLanguageService({
-		getCompilationSettings: () => options,
-		getScriptFileNames: () => [file],
-		getScriptVersion: () => "1",
-		getScriptSnapshot: f =>
-			f === file
-				? ts.ScriptSnapshot.fromString(text)
-				: ts.sys.fileExists(f)
-					? ts.ScriptSnapshot.fromString(ts.sys.readFile(f)!)
-					: undefined,
-		getCurrentDirectory: () => root,
-		getDefaultLibFileName: o => ts.getDefaultLibFilePath(o),
-		fileExists: f => f === file || ts.sys.fileExists(f),
-		readFile: f => (f === file ? text : ts.sys.readFile(f)),
+/** The `Instantiations:` line of `tsc --extendedDiagnostics` for the snippets (single-threaded: the count is stable; a snippet may have type errors). */
+async function instantiations(snippets: Record<string, string>): Promise<number> {
+	return withProject(snippets, dir => {
+		const run = spawnSync(
+			path.join(root, "node_modules/.bin/tsc"),
+			["--singleThreaded", "--noEmit", "--extendedDiagnostics", "-p", path.join(dir, "tsconfig.json")],
+			{ encoding: "utf8", maxBuffer: 1 << 26 },
+		)
+		const found = /^Instantiations:\s+(\d+)/m.exec(run.stdout)
+		if (!found) throw new Error(`tsc failed on the snippets:\n${run.stdout}\n${run.stderr}`)
+		return Number(found[1])
 	})
-	service.getSemanticDiagnostics(file)
-	const program = service.getProgram()!
-	const before = program.getInstantiationCount()
-	service.getCompletionsAtPosition(file, at, { triggerKind: ts.CompletionTriggerKind.Invoked })
-	return program.getInstantiationCount() - before
+}
+
+/**
+ * EDIT-12: what the last line of `source` costs the compiler. TypeScript 7's API has no instantiation counter, so the
+ * count is the `tsc --extendedDiagnostics` instantiations of `source` minus those of `source` without its last line;
+ * the `|` marks where a completion request would sit and is dropped. What the editor does for the request itself is
+ * budgeted by `npm run bench:editor:check -- --completion` (SQL completion warm, EDIT-12).
+ */
+export async function completionCost(source: string): Promise<number> {
+	if (!source.includes("|")) throw new Error("completionCost: no | in the source")
+	const lines = source.replace("|", "").trimEnd().split("\n")
+	const [whole, without] = [lines.join("\n"), lines.slice(0, -1).join("\n")]
+	return (await instantiations({ completion: `${whole}\n` })) - (await instantiations({ completion: `${without}\n` }))
 }
