@@ -62,7 +62,7 @@ export async function postgresJob(sh: Sh): Promise<boolean> {
 		}
 		return true
 	} finally {
-		await sh(["docker", "rm", "-f", name])
+		await sh(["docker", "rm", "-fv", name])
 		for (const prefix of prefixes) await rm(prefix, { recursive: true, force: true })
 	}
 }

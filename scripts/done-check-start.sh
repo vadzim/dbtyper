@@ -45,7 +45,7 @@ container_file="$state/pg-container"
 
 stop_container() {
 	if [ -f "$container_file" ]; then
-		docker rm -f "$(cat "$container_file")" >/dev/null 2>&1 || true
+		docker rm -fv "$(cat "$container_file")" >/dev/null 2>&1 || true
 		rm -f "$container_file"
 	fi
 }
